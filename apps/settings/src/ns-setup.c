@@ -1,8 +1,9 @@
 /* The first run setup on the phone (`neo-settings --setup`, Minerva's minerva-setup-app user unit): the owner's
- * contact, the PIN, the Wi-Fi, then the address to open on the PC. Portrait, one step a page, each page replacing the
- * one before (no way back into a step that is done). The steps' work is Minerva's programs': `minerva-contacts
- * create` makes the owner's card with the id `minerva-setup state` names, `minerva-setup pin` sets the PIN (the
- * service refuses a second one), the Wi-Fi is Settings' own page. Minerva's design:
+ * contact, the assistant's name, the PIN, the Wi-Fi, then the address to open on the PC. Portrait, one step a page,
+ * each page replacing the one before (no way back into a step that is done). The steps' work is Minerva's programs':
+ * `minerva-contacts create` makes the owner's card with the id `minerva-setup state` names, `minerva-setup name`
+ * names the assistant (before her leaves are made: they carry her id), `minerva-setup pin` sets the PIN (the service
+ * refuses a second one), the Wi-Fi is Settings' own page. Minerva's design:
  * docs/superpowers/specs/2026-11-28-first-run-setup-design.md. */
 #include "ns-setup.h"
 #include "ns-look.h"
@@ -14,8 +15,11 @@
 static AdwNavigationView *nav;
 static char *owner_id;      /* [setup] owner_contact, from `minerva-setup state` */
 static char *setup_path;    /* [setup] setup_path */
+static char *assistant_name; /* her name in assistant.conf: the name step's first value */
+static gboolean named;      /* the name step is done */
 
 static void show_contact (void);
+static void show_name (void);
 static void show_pin (void);
 static void show_wifi (void);
 static void show_address (void);
@@ -66,7 +70,10 @@ contact_made (JsonObject *root, const char *err, gpointer data)
     say (c->content, err);
     return;
   }
-  show_pin ();
+  if (named)
+    show_pin ();
+  else
+    show_name ();
 }
 
 static void
@@ -97,8 +104,8 @@ static void
 show_contact (void)
 {
   GtkWidget *content;
-  AdwNavigationPage *page = step_page ("Chi sei?", "Passo 1 di 4 · Questa è la tua scheda: Minerva saprà che il "
-                                       "telefono è tuo.", &content);
+  AdwNavigationPage *page = step_page ("Chi sei?", "Passo 1 di 5 · Questa è la tua scheda: la tua assistente saprà "
+                                       "che il telefono è tuo.", &content);
   Contact *c = g_new0 (Contact, 1);
   g_object_set_data_full (G_OBJECT (page), "ns-setup", c, g_free);
   c->content = content;
@@ -111,7 +118,55 @@ show_contact (void)
   replace (page);
 }
 
-/* ---- 2. The PIN ---- */
+/* ---- 2. The assistant's name ---- */
+
+typedef struct {
+  GtkWidget *content, *name, *next;
+} Name;
+
+static void
+name_set (JsonObject *root, const char *err, gpointer data)
+{
+  Name *n = data;
+  gtk_widget_set_sensitive (n->next, TRUE);
+  if (err) {
+    say (n->content, err);
+    return;
+  }
+  named = TRUE;
+  show_pin ();
+}
+
+static void
+name_next (GtkWidget *row, gpointer data)
+{
+  Name *n = data;
+  const char *name = ns_row_value_get (n->name);
+  if (!name || !*name) {
+    say (n->content, "Scrivi il suo nome.");
+    return;
+  }
+  g_autofree char *line = g_strconcat (name, "\n", NULL);
+  const char *args[] = { "name", NULL };
+  gtk_widget_set_sensitive (n->next, FALSE);
+  ns_mc_run_bin (G_OBJECT (n->content), "minerva-setup", args, line, name_set, n);
+}
+
+static void
+show_name (void)
+{
+  GtkWidget *content;
+  AdwNavigationPage *page = step_page ("Come si chiama?", "Passo 2 di 5 · Il nome della tua assistente: la svegli "
+                                       "chiamandola così.", &content);
+  Name *n = g_new0 (Name, 1);
+  g_object_set_data_full (G_OBJECT (page), "ns-setup", n, g_free);
+  n->content = content;
+  n->name = ns_row_value (ns_group (content, NULL), "Nome", assistant_name, FALSE, NULL, NULL);
+  n->next = ns_row_button (ns_group (content, NULL), "Avanti", FALSE, name_next, n);
+  replace (page);
+}
+
+/* ---- 3. The PIN ---- */
 
 typedef struct {
   GtkWidget *content, *pin, *again, *next;
@@ -148,7 +203,7 @@ static void
 show_pin (void)
 {
   GtkWidget *content;
-  AdwNavigationPage *page = step_page ("Scegli il PIN", "Passo 2 di 4 · Sblocca il telefono e approva le azioni "
+  AdwNavigationPage *page = step_page ("Scegli il PIN", "Passo 3 di 5 · Sblocca il telefono e approva le azioni "
                                        "importanti. Solo cifre.", &content);
   Pin *p = g_new0 (Pin, 1);
   g_object_set_data_full (G_OBJECT (page), "ns-setup", p, g_free);
@@ -160,7 +215,7 @@ show_pin (void)
   replace (page);
 }
 
-/* ---- 3. The Wi-Fi: Settings' own page, then on ---- */
+/* ---- 4. The Wi-Fi: Settings' own page, then on ---- */
 
 typedef struct {
   GtkWidget *state, *next;
@@ -185,7 +240,7 @@ static void
 show_wifi (void)
 {
   GtkWidget *content;
-  AdwNavigationPage *page = step_page ("Wi-Fi", "Passo 3 di 4 · Collega il telefono alla rete del tuo PC.", &content);
+  AdwNavigationPage *page = step_page ("Wi-Fi", "Passo 4 di 5 · Collega il telefono alla rete del tuo PC.", &content);
   Wifi *w = g_new0 (Wifi, 1);
   g_object_set_data_full (G_OBJECT (page), "ns-setup", w, g_free);
   GtkWidget *g = ns_group (content, NULL);
@@ -198,7 +253,7 @@ show_wifi (void)
   replace (page);
 }
 
-/* ---- 4. The address to open on the PC ---- */
+/* ---- 5. The address to open on the PC ---- */
 
 typedef struct {
   GtkWidget *url;
@@ -217,7 +272,7 @@ static void
 show_address (void)
 {
   GtkWidget *content;
-  AdwNavigationPage *page = step_page ("Continua dal PC", "Passo 4 di 4 · Sul PC, nella stessa rete, apri:", &content);
+  AdwNavigationPage *page = step_page ("Continua dal PC", "Passo 5 di 5 · Sul PC, nella stessa rete, apri:", &content);
   Address *a = g_new0 (Address, 1);
   g_object_set_data_full (G_OBJECT (page), "ns-setup", a, g_free);
   a->url = gtk_label_new (NULL);
@@ -242,6 +297,8 @@ contact_known (JsonObject *root, const char *err, gpointer data)
   gboolean pin = GPOINTER_TO_INT (data);
   if (err)        /* no owner's card yet */
     show_contact ();
+  else if (!named)
+    show_name ();
   else if (!pin)
     show_pin ();
   else if (ns_net_primary_ipv4 () == NULL)
@@ -269,6 +326,9 @@ state_known (JsonObject *root, const char *err, gpointer data)
   owner_id = g_strdup (ns_json_str (root, "owner_contact"));
   g_free (setup_path);
   setup_path = g_strdup (ns_json_str (root, "path"));
+  g_free (assistant_name);
+  assistant_name = g_strdup (ns_json_str (root, "assistant_name"));
+  named = json_object_get_boolean_member_with_default (root, "named", FALSE);
   gboolean pin = json_object_get_boolean_member_with_default (root, "pin", FALSE);
   const char *args[] = { "get", owner_id, NULL };
   ns_mc_run_bin (G_OBJECT (win), "minerva-contacts", args, NULL, contact_known, GINT_TO_POINTER (pin));
