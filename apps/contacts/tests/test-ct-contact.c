@@ -493,7 +493,7 @@ static void
 test_signed_text (void)
 {
   const char *const unsigned_fields[] = { "VERSION", "REV", "PHOTO", "NOTE", "X-EVOLUTION-*", NULL };
-  g_autoptr(EContact) a = e_contact_new_from_vcard ("BEGIN:VCARD\r\nVERSION:3.0\r\nUID:pas-1\r\nFN:Giuseppe\r\n"
+  g_autoptr(EContact) a = e_contact_new_from_vcard ("BEGIN:VCARD\r\nVERSION:3.0\r\nUID:pas-1\r\nFN:Mario\r\n"
                                                      "TEL:+39 345 1\r\nX-EVOLUTION-FILE-AS:G\r\nEND:VCARD\r\n");
   g_autoptr(EContact) b = e_contact_duplicate (a);
   g_autofree char *before = ct_contact_signed_text (a, unsigned_fields), *same = NULL, *changed = NULL;

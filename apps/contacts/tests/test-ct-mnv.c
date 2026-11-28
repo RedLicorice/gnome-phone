@@ -102,8 +102,8 @@ test_owner_and_kinds (void)
 {
   g_autoptr(JsonParser) parser = json_parser_new ();
   JsonObject *known = parse (parser,
-    "{\"owner\":\"giuseppe\",\"people\":["
-    "{\"id\":\"giuseppe\",\"kind\":\"person\",\"contact_uid\":\"u-g\"},"
+    "{\"owner\":\"mario\",\"people\":["
+    "{\"id\":\"mario\",\"kind\":\"person\",\"contact_uid\":\"u-g\"},"
     "{\"id\":\"anna\",\"kind\":\"person\",\"contact_uid\":\"u-a\"},"
     "{\"id\":\"sconosciuto-1\",\"kind\":\"person\",\"contact_uid\":\"\"},"
     "{\"id\":\"rex\",\"kind\":\"pet\",\"owner_contact\":\"u-g\"},"

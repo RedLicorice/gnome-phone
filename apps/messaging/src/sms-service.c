@@ -103,7 +103,7 @@ static const char introspection[] =
   "      <arg name='ok' type='b' direction='in'/></method>"
   /* the agent has it (its turn started): a message Delivered took shows as delivered */
   "    <method name='Reached'><arg name='message' type='x' direction='in'/></method>"
-  /* Send, naming who wrote it: 'owner' (Giuseppe, in Messages) or 'minerva' (the agent, through a tool). Only a
+  /* Send, naming who wrote it: 'owner' (the owner, in Messages) or 'minerva' (the agent, through a tool). Only a
    * provider's daemon reads it, to apply its write scope to Minerva alone */
   "    <method name='SendAs'><arg name='conversation' type='x' direction='in'/>"
   "      <arg name='text' type='s' direction='in'/><arg name='origin' type='s' direction='in'/>"
