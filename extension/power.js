@@ -394,7 +394,7 @@ export class Power extends Signals.EventEmitter {
     // The outputs' own state, read back from mutter. Asleep, this side lets them power save (_outputsOff: the displays
     // unblocked, PowerSaveMode off) and mutter brings them back on the first input it sees; the panel then lights while
     // the phone is still asleep here, the black layer stays up, and the face behind it never wakes (the kiosk's, in
-    // Giuseppe's report: a lit screen with nothing on it). An output that comes back on is a wake, whatever woke it.
+    // the owner's report: a lit screen with nothing on it). An output that comes back on is a wake, whatever woke it.
     //
     // Only once our own "off" has gone through (_displayArmed): the events of the calls before it are still on their
     // way, and a panel that reports itself on because it cannot power save would otherwise undo every sleep at once.

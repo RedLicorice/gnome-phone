@@ -19,7 +19,7 @@ test('an unnamed app is still closable', () => {
 
 test('what a Minerva capture is doing', () => {
     assert.equal(doing(minerva), 'Sto imparando a riconoscere Silvio');
-    assert.equal(doing({...minerva, purpose: 'enroll', detail: 'Giuseppe'}), 'Sto imparando il volto di Giuseppe');
+    assert.equal(doing({...minerva, purpose: 'enroll', detail: 'Mario'}), 'Sto imparando il volto di Mario');
     assert.equal(doing({...minerva, purpose: 'look'}), 'Sto guardando attraverso la fotocamera');
     assert.equal(doing(app), 'sta usando la fotocamera frontale');
     assert.equal(owner(minerva), 'Minerva');

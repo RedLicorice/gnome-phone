@@ -35,7 +35,7 @@ export function owner(entry) {
     return names.join(', ') || "Un'app";
 }
 
-// What it is doing: "Sto imparando il volto di Giuseppe" for an enrolment, the tool's line for Minerva's other
+// What it is doing: "Sto imparando il volto di Mario" for an enrolment, the tool's line for Minerva's other
 // captures, "usa la fotocamera <which>" for another app
 export function doing(entry) {
     if (entry.source !== 'minerva')
@@ -49,7 +49,7 @@ export function doing(entry) {
 
 const fixed = score => score.toFixed(2).replace('.', ',');
 
-// "Giuseppe (0,71), sconosciuto (0,31)"; the capture's note ("nessun volto", "campione 2 di 5") when it has no face
+// "Mario (0,71), sconosciuto (0,31)"; the capture's note ("nessun volto", "campione 2 di 5") when it has no face
 export function facesText(entry) {
     const faces = entry.faces ?? [];
     if (faces.length)
@@ -68,7 +68,7 @@ export function releaseLabel(entry) {
     return entry.source === 'minerva' ? 'Rilascia fotocamera' : `Chiudi ${owner(entry)}`;
 }
 
-// The line of a past capture: "22:41  Minerva · Sto riconoscendo chi è davanti alla fotocamera · Giuseppe (0,71)"
+// The line of a past capture: "22:41  Minerva · Sto riconoscendo chi è davanti alla fotocamera · Mario (0,71)"
 export function historyLine(entry) {
     const parts = [owner(entry), entry.source === 'minerva' ? doing(entry) : `fotocamera ${entry.label}`];
     const faces = facesText(entry);
