@@ -506,15 +506,6 @@ split_new (GtkWidget *win)
 }
 
 static void
-dark_changed (AdwStyleManager *sm, GParamSpec *ps, GtkWidget *win)
-{
-  if (adw_style_manager_get_dark (sm))
-    gtk_widget_add_css_class (win, "ns-dark");
-  else
-    gtk_widget_remove_css_class (win, "ns-dark");
-}
-
-static void
 activate (GtkApplication *app, gpointer data)
 {
   GtkWindow *have = gtk_application_get_active_window (app);
@@ -526,11 +517,8 @@ activate (GtkApplication *app, gpointer data)
   gtk_window_set_title (GTK_WINDOW (win), "Settings");
   gtk_window_set_default_size (GTK_WINDOW (win), 360, 720);
   gtk_widget_add_css_class (win, "ns-window");
-  AdwStyleManager *sm = adw_style_manager_get_default ();
-  g_signal_connect_object (sm, "notify::dark", G_CALLBACK (dark_changed), win, 0);
-  dark_changed (sm, NULL, win);
-  /* style.css with the tokens of the Renaissance look in force, and the look's classes on the window, live with the
-   * settings (the theme's wallpaper is swapped in by the shell extension, theme.js) */
+  /* style.css with the tokens of the Renaissance look in force, the look's classes and the dark class on the window,
+   * live with the settings (the theme's wallpaper is swapped in by the shell extension, theme.js) */
   ns_look_init (win);
   adw_application_window_set_content (ADW_APPLICATION_WINDOW (win), split_new (win));
   add_back (win);

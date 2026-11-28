@@ -196,10 +196,23 @@ look_changed (GSettings *settings, const char *key, gpointer data)
   }
 }
 
+/* the window's ns-dark class follows the system style (style.css's dark rules) */
+static void
+dark_changed (AdwStyleManager *sm, GParamSpec *ps, GtkWidget *win)
+{
+  if (adw_style_manager_get_dark (sm))
+    gtk_widget_add_css_class (win, "ns-dark");
+  else
+    gtk_widget_remove_css_class (win, "ns-dark");
+}
+
 void
 ns_look_init (GtkWidget *win)
 {
   window = win;
+  AdwStyleManager *sm = adw_style_manager_get_default ();
+  g_signal_connect_object (sm, "notify::dark", G_CALLBACK (dark_changed), win, 0);
+  dark_changed (sm, NULL, win);
   theme = ns_settings ("de.yesman.GnomePhone.Theme");
   iface = ns_settings ("org.gnome.desktop.interface");
   if (iface && !ns_has_key (iface, "color-scheme"))
