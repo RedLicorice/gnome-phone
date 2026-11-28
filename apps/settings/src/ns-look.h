@@ -11,7 +11,8 @@
 
 #include <gtk/gtk.h>
 
-/* Loads style.css (with the tokens) for the display and puts the look's classes on `win`; both follow the settings.
+/* Loads style.css (with the tokens) for the display and puts the look's classes and the dark class (ns-dark, the system
+ * style) on `win`; they follow the settings.
  * Call once, from the window's creation. */
 void        ns_look_init (GtkWidget *win);
 /* "marble", "sea", "forest" or "plum", NULL in the stock look */
