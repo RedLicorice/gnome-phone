@@ -1,6 +1,6 @@
 /* The first run setup on the phone (`neo-settings --setup`, Minerva's minerva-setup-app user unit): the owner's
- * contact, the assistant's name, the PIN, the Wi-Fi, then the address to open on the PC. Portrait, one step a page,
- * each page replacing the one before (no way back into a step that is done). The steps' work is Minerva's programs':
+ * contact, the assistant's name, the PIN, the Wi-Fi, then the address to open on the PC and the code to type there. Portrait, one step a
+ * page, each page replacing the one before (no way back into a step that is done). The steps' work is Minerva's programs':
  * `minerva-contacts create` makes the owner's card with the id `minerva-setup state` names, `minerva-setup name`
  * names the assistant (before her leaves are made: they carry her id), `minerva-setup pin` sets the PIN (the service
  * refuses a second one), the Wi-Fi is Settings' own page. Minerva's design:
@@ -253,10 +253,10 @@ show_wifi (void)
   replace (page);
 }
 
-/* ---- 5. The address to open on the PC ---- */
+/* ---- 5. The address to open on the PC, and the code to type there ---- */
 
 typedef struct {
-  GtkWidget *url;
+  GtkWidget *content, *url, *code, *until, *again;
 } Address;
 
 static void
@@ -268,6 +268,32 @@ address_fill (AdwNavigationPage *page)
   gtk_label_set_text (GTK_LABEL (a->url), url ? url : "Il telefono non è collegato: torna al Wi-Fi.");
 }
 
+/* the code minerva-setup made (the one before stops working) */
+static void
+code_made (JsonObject *root, const char *err, gpointer data)
+{
+  Address *a = data;
+  gtk_widget_set_sensitive (a->again, TRUE);
+  if (err) {
+    say (a->content, err);
+    return;
+  }
+  gtk_label_set_text (GTK_LABEL (a->code), ns_json_str (root, "code"));
+  g_autoptr (GDateTime) end = g_date_time_new_from_unix_local (json_object_get_int_member_with_default (root, "expires", 0));
+  g_autofree char *hm = end ? g_date_time_format (end, "%H:%M") : NULL;
+  g_autofree char *until = g_strdup_printf ("Vale una volta sola, fino alle %s.", hm ? hm : "?");
+  gtk_label_set_text (GTK_LABEL (a->until), until);
+}
+
+static void
+code_new (GtkWidget *row, gpointer data)
+{
+  Address *a = data;
+  const char *args[] = { "code", NULL };
+  gtk_widget_set_sensitive (a->again, FALSE);
+  ns_mc_run_bin (G_OBJECT (a->content), "minerva-setup", args, NULL, code_made, a);
+}
+
 static void
 show_address (void)
 {
@@ -275,18 +301,28 @@ show_address (void)
   AdwNavigationPage *page = step_page ("Continua dal PC", "Passo 5 di 5 · Sul PC, nella stessa rete, apri:", &content);
   Address *a = g_new0 (Address, 1);
   g_object_set_data_full (G_OBJECT (page), "ns-setup", a, g_free);
+  a->content = content;
   a->url = gtk_label_new (NULL);
   gtk_label_set_selectable (GTK_LABEL (a->url), TRUE);
   gtk_label_set_wrap (GTK_LABEL (a->url), TRUE);
   gtk_widget_add_css_class (a->url, "title-2");
   gtk_widget_add_css_class (a->url, "ns-setup-url");
   ns_row_widget (ns_group (content, NULL), NULL, a->url);
-  ns_note (content, "Quando lo apri, il telefono ti chiede il PIN o l'impronta.");
+  ns_note (content, "e scrivi nella pagina questo codice:");
+  a->code = gtk_label_new ("…");
+  gtk_label_set_selectable (GTK_LABEL (a->code), TRUE);
+  gtk_widget_add_css_class (a->code, "title-1");
+  gtk_widget_add_css_class (a->code, "ns-setup-code");
+  GtkWidget *g = ns_group (content, NULL);
+  ns_row_widget (g, NULL, a->code);
+  a->again = ns_row_button (g, "Nuovo codice", FALSE, code_new, a);
+  a->until = ns_note (content, "");
   ns_row_on_activate (ns_row (ns_group (content, NULL), "network-wireless-symbolic", "blue", "Wi-Fi",
                               "Cambia rete"), ns_page_wifi, NULL);
   ns_later_init (page, address_fill);
   ns_net_follow (page);
   replace (page);
+  code_new (NULL, a);
 }
 
 /* ---- Where to start: the state the phone is in ---- */
