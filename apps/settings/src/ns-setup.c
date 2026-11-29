@@ -268,14 +268,19 @@ address_fill (AdwNavigationPage *page)
   gtk_label_set_text (GTK_LABEL (a->url), url ? url : "Il telefono non è collegato: torna al Wi-Fi.");
 }
 
-/* the code minerva-setup made (the one before stops working) */
+/* the code as it is now (minerva-setup code --watch: a new one when asked for, voided by wrong tries or expired; the
+ * page's pairing once it used it) */
 static void
-code_made (JsonObject *root, const char *err, gpointer data)
+code_seen (JsonObject *root, const char *err, gpointer data)
 {
   Address *a = data;
-  gtk_widget_set_sensitive (a->again, TRUE);
-  if (err) {
+  if (err) {            /* the service ended the watch: the setup is over, or it restarted */
     say (a->content, err);
+    return;
+  }
+  if (json_object_get_boolean_member_with_default (root, "paired", FALSE)) {
+    gtk_label_set_text (GTK_LABEL (a->code), "✓");
+    gtk_label_set_text (GTK_LABEL (a->until), "Il PC è collegato: continua il setup nella pagina.");
     return;
   }
   gtk_label_set_text (GTK_LABEL (a->code), ns_json_str (root, "code"));
@@ -283,6 +288,16 @@ code_made (JsonObject *root, const char *err, gpointer data)
   g_autofree char *hm = end ? g_date_time_format (end, "%H:%M") : NULL;
   g_autofree char *until = g_strdup_printf ("Vale una volta sola, fino alle %s.", hm ? hm : "?");
   gtk_label_set_text (GTK_LABEL (a->until), until);
+}
+
+/* a new code was asked for: the watch shows it */
+static void
+code_made (JsonObject *root, const char *err, gpointer data)
+{
+  Address *a = data;
+  gtk_widget_set_sensitive (a->again, TRUE);
+  if (err)
+    say (a->content, err);
 }
 
 static void
@@ -322,7 +337,8 @@ show_address (void)
   ns_later_init (page, address_fill);
   ns_net_follow (page);
   replace (page);
-  code_new (NULL, a);
+  const char *watch[] = { "code", "--watch", NULL };
+  ns_mc_watch_bin (G_OBJECT (content), "minerva-setup", watch, code_seen, a);
 }
 
 /* ---- Where to start: the state the phone is in ---- */

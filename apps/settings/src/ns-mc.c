@@ -138,6 +138,82 @@ ns_mc_run_list (GObject *owner, const char *prog, const char *const *args, NsMcL
   job_start (owner, prog, args, NULL, j);
 }
 
+/* ---- a program that prints one JSON object a line as things change ---- */
+
+typedef struct {
+  GObject          *owner;      /* not held: gone tells when it went */
+  char             *key;        /* the watch's data on the owner */
+  GSubprocess      *proc;
+  GDataInputStream *in;
+  GCancellable     *cancel;
+  NsMcDone          each;
+  gpointer          data;
+  gboolean          gone;
+} Watch;
+
+static void
+watch_free (Watch *w)
+{
+  g_object_unref (w->cancel);
+  g_object_unref (w->in);
+  g_object_unref (w->proc);
+  g_free (w->key);
+  g_free (w);
+}
+
+/* the owner is going: stop reading and end the program; the pending read frees the watch */
+static void
+watch_stop (gpointer data)
+{
+  Watch *w = data;
+  w->gone = TRUE;
+  g_cancellable_cancel (w->cancel);
+  g_subprocess_force_exit (w->proc);
+}
+
+static void
+watch_line (GObject *src, GAsyncResult *res, gpointer user)
+{
+  Watch *w = user;
+  g_autoptr (GError) err = NULL;
+  g_autofree char *line = g_data_input_stream_read_line_finish_utf8 (w->in, res, NULL, &err);
+  if (!line) {          /* the program ended, or the owner went */
+    if (!w->gone) {
+      g_object_steal_data (w->owner, w->key);
+      g_subprocess_force_exit (w->proc);
+      w->each (NULL, err ? err->message : "ended", w->data);
+    }
+    watch_free (w);
+    return;
+  }
+  g_autoptr (JsonParser) parser = json_parser_new ();
+  JsonNode *root = json_parser_load_from_data (parser, line, -1, NULL) ? json_parser_get_root (parser) : NULL;
+  if (root && JSON_NODE_HOLDS_OBJECT (root) && !w->gone)
+    w->each (json_node_get_object (root), NULL, w->data);
+  g_data_input_stream_read_line_async (w->in, G_PRIORITY_DEFAULT, w->cancel, watch_line, w);
+}
+
+void
+ns_mc_watch_bin (GObject *owner, const char *prog, const char *const *args, NsMcDone each, gpointer data)
+{
+  g_autoptr (GError) err = NULL;
+  GSubprocess *p = spawn (prog, args, FALSE, &err);
+  if (!p) {
+    each (NULL, err->message, data);
+    return;
+  }
+  Watch *w = g_new0 (Watch, 1);
+  w->owner = owner;
+  w->proc = p;
+  w->in = g_data_input_stream_new (g_subprocess_get_stdout_pipe (p));
+  w->cancel = g_cancellable_new ();
+  w->each = each;
+  w->data = data;
+  w->key = g_strdup_printf ("ns-mc-watch-%p", (void *) w);
+  g_object_set_data_full (owner, w->key, w, watch_stop);
+  g_data_input_stream_read_line_async (w->in, G_PRIORITY_DEFAULT, w->cancel, watch_line, w);
+}
+
 JsonNode *
 ns_mc_run_sync (const char *prog, const char *const *args, char **err)
 {
