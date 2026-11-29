@@ -919,80 +919,6 @@ ns_row_pick_set_reasons (GtkWidget *row, const char *const *reasons)
   p->reasons = g_strdupv ((char **) reasons);
 }
 
-/* ---- a typed value ---- */
-
-typedef struct {
-  GSettings *s;
-  char      *key;
-  GtkWidget *row;
-} Entry;
-
-static gboolean
-entry_is_int (Entry *e)
-{
-  g_autoptr (GVariant) v = g_settings_get_value (e->s, e->key);
-  return g_variant_is_of_type (v, G_VARIANT_TYPE_INT32);
-}
-
-static char *
-entry_text (Entry *e)
-{
-  if (entry_is_int (e))
-    return g_strdup_printf ("%d", g_settings_get_int (e->s, e->key));
-  return g_settings_get_string (e->s, e->key);
-}
-
-static void
-entry_show (GSettings *s, const char *key, Entry *e)
-{
-  g_autofree char *t = entry_text (e);
-  ns_row_set_subtitle (e->row, *t ? t : "Not set");
-}
-
-static void
-entry_done (const char *text, gpointer data)
-{
-  Entry *e = data;
-  if (!text)
-    return;
-  if (entry_is_int (e))
-    g_settings_set_int (e->s, e->key, atoi (text));
-  else
-    g_settings_set_string (e->s, e->key, text);
-}
-
-static void
-entry_open (GtkWidget *row, gpointer data)
-{
-  Entry *e = data;
-  g_autofree char *t = entry_text (e);
-  ns_ask (row, g_object_get_data (G_OBJECT (row), "ns-title"), NULL, t, FALSE, "Save", entry_done, e);
-}
-
-static void
-entry_free (Entry *e)
-{
-  g_signal_handlers_disconnect_by_data (e->s, e);
-  g_free (e->key);
-  g_free (e);
-}
-
-GtkWidget *
-ns_row_entry (GtkWidget *group, const char *title, GSettings *s, const char *key)
-{
-  Entry *e = g_new0 (Entry, 1);
-  e->s = s;
-  e->key = g_strdup (key);
-  e->row = ns_row (group, NULL, NULL, title, NULL);
-  g_object_set_data_full (G_OBJECT (e->row), "ns-title", g_strdup (title), g_free);
-  entry_show (s, key, e);
-  g_autofree char *sig = g_strconcat ("changed::", key, NULL);
-  g_signal_connect (s, sig, G_CALLBACK (entry_show), e);
-  ns_row_on_activate (e->row, entry_open, e);
-  g_object_set_data_full (G_OBJECT (e->row), "ns-own", e, (GDestroyNotify) entry_free);
-  return e->row;
-}
-
 /* ---- texts of the rows and dialogs below: English, unless a caller set its own on an ancestor (ns_texts_set) ---- */
 
 #define NS_TEXT_NOT_SET "ns-text-not-set"
@@ -1020,46 +946,145 @@ ns_text (GtkWidget *w, const char *name, const char *fallback)
   return fallback;
 }
 
-/* a value of the caller's own (a form field): the row shows it, a tap asks for a new one */
+/* ---- inline fields: a row's own text field under its title, typed into at once (no dialog); its value is kept on
+ * Enter or when the field is left ---- */
+
+typedef void (*FieldDone) (const char *text, gpointer data);
+
+static void
+field_commit (GtkWidget *field)
+{
+  FieldDone done = g_object_get_data (G_OBJECT (field), "ns-field-done");
+  if (done)
+    done (gtk_editable_get_text (GTK_EDITABLE (field)), g_object_get_data (G_OBJECT (field), "ns-field-data"));
+}
+
+static void
+field_activated (GtkWidget *field, gpointer data)
+{
+  field_commit (field);
+}
+
+static void
+field_left (GtkEventControllerFocus *focus, gpointer data)
+{
+  field_commit (gtk_event_controller_get_widget (GTK_EVENT_CONTROLLER (focus)));
+}
+
+/* the field under `row`'s title; `secret`: hidden, with the eye to show it; `placeholder` when empty */
+static GtkWidget *
+field_new (GtkWidget *row, const char *value, gboolean secret, const char *placeholder, FieldDone done, gpointer data)
+{
+  GtkWidget *f = secret ? gtk_password_entry_new () : gtk_entry_new ();
+  if (secret)
+    gtk_password_entry_set_show_peek_icon (GTK_PASSWORD_ENTRY (f), TRUE);
+  g_object_set (f, "placeholder-text", placeholder, NULL);
+  gtk_editable_set_text (GTK_EDITABLE (f), value ? value : "");
+  gtk_widget_add_css_class (f, "ns-field");
+  GtkWidget *title = g_object_get_data (G_OBJECT (row), "ns-title-label");
+  gtk_box_append (GTK_BOX (gtk_widget_get_parent (title)), f);
+  g_object_set_data (G_OBJECT (f), "ns-field-done", done);
+  g_object_set_data (G_OBJECT (f), "ns-field-data", data);
+  g_signal_connect (f, "activate", G_CALLBACK (field_activated), NULL);
+  GtkEventController *focus = gtk_event_controller_focus_new ();
+  g_signal_connect (focus, "leave", G_CALLBACK (field_left), NULL);
+  gtk_widget_add_controller (f, focus);
+  return f;
+}
+
+/* ---- a typed value ---- */
+
 typedef struct {
-  GtkWidget *row;
-  char      *title, *value;
-  gboolean   secret;
+  GSettings *s;
+  char      *key;
+  GtkWidget *row, *field;
+} Entry;
+
+static gboolean
+entry_is_int (Entry *e)
+{
+  g_autoptr (GVariant) v = g_settings_get_value (e->s, e->key);
+  return g_variant_is_of_type (v, G_VARIANT_TYPE_INT32);
+}
+
+static char *
+entry_text (Entry *e)
+{
+  if (entry_is_int (e))
+    return g_strdup_printf ("%d", g_settings_get_int (e->s, e->key));
+  return g_settings_get_string (e->s, e->key);
+}
+
+/* the setting changed (here or elsewhere): the field shows it, unless it already does */
+static void
+entry_show (GSettings *s, const char *key, Entry *e)
+{
+  g_autofree char *t = entry_text (e);
+  if (g_strcmp0 (gtk_editable_get_text (GTK_EDITABLE (e->field)), t) != 0)
+    gtk_editable_set_text (GTK_EDITABLE (e->field), t);
+}
+
+static void
+entry_done (const char *text, gpointer data)
+{
+  Entry *e = data;
+  g_autofree char *t = entry_text (e);
+  if (!text || g_strcmp0 (text, t) == 0)
+    return;
+  if (entry_is_int (e))
+    g_settings_set_int (e->s, e->key, atoi (text));
+  else
+    g_settings_set_string (e->s, e->key, text);
+}
+
+static void
+entry_free (Entry *e)
+{
+  g_signal_handlers_disconnect_by_data (e->s, e);
+  g_free (e->key);
+  g_free (e);
+}
+
+GtkWidget *
+ns_row_entry (GtkWidget *group, const char *title, GSettings *s, const char *key)
+{
+  Entry *e = g_new0 (Entry, 1);
+  e->s = s;
+  e->key = g_strdup (key);
+  e->row = ns_row (group, NULL, NULL, title, NULL);
+  g_autofree char *t = entry_text (e);
+  e->field = field_new (e->row, t, FALSE, ns_text (e->row, NS_TEXT_NOT_SET, "Not set"), entry_done, e);
+  g_autofree char *sig = g_strconcat ("changed::", key, NULL);
+  g_signal_connect (s, sig, G_CALLBACK (entry_show), e);
+  g_object_set_data_full (G_OBJECT (e->row), "ns-own", e, (GDestroyNotify) entry_free);
+  return e->row;
+}
+
+/* a value of the caller's own (a form field): the row's own field, typed into at once; `changed` gets the value when
+ * it is kept (Enter, or the field left) and differs from the last one */
+typedef struct {
+  GtkWidget *row, *field;
+  char      *value;
   NsEntered  changed;
   gpointer   data;
 } Value;
 
 static void
-value_show (Value *v)
-{
-  ns_row_set_subtitle (v->row, !v->value || !*v->value ? ns_text (v->row, NS_TEXT_NOT_SET, "Not set")
-                               : v->secret ? "••••••••" : v->value);
-}
-
-static void
 value_done (const char *text, gpointer data)
 {
   Value *v = data;
-  if (!text)
+  g_autofree char *kept = g_strstrip (g_strdup (text ? text : ""));
+  if (g_strcmp0 (kept, v->value ? v->value : "") == 0)
     return;
   g_free (v->value);
-  v->value = g_strstrip (g_strdup (text));
-  value_show (v);
+  v->value = g_steal_pointer (&kept);
   if (v->changed)
     v->changed (v->value, v->data);
 }
 
 static void
-value_open (GtkWidget *row, gpointer data)
-{
-  Value *v = data;
-  ns_ask (row, v->title, NULL, v->value, v->secret, ns_text (row, NS_TEXT_SAVE, "Save"), value_done, v);
-}
-
-static void
 value_free (Value *v)
 {
-  g_free (v->title);
   g_free (v->value);
   g_free (v);
 }
@@ -1070,22 +1095,20 @@ ns_row_value (GtkWidget *group, const char *title, const char *value, gboolean s
 {
   Value *v = g_new0 (Value, 1);
   v->row = ns_row (group, NULL, NULL, title, NULL);
-  v->title = g_strdup (title);
-  v->value = g_strdup (value);
-  v->secret = secret;
+  v->value = g_strdup (value ? value : "");
   v->changed = changed;
   v->data = data;
-  value_show (v);
-  ns_row_on_activate (v->row, value_open, v);
+  v->field = field_new (v->row, value, secret, ns_text (v->row, NS_TEXT_NOT_SET, "Not set"), value_done, v);
   g_object_set_data_full (G_OBJECT (v->row), "ns-value", v, (GDestroyNotify) value_free);
   return v->row;
 }
 
+/* what the field holds now (a form reads it at its own button, kept or not) */
 const char *
 ns_row_value_get (GtkWidget *row)
 {
   Value *v = g_object_get_data (G_OBJECT (row), "ns-value");
-  return v && v->value ? v->value : "";
+  return v ? gtk_editable_get_text (GTK_EDITABLE (v->field)) : "";
 }
 
 void
@@ -1093,8 +1116,8 @@ ns_row_value_set (GtkWidget *row, const char *value)
 {
   Value *v = g_object_get_data (G_OBJECT (row), "ns-value");
   g_free (v->value);
-  v->value = g_strdup (value);
-  value_show (v);
+  v->value = g_strdup (value ? value : "");
+  gtk_editable_set_text (GTK_EDITABLE (v->field), v->value);
 }
 
 /* ---- background actions: one spinner card ---- */

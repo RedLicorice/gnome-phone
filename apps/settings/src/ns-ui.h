@@ -78,8 +78,8 @@ void       ns_row_pick_set_reasons (GtkWidget *row, const char *const *reasons);
 GtkWidget *ns_row_entry (GtkWidget *group, const char *title, GSettings *s, const char *key);
 
 typedef void (*NsEntered) (const char *text, gpointer data);
-/* a form field the caller keeps: shows the value ("Not set", dots when `secret`), a tap asks for a new one and
- * `changed` (or NULL) gets it */
+/* a form field the caller keeps: the row's own text field, typed into at once (hidden, with an eye, when `secret`;
+ * "Not set" when empty); `changed` (or NULL) gets the value kept on Enter or when the field is left */
 GtkWidget  *ns_row_value (GtkWidget *group, const char *title, const char *value, gboolean secret,
                           NsEntered changed, gpointer data);
 const char *ns_row_value_get (GtkWidget *row);
