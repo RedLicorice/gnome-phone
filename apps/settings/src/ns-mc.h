@@ -30,6 +30,10 @@ void ns_mc_run_bin (GObject *owner, const char *prog, const char *const *args, c
  * @err (free it) when the program failed or printed none */
 JsonNode *ns_mc_run_sync (const char *prog, const char *const *args, char **err);
 
+/* A program that prints one JSON object a line as things change (`minerva-setup code --watch`): `each` gets every
+ * one; at the end, NULL and why. It ends with `owner` (the program is stopped then, and `each` is not called). */
+void ns_mc_watch_bin (GObject *owner, const char *prog, const char *const *args, NsMcDone each, gpointer data);
+
 /* A program that prints a JSON array (`minerva-perm history --json`, `minerva-config models --json`) */
 typedef void (*NsMcListDone) (JsonArray *list, const char *err, gpointer data);
 void ns_mc_run_list (GObject *owner, const char *prog, const char *const *args, NsMcListDone done, gpointer data);
