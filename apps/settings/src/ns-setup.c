@@ -1,9 +1,9 @@
 /* The first run setup on the phone (`neo-settings --setup`, Minerva's minerva-setup-app user unit): the assistant's
- * name, the Wi-Fi, the screen lock (a PIN or a pattern), whether the phone is a new one or joins a federation, the
+ * name, the Wi-Fi, the screen lock (a PIN, a pattern, or none), whether the phone is a new one or joins a federation, the
  * owner's contact, then the address to open on the PC and the code to type there (owner, 2026-11-30). Portrait, one
  * step a page, each page replacing the one before (no way back into a step that is done). The steps' work is
  * Minerva's programs': `minerva-setup name` names the assistant (before her leaves are made: they carry her id), the
- * Wi-Fi is Settings' own page, `minerva-setup pin` or `minerva-setup pattern` sets the account's secret (the
+ * Wi-Fi is Settings' own page, `minerva-setup pin` or `minerva-setup pattern` sets the account's secret, or `minerva-setup none` chooses no lock (the
  * service refuses a second one; a pattern is libminerva-pattern's digits, drawn on its pad) and the lock screen's
  * de.yesman.neo lock-type follows, `minerva-contacts create` makes the owner's card with the id `minerva-setup
  * state` names. Joining a federation is not there yet: its choice says so. Minerva's design:
@@ -28,6 +28,7 @@ static void show_wifi (void);
 static void show_lock (void);
 static void show_pin (GtkWidget *row, gpointer data);
 static void show_pattern (GtkWidget *row, gpointer data);
+static void show_none (GtkWidget *row, gpointer data);
 static void show_choice (void);
 static void show_contact (GtkWidget *row, gpointer data);
 static void show_address (void);
@@ -162,6 +163,8 @@ show_lock (void)
   if (ns_pattern_pad_available ())
     ns_row_on_activate (ns_row (g, "view-grid-symbolic", "blue", "Segno", "Unisci i punti con il dito"),
                         show_pattern, NULL);
+  ns_row_on_activate (ns_row (g, "changes-allow-symbolic", "orange", "Nessun blocco", "Il telefono resta sempre aperto"),
+                      show_none, NULL);
   replace (page);
 }
 
@@ -309,6 +312,45 @@ show_pattern (GtkWidget *row, gpointer data)
   gtk_box_append (GTK_BOX (content), p->pad);
   GtkWidget *g = ns_group (content, NULL);
   ns_row_button (g, "Ricomincia", FALSE, pattern_again, p);
+  ns_row_on_activate (ns_row (g, NULL, NULL, "Scegli un altro blocco", NULL), lock_again, NULL);
+  replace (page);
+}
+
+typedef struct {
+  GtkWidget *content, *next;
+} NoLock;
+
+static void
+none_set (JsonObject *root, const char *err, gpointer data)
+{
+  NoLock *n = data;
+  gtk_widget_set_sensitive (n->next, TRUE);
+  secret_set ("swipe", n->content, err);
+}
+
+static void
+none_next (GtkWidget *row, gpointer data)
+{
+  NoLock *n = data;
+  const char *args[] = { "none", NULL };
+  gtk_widget_set_sensitive (n->next, FALSE);
+  ns_mc_run_bin (G_OBJECT (n->content), "minerva-setup", args, NULL, none_set, n);
+}
+
+/* no lock: the account gets a password nobody knows, the phone never locks, the keys open by themselves at boot and
+ * the sheets take a tap (minerva-setup none; owner 2026-11-30: who chooses it accepts that) */
+static void
+show_none (GtkWidget *row, gpointer data)
+{
+  GtkWidget *content;
+  AdwNavigationPage *page = step_page ("Nessun blocco", 3, "Il telefono non si blocca mai e le chiavi si aprono da "
+                                       "sole all'avvio: chi lo ha in mano lo usa e approva le azioni importanti con "
+                                       "un tocco.", &content);
+  NoLock *n = g_new0 (NoLock, 1);
+  g_object_set_data_full (G_OBJECT (page), "ns-setup", n, g_free);
+  n->content = content;
+  GtkWidget *g = ns_group (content, NULL);
+  n->next = ns_row_button (g, "Usa nessun blocco", TRUE, none_next, n);
   ns_row_on_activate (ns_row (g, NULL, NULL, "Scegli un altro blocco", NULL), lock_again, NULL);
   replace (page);
 }
