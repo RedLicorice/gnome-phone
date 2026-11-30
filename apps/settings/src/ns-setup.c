@@ -227,6 +227,8 @@ show_pin (GtkWidget *row, gpointer data)
   GtkWidget *g = ns_group (content, NULL);
   p->pin = ns_row_value (g, "PIN", NULL, TRUE, NULL, NULL);
   p->again = ns_row_value (g, "Di nuovo", NULL, TRUE, NULL, NULL);
+  ns_row_value_set_purpose (p->pin, GTK_INPUT_PURPOSE_PIN);
+  ns_row_value_set_purpose (p->again, GTK_INPUT_PURPOSE_PIN);
   p->next = ns_row_button (ns_group (content, NULL), "Avanti", FALSE, pin_next, p);
   ns_row_on_activate (ns_row (ns_group (content, NULL), NULL, NULL, "Scegli un altro blocco", NULL),
                       lock_again, NULL);

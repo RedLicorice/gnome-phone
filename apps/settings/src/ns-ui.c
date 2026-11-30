@@ -1120,6 +1120,15 @@ ns_row_value_set (GtkWidget *row, const char *value)
   gtk_editable_set_text (GTK_EDITABLE (v->field), v->value);
 }
 
+void
+ns_row_value_set_purpose (GtkWidget *row, GtkInputPurpose purpose)
+{
+  Value *v = g_object_get_data (G_OBJECT (row), "ns-value");
+  /* the text widget inside the entry carries the purpose (a password entry has no property of its own) */
+  GtkEditable *text = gtk_editable_get_delegate (GTK_EDITABLE (v->field));
+  g_object_set (text ? G_OBJECT (text) : G_OBJECT (v->field), "input-purpose", purpose, NULL);
+}
+
 /* ---- background actions: one spinner card ---- */
 
 struct _NsBusy {
