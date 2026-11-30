@@ -14,6 +14,9 @@ G_BEGIN_DECLS
 
 G_DECLARE_FINAL_TYPE (NsPatternPad, ns_pattern_pad, NS, PATTERN_PAD, GtkDrawingArea)
 
+/* the pad's side, in px: every place that shows it asks this size (Settings' pattern dialog, the first run setup) */
+#define NS_PATTERN_PAD_SIDE 260
+
 gboolean    ns_pattern_pad_available  (void);
 GtkWidget  *ns_pattern_pad_new        (void);
 const char *ns_pattern_pad_get_digits (NsPatternPad *self);

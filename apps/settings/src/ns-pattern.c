@@ -944,7 +944,7 @@ present (GtkWidget *parent, gboolean pin, gboolean verify, const char *title, co
     pd->area = gtk_label_new ("The unlock pattern is not installed (minerva-pattern).");
     gtk_label_set_wrap (GTK_LABEL (pd->area), TRUE);
   }
-  gtk_widget_set_size_request (pd->area, 260, 260);
+  gtk_widget_set_size_request (pd->area, NS_PATTERN_PAD_SIDE, NS_PATTERN_PAD_SIDE);
   gtk_widget_set_vexpand (pd->area, TRUE);
   gtk_box_append (GTK_BOX (box), pd->area);
 
