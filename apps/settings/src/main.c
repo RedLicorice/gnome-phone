@@ -53,7 +53,7 @@ static const Entry entries[] = {
     "de.yesman.neo" },
   { NULL },
   { "security-high-symbolic", "purple", "Security and privacy", "Lock screen • Location • Permissions • History",
-    "lock screen lockscreen pattern pin swipe password unlock fingerprint finger biometrics gps geoclue location "
+    "lock screen lockscreen pattern pin swipe password unlock fingerprint finger biometrics gps geoclue location passkey cockpit "
     "camera microphone history trash ssh keys permissions agent rules classifier allow deny",
     ns_page_privacy },
   { NULL },
