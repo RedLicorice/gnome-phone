@@ -573,6 +573,10 @@ ns_setup_open (GtkApplication *app)
   gtk_window_set_title (GTK_WINDOW (win), "Setup");
   gtk_window_set_default_size (GTK_WINDOW (win), 360, 720);
   gtk_widget_add_css_class (win, "ns-window");
+  /* the setup cannot be skipped (owner 2026-12-01: "schermo intero, niente bottoncini"): the whole screen, and no
+   * window control (a window that is not deletable gets no close button in its header bars) */
+  gtk_window_set_deletable (GTK_WINDOW (win), FALSE);
+  gtk_window_fullscreen (GTK_WINDOW (win));
   ns_look_init (win);
   nav = ADW_NAVIGATION_VIEW (adw_navigation_view_new ());
   ns_ui_init (nav);
