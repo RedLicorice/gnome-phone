@@ -63,8 +63,8 @@ static const Entry entries[] = {
     "backup copia restic drive onedrive nextcloud cloud destinazioni federazione", ns_page_backup, NULL, NULL,
     ns_minerva_available },
   { NULL },
-  { "face-smile-symbolic", "purple", "Minerva", "Modello • Voce • Prompt • Budget",   /* the platform's page */
-    "ai agent brain cervello llm opencode piper voice voce wakeword prompt budget cost", ns_page_minerva, NULL,
+  { "face-smile-symbolic", "purple", "Agente", "Modello • Voce • Prompt • Budget",   /* the platform's page */
+    "ai agent agente minerva brain cervello llm opencode piper voice voce wakeword prompt budget cost", ns_page_minerva, NULL,
     NULL, ns_minerva_available },
   { NULL },
   /* the Minerva index's pages: one row each, hidden in the menu and shown only while a search matches it, so
