@@ -802,7 +802,7 @@ ns_page_permissions (GtkWidget *row, gpointer data)
   ak->fallbacks = ns_group (c, "Fallbacks");
   g_autofree char *classifier = msg_assistant_fill ("The classifier is only used in Auto. When it fails for any reason, "
                                                     "{assistant} asks you. The fallbacks are tried in this order; change "
-                                                    "them on the Minerva page.");   /* the platform's page */
+                                                    "them on the Agente page.");   /* the platform's page */
   ns_note (c, classifier);
 
   g = ns_group (c, "Reminders");
