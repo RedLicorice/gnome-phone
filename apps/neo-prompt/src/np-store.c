@@ -1,10 +1,12 @@
 /* Neo Prompt's data: see np-store.h. */
 #include "np-store.h"
 
+#include <glib/gi18n.h>
 #include <string.h>
 #include <glib/gstdio.h>
 
 #include "minerva-layers.h"
+#include "minerva-texts.h"
 
 #define CONF_DEFAULT "~/.config/minerva/neo-prompt.json"
 /* "{assistant}" in the registry's and the texts' files is her name, from assistant.conf (Minerva's own file) */
@@ -157,18 +159,21 @@ assistant_name (void)
   return name && *g_strstrip (name) ? g_steal_pointer (&name) : NULL;
 }
 
-/* a layered file whose texts name her */
+/* a layered file of texts: translated into the system language (English msgids of the catalog of the package that
+ * ships them, common/minerva-texts.h), then naming her */
 static JsonObject *
 named_object (const char *path)
 {
   JsonObject *o = layered_object (path);
   g_autofree char *assistant = o ? assistant_name () : NULL;
 
-  if (o && assistant)
+  if (o)
     {
       g_autoptr(JsonNode) node = json_node_init_object (json_node_alloc (), o);
 
-      fill_assistant (node, assistant);
+      minerva_texts_translate (node, CONF_TEXT_DOMAIN);
+      if (assistant)
+        fill_assistant (node, assistant);
     }
   return o;
 }
@@ -671,7 +676,7 @@ ans_fill (NpAns *ans, const char *out, const char *err, gboolean spawned)
   ans->ok = spawned;
   if (!spawned)
     {
-      ans->error = g_strdup (err && *err ? err : "comando non avviato");
+      ans->error = g_strdup (err && *err ? err : _ ("Command not started"));
       return;
     }
   if (out && *out && json_parser_load_from_data (parser, out, -1, &error)
@@ -685,7 +690,7 @@ ans_fill (NpAns *ans, const char *out, const char *err, gboolean spawned)
         {
           ans->ok = json_object_get_boolean_member (root, "ok");
           if (!ans->ok)
-            ans->error = g_strdup (refusal ? refusal : "rifiutato");
+            ans->error = g_strdup (refusal ? refusal : _ ("Refused"));
         }
       else if (refusal)
         {
@@ -852,7 +857,7 @@ np_doc_load (NpStore *self, NpDoc *doc, GObject *owner, GCancellable *cancel, Np
     g_autoptr(GError) error = NULL;
 
     if (!doc->path)
-      ans.error = g_strdup ("nessuna sorgente");
+      ans.error = g_strdup (_ ("No source"));
     else if (!g_file_get_contents (doc->path, &contents, NULL, &error))
       ans.error = g_strdup (error->message);
     else
@@ -962,13 +967,13 @@ np_history_push (NpStore *self, NpDoc *doc, const char *text, char **error)
   if (g_mkdir_with_parents (dir, 0700) != 0)
     {
       if (error)
-        *error = g_strdup ("cartella della cronologia non creata");
+        *error = g_strdup (_ ("History folder not created"));
       return FALSE;
     }
   if (!g_file_set_contents (path, text ? text : "", -1, NULL))
     {
       if (error)
-        *error = g_strdup ("snapshot non scritto");
+        *error = g_strdup (_ ("Snapshot not written"));
       return FALSE;
     }
   g_chmod (path, 0600);

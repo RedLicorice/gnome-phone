@@ -50,6 +50,7 @@ timestamp (gint64 time, gint64 now, gboolean abbreviated)
       if (age < WEEK_MS)
         return g_date_time_format (date, C_("conversation date", "%a"));
       if (age < YEAR_MS)
+        /* xgettext:no-c-format */
         return g_date_time_format (date, C_("conversation date", "%b %-d"));
       return g_date_time_format (date, C_("conversation date", "%x"));
     }
@@ -63,6 +64,7 @@ timestamp (gint64 time, gint64 now, gboolean abbreviated)
     }
   else
     {
+      /* xgettext:no-c-format */
       g_autofree char *day = g_date_time_format (date, age < YEAR_MS ? C_("message date", "%b %-d")
                                                                       : C_("message date", "%x"));
 

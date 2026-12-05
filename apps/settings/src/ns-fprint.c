@@ -12,6 +12,8 @@
 #include "ns-pages.h"
 #include "ns-ui.h"
 
+#include <glib/gi18n.h>
+
 #define FP_NAME     "net.reactivated.Fprint"
 #define FP_MANAGER  "/net/reactivated/Fprint/Manager"
 #define FP_IMANAGER "net.reactivated.Fprint.Manager"
@@ -23,11 +25,11 @@
 static const struct {
   const char *id, *label;
 } fingers[] = {
-  { "right-thumb", "Right thumb" },           { "right-index-finger", "Right index finger" },
-  { "right-middle-finger", "Right middle finger" }, { "right-ring-finger", "Right ring finger" },
-  { "right-little-finger", "Right little finger" }, { "left-thumb", "Left thumb" },
-  { "left-index-finger", "Left index finger" }, { "left-middle-finger", "Left middle finger" },
-  { "left-ring-finger", "Left ring finger" },   { "left-little-finger", "Left little finger" },
+  { "right-thumb", N_ ("Right thumb") },           { "right-index-finger", N_ ("Right index finger") },
+  { "right-middle-finger", N_ ("Right middle finger") }, { "right-ring-finger", N_ ("Right ring finger") },
+  { "right-little-finger", N_ ("Right little finger") }, { "left-thumb", N_ ("Left thumb") },
+  { "left-index-finger", N_ ("Left index finger") }, { "left-middle-finger", N_ ("Left middle finger") },
+  { "left-ring-finger", N_ ("Left ring finger") },   { "left-little-finger", N_ ("Left little finger") },
 };
 
 static const char *
@@ -35,7 +37,7 @@ finger_label (const char *id)
 {
   for (guint i = 0; i < G_N_ELEMENTS (fingers); i++)
     if (!g_strcmp0 (id, fingers[i].id))
-      return fingers[i].label;
+      return _ (fingers[i].label);
   return id;
 }
 
@@ -57,13 +59,13 @@ static char *
 fp_error_text (GError *err)
 {
   if (fp_error_is (err, "PermissionDenied"))
-    return g_strdup ("Not allowed: the password was not given.");
+    return g_strdup (_ ("Not allowed: the password was not given."));
   if (fp_error_is (err, "AlreadyInUse"))
-    return g_strdup ("The sensor is busy with something else. Try again in a moment.");
+    return g_strdup (_ ("The sensor is busy with something else. Try again in a moment."));
   if (fp_error_is (err, "NoSuchDevice"))
-    return g_strdup ("The fingerprint sensor isn't available.");
+    return g_strdup (_ ("The fingerprint sensor isn't available."));
   if (fp_error_is (err, "PrintsNotDeleted"))
-    return g_strdup ("The fingerprint couldn't be deleted.");
+    return g_strdup (_ ("The fingerprint couldn't be deleted."));
   g_autoptr (GError) copy = g_error_copy (err);
   g_dbus_error_strip_remote_error (copy);
   return g_strdup (copy->message);
@@ -151,8 +153,8 @@ enroll_show (Enroll *e, const char *title, const char *hint, ButtonRole role)
     gtk_label_set_text (GTK_LABEL (e->title), title);
   if (hint)
     gtk_label_set_text (GTK_LABEL (e->hint), hint);
-  static const char *const labels[] = { "Cancel", "Done", "Try again" };
-  gtk_button_set_label (GTK_BUTTON (e->button), labels[role]);
+  static const char *const labels[] = { N_ ("Cancel"), N_ ("Done"), N_ ("Try again") };
+  gtk_button_set_label (GTK_BUTTON (e->button), _ (labels[role]));
   g_object_set_data (G_OBJECT (e->button), "ns-role", GINT_TO_POINTER (role));
   if (role == BUTTON_CANCEL)
     gtk_widget_remove_css_class (e->button, "suggested-action");
@@ -190,38 +192,38 @@ status (GDBusConnection *bus, const char *sender, const char *path, const char *
     device_call (e->bus, e->device, "Release", NULL, NULL, NULL, NULL, NULL);
     e->claimed = FALSE;
     gtk_widget_add_css_class (e->icon, "ns-accent");
-    g_autofree char *hint = g_strdup_printf ("%s is ready.", finger_label (e->finger));
-    enroll_show (e, "Fingerprint added", hint, BUTTON_DONE);
+    g_autofree char *hint = g_strdup_printf (_ ("%s is ready."), finger_label (e->finger));
+    enroll_show (e, _ ("Fingerprint added"), hint, BUTTON_DONE);
     return;
   }
   if (g_str_equal (result, "enroll-stage-passed")) {
     e->passed++;
-    g_autofree char *hint = e->stages > 0 ? g_strdup_printf ("%d of %d • Shift your finger a little each time",
+    g_autofree char *hint = e->stages > 0 ? g_strdup_printf (_ ("%d of %d • Shift your finger a little each time"),
                                                              MIN (e->passed, e->stages), e->stages)
-                                          : g_strdup ("Shift your finger a little each time");
-    enroll_show (e, "Lift and press again", hint, BUTTON_CANCEL);
+                                          : g_strdup (_ ("Shift your finger a little each time"));
+    enroll_show (e, _ ("Lift and press again"), hint, BUTTON_CANCEL);
   } else if (g_str_equal (result, "enroll-retry-scan")) {
-    enroll_show (e, "Press again", "That touch didn't give a good scan.", BUTTON_CANCEL);
+    enroll_show (e, _ ("Press again"), _ ("That touch didn't give a good scan."), BUTTON_CANCEL);
   } else if (g_str_equal (result, "enroll-swipe-too-short")) {
-    enroll_show (e, "Press again", "Hold your finger on the sensor a little longer.", BUTTON_CANCEL);
+    enroll_show (e, _ ("Press again"), _ ("Hold your finger on the sensor a little longer."), BUTTON_CANCEL);
   } else if (g_str_equal (result, "enroll-finger-not-centered")) {
-    enroll_show (e, "Press again", "Put your finger in the middle of the sensor.", BUTTON_CANCEL);
+    enroll_show (e, _ ("Press again"), _ ("Put your finger in the middle of the sensor."), BUTTON_CANCEL);
   } else if (g_str_equal (result, "enroll-remove-and-retry")) {
-    enroll_show (e, "Lift your finger", "Then press again.", BUTTON_CANCEL);
+    enroll_show (e, _ ("Lift your finger"), _ ("Then press again."), BUTTON_CANCEL);
   } else if (g_str_equal (result, "enroll-duplicate")) {
-    enroll_fail (e, "Already added", "This finger is already enrolled, maybe as another finger.");
+    enroll_fail (e, _ ("Already added"), _ ("This finger is already enrolled, maybe as another finger."));
   } else if (g_str_equal (result, "enroll-data-full")) {
-    enroll_fail (e, "No room left", "The sensor can't hold more fingerprints. Delete one first.");
+    enroll_fail (e, _ ("No room left"), _ ("The sensor can't hold more fingerprints. Delete one first."));
   } else if (g_str_equal (result, "enroll-disconnected")) {
-    enroll_fail (e, "Sensor disconnected", NULL);
+    enroll_fail (e, _ ("Sensor disconnected"), NULL);
   } else if (done) {
     /* enroll-failed, enroll-unknown-error: the driver gives up after two minutes without a touch */
     if (e->passed == 0) {
       g_autofree char *hint = sensor_text ("fingerprint-no-touch-hint");
-      enroll_fail (e, "No touch detected", hint);
+      enroll_fail (e, _ ("No touch detected"), hint);
     }
     else
-      enroll_fail (e, "That didn't work", "Start again.");
+      enroll_fail (e, _ ("That didn't work"), _ ("Start again."));
   }
   if (done && e->enrolling == FALSE && !g_str_equal (result, "enroll-completed"))
     gtk_widget_remove_css_class (e->icon, "ns-accent");
@@ -238,7 +240,7 @@ started (GObject *source, GAsyncResult *res, gpointer data)
   if (!r) {
     e->enrolling = FALSE;
     g_autofree char *text = fp_error_text (err);
-    enroll_fail (e, "Couldn't start", text);
+    enroll_fail (e, _ ("Couldn't start"), text);
     return;
   }
   g_autofree char *title = sensor_text ("fingerprint-press-title");
@@ -251,7 +253,7 @@ enroll_start (Enroll *e)
 {
   e->passed = 0;
   e->enrolling = TRUE;
-  enroll_show (e, "Getting ready", "", BUTTON_CANCEL);
+  enroll_show (e, _ ("Getting ready"), "", BUTTON_CANCEL);
   device_call (e->bus, e->device, "EnrollStart", g_variant_new ("(s)", e->finger), NULL, e->cancel, started, e);
 }
 
@@ -284,7 +286,7 @@ claimed (GObject *source, GAsyncResult *res, gpointer data)
   Enroll *e = data;
   if (!r) {
     g_autofree char *text = fp_error_text (err);
-    enroll_show (e, "Couldn't use the sensor", text, BUTTON_DONE);
+    enroll_show (e, _ ("Couldn't use the sensor"), text, BUTTON_DONE);
     return;
   }
   e->claimed = TRUE;
@@ -337,12 +339,12 @@ enroll_page (GDBusConnection *bus, const char *device, const char *finger)
   gtk_overlay_add_overlay (GTK_OVERLAY (overlay), e->icon);
   gtk_box_append (GTK_BOX (c), overlay);
 
-  e->title = gtk_label_new ("Getting ready");
+  e->title = gtk_label_new (_ ("Getting ready"));
   gtk_widget_add_css_class (e->title, "title-2");
   gtk_label_set_wrap (GTK_LABEL (e->title), TRUE);
   gtk_label_set_justify (GTK_LABEL (e->title), GTK_JUSTIFY_CENTER);
   gtk_box_append (GTK_BOX (c), e->title);
-  e->hint = gtk_label_new ("Allow the use of the sensor if the phone asks for your password.");
+  e->hint = gtk_label_new (_ ("Allow the use of the sensor if the phone asks for your password."));
   gtk_widget_add_css_class (e->hint, "dim-label");
   gtk_label_set_wrap (GTK_LABEL (e->hint), TRUE);
   gtk_label_set_justify (GTK_LABEL (e->hint), GTK_JUSTIFY_CENTER);
@@ -350,7 +352,7 @@ enroll_page (GDBusConnection *bus, const char *device, const char *finger)
   gtk_widget_set_margin_end (e->hint, 30);
   gtk_widget_set_margin_top (e->hint, 8);
   gtk_box_append (GTK_BOX (c), e->hint);
-  e->button = gtk_button_new_with_label ("Cancel");
+  e->button = gtk_button_new_with_label (_ ("Cancel"));
   gtk_widget_add_css_class (e->button, "pill");
   gtk_widget_set_halign (e->button, GTK_ALIGN_CENTER);
   gtk_widget_set_margin_top (e->button, 30);
@@ -466,9 +468,9 @@ finger_tapped (GtkWidget *row, gpointer data)
   Del *d = g_new0 (Del, 1);
   d->fp = fp;
   d->finger = g_strdup (g_object_get_data (G_OBJECT (row), "ns-finger"));
-  g_autofree char *heading = g_strdup_printf ("Delete %s?", finger_label (d->finger));
+  g_autofree char *heading = g_strdup_printf (_ ("Delete %s?"), finger_label (d->finger));
   /* the dialog keeps Fp alive no longer than the page: a page that went away cancels the calls that follow */
-  ns_confirm (row, heading, "It will no longer be recognised.", "Delete", TRUE, del_answered, d);
+  ns_confirm (row, heading, _ ("It will no longer be recognised."), _ ("Delete"), TRUE, del_answered, d);
 }
 
 /* a finger is picked: the enroll page takes the picker's place (the picker sits above the Fingerprints page, so
@@ -491,13 +493,13 @@ add_tapped (GtkWidget *row, gpointer data)
   if (!fp->bus || !fp->device)
     return;
   GtkWidget *c;
-  AdwNavigationPage *page = ns_page_new ("Which finger?", &c);
+  AdwNavigationPage *page = ns_page_new (_ ("Which finger?"), &c);
   GtkWidget *g = ns_group (c, NULL);
   GStrv have = g_object_get_data (G_OBJECT (fp->list), "ns-enrolled");
   for (guint i = 0; i < G_N_ELEMENTS (fingers); i++) {
     gboolean enrolled = have && g_strv_contains ((const char *const *) have, fingers[i].id);
-    GtkWidget *r = ns_row (g, "auth-fingerprint-symbolic", enrolled ? "grey" : "blue", fingers[i].label,
-                           enrolled ? "Added • Adding it again replaces it" : NULL);
+    GtkWidget *r = ns_row (g, "auth-fingerprint-symbolic", enrolled ? "grey" : "blue", _ (fingers[i].label),
+                           enrolled ? _ ("Added • Adding it again replaces it") : NULL);
     g_object_set_data (G_OBJECT (r), "ns-index", GUINT_TO_POINTER (i));
     ns_row_on_activate (r, finger_picked, fp);
   }
@@ -522,7 +524,7 @@ listed (GObject *source, GAsyncResult *res, gpointer data)
   ns_group_clear (fp->list);
   guint n = names ? g_strv_length (names) : 0;
   for (guint i = 0; i < n; i++) {
-    GtkWidget *row = ns_row (fp->list, "auth-fingerprint-symbolic", "blue", finger_label (names[i]), "Tap to delete");
+    GtkWidget *row = ns_row (fp->list, "auth-fingerprint-symbolic", "blue", finger_label (names[i]), _ ("Tap to delete"));
     g_object_set_data_full (G_OBJECT (row), "ns-finger", g_strdup (names[i]), g_free);
     ns_row_on_activate (row, finger_tapped, fp);
   }
@@ -549,7 +551,7 @@ got_device (GObject *source, GAsyncResult *res, gpointer data)
     return;
   Fp *fp = data;
   if (!r) {
-    gtk_label_set_text (GTK_LABEL (fp->note), "No fingerprint sensor was found.");
+    gtk_label_set_text (GTK_LABEL (fp->note), _ ("No fingerprint sensor was found."));
     return;
   }
   g_variant_get (r, "(o)", &fp->device);
@@ -584,19 +586,19 @@ void
 ns_page_fingerprint (GtkWidget *row, gpointer data)
 {
   GtkWidget *c;
-  AdwNavigationPage *page = ns_page_new ("Fingerprints", &c);
+  AdwNavigationPage *page = ns_page_new (_ ("Fingerprints"), &c);
   Fp *fp = g_new0 (Fp, 1);
   fp->cancel = g_cancellable_new ();
   g_object_set_data_full (G_OBJECT (page), "ns-fp", fp, (GDestroyNotify) fp_free);
 
-  fp->list = ns_group (c, "Your fingerprints");
+  fp->list = ns_group (c, _ ("Your fingerprints"));
   ns_group_set_visible (fp->list, FALSE);
   GtkWidget *g = ns_group (c, NULL);
-  fp->add = ns_row (g, "list-add-symbolic", "blue", "Add a fingerprint", NULL);
+  fp->add = ns_row (g, "list-add-symbolic", "blue", _ ("Add a fingerprint"), NULL);
   ns_row_on_activate (fp->add, add_tapped, fp);
   gtk_widget_set_visible (fp->add, FALSE);
-  fp->note = ns_note (c, "Fingerprints are scanned and matched by the sensor's secure firmware (TrustZone) and "
-                         "stored encrypted. Settings only sees which fingers are enrolled.");
+  fp->note = ns_note (c, _ ("Fingerprints are scanned and matched by the sensor's secure firmware (TrustZone) and "
+                         "stored encrypted. Settings only sees which fingers are enrolled."));
 
   g_signal_connect (page, "showing", G_CALLBACK (fp_showing), fp);
   ns_push (page);
@@ -632,9 +634,9 @@ check_listed (GObject *source, GAsyncResult *res, gpointer data)
     if (r)
       g_variant_get (r, "(^as)", &names);
     guint n = names ? g_strv_length (names) : 0;
-    g_autofree char *sub = n == 0 ? g_strdup ("None added")
+    g_autofree char *sub = n == 0 ? g_strdup (_ ("None added"))
                            : n == 1 ? g_strdup_printf ("%s", finger_label (names[0]))
-                                    : g_strdup_printf ("%u fingerprints", n);
+                                    : g_strdup_printf (ngettext ("%u fingerprint", "%u fingerprints", n), n);
     ns_row_set_subtitle (g_object_get_data (G_OBJECT (group), "ns-fp-row"), sub);
     ns_group_set_visible (group, TRUE);
   }
@@ -682,8 +684,8 @@ lock_showing (AdwNavigationPage *page, GtkWidget *group)
 void
 ns_fprint_lock_group (AdwNavigationPage *page, GtkWidget *content)
 {
-  GtkWidget *g = ns_group (content, "Biometrics");
-  GtkWidget *row = ns_row (g, "auth-fingerprint-symbolic", "blue", "Fingerprints", NULL);
+  GtkWidget *g = ns_group (content, _ ("Biometrics"));
+  GtkWidget *row = ns_row (g, "auth-fingerprint-symbolic", "blue", _ ("Fingerprints"), NULL);
   ns_row_on_activate (row, ns_page_fingerprint, NULL);
   g_object_set_data (G_OBJECT (g), "ns-fp-row", row);
   ns_group_set_visible (g, FALSE);

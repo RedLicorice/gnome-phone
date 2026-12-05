@@ -5,6 +5,7 @@
 #include "neo-dialog.h"
 #include "neo-style.h"
 
+#include <glib/gi18n-lib.h>
 #include <math.h>
 
 #define HEADER_H        100     /* timepicker_header_height */
@@ -449,8 +450,8 @@ neo_time_picker_new (int hour, int minute, gboolean use_24h)
   self->time_hours = make_layout (self, "", TIME_SIZE);
   self->time_minutes = make_layout (self, "", TIME_SIZE);
   self->separator = make_layout (self, ":", TIME_SIZE);
-  self->am = make_layout (self, "AM", AMPM_SIZE);
-  self->pm = make_layout (self, "PM", AMPM_SIZE);
+  self->am = make_layout (self, _("AM"), AMPM_SIZE);
+  self->pm = make_layout (self, _("PM"), AMPM_SIZE);
   update_header (self);
   return GTK_WIDGET (self);
 }
@@ -499,8 +500,8 @@ neo_time_picker_dialog (GtkWidget *parent, int hour, int minute, NeoTimeChosen c
   neo_dialog_set_flush (dialog, TRUE);
   GtkWidget *picker = neo_time_picker_new (hour, minute, neo_clock_uses_24h ());
   neo_dialog_set_content (dialog, picker);
-  neo_dialog_add_button (dialog, "Cancel", NEO_RESPONSE_CANCEL);
-  neo_dialog_add_button (dialog, "OK", NEO_RESPONSE_OK);
+  neo_dialog_add_button (dialog, _("Cancel"), NEO_RESPONSE_CANCEL);
+  neo_dialog_add_button (dialog, _("OK"), NEO_RESPONSE_OK);
   Pending *pending = g_new (Pending, 1);
   *pending = (Pending) { chosen, data, destroy, NEO_TIME_PICKER (picker) };
   g_signal_connect_data (dialog, "response", G_CALLBACK (on_response), pending, pending_free, 0);

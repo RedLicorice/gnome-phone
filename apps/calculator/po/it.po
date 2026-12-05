@@ -1,0 +1,158 @@
+# Italian translations for neo-calculator package.
+# Copyright (C) 2026 THE neo-calculator'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the neo-calculator package.
+# Automatically generated, 2026.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: neo-calculator\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-05 03:24+0000\n"
+"PO-Revision-Date: 2026-12-05 03:24+0000\n"
+"Last-Translator: Automatically generated\n"
+"Language-Team: none\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: src/calc-display.c:235 src/calc-history.c:710
+msgid "More options"
+msgstr "Altre opzioni"
+
+#: src/calc-history.c:55
+msgid "Today"
+msgstr "Oggi"
+
+#: src/calc-history.c:57
+msgid "Yesterday"
+msgstr "Ieri"
+
+#: src/calc-history.c:59
+msgid "Tomorrow"
+msgstr "Domani"
+
+#: src/calc-history.c:61
+#, c-format
+msgid "%d day ago"
+msgid_plural "%d days ago"
+msgstr[0] "%d giorno fa"
+msgstr[1] "%d giorni fa"
+
+#: src/calc-history.c:62
+#, c-format
+msgid "In %d day"
+msgid_plural "In %d days"
+msgstr[0] "Tra %d giorno"
+msgstr[1] "Tra %d giorni"
+
+#: src/calc-history.c:615
+msgid "No History"
+msgstr "Nessuna cronologia"
+
+#: src/calc-history.c:628 src/calc-window.c:1401
+msgid "History"
+msgstr "Cronologia"
+
+#. the shell's back gesture clicks a button named Back (Android: desc_navigate_up)
+#: src/calc-history.c:704 src/calc-licenses.c:200
+msgid "Back"
+msgstr "Indietro"
+
+#: src/calc-licenses.c:65 src/calc-window.c:1406
+msgid "Open source licenses"
+msgstr "Licenze open source"
+
+#: src/calc-window.c:208
+msgid "Dismiss"
+msgstr "Chiudi"
+
+#: src/calc-window.c:299
+msgid "Text copied"
+msgstr "Testo copiato"
+
+#: src/calc-window.c:316
+msgid "Copy"
+msgstr "Copia"
+
+#: src/calc-window.c:394
+msgid "Paste"
+msgstr "Incolla"
+
+#: src/calc-window.c:940
+msgid "Computation cancelled."
+msgstr "Calcolo annullato."
+
+#: src/calc-window.c:952
+msgid "Timeout"
+msgstr "Tempo scaduto"
+
+#: src/calc-window.c:952
+msgid "Value may be infinite or undefined."
+msgstr "Il valore potrebbe essere infinito o indefinito."
+
+#: src/calc-window.c:953
+msgid "Use longer timeouts"
+msgstr "Usa tempi più lunghi"
+
+#. HistoryFragment's Clear: the message, no title
+#: src/calc-window.c:1117
+msgid "Clear history and memory?"
+msgstr "Cancellare cronologia e memoria?"
+
+#: src/calc-window.c:1117 src/calc-window.c:1125
+msgid "Clear"
+msgstr "Cancella"
+
+#: src/calc-window.c:1347
+msgid "(exact)"
+msgstr "(esatto)"
+
+#: src/calc-window.c:1347
+msgid "(±1 in last digit)"
+msgstr "(±1 sull'ultima cifra)"
+
+#: src/calc-window.c:1349 src/calc-window.c:1403
+msgid "Answer with leading digits"
+msgstr "Risultato con cifre iniziali"
+
+#: src/calc-window.c:1364 src/calc-window.c:1405
+msgid "Answer as fraction"
+msgstr "Risultato come frazione"
+
+#: src/calc-window.c:1521
+msgid "delete"
+msgstr "elimina"
+
+#: src/calc-window.c:1918 data/de.yesman.Calculator.desktop.in:3
+msgid "Calculator"
+msgstr "Calcolatrice"
+
+#: src/evaluator.c:124
+msgid "Bad expression"
+msgstr "Espressione non valida"
+
+#: src/evaluator.c:126
+msgid "Can't divide by 0"
+msgstr "Impossibile dividere per 0"
+
+#: src/evaluator.c:128
+msgid "Infinite?"
+msgstr "Infinito?"
+
+#: src/evaluator.c:130
+msgid "Aborted"
+msgstr "Interrotto"
+
+#: src/evaluator.c:135
+msgid "Not a number"
+msgstr "Non è un numero"
+
+#: data/de.yesman.Calculator.desktop.in:4
+msgid "Exact arithmetic, with its history"
+msgstr "Aritmetica esatta, con la sua cronologia"
+
+#: data/de.yesman.Calculator.desktop.in:11
+msgid "Calculator;Math;Arithmetic;"
+msgstr "Calculator;Math;Arithmetic;Calcolatrice;Matematica;Aritmetica;"

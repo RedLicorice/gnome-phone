@@ -1,0 +1,3 @@
+data/de.yesman.NeoVoice.desktop.in
+src/nv-store.c
+src/nv-window.c

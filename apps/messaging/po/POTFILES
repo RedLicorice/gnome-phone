@@ -1,0 +1,15 @@
+data/de.yesman.Messaging.desktop.in
+src/blocked-contacts.c
+src/contact-picker.c
+src/conversation-list.c
+src/conversation-view.c
+src/messaging-window.c
+src/msg-action-bar.c
+src/msg-add-contact.c
+src/msg-dates.c
+src/msg-settings.c
+src/people-options.c
+src/sms-service.c
+../dialer/src/contacts.c
+../dialer/src/contacts-app.c
+../dialer/src/phone-number.c

@@ -11,7 +11,6 @@ G_BEGIN_DECLS
 typedef struct {
   JsonObject      *root;    /* the whole ui file */
   JsonObject      *conf;
-  JsonObject      *strings; /* the language's */
   GDBusConnection *bus;
 } NvStore;
 

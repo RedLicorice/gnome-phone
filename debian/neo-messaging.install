@@ -6,3 +6,4 @@ usr/share/dbus-1/services/de.yesman.Messaging.service
 usr/share/dbus-1/services/de.yesman.Messaging.Sms.service
 usr/share/glib-2.0/schemas/de.yesman.Messaging.gschema.xml
 usr/share/icons/hicolor/scalable/apps/de.yesman.Messaging.svg
+usr/share/locale/*/LC_MESSAGES/neo-messaging.mo

@@ -1,0 +1,223 @@
+# Italian translations for neo-remote package.
+# Copyright (C) 2026 THE neo-remote'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the neo-remote package.
+# Automatically generated, 2026.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: neo-remote\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-05 03:26+0000\n"
+"PO-Revision-Date: 2026-12-05 03:26+0000\n"
+"Last-Translator: Automatically generated\n"
+"Language-Team: none\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: data/de.yesman.NeoRemote.desktop.in:3
+msgid "Remote"
+msgstr "Telecomando"
+
+#: data/de.yesman.NeoRemote.desktop.in:4
+msgid ""
+"The phone as an infrared remote: TV and other devices, buttons and macros"
+msgstr "Il telefono come telecomando a infrarossi: TV e altri apparecchi, tasti e macro"
+
+#: data/de.yesman.NeoRemote.desktop.in:10
+msgid "Remote;Infrared;IR;TV;"
+msgstr "Telecomando;Infrarossi;IR;TV;Remote;"
+
+#: src/ui.json
+msgid "Remotes"
+msgstr "Telecomandi"
+
+#: src/ui.json
+msgid "Macros"
+msgstr "Macro"
+
+#: src/ui.json
+msgid "No remotes. Tap + and pick your device's brand."
+msgstr "Nessun telecomando. Tocca + e scegli la marca del tuo apparecchio."
+
+#: src/ui.json
+msgid "Buttons: %d"
+msgstr "%d tasti"
+
+#: src/ui.json
+msgid "Steps: %d"
+msgstr "%d passi"
+
+#: src/ui.json
+msgid "Macro \"%s\" run"
+msgstr "Macro «%s» eseguita"
+
+#: src/ui.json
+msgid "Macro \"%s\" deleted"
+msgstr "Macro «%s» eliminata"
+
+#: src/ui.json
+msgid "New remote"
+msgstr "Nuovo telecomando"
+
+#: src/ui.json
+msgid "Search by brand"
+msgstr "Cerca per marca"
+
+#: src/ui.json
+msgid "Search the model"
+msgstr "Cerca il modello"
+
+#: src/ui.json
+msgid "Empty remote"
+msgstr "Telecomando vuoto"
+
+#: src/ui.json
+msgid "Cancel"
+msgstr "Annulla"
+
+#: src/ui.json
+msgid "Name"
+msgstr "Nome"
+
+#: src/ui.json
+msgid "Save"
+msgstr "Salva"
+
+#: src/ui.json
+msgid "E.g. Living room TV"
+msgstr "Es. TV del soggiorno"
+
+#: src/ui.json
+msgid "E.g. Movie night"
+msgstr "Es. Serata film"
+
+#: src/ui.json
+msgid "No buttons. Tap + to add one."
+msgstr "Nessun tasto. Tocca + per aggiungerne uno."
+
+#: src/ui.json
+msgid "Button \"%s\""
+msgstr "Tasto «%s»"
+
+#: src/ui.json
+msgid "Delete button"
+msgstr "Elimina tasto"
+
+#: src/ui.json
+msgid "Delete the remote \"%s\"?"
+msgstr "Eliminare il telecomando «%s»?"
+
+#: src/ui.json
+msgid "Delete"
+msgstr "Elimina"
+
+#: src/ui.json
+msgid "%s sent"
+msgstr "%s inviato"
+
+#: src/ui.json
+msgid "Recording a macro: tap the buttons in order"
+msgstr "Registrazione macro: tocca i tasti in ordine"
+
+#: src/ui.json
+msgid "Steps recorded: %d"
+msgstr "%d passi registrati"
+
+#: src/ui.json
+msgid "Pause"
+msgstr "Pausa"
+
+#: src/ui.json
+msgid "No steps recorded"
+msgstr "Nessun passo registrato"
+
+#: src/ui.json
+msgid "New button"
+msgstr "Nuovo tasto"
+
+#: src/ui.json
+msgid "Protocol (e.g. NEC, Samsung32; empty for a raw code)"
+msgstr "Protocollo (es. NEC, Samsung32; vuoto per codice grezzo)"
+
+#: src/ui.json
+msgid "Address (e.g. 0x07)"
+msgstr "Indirizzo (es. 0x07)"
+
+#: src/ui.json
+msgid "Command (e.g. 0x02)"
+msgstr "Comando (es. 0x02)"
+
+#: src/ui.json
+msgid "Carrier frequency, Hz (raw code)"
+msgstr "Frequenza portante, Hz (codice grezzo)"
+
+#: src/ui.json
+msgid "Pulses and gaps in µs (raw code)"
+msgstr "Impulsi e pause in µs (codice grezzo)"
+
+#: src/ui.json
+msgid "Brand"
+msgstr "Marca"
+
+#: src/ui.json
+msgid "Search the brand"
+msgstr "Cerca la marca"
+
+#: src/ui.json
+msgid "No brand found"
+msgstr "Nessuna marca trovata"
+
+#: src/ui.json
+msgid "Point the top of the phone at the device."
+msgstr "Punta la parte alta del telefono verso l'apparecchio."
+
+#: src/ui.json
+msgid "Code %d of %d"
+msgstr "Codice %d di %d"
+
+#: src/ui.json
+msgid "Did the device turn on or off?"
+msgstr "L'apparecchio si è acceso o spento?"
+
+#: src/ui.json
+msgid "Sending…"
+msgstr "Invio…"
+
+#: src/ui.json
+msgid "Yes, it reacted"
+msgstr "Sì, ha reagito"
+
+#: src/ui.json
+msgid "No, next"
+msgstr "No, prossimo"
+
+#: src/ui.json
+msgid "Send again"
+msgstr "Invia di nuovo"
+
+#: src/ui.json
+msgid "No code of this brand worked. Try \"Search the model\"."
+msgstr "Nessun codice di questa marca ha funzionato. Prova «Cerca il modello»."
+
+#: src/ui.json
+msgid "Saved as \"%s\""
+msgstr "Salvato come «%s»"
+
+#: src/ui.json
+msgid "Brand and model, e.g. samsung bn59"
+msgstr "Marca e modello, es. samsung bn59"
+
+#: src/ui.json
+msgid "No results"
+msgstr "Nessun risultato"
+
+#: src/ui.json
+msgid "Added \"%s\""
+msgstr "Aggiunto «%s»"
+
+#: src/ui.json
+msgid "The remote service does not answer: %s"
+msgstr "Il servizio del telecomando non risponde: %s"

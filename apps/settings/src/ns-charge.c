@@ -5,6 +5,8 @@
 #include "ns-mc.h"
 #include "ns-ui.h"
 
+#include <glib/gi18n.h>
+
 typedef struct {
   AdwNavigationPage *page;
   GtkWidget *val, *scale, *state;   /* the value row, the slider, the charge service's state */
@@ -24,7 +26,8 @@ ch_free (Ch *c)
 static void
 ch_show (Ch *c, int v)
 {
-  g_autofree char *t = v >= 100 ? g_strdup ("Off (100 %)") : g_strdup_printf ("%d %%", v);
+  /* xgettext:no-c-format */
+  g_autofree char *t = v >= 100 ? g_strdup (_ ("Off (100 %)")) : g_strdup_printf ("%d %%", v);
   ns_row_set_subtitle (c->val, t);
 }
 
@@ -48,8 +51,10 @@ ch_status (JsonObject *root, const char *err, gpointer data)
   if (*state) {
     g_autoptr (GString) t = g_string_new (state);
     t->str[0] = g_ascii_toupper (t->str[0]);
-    if (*soc)
-      g_string_append_printf (t, " • about %s %%", soc);
+    if (*soc) {
+      g_string_append (t, " • ");
+      g_string_append_printf (t, _ ("about %s %%"), soc);
+    }
     if (*why)
       g_string_append_printf (t, " • %s", why);
     ns_row_set_subtitle (c->state, t->str);
@@ -69,7 +74,7 @@ ch_saved (JsonObject *root, const char *err, gpointer data)
   Ch *c = data;
   c->saving = FALSE;
   if (err) {
-    g_autofree char *t = g_strdup_printf ("Not saved: %s", err);
+    g_autofree char *t = g_strdup_printf (_ ("Not saved: %s"), err);
     ns_row_set_subtitle (c->state, t);
     gtk_widget_set_visible (c->state, TRUE);
     return;
@@ -115,14 +120,15 @@ ns_charge_limit_add (AdwNavigationPage *page, GtkWidget *content)
   Ch *c = g_new0 (Ch, 1);
   c->page = page;
   g_object_set_data_full (G_OBJECT (page), "ns-charge-limit", c, (GDestroyNotify) ch_free);
-  GtkWidget *g = ns_group (content, "Max charge");
-  c->val = ns_row_info (g, "Charge limit", "");
+  GtkWidget *g = ns_group (content, _ ("Max charge"));
+  c->val = ns_row_info (g, _ ("Charge limit"), "");
   ns_row_scale (g, NULL, "battery-level-80-symbolic", 50, 100, 5, &c->scale);
   gtk_range_set_round_digits (GTK_RANGE (c->scale), 0);
   g_signal_connect (c->scale, "value-changed", G_CALLBACK (ch_moved), c);
-  c->state = ns_row_info (g, "Charging", "");
+  c->state = ns_row_info (g, _ ("Charging"), "");
   gtk_widget_set_visible (c->state, FALSE);
-  ns_note (content, "Holds the battery near this level while plugged in; the phone reads the level from the battery "
-                    "voltage. 100 % switches it off.");
+  /* xgettext:no-c-format */
+  ns_note (content, _ ("Holds the battery near this level while plugged in; the phone reads the level from the "
+                       "battery voltage. 100 % switches it off."));
   ch_refresh (c);
 }

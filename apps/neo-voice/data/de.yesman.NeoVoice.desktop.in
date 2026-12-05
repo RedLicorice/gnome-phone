@@ -1,13 +1,11 @@
 [Desktop Entry]
 Type=Application
 Name=Detections
-Name[it]=Rilevamenti
 Comment=@ASSISTANT@'s wake word detections: listen, label, trim
-Comment[it]=I rilevamenti della parola di attivazione di @ASSISTANT@: ascolta, etichetta, taglia
 Exec=neo-voice
 Icon=de.yesman.NeoVoice
 Terminal=false
 StartupNotify=false
 Categories=Utility;AudioVideo;GTK;
-Keywords=Minerva;@ASSISTANT@;Voice;Wake;Voce;Rilevamenti;
+Keywords=Minerva;@ASSISTANT@;Voice;Wake;Detections;
 X-Purism-FormFactor=Workstation;Mobile;

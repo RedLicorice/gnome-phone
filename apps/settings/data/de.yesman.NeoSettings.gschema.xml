@@ -81,5 +81,12 @@
       <description>The --page name of the menu entry opened last. Side by side, the app opens with it so the page
         pane is never empty (the menu's first entry when this is empty or no longer in the menu).</description>
     </key>
+    <!-- the setup app (neo-settings --setup): its first step, the system language, is done (it may have restarted the
+         phone; the setup resumes at the next step) -->
+    <key name="setup-language-chosen" type="b">
+      <default>false</default>
+      <summary>The setup's language step is done</summary>
+      <description>Set by the setup app once the owner picked the system language.</description>
+    </key>
   </schema>
 </schemalist>

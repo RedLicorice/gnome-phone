@@ -8,3 +8,6 @@ option('layers-file', type: 'string', value: '/usr/lib/minerva/layers.conf',
 # program's own env var (minerva-perm -> MINERVA_PERM_BIN) overrides its path
 option('minerva-bin-dir', type: 'string', value: '/usr/lib/minerva/bin',
        description: 'The directory of the Minerva programs')
+# Minerva's system language helper (minerva-base): `list` as the user, `set` behind pkexec
+option('minerva-language', type: 'string', value: '/usr/libexec/minerva-language',
+       description: 'The system language helper')

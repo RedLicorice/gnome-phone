@@ -1,7 +1,7 @@
 // The lock screen's fingerprint hint: the sensor's glyph in the power key and one line of words, on the right edge at
 // the key's height (finger.js holds the states and the words; this file draws them and listens to fprintd).
 //
-// fprintd is what makes "lettura in corso" and "non riconosciuto" appear while a run is still going: its device
+// fprintd is what makes "Scanning" and "Not recognized" appear while a run is still going: its device
 // object's VerifyStatus signals say what the sensor is doing, the run's exit status says only how it ended.
 //
 // The same edge carries the way to the secret while a window covers the lock screen (PinButton): the hint says why the

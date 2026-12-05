@@ -109,7 +109,7 @@
     <key name="voice-unlock" type="b">
       <default>false</default>
       <summary>Unlock with the voice</summary>
-      <description>Offer "Sblocca con la voce" on the lock screen. Voice is the weakest biometric: a recording of the
+      <description>Offer "Unlock with voice" on the lock screen. Voice is the weakest biometric: a recording of the
       owner can fool it. Off until the owner turns it on; only within the voice service's window (voice.conf
       voice_unlock_window_h, 4 h) of the last PIN or finger, never after a boot, and only for the owner's voiceprint
       above the stricter voice_unlock_threshold.</description>

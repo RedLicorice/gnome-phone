@@ -3,6 +3,7 @@
 
 #include "sms-provider.h"
 
+#include <libintl.h>
 #include <string.h>
 #include <sys/stat.h>
 
@@ -380,11 +381,7 @@ sms_provider_handle (const char *destination)
 char *
 sms_provider_label (const char *provider_id)
 {
-  GKeyFile *file = conf ();
-
-  if (!file || !provider_id)
-    return NULL;
-  return g_key_file_get_string (file, provider_id, "label", NULL);
+  return provider_id ? sms_provider_text (provider_id, "label") : NULL;   /* [agent] label is a text */
 }
 
 char *
@@ -403,11 +400,19 @@ sms_provider_text (const char *section, const char *key)
 {
   g_autofree char *value = sms_provider_value (section, key);
   gsize len = value ? strlen (value) : 0;
+  g_autofree char *text = NULL;
 
+  if (!value || !*value)
+    return g_steal_pointer (&value);
   /* a value written in quotes keeps its spaces; the quotes are not part of it (the Go and Python readers agree) */
   if (len >= 2 && value[0] == value[len - 1] && (value[0] == '"' || value[0] == '\''))
-    return g_strndup (value + 1, len - 2);
-  return g_steal_pointer (&value);
+    text = g_strndup (value + 1, len - 2);
+  else
+    text = g_steal_pointer (&value);
+  if (!*text)   /* "" is no msgid: gettext would answer the catalog's header */
+    return g_steal_pointer (&text);
+  /* an English msgid of the catalog of the package that ships messaging.conf, in the system language */
+  return g_strdup (dgettext (CONF_TEXT_DOMAIN, text));
 }
 
 char *

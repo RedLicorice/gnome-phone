@@ -2,8 +2,12 @@
  * The system services (AccountsService, localed, timedated, the compositor's DisplayConfig) are asked in the
  * background; what needs the administrator's password asks through polkit, whose prompt GNOME Shell shows. */
 #include "ns-bt.h"
+#include "ns-language.h"
+#include "ns-mc.h"
 #include "ns-pages.h"
 #include "ns-ui.h"
+
+#include <glib/gi18n.h>
 
 #include <json-glib/json-glib.h>
 #include <sys/utsname.h>
@@ -16,6 +20,8 @@ bus (GBusType t)
 }
 
 /* ---- Language and region ---- */
+
+#define SYSTEM_VOICE "system"           /* voice.language: the voice follows the system language */
 
 typedef struct {
   GHashTable *langs, *countries;     /* "de" → "German", "DE" → "Germany" */
@@ -61,10 +67,15 @@ locale_name (Names *n, const char *locale)
   return country ? g_strdup_printf ("%s (%s)", lang, country) : g_strdup (lang);
 }
 
+/* The system language (minerva-language: the system locale and the user's AccountsService language, after a restart)
+ * and the voice language (voice.language: "Same as system" or a language the installed engines serve whole, the
+ * voice restarted at once), then Formats (the user's region, at the next log in). */
 typedef struct {
-  GPtrArray *locales, *labels;
-  char      *path;                   /* the user in AccountsService */
-  GtkWidget *group, *logout;
+  GPtrArray  *locales, *labels;      /* the installed locales, for Formats */
+  JsonObject *list;                  /* minerva-language list */
+  JsonObject *voice;                 /* minerva-config voice languages */
+  int         answers;               /* of the two above */
+  GtkWidget  *group, *system, *restart, *formats, *logout;
 } Lang;
 
 static void
@@ -74,35 +85,152 @@ lang_free (Lang *l)
     g_ptr_array_unref (l->locales);
   if (l->labels)
     g_ptr_array_unref (l->labels);
-  g_free (l->path);
+  if (l->list)
+    json_object_unref (l->list);
+  if (l->voice)
+    json_object_unref (l->voice);
   g_free (l);
 }
 
-static void
-lang_set (GObject *src, GAsyncResult *res, gpointer what)
+static Lang *
+lang_of (GtkWidget *row)
 {
-  g_autoptr (GError) error = NULL;
-  g_autoptr (GVariant) v = g_dbus_connection_call_finish (G_DBUS_CONNECTION (src), res, &error);
-  if (!v)
-    g_warning ("%s: %s", (const char *) what, error->message);
+  GtkWidget *page = gtk_widget_get_ancestor (row, ADW_TYPE_NAVIGATION_PAGE);
+  return page ? g_object_get_data (G_OBJECT (page), "ns-lang") : NULL;
 }
 
 static void
-lang_picked (GtkWidget *row, guint i, gpointer data)
+system_state (Lang *l)
+{
+  gboolean pending = ns_language_pending (l->list);
+  ns_row_set_subtitle (l->system, pending ? _("Waits for a restart") : NULL);
+  ns_group_set_visible (l->restart, pending);
+}
+
+static void
+system_set (gboolean ok, gpointer data)
+{
+  GtkWidget *row = data;
+  Lang *l = lang_of (row);
+  if (!l)
+    return;
+  if (!ok) {
+    ns_row_set_subtitle (row, _("Could not change the language, try again"));
+    return;
+  }
+  json_object_set_string_member (l->list, "current", g_object_get_data (G_OBJECT (row), "ns-code"));
+  system_state (l);
+}
+
+static void
+system_picked (GtkWidget *row, guint i, gpointer data)
 {
   Lang *l = data;
-  const char *loc = l->locales->pdata[i];
-  g_autoptr (GDBusConnection) sys = bus (G_BUS_TYPE_SYSTEM);
-  if (!sys)
+  JsonObject *o = json_array_get_object_element (json_object_get_array_member (l->list, "languages"), i);
+  const char *code = json_object_get_string_member_with_default (o, "code", "");
+  if (!g_strcmp0 (code, json_object_get_string_member_with_default (l->list, "current", "")))
     return;
-  if (l->path)
-    g_dbus_connection_call (sys, "org.freedesktop.Accounts", l->path, "org.freedesktop.Accounts.User", "SetLanguage",
-                            g_variant_new ("(s)", loc), NULL, G_DBUS_CALL_FLAGS_ALLOW_INTERACTIVE_AUTHORIZATION, -1,
-                            NULL, lang_set, (gpointer) "AccountsService SetLanguage");
-  /* The language is the user's (AccountsService), as GNOME Settings sets it on Debian: the session takes it at the
-   * next log in. Not the system's: Debian's systemd keeps localed read-only (org.freedesktop.locale1.read-only.conf
-   * denies SetLocale to everyone, root too), so the SetLocale this page used to send was refused every time. */
-  gtk_widget_set_visible (l->logout, TRUE);
+  g_object_set_data_full (G_OBJECT (row), "ns-code", g_strdup (code), g_free);
+  ns_row_set_subtitle (row, _("Changing…"));
+  ns_language_set (G_OBJECT (row), code, system_set, row);
+}
+
+static void
+voice_set (JsonObject *root, const char *err, gpointer data)
+{
+  ns_row_set_subtitle (GTK_WIDGET (data), err ? _("Could not change the language, try again") : NULL);
+}
+
+static void
+voice_picked (GtkWidget *row, guint i, gpointer data)
+{
+  Lang *l = data;
+  const char *code = SYSTEM_VOICE;
+  if (i > 0)
+    code = ns_json_str (json_array_get_object_element (ns_json_arr (l->voice, "languages"), i - 1), "code");
+  const char *args[] = { "set", "voice.language", code, "--apply", "--json", NULL };
+  ns_mc_run (G_OBJECT (row), args, NULL, voice_set, row);
+}
+
+static void
+restart_now (GtkWidget *row, gpointer data)
+{
+  ns_reboot ();
+}
+
+static void
+restart_later (GtkWidget *row, gpointer data)
+{
+  Lang *l = lang_of (row);
+  if (l)
+    ns_group_set_visible (l->restart, FALSE);
+}
+
+/* both answers are in (or failed): the two rows */
+static void
+lang_rows (AdwNavigationPage *page)
+{
+  Lang *l = g_object_get_data (G_OBJECT (page), "ns-lang");
+  if (++l->answers < 2)
+    return;
+  ns_group_clear (l->group);
+  JsonArray *langs = l->list ? ns_json_arr (l->list, "languages") : NULL;
+  if (langs) {
+    g_autoptr (GPtrArray) names = g_ptr_array_new ();
+    guint sel = 0;
+    for (guint i = 0; i < json_array_get_length (langs); i++) {
+      JsonObject *o = json_array_get_object_element (langs, i);
+      g_ptr_array_add (names, (gpointer) ns_json_str (o, "name"));
+      if (!g_strcmp0 (ns_json_str (o, "code"), ns_json_str (l->list, "current")))
+        sel = i;
+    }
+    g_ptr_array_add (names, NULL);
+    l->system = ns_row_pick (l->group, _("System language"), (const char *const *) names->pdata, sel, system_picked, l);
+    system_state (l);
+  } else {
+    ns_row_info (l->group, _("System language"), _("Not available"));
+  }
+  JsonArray *voices = l->voice ? ns_json_arr (l->voice, "languages") : NULL;
+  if (voices) {
+    g_autoptr (GPtrArray) names = g_ptr_array_new ();
+    g_autoptr (GPtrArray) reasons = g_ptr_array_new ();
+    g_ptr_array_add (names, (gpointer) _("Same as system"));
+    g_ptr_array_add (reasons, (gpointer) "");
+    guint sel = 0;
+    for (guint i = 0; i < json_array_get_length (voices); i++) {
+      JsonObject *o = json_array_get_object_element (voices, i);
+      const char *code = ns_json_str (o, "code");
+      g_ptr_array_add (names, (gpointer) (l->list ? ns_language_name (l->list, code) : code));
+      g_ptr_array_add (reasons, (gpointer) (json_object_get_boolean_member_with_default (o, "selectable", TRUE)
+                                            ? "" : ns_json_str (o, "reason")));
+      if (!g_strcmp0 (code, ns_json_str (l->voice, "current")))
+        sel = i + 1;
+    }
+    g_ptr_array_add (names, NULL);
+    g_ptr_array_add (reasons, NULL);
+    GtkWidget *r = ns_row_pick (l->group, _("Voice language"), (const char *const *) names->pdata, sel, voice_picked, l);
+    ns_row_pick_set_reasons (r, (const char *const *) reasons->pdata);
+  }
+}
+
+static void
+system_listed (JsonObject *list, const char *err, gpointer page)
+{
+  Lang *l = g_object_get_data (G_OBJECT (page), "ns-lang");
+  if (list)
+    l->list = json_object_ref (list);
+  else
+    g_warning ("minerva-language: %s", err);
+  lang_rows (page);
+}
+
+static void
+voice_listed (JsonObject *root, const char *err, gpointer page)
+{
+  Lang *l = g_object_get_data (G_OBJECT (page), "ns-lang");
+  if (root)
+    l->voice = json_object_ref (root);
+  lang_rows (page);
 }
 
 static void
@@ -124,68 +252,6 @@ logout (GtkWidget *row, gpointer data)
 }
 
 static void
-lang_rows (AdwNavigationPage *page, const char *current)
-{
-  Lang *l = g_object_get_data (G_OBJECT (page), "ns-lang");
-  if (!l->locales)
-    return;
-  g_autofree char *cur_lang = g_strdup (current && *current ? current : g_getenv ("LANG"));
-  guint sel = G_MAXUINT;
-  for (guint i = 0; i < l->locales->len; i++)
-    if (cur_lang && !g_strcmp0 (l->locales->pdata[i], cur_lang))
-      sel = i;
-  ns_group_clear (l->group);
-  GtkWidget *r = ns_row_pick (l->group, "Language", (const char *const *) l->labels->pdata, sel, lang_picked, l);
-  /* "C.UTF-8" and the like: no language chosen yet, programs speak their own (English) */
-  if (sel == G_MAXUINT)
-    ns_row_set_subtitle (r, !cur_lang || g_str_has_prefix (cur_lang, "C.") || !g_strcmp0 (cur_lang, "C")
-                            || !g_strcmp0 (cur_lang, "POSIX") ? "System default (English)" : cur_lang);
-  GSettings *s = ns_page_settings (page, "org.gnome.system.locale");
-  if (s) {
-    g_autoptr (GPtrArray) rl = g_ptr_array_new ();
-    g_ptr_array_add (rl, (gpointer) "Same as the language");
-    for (guint i = 0; i + 1 < l->labels->len; i++)
-      g_ptr_array_add (rl, l->labels->pdata[i]);
-    g_ptr_array_add (rl, NULL);
-    g_autofree char *region = g_settings_get_string (s, "region");
-    guint rs = 0;
-    for (guint i = 0; i < l->locales->len; i++)
-      if (!g_strcmp0 (l->locales->pdata[i], region))
-        rs = i + 1;
-    r = ns_row_pick (l->group, "Formats", (const char *const *) rl->pdata, rs, region_picked, l);
-    g_object_set_data (G_OBJECT (r), "ns-locale", s);
-  }
-}
-
-static void
-user_lang_got (GObject *src, GAsyncResult *res, gpointer page)
-{
-  g_autoptr (GVariant) v = g_dbus_connection_call_finish (G_DBUS_CONNECTION (src), res, NULL);
-  g_autoptr (GVariant) lang = NULL;
-  if (v)
-    g_variant_get (v, "(v)", &lang);
-  lang_rows (page, lang ? g_variant_get_string (lang, NULL) : NULL);
-  g_object_unref (page);
-}
-
-static void
-user_found (GObject *src, GAsyncResult *res, gpointer page)
-{
-  Lang *l = g_object_get_data (page, "ns-lang");
-  g_autoptr (GVariant) v = g_dbus_connection_call_finish (G_DBUS_CONNECTION (src), res, NULL);
-  if (!v) {
-    lang_rows (page, NULL);
-    g_object_unref (page);
-    return;
-  }
-  g_variant_get (v, "(o)", &l->path);
-  g_dbus_connection_call (G_DBUS_CONNECTION (src), "org.freedesktop.Accounts", l->path,
-                          "org.freedesktop.DBus.Properties", "Get",
-                          g_variant_new ("(ss)", "org.freedesktop.Accounts.User", "Language"), G_VARIANT_TYPE ("(v)"),
-                          G_DBUS_CALL_FLAGS_NONE, 3000, NULL, user_lang_got, page);
-}
-
-static void
 locales_listed (GObject *src, GAsyncResult *res, gpointer page)
 {
   Lang *l = g_object_get_data (page, "ns-lang");
@@ -204,31 +270,52 @@ locales_listed (GObject *src, GAsyncResult *res, gpointer page)
     g_ptr_array_add (l->locales, g_strdup (loc));
     g_ptr_array_add (l->labels, locale_name (&n, loc));
   }
-  g_ptr_array_add (l->labels, NULL);
   g_hash_table_unref (n.langs);
   g_hash_table_unref (n.countries);
-  g_autoptr (GDBusConnection) sys = bus (G_BUS_TYPE_SYSTEM);
-  if (sys)
-    g_dbus_connection_call (sys, "org.freedesktop.Accounts", "/org/freedesktop/Accounts", "org.freedesktop.Accounts",
-                            "FindUserById", g_variant_new ("(x)", (gint64) getuid ()), G_VARIANT_TYPE ("(o)"),
-                            G_DBUS_CALL_FLAGS_NONE, 3000, NULL, user_found, page);
-  else
-    g_object_unref (page);
+  GSettings *s = ns_page_settings (page, "org.gnome.system.locale");
+  if (s) {
+    g_autoptr (GPtrArray) rl = g_ptr_array_new ();
+    g_ptr_array_add (rl, (gpointer) _("Same as the language"));
+    for (guint i = 0; i < l->labels->len; i++)
+      g_ptr_array_add (rl, l->labels->pdata[i]);
+    g_ptr_array_add (rl, NULL);
+    g_autofree char *region = g_settings_get_string (s, "region");
+    guint rs = 0;
+    for (guint i = 0; i < l->locales->len; i++)
+      if (!g_strcmp0 (l->locales->pdata[i], region))
+        rs = i + 1;
+    GtkWidget *r = ns_row_pick (l->formats, _("Formats"), (const char *const *) rl->pdata, rs, region_picked, l);
+    g_object_set_data (G_OBJECT (r), "ns-locale", s);
+  }
+  g_object_unref (page);
 }
 
 void
 ns_page_language (GtkWidget *row, gpointer data)
 {
   GtkWidget *c;
-  AdwNavigationPage *page = ns_page_new ("Language and region", &c);
+  AdwNavigationPage *page = ns_page_new (_("Language and region"), &c);
   Lang *l = g_new0 (Lang, 1);
   g_object_set_data_full (G_OBJECT (page), "ns-lang", l, (GDestroyNotify) lang_free);
   l->group = ns_group (c, NULL);
-  ns_row_info (l->group, "Language", "…");
-  ns_note (c, "A new language or format shows in apps after you log out and in again.");
+  ns_row_info (l->group, _("System language"), "…");
+  l->restart = ns_group (c, NULL);
+  ns_row (l->restart, NULL, NULL, _("The new system language applies after a restart"), NULL);
+  ns_row_button (l->restart, _("Restart now"), FALSE, restart_now, NULL);
+  ns_row_button (l->restart, _("Later"), FALSE, restart_later, NULL);
+  ns_group_set_visible (l->restart, FALSE);
+  ns_note (c, _("The voice follows the system language unless you pick another one."));
+  l->formats = ns_group (c, NULL);
+  ns_note (c, _("A new format shows in apps after you log out and in again."));
   GtkWidget *g = ns_group (c, NULL);
-  l->logout = ns_row_button (g, "Log out now", FALSE, logout, NULL);
+  l->logout = ns_row_button (g, _("Log out now"), FALSE, logout, NULL);
   gtk_widget_set_visible (l->logout, FALSE);
+  ns_language_list (G_OBJECT (page), system_listed, page);
+  const char *args[] = { "voice", "languages", "--json", NULL };
+  if (ns_minerva_available ())
+    ns_mc_run (G_OBJECT (page), args, NULL, voice_listed, page);
+  else
+    lang_rows (page);
   g_autoptr (GSubprocess) p = g_subprocess_new (G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_SILENCE,
                                                 NULL, "localectl", "list-locales", "--no-pager", NULL);
   if (p)
@@ -309,7 +396,7 @@ zones_page (GtkWidget *row, gpointer page)
   if (!t->zones)
     return;
   GtkWidget *c;
-  AdwNavigationPage *regions = ns_page_new ("Time zone", &c);
+  AdwNavigationPage *regions = ns_page_new (_("Time zone"), &c);
   GtkWidget *g = ns_group (c, NULL);
   g_autoptr (GHashTable) seen = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, NULL);
   for (guint i = 0; i < t->zones->len; i++) {
@@ -382,23 +469,23 @@ void
 ns_page_datetime (GtkWidget *row, gpointer data)
 {
   GtkWidget *c;
-  AdwNavigationPage *page = ns_page_new ("Date and time", &c);
+  AdwNavigationPage *page = ns_page_new (_("Date and time"), &c);
   Time *t = g_new0 (Time, 1);
   g_object_set_data_full (G_OBJECT (page), "ns-time", t, (GDestroyNotify) time_free);
   GtkWidget *g = ns_group (c, NULL);
-  t->ntp = ns_row_switch (g, "Automatic date and time", "From the network", NULL, NULL);
+  t->ntp = ns_row_switch (g, _("Automatic date and time"), _("From the network"), NULL, NULL);
   g_signal_connect (ns_row_get_switch (t->ntp), "notify::active", G_CALLBACK (ntp_set), NULL);
   GSettings *dt = ns_page_settings (page, "org.gnome.desktop.datetime");
   if (ns_has_key (dt, "automatic-timezone"))
-    ns_row_switch (g, "Automatic time zone", "From the phone's location", dt, "automatic-timezone");
-  t->zone = ns_row (g, NULL, NULL, "Time zone", NULL);
+    ns_row_switch (g, _("Automatic time zone"), _("From the phone's location"), dt, "automatic-timezone");
+  t->zone = ns_row (g, NULL, NULL, _("Time zone"), NULL);
   ns_row_on_activate (t->zone, zones_page, page);
 
   GSettings *iface = ns_page_settings (page, "org.gnome.desktop.interface");
-  g = ns_group (c, "Clock");
+  g = ns_group (c, _("Clock"));
   /* clock-format is read by the status bar and the lock screen (statusbar.js, keyguard.js) and by the apps.
    * No weekday, date or seconds switches (clock-show-*): the status bar shows the time alone, as Android's does. */
-  GtkWidget *r = ns_row_switch (g, "24-hour time", "13:00 rather than 1:00 PM", NULL, NULL);
+  GtkWidget *r = ns_row_switch (g, _("24-hour time"), _("13:00 rather than 1:00 PM"), NULL, NULL);
   g_settings_bind_with_mapping (iface, "clock-format", ns_row_get_switch (r), "active", G_SETTINGS_BIND_DEFAULT,
                                 h24_get, h24_set, NULL, NULL);
 
@@ -434,7 +521,7 @@ real_name_set (const char *text, gpointer row)
 static void
 real_name_tapped (GtkWidget *row, gpointer data)
 {
-  ns_ask (row, "Your name", NULL, g_object_get_data (G_OBJECT (row), "ns-name"), FALSE, "Save", real_name_set,
+  ns_ask (row, _("Your name"), NULL, g_object_get_data (G_OBJECT (row), "ns-name"), FALSE, _("Save"), real_name_set,
           g_object_ref (row));
 }
 
@@ -471,10 +558,10 @@ me_got (GObject *src, GAsyncResult *res, gpointer page)
     g_variant_lookup (props, "RealName", "&s", &real);
     g_variant_lookup (props, "UserName", "&s", &login);
     g_variant_lookup (props, "AccountType", "i", &type);
-    ns_row_set_subtitle (u->name, *real ? real : "Not set");
+    ns_row_set_subtitle (u->name, *real ? real : _("Not set"));
     g_object_set_data_full (G_OBJECT (u->name), "ns-name", g_strdup (real), g_free);
     ns_row_set_subtitle (u->login, login);
-    ns_row_set_subtitle (u->type, type == 1 ? "Administrator" : "Standard");
+    ns_row_set_subtitle (u->type, type == 1 ? _("Administrator") : _("Standard"));
   }
   g_object_unref (page);
 }
@@ -522,18 +609,18 @@ void
 ns_page_users (GtkWidget *row, gpointer data)
 {
   GtkWidget *c;
-  AdwNavigationPage *page = ns_page_new ("Users", &c);
+  AdwNavigationPage *page = ns_page_new (_("Users"), &c);
   Users *u = g_new0 (Users, 1);
   g_object_set_data_full (G_OBJECT (page), "ns-users", u, g_free);
-  GtkWidget *g = ns_group (c, "Your account");
-  u->name = ns_row (g, NULL, NULL, "Name", NULL);
+  GtkWidget *g = ns_group (c, _("Your account"));
+  u->name = ns_row (g, NULL, NULL, _("Name"), NULL);
   ns_row_on_activate (u->name, real_name_tapped, NULL);
-  u->login = ns_row_info (g, "User name", g_get_user_name ());
-  u->type = ns_row_info (g, "Account type", NULL);
+  u->login = ns_row_info (g, _("User name"), g_get_user_name ());
+  u->type = ns_row_info (g, _("Account type"), NULL);
   g = ns_group (c, NULL);
-  GtkWidget *r = ns_row (g, NULL, NULL, "Screen lock and password", "A pattern or PIN is also your password");
+  GtkWidget *r = ns_row (g, NULL, NULL, _("Screen lock and password"), _("A pattern or PIN is also your password"));
   ns_row_on_activate (r, ns_page_lock_screen, NULL);
-  u->others = ns_group (c, "Other users");
+  u->others = ns_group (c, _("Other users"));
   ns_group_set_visible (u->others, FALSE);
   g_autoptr (GDBusConnection) sys = bus (G_BUS_TYPE_SYSTEM);
   if (sys)
@@ -569,8 +656,8 @@ ns_screen_off_sleeper (void)
 }
 
 static const int sleeps[] = { 0, 300, 600, 900, 1800, 3600 };
-static const char *const sleep_labels[] = { "Never", "After 5 minutes", "After 10 minutes", "After 15 minutes",
-                                            "After 30 minutes", "After 1 hour", NULL };
+static const char *const sleep_labels[] = { N_("Never"), N_("After 5 minutes"), N_("After 10 minutes"), N_("After 15 minutes"),
+                                            N_("After 30 minutes"), N_("After 1 hour"), NULL };
 
 static void
 sleep_picked (GtkWidget *row, guint i, gpointer power)
@@ -613,21 +700,21 @@ ns_power_rows (GtkWidget *c, GtkWidget *g)
   g_object_set_data_full (G_OBJECT (g), "ns-power", power, g_object_unref);
   /* gnome-settings-daemon dims the backlight through the shell a little before the screen timeout */
   if (ns_has_key (power, "idle-dim"))
-    ns_row_switch (g, "Dim the screen", "Before it turns off", power, "idle-dim");
+    ns_row_switch (g, _("Dim the screen"), _("Before it turns off"), power, "idle-dim");
   /* only with power-profiles-daemon, which switches the profile */
   if (ns_has_key (power, "power-saver-profile-on-low-battery") &&
       (g_file_test ("/usr/share/dbus-1/system-services/org.freedesktop.UPower.PowerProfiles.service",
                     G_FILE_TEST_EXISTS) ||
        g_file_test ("/usr/share/dbus-1/system-services/net.hadess.PowerProfiles.service", G_FILE_TEST_EXISTS)))
-    ns_row_switch (g, "Power saving on low battery", NULL, power, "power-saver-profile-on-low-battery");
+    ns_row_switch (g, _("Power saving on low battery"), NULL, power, "power-saver-profile-on-low-battery");
   if (!ns_screen_off_sleeper ()) {
-    GtkWidget *a = ns_group (c, "Automatic suspend");
-    sleep_row (a, power, "On battery", "battery");
-    sleep_row (a, power, "Plugged in", "ac");
-    ns_note (c, "Suspend saves the most power, but calls, messages and alarms can be missed while the phone "
-                "sleeps.");
+    GtkWidget *a = ns_group (c, _("Automatic suspend"));
+    sleep_row (a, power, _("On battery"), "battery");
+    sleep_row (a, power, _("Plugged in"), "ac");
+    ns_note (c, _("Suspend saves the most power, but calls, messages and alarms can be missed while the phone "
+                  "sleeps."));
   } else
-    ns_note (c, "This phone sleeps as soon as its screen is off.");
+    ns_note (c, _("This phone sleeps as soon as its screen is off."));
 }
 
 /* ---- Wallpapers ---- */
@@ -729,8 +816,8 @@ apply_response (AdwAlertDialog *d, const char *response, Apply *a)
 void
 ns_wallpaper_ask (GtkWidget *w, const char *path, const char *dark)
 {
-  AdwDialog *d = adw_alert_dialog_new ("Set as wallpaper", "On the home screen and the lock screen");
-  adw_alert_dialog_add_responses (ADW_ALERT_DIALOG (d), "cancel", "Cancel", "set", "Set", NULL);
+  AdwDialog *d = adw_alert_dialog_new (_("Set as wallpaper"), _("On the home screen and the lock screen"));
+  adw_alert_dialog_add_responses (ADW_ALERT_DIALOG (d), "cancel", _("Cancel"), "set", _("Set"), NULL);
   adw_alert_dialog_set_response_appearance (ADW_ALERT_DIALOG (d), "set", ADW_RESPONSE_SUGGESTED);
   adw_alert_dialog_set_prefer_wide_layout (ADW_ALERT_DIALOG (d), FALSE);
   adw_alert_dialog_set_close_response (ADW_ALERT_DIALOG (d), "cancel");
@@ -765,7 +852,7 @@ from_files (GtkWidget *row, gpointer data)
 {
   GtkFileDialog *fd = gtk_file_dialog_new ();
   GtkFileFilter *ff = gtk_file_filter_new ();
-  gtk_file_filter_set_name (ff, "Pictures");
+  gtk_file_filter_set_name (ff, _("Pictures"));
   gtk_file_filter_add_mime_type (ff, "image/*");
   gtk_file_dialog_set_default_filter (fd, ff);
   g_autoptr (GFile) pics = g_file_new_for_path (g_get_user_special_dir (G_USER_DIRECTORY_PICTURES)
@@ -794,9 +881,9 @@ void
 ns_page_wallpapers (GtkWidget *row, gpointer data)
 {
   GtkWidget *c;
-  AdwNavigationPage *page = ns_page_new ("Wallpapers", &c);
+  AdwNavigationPage *page = ns_page_new (_("Wallpapers"), &c);
   GtkWidget *g = ns_group (c, NULL);
-  ns_row_button (g, "Choose from your pictures", FALSE, from_files, NULL);
+  ns_row_button (g, _("Choose from your pictures"), FALSE, from_files, NULL);
 
   g = ns_group (c, NULL);
   GtkWidget *flow = gtk_flow_box_new ();
@@ -873,7 +960,7 @@ void
 ns_page_software (GtkWidget *row, gpointer data)
 {
   GtkWidget *c;
-  AdwNavigationPage *page = ns_page_new ("Software information", &c);
+  AdwNavigationPage *page = ns_page_new (_("Software information"), &c);
   GtkWidget *g = ns_group (c, NULL);
   ns_bt_name_row (g);
 
@@ -896,9 +983,9 @@ ns_page_software (GtkWidget *row, gpointer data)
   ns_row_info (g, "libadwaita", adw);
   struct utsname u;
   uname (&u);
-  ns_row_info (g, "Kernel", u.release);
-  ns_row_info (g, "Kernel build", u.version);
-  ns_row_info (g, "Settings", NS_VERSION);
+  ns_row_info (g, _("Kernel"), u.release);
+  ns_row_info (g, _("Kernel build"), u.version);
+  ns_row_info (g, _("Settings"), NS_VERSION);
   ns_push (page);
 }
 
@@ -1025,7 +1112,7 @@ state_got (GObject *src, GAsyncResult *res, gpointer group)
       sel = i;
   }
   g_ptr_array_add (labels, NULL);
-  GtkWidget *r = ns_row_pick (group, "Screen scale", (const char *const *) labels->pdata, sel, scale_picked, NULL);
+  GtkWidget *r = ns_row_pick (group, _("Screen scale"), (const char *const *) labels->pdata, sel, scale_picked, NULL);
   g_object_set_data_full (G_OBJECT (r), "ns-scale", s, (GDestroyNotify) scale_free);
   g_object_unref (group);
 }
@@ -1046,14 +1133,14 @@ static void
 speed_row (GtkWidget *g, GSettings *s)
 {
   GtkWidget *scale;
-  ns_row_scale (g, "Pointer speed", "input-mouse-symbolic", -1, 1, 0.1, &scale);
+  ns_row_scale (g, _("Pointer speed"), "input-mouse-symbolic", -1, 1, 0.1, &scale);
   g_settings_bind (s, "speed", gtk_range_get_adjustment (GTK_RANGE (scale)), "value", G_SETTINGS_BIND_DEFAULT);
 }
 
 static const guint delays[] = { 250, 500, 800 };
-static const char *const delay_labels[] = { "Short", "Medium", "Long", NULL };
+static const char *const delay_labels[] = { N_("Short"), N_("Medium"), N_("Long"), NULL };
 static const guint rates[] = { 15, 30, 60 };
-static const char *const rate_labels[] = { "Fast", "Medium", "Slow", NULL };
+static const char *const rate_labels[] = { N_("Fast"), N_("Medium"), N_("Slow"), NULL };
 
 static void
 uint_picked (GtkWidget *row, guint i, gpointer s)
@@ -1080,31 +1167,31 @@ void
 ns_page_mouse (GtkWidget *row, gpointer data)
 {
   GtkWidget *c;
-  AdwNavigationPage *page = ns_page_new ("Mouse and touchpad", &c);
+  AdwNavigationPage *page = ns_page_new (_("Mouse and touchpad"), &c);
   GSettings *mouse = ns_page_settings (page, "org.gnome.desktop.peripherals.mouse");
   GSettings *pad = ns_page_settings (page, "org.gnome.desktop.peripherals.touchpad");
   GSettings *kbd = ns_page_settings (page, "org.gnome.desktop.peripherals.keyboard");
   if (mouse) {
-    GtkWidget *g = ns_group (c, "Mouse");
+    GtkWidget *g = ns_group (c, _("Mouse"));
     speed_row (g, mouse);
-    ns_row_switch (g, "Natural scrolling", "The content moves with the wheel, like a touchscreen", mouse,
+    ns_row_switch (g, _("Natural scrolling"), _("The content moves with the wheel, like a touchscreen"), mouse,
                    "natural-scroll");
-    ns_row_switch (g, "Left-handed", "The right button is the main one", mouse, "left-handed");
+    ns_row_switch (g, _("Left-handed"), _("The right button is the main one"), mouse, "left-handed");
   }
   if (pad) {
-    GtkWidget *g = ns_group (c, "Touchpad");
+    GtkWidget *g = ns_group (c, _("Touchpad"));
     speed_row (g, pad);
-    ns_row_switch (g, "Tap to click", "A tap counts as a click", pad, "tap-to-click");
-    ns_row_switch (g, "Natural scrolling", "The content moves with your fingers", pad, "natural-scroll");
+    ns_row_switch (g, _("Tap to click"), _("A tap counts as a click"), pad, "tap-to-click");
+    ns_row_switch (g, _("Natural scrolling"), _("The content moves with your fingers"), pad, "natural-scroll");
   }
   if (kbd) {
-    GtkWidget *g = ns_group (c, "Hardware keyboard");
-    ns_row_switch (g, "Repeat keys", "A held key types again and again", kbd, "repeat");
-    GtkWidget *r = uint_row (g, "Delay before repeating", kbd, "delay", delays, G_N_ELEMENTS (delays), delay_labels);
+    GtkWidget *g = ns_group (c, _("Hardware keyboard"));
+    ns_row_switch (g, _("Repeat keys"), _("A held key types again and again"), kbd, "repeat");
+    GtkWidget *r = uint_row (g, _("Delay before repeating"), kbd, "delay", delays, G_N_ELEMENTS (delays), delay_labels);
     g_settings_bind (kbd, "repeat", r, "sensitive", G_SETTINGS_BIND_GET);
-    r = uint_row (g, "Repeat speed", kbd, "repeat-interval", rates, G_N_ELEMENTS (rates), rate_labels);
+    r = uint_row (g, _("Repeat speed"), kbd, "repeat-interval", rates, G_N_ELEMENTS (rates), rate_labels);
     g_settings_bind (kbd, "repeat", r, "sensitive", G_SETTINGS_BIND_GET);
   }
-  ns_note (c, "For a Bluetooth or USB mouse, touchpad or keyboard.");
+  ns_note (c, _("For a Bluetooth or USB mouse, touchpad or keyboard."));
   ns_push (page);
 }

@@ -1,4 +1,4 @@
-/* Minerva > Eventi: the apps that may send events, the level of each of their channels, and the wake-ups Minerva
+/* Minerva > Events: the apps that may send events, the level of each of their channels, and the wake-ups Minerva
  * scheduled. Every text comes from minerva_ui.json (through `minerva-config events ui`); the data and every change
  * go through `minerva-config events … --json`, which talks to the minerva-events daemon. Nothing is guessed here:
  * a page with no data shows its message and nothing else. */
@@ -34,7 +34,7 @@ typedef struct {
   GtkWidget *msg;
 } Pick;
 
-/* the consent of a pending app: Consenti / Rifiuta; the answer comes back from the daemon */
+/* the consent of a pending app: Allow / Deny; the answer comes back from the daemon */
 typedef struct {
   Ev    *ev;
   char  *app_id;

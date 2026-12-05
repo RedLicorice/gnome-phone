@@ -7,6 +7,8 @@
 #include "ns-pages.h"
 #include "ns-ui.h"
 
+#include <glib/gi18n.h>
+
 #include <gio/gdesktopappinfo.h>
 
 #define NOTIFY_APP "org.gnome.desktop.notifications.application"
@@ -77,14 +79,14 @@ app_notify_page (GtkWidget *row, gpointer app)
   AdwNavigationPage *page = ns_page_new (g_app_info_get_display_name (app), &c);
   g_object_set_data_full (G_OBJECT (page), "ns-notify", s, g_object_unref);
   GtkWidget *g = ns_group (c, NULL);
-  ns_row_switch (g, "Allow notifications", NULL, s, "enable");
+  ns_row_switch (g, _ ("Allow notifications"), NULL, s, "enable");
   g = ns_group (c, NULL);
   GtkWidget *rows[4] = { NULL };
   guint n = 0;
   if (ns_has_key (s, "show-banners"))
-    rows[n++] = ns_row_switch (g, "Pop-up", "Show a banner at the top of the screen", s, "show-banners");
+    rows[n++] = ns_row_switch (g, _ ("Pop-up"), _ ("Show a banner at the top of the screen"), s, "show-banners");
   if (ns_has_key (s, "show-in-lock-screen"))
-    rows[n++] = ns_row_switch (g, "Show on the lock screen", "The app's icon below the clock", s,
+    rows[n++] = ns_row_switch (g, _ ("Show on the lock screen"), _ ("The app's icon below the clock"), s,
                                "show-in-lock-screen");
   /* No "Sound" switch (enable-sound-alerts): GNOME Shell honours it, but only for a notification that names a
    * sound, and no app here sends one (Sounds and vibration says more). */
@@ -96,7 +98,7 @@ app_notify_page (GtkWidget *row, gpointer app)
 static void
 allowed_changed (GSettings *s, const char *key, GtkWidget *row)
 {
-  ns_row_set_subtitle (row, g_settings_get_boolean (s, "enable") ? "Allowed" : "Off");
+  ns_row_set_subtitle (row, g_settings_get_boolean (s, "enable") ? _ ("Allowed") : _ ("Off"));
 }
 
 /* ---- Emergency alerts: cellbroadcastd notifies of the alert levels its "levels" flags name ---- */
@@ -128,15 +130,15 @@ static void
 alerts_page (GtkWidget *row, gpointer data)
 {
   GtkWidget *c;
-  AdwNavigationPage *page = ns_page_new ("Emergency alerts", &c);
+  AdwNavigationPage *page = ns_page_new (_ ("Emergency alerts"), &c);
   GSettings *cbd = ns_page_settings (page, "org.freedesktop.cbd");
-  GtkWidget *g = ns_group (c, "Alerts from the mobile network");
-  ns_row_flag (g, "Extreme threats", "To life and safety", cbd, "levels", "extreme");
-  ns_row_flag (g, "Severe threats", "To life and safety", cbd, "levels", "severe");
-  ns_row_flag (g, "Public safety", "What to do in a risky situation", cbd, "levels", "public-safety");
-  ns_row_flag (g, "Amber alerts", "Child abduction emergencies", cbd, "levels", "amber");
-  ns_row_flag (g, "Test alerts", "Periodic tests of the alert system", cbd, "levels", "test");
-  ns_note (c, "Presidential alerts are always shown. Alerts need a SIM and a modem that receives them.");
+  GtkWidget *g = ns_group (c, _ ("Alerts from the mobile network"));
+  ns_row_flag (g, _ ("Extreme threats"), _ ("To life and safety"), cbd, "levels", "extreme");
+  ns_row_flag (g, _ ("Severe threats"), _ ("To life and safety"), cbd, "levels", "severe");
+  ns_row_flag (g, _ ("Public safety"), _ ("What to do in a risky situation"), cbd, "levels", "public-safety");
+  ns_row_flag (g, _ ("Amber alerts"), _ ("Child abduction emergencies"), cbd, "levels", "amber");
+  ns_row_flag (g, _ ("Test alerts"), _ ("Periodic tests of the alert system"), cbd, "levels", "test");
+  ns_note (c, _ ("Presidential alerts are always shown. Alerts need a SIM and a modem that receives them."));
   ns_push (page);
 }
 
@@ -146,7 +148,7 @@ alerts_row (GtkWidget *g)
 {
   if (!ns_settings_exists ("org.freedesktop.cbd"))
     return;
-  GtkWidget *r = ns_row (g, NULL, NULL, "Emergency alerts", "Cell broadcast warnings");
+  GtkWidget *r = ns_row (g, NULL, NULL, _ ("Emergency alerts"), _ ("Cell broadcast warnings"));
   ns_row_on_activate (r, alerts_page, NULL);
   gtk_widget_set_visible (r, FALSE);
   g_autoptr (GDBusConnection) bus = g_bus_get_sync (G_BUS_TYPE_SYSTEM, NULL, NULL);
@@ -173,19 +175,19 @@ void
 ns_page_notifications (GtkWidget *row, gpointer data)
 {
   GtkWidget *c;
-  AdwNavigationPage *page = ns_page_new ("Notifications", &c);
+  AdwNavigationPage *page = ns_page_new (_ ("Notifications"), &c);
   GSettings *n = ns_page_settings (page, "org.gnome.desktop.notifications");
   GtkWidget *g = ns_group (c, NULL);
-  GtkWidget *r = ns_row_switch (g, "Do not disturb", "No pop-ups: notifications wait in the list", NULL, NULL);
+  GtkWidget *r = ns_row_switch (g, _ ("Do not disturb"), _ ("No pop-ups: notifications wait in the list"), NULL, NULL);
   g_settings_bind (n, "show-banners", ns_row_get_switch (r), "active", G_SETTINGS_BIND_INVERT_BOOLEAN);
-  ns_row_switch (g, "Show on the lock screen", "Their apps' icons below the clock", n, "show-in-lock-screen");
+  ns_row_switch (g, _ ("Show on the lock screen"), _ ("Their apps' icons below the clock"), n, "show-in-lock-screen");
   /* No "Wake the screen" (Phosh's wakeup-screen-* keys): gnome-phone leaves the screen off for a notification.
    * Besides the power key and a double tap, only a full-screen app (an incoming call, a ringing alarm: service.js
    * LaunchFullScreen) turns it on. */
   alerts_row (g);
-  ns_minerva_embed (page, c, "notifications");   /* the events that reach the assistant: Minerva > Eventi */
+  ns_minerva_embed (page, c, "notifications");   /* the events that reach the assistant: Minerva > Events */
 
-  g = ns_group (c, "App notifications");
+  g = ns_group (c, _ ("App notifications"));
   g_auto (GStrv) kids = g_settings_get_strv (n, "application-children");
   GList *all = g_app_info_get_all ();
   all = g_list_sort_with_data (all, by_name, NULL);
@@ -242,7 +244,7 @@ version_row (GtkWidget *g, GAppInfo *app)
   const char *file = G_IS_DESKTOP_APP_INFO (app) ? g_desktop_app_info_get_filename (G_DESKTOP_APP_INFO (app)) : NULL;
   if (!file || !g_str_has_prefix (file, "/usr/"))
     return;
-  GtkWidget *r = ns_row_info (g, "Version", NULL);
+  GtkWidget *r = ns_row_info (g, _ ("Version"), NULL);
   g_autoptr (GSubprocess) p = g_subprocess_new (G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_SILENCE,
                                                 NULL, "sh", "-c",
                                                 "p=$(dpkg-query -S \"$1\" 2>/dev/null | head -n1 | cut -d: -f1) && "
@@ -284,7 +286,7 @@ uninstall_done (GObject *src, GAsyncResult *res, gpointer data)
   } else {
     int st = g_subprocess_get_if_exited (G_SUBPROCESS (src)) ? g_subprocess_get_exit_status (G_SUBPROCESS (src)) : -1;
     /* 126: the password was not given (pkexec's "not authorized"), nothing to report */
-    gtk_button_set_label (GTK_BUTTON (u->button), st == 126 ? "Uninstall" : "Could not uninstall, try again");
+    gtk_button_set_label (GTK_BUTTON (u->button), st == 126 ? _ ("Uninstall") : _ ("Could not uninstall, try again"));
     gtk_widget_set_sensitive (u->button, TRUE);
   }
   uninstall_free (u);
@@ -307,7 +309,7 @@ uninstall_answered (gboolean yes, gpointer data)
     uninstall_free (u);
     return;
   }
-  gtk_button_set_label (GTK_BUTTON (u->button), "Uninstalling…");
+  gtk_button_set_label (GTK_BUTTON (u->button), _ ("Uninstalling…"));
   gtk_widget_set_sensitive (u->button, FALSE);
   g_subprocess_wait_check_async (p, NULL, uninstall_done, u);
 }
@@ -316,14 +318,14 @@ static void
 uninstall_tapped (GtkButton *b, Uninstall *u)
 {
   g_autofree char *list = g_strjoinv (", ", u->removes);
-  g_autofree char *heading = g_strdup_printf ("Uninstall %s?", u->name);
+  g_autofree char *heading = g_strdup_printf (_ ("Uninstall %s?"), u->name);
   g_autofree char *body = g_strv_length (u->removes) > 1
-    ? g_strdup_printf ("These packages will be removed: %s.", list)
-    : g_strdup_printf ("The package %s will be removed.", list);
+    ? g_strdup_printf (_ ("These packages will be removed: %s."), list)
+    : g_strdup_printf (_ ("The package %s will be removed."), list);
   Uninstall *q = g_new0 (Uninstall, 1);
   q->button = g_object_ref (u->button);
   q->pkg = g_strdup (u->pkg);
-  ns_confirm (GTK_WIDGET (b), heading, body, "Uninstall", TRUE, uninstall_answered, q);
+  ns_confirm (GTK_WIDGET (b), heading, body, _ ("Uninstall"), TRUE, uninstall_answered, q);
 }
 
 static void
@@ -352,7 +354,7 @@ uninstall_button (GtkWidget *c, GAppInfo *app)
   const char *file = G_IS_DESKTOP_APP_INFO (app) ? g_desktop_app_info_get_filename (G_DESKTOP_APP_INFO (app)) : NULL;
   if (!file || !g_str_has_prefix (file, "/usr/share/"))
     return;
-  GtkWidget *b = gtk_button_new_with_label ("Uninstall");
+  GtkWidget *b = gtk_button_new_with_label (_ ("Uninstall"));
   gtk_widget_add_css_class (b, "destructive-action");
   gtk_widget_add_css_class (b, "ns-uninstall");
   gtk_widget_set_visible (b, FALSE);
@@ -399,13 +401,13 @@ app_page (GAppInfo *app)
   gtk_box_append (GTK_BOX (c), head);
 
   GtkWidget *g = ns_group (c, NULL);
-  ns_row_button (g, "Open", FALSE, open_app, app);
+  ns_row_button (g, _ ("Open"), FALSE, open_app, app);
 
   g = ns_group (c, NULL);
   GSettings *ns = app_settings (NOTIFY_APP, "/org/gnome/desktop/notifications/application/", app);
   if (ns) {
     g_object_set_data_full (G_OBJECT (page), "ns-notify", ns, g_object_unref);
-    GtkWidget *r = ns_row (g, "preferences-system-notifications-symbolic", "orange", "Notifications", NULL);
+    GtkWidget *r = ns_row (g, "preferences-system-notifications-symbolic", "orange", _ ("Notifications"), NULL);
     allowed_changed (ns, NULL, r);
     g_signal_connect_object (ns, "changed::enable", G_CALLBACK (allowed_changed), r, 0);
     ns_row_on_activate (r, app_notify_page, app);
@@ -416,7 +418,7 @@ app_page (GAppInfo *app)
 
   g = ns_group (c, NULL);
   version_row (g, app);
-  ns_row_info (g, "App ID", g_app_info_get_id (app));
+  ns_row_info (g, _ ("App ID"), g_app_info_get_id (app));
   uninstall_button (c, app);
   ns_push (page);
 }
@@ -436,7 +438,7 @@ ns_page_app (const char *id)
     ns_page_apps (NULL, NULL);
 }
 
-/* the list's first row is "Default apps" (o NULL) on a card of its own, then one card of all apps */
+/* the list's first row is "Default apps" (or NULL) on a card of its own, then one card of all apps */
 static GtkWidget *
 app_item_new (GAppInfo *app, gboolean first, gboolean last)
 {
@@ -463,8 +465,8 @@ app_item_new (GAppInfo *app, gboolean first, gboolean last)
     gtk_image_set_pixel_size (GTK_IMAGE (icon), 20);
     gtk_widget_add_css_class (icon, "ns-icon");
     gtk_widget_add_css_class (icon, "ns-blue");
-    title = "Default apps";
-    sub = "Browser • Email • Music • Photos";
+    title = _ ("Default apps");
+    sub = _ ("Browser • Email • Music • Photos");
   }
   gtk_widget_set_valign (icon, GTK_ALIGN_CENTER);
   gtk_box_append (GTK_BOX (h), icon);
@@ -589,7 +591,7 @@ ns_page_apps (GtkWidget *row, gpointer data)
   g_ptr_array_free (shown, TRUE);
   g_list_free_full (all, g_object_unref);
   g_signal_connect (list, "row-activated", G_CALLBACK (app_activated), NULL);
-  ns_push (ns_page_new_list ("Apps", list));
+  ns_push (ns_page_new_list (_ ("Apps"), list));
 }
 
 /* ---- Default apps ---- */
@@ -610,8 +612,8 @@ static const char *const photos[] = { "image/jpeg", "image/png", "image/gif", "i
                                       "image/tiff", NULL };
 
 static const Kind kinds[] = {
-  { "Browser", web }, { "Email", mail }, { "Calendar", cal }, { "Music", music }, { "Video", video },
-  { "Photos", photos },
+  { N_ ("Browser"), web }, { N_ ("Email"), mail }, { N_ ("Calendar"), cal }, { N_ ("Music"), music },
+  { N_ ("Video"), video }, { N_ ("Photos"), photos },
 };
 
 static void
@@ -628,7 +630,7 @@ void
 ns_page_default_apps (GtkWidget *row, gpointer data)
 {
   GtkWidget *c;
-  AdwNavigationPage *page = ns_page_new ("Default apps", &c);
+  AdwNavigationPage *page = ns_page_new (_ ("Default apps"), &c);
   GtkWidget *g = ns_group (c, NULL);
   for (guint k = 0; k < G_N_ELEMENTS (kinds); k++) {
     GList *all = g_app_info_get_all_for_type (kinds[k].types[0]);
@@ -648,12 +650,12 @@ ns_page_default_apps (GtkWidget *row, gpointer data)
     g_list_free_full (all, g_object_unref);
     GtkWidget *r;
     if (apps->len) {
-      r = ns_row_pick (g, kinds[k].title, (const char *const *) labels->pdata, sel, default_picked,
+      r = ns_row_pick (g, _ (kinds[k].title), (const char *const *) labels->pdata, sel, default_picked,
                        (gpointer) &kinds[k]);
       if (sel == G_MAXUINT)
-        ns_row_set_subtitle (r, "None chosen");
+        ns_row_set_subtitle (r, _ ("None chosen"));
     } else {
-      r = ns_row_info (g, kinds[k].title, "No app installed");
+      r = ns_row_info (g, _ (kinds[k].title), _ ("No app installed"));
     }
     g_object_set_data_full (G_OBJECT (r), "ns-apps", apps, (GDestroyNotify) g_ptr_array_unref);
   }

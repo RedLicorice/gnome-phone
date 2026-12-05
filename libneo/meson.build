@@ -3,6 +3,11 @@
 project('libneo', 'c', version: '0.1.0', meson_version: '>= 1.0',
         default_options: ['warning_level=2', 'c_std=gnu11', 'buildtype=release'])
 add_project_arguments('-Wno-unused-parameter', '-Wno-missing-field-initializers', language: 'c')
+# the library's texts in its own domain (po/LINGUAS), installed as libneo.mo
+add_project_arguments('-DGETTEXT_PACKAGE="libneo"',
+                      '-DLOCALEDIR="@0@"'.format(get_option('prefix') / get_option('localedir')), language: 'c')
+i18n = import('i18n')
+subdir('po')
 
 libm = meson.get_compiler('c').find_library('m')
 gtk4 = dependency('gtk4', version: '>= 4.14')

@@ -23,6 +23,7 @@
  *
  * Left out for now: the "Item removed" snackbar with its Undo, the "No room" toast, Uninstall, the fling to
  * Remove, the drag view's parallax and the moved icons' wiggle scale. */
+#include <glib/gi18n.h>
 #include <math.h>
 #include <string.h>
 
@@ -652,8 +653,8 @@ bar_label (void)
 {
   if (!G.font) {
     G.font = text_font_axes ("Google Sans Flex", 600, dp (BAR_TEXT_SP), "opsz=16");
-    G.remove = text_layout (G.font, "Remove", 0, 1, TEXT_LEFT);
-    G.cancel = text_layout (G.font, "Cancel", 0, 1, TEXT_LEFT);
+    G.remove = text_layout (G.font, _("Remove"), 0, 1, TEXT_LEFT);
+    G.cancel = text_layout (G.font, _("Cancel"), 0, 1, TEXT_LEFT);
     G.glyph = svg_texture (REMOVE_SVG, (int) lroundf (dp (BAR_ICON_DP)));
   }
   return G.from_drawer ? G.cancel : G.remove;

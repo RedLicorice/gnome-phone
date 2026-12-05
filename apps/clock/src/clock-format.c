@@ -78,9 +78,9 @@ clock_alarm_set_text (gint64 seconds_until)
   days = hours / 24;
   hours %= 24;
 
-  d = g_strdup_printf (ngettext ("1 day", "%" G_GINT64_FORMAT " days", days), days);
-  h = g_strdup_printf (ngettext ("1 hour", "%" G_GINT64_FORMAT " hours", hours), hours);
-  m = g_strdup_printf (ngettext ("1 minute", "%" G_GINT64_FORMAT " minutes", minutes), minutes);
+  d = g_strdup_printf (ngettext ("%d day", "%d days", days), (int) days);
+  h = g_strdup_printf (ngettext ("%d hour", "%d hours", hours), (int) hours);
+  m = g_strdup_printf (ngettext ("%d minute", "%d minutes", minutes), (int) minutes);
   /* the alarm_set sentences of strings.xml, picked by which of days, hours and minutes are there */
   switch ((days > 0) | (hours > 0) << 1 | (minutes > 0) << 2)
     {

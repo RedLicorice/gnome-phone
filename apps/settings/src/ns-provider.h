@@ -1,4 +1,4 @@
-/* Minerva > Messaggi: the messaging providers of Messages (the channels of the registry, the agent), through
+/* Minerva > Messages: the messaging providers of Messages (the channels of the registry, the agent), through
  * `minerva-config messaging`. Each provider's page holds its status, its pairing code, the read and write scopes,
  * the two flags, the whitelist and Disconnect; everything is data (messaging.conf, messaging_ui.json). */
 #pragma once

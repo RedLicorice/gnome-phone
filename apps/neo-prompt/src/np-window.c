@@ -145,7 +145,7 @@ leave_saved (gboolean ok, gpointer data)
     go_files (self);
 }
 
-/* "Salva / Scarta / Annulla": the one question a Back out of an edited text asks, and it asks it once */
+/* "Save / Discard / Cancel": the one question a Back out of an edited text asks, and it asks it once */
 static void
 leave_answered (NeoDialog *dialog, int response, gpointer data)
 {

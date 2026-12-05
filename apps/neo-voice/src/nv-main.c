@@ -1,10 +1,12 @@
-/* neo-voice: Neo Voice ("Rilevamenti"), the voice service's detection log: every wake detection, played, trimmed,
+/* neo-voice: Neo Voice ("Detections"), the voice service's detection log: every wake detection, played, trimmed,
  * labelled and deleted by the owner (Minerva docs/detection-log.md). It reads and writes only through
  * org.minerva.Voice1's Detection* methods; every label and setting is data (neo-voice-ui.json).
  *
  * NEO_VOICE_SELECT=<id> selects a record at start (a test run, the screenshots). */
 #include "nv-window.h"
 
+#include <glib/gi18n.h>
+#include <locale.h>
 #include <neo.h>
 
 #define APP_ID "de.yesman.NeoVoice"
@@ -49,6 +51,10 @@ main (int argc, char **argv)
   g_autoptr(GtkApplication) app = gtk_application_new (APP_ID, G_APPLICATION_DEFAULT_FLAGS);
   int status;
 
+  setlocale (LC_ALL, "");
+  bindtextdomain (GETTEXT_PACKAGE, LOCALEDIR);
+  bind_textdomain_codeset (GETTEXT_PACKAGE, "UTF-8");
+  textdomain (GETTEXT_PACKAGE);
   g_signal_connect (app, "startup", G_CALLBACK (on_startup), NULL);
   g_signal_connect (app, "activate", G_CALLBACK (on_activate), NULL);
   status = g_application_run (G_APPLICATION (app), argc, argv);

@@ -1,4 +1,4 @@
-/* ns-look: the Renaissance look of Neo Settings, in its four variants (Marmo, Marino by day; Bosco, Prugna by night).
+/* ns-look: the Renaissance look of Neo Settings, in its four variants (Marble, Sea by day; Forest, Plum by night).
  *
  * The look in force is the one libneo and the shell work out: none while the Theme setting name (de.yesman.GnomePhone.
  * Theme) is not 'renaissance'; else the night-look when org.gnome.desktop.interface color-scheme is prefer-dark, the

@@ -1,0 +1,8 @@
+# A test catalog of minerva-config's domain: the shipped English text of messaging.conf and its translation.
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: it\n"
+
+msgid "Didn't catch that"
+msgstr "Non ho capito"

@@ -1,6 +1,8 @@
 /* Security and privacy, Location, Accounts and Accessibility. GSettings for most of it; the apps that may use
  * the location from the portal's permission store, the online accounts from GNOME Online Accounts' object
  * manager, both asked in the background. */
+#include <glib/gi18n.h>
+
 #include "ns-pages.h"
 #include "ns-provider.h"
 #include "ns-mc.h"
@@ -51,25 +53,25 @@ int_row (GtkWidget *g, const char *title, GSettings *s, const char *key, const i
 /* ---- Security and privacy ---- */
 
 static const int ages[] = { -1, 1, 7, 30 };
-static const char *const age_labels[] = { "Forever", "1 day", "7 days", "30 days", NULL };
+static const char *const age_labels[] = { N_ ("Forever"), N_ ("1 day"), N_ ("7 days"), N_ ("30 days"), NULL };
 static const int cleans[] = { 1, 7, 14, 30 };
-static const char *const clean_labels[] = { "1 day", "7 days", "14 days", "30 days", NULL };
+static const char *const clean_labels[] = { N_ ("1 day"), N_ ("7 days"), N_ ("14 days"), N_ ("30 days"), NULL };
 
 void
 ns_page_privacy (GtkWidget *row, gpointer data)
 {
   GtkWidget *c;
-  AdwNavigationPage *page = ns_page_new ("Security and privacy", &c);
+  AdwNavigationPage *page = ns_page_new (_ ("Security and privacy"), &c);
   GtkWidget *g = ns_group (c, NULL);
-  GtkWidget *r = ns_row (g, "system-lock-screen-symbolic", "blue", "Lock screen", "Screen lock type • Notifications");
+  GtkWidget *r = ns_row (g, "system-lock-screen-symbolic", "blue", _ ("Lock screen"), _ ("Screen lock type • Notifications"));
   ns_row_on_activate (r, ns_page_lock_screen, NULL);
   if (ns_settings_exists ("org.gnome.system.location")) {
-    r = ns_row (g, "find-location-symbolic", "purple", "Location", "Location services • App access");
+    r = ns_row (g, "find-location-symbolic", "purple", _ ("Location"), _ ("Location services • App access"));
     ns_row_on_activate (r, ns_page_location, NULL);
   }
-  r = ns_row (g, "network-server-symbolic", "violet", "SSH", "Who can log in • My keys");
+  r = ns_row (g, "network-server-symbolic", "violet", _ ("SSH"), _ ("Who can log in • My keys"));
   ns_row_on_activate (r, ns_page_ssh, NULL);
-  r = ns_row (g, "dialog-password-symbolic", "blue", "Passkey del cockpit", "Chi apre il cockpit • Revoca");
+  r = ns_row (g, "dialog-password-symbolic", "blue", _ ("Cockpit passkeys"), _ ("Who opens the cockpit • Revoke"));
   ns_row_on_activate (r, ns_page_cockpit_passkeys, NULL);
   ns_perm_add_row (g);   /* ns-perm.c: what Minerva's agent may do without asking */
 
@@ -78,21 +80,21 @@ ns_page_privacy (GtkWidget *row, gpointer data)
     ns_push (page);
     return;
   }
-  g = ns_group (c, "Permissions");
+  g = ns_group (c, _ ("Permissions"));
   if (ns_has_key (p, "disable-camera"))
-    inverted (g, "Camera", "Apps that ask through the system may use it", p, "disable-camera");
+    inverted (g, _ ("Camera"), _ ("Apps that ask through the system may use it"), p, "disable-camera");
   if (ns_has_key (p, "disable-microphone"))
-    inverted (g, "Microphone", "Apps that ask through the system may use it", p, "disable-microphone");
+    inverted (g, _ ("Microphone"), _ ("Apps that ask through the system may use it"), p, "disable-microphone");
 
-  g = ns_group (c, "History");
-  ns_row_switch (g, "Remember recent files", "Apps show what you opened lately", p, "remember-recent-files");
-  r = int_row (g, "Keep the list for", p, "recent-files-max-age", ages, age_labels);
+  g = ns_group (c, _ ("History"));
+  ns_row_switch (g, _ ("Remember recent files"), _ ("Apps show what you opened lately"), p, "remember-recent-files");
+  r = int_row (g, _ ("Keep the list for"), p, "recent-files-max-age", ages, age_labels);
   g_settings_bind (p, "remember-recent-files", r, "sensitive", G_SETTINGS_BIND_GET);
 
-  g = ns_group (c, "Clean up");
-  ns_row_switch (g, "Empty the trash", "Delete old files from it automatically", p, "remove-old-trash-files");
-  ns_row_switch (g, "Delete temporary files", "Old ones, automatically", p, "remove-old-temp-files");
-  int_row (g, "Older than", p, "old-files-age", cleans, clean_labels);
+  g = ns_group (c, _ ("Clean up"));
+  ns_row_switch (g, _ ("Empty the trash"), _ ("Delete old files from it automatically"), p, "remove-old-trash-files");
+  ns_row_switch (g, _ ("Delete temporary files"), _ ("Old ones, automatically"), p, "remove-old-temp-files");
+  int_row (g, _ ("Older than"), p, "old-files-age", cleans, clean_labels);
 
   /* no Diagnostics: no crash reporter is installed, and only GNOME Software and Shell read the usage keys */
   ns_push (page);
@@ -101,7 +103,8 @@ ns_page_privacy (GtkWidget *row, gpointer data)
 /* ---- Location ---- */
 
 static const char *const accuracy[] = { "country", "city", "neighborhood", "street", "exact", NULL };
-static const char *const accuracy_labels[] = { "Country", "City", "Neighbourhood", "Street", "Exact", NULL };
+static const char *const accuracy_labels[] = { N_ ("Country"), N_ ("City"), N_ ("Neighbourhood"), N_ ("Street"),
+                                                  N_ ("Exact"), NULL };
 
 static GDBusConnection *
 session_bus (void)
@@ -158,19 +161,19 @@ void
 ns_page_location (GtkWidget *row, gpointer data)
 {
   GtkWidget *c;
-  AdwNavigationPage *page = ns_page_new ("Location", &c);
+  AdwNavigationPage *page = ns_page_new (_ ("Location"), &c);
   GSettings *loc = ns_page_settings (page, "org.gnome.system.location");
   if (!loc)
     return;
   GtkWidget *g = ns_group (c, NULL);
-  ns_row_switch (g, "Use location", "Apps may ask where the phone is", loc, "enabled");
+  ns_row_switch (g, _ ("Use location"), _ ("Apps may ask where the phone is"), loc, "enabled");
   if (ns_has_key (loc, "max-accuracy-level")) {
-    GtkWidget *r = ns_row_choice (g, "Accuracy", loc, "max-accuracy-level", accuracy, accuracy_labels);
+    GtkWidget *r = ns_row_choice (g, _ ("Accuracy"), loc, "max-accuracy-level", accuracy, accuracy_labels);
     g_settings_bind (loc, "enabled", r, "sensitive", G_SETTINGS_BIND_GET);
   }
-  g = ns_group (c, "App access");
+  g = ns_group (c, _ ("App access"));
   ns_group_set_visible (g, FALSE);
-  GtkWidget *none = ns_note (c, "No app has asked for the location yet.");
+  GtkWidget *none = ns_note (c, _ ("No app has asked for the location yet."));
   gtk_widget_set_visible (none, FALSE);
   g_object_set_data (G_OBJECT (g), "ns-none", none);
   g_autoptr (GDBusConnection) bus = session_bus ();
@@ -186,10 +189,10 @@ ns_page_location (GtkWidget *row, gpointer data)
 /* ---- Accounts ---- */
 
 static const char *const features[][2] = {
-  { "MailDisabled", "Mail" }, { "CalendarDisabled", "Calendar" }, { "ContactsDisabled", "Contacts" },
-  { "FilesDisabled", "Files" }, { "PhotosDisabled", "Photos" }, { "DocumentsDisabled", "Documents" },
-  { "ChatDisabled", "Chat" }, { "MapsDisabled", "Maps" }, { "MusicDisabled", "Music" },
-  { "TodoDisabled", "Tasks" },
+  { "MailDisabled", N_ ("Mail") }, { "CalendarDisabled", N_ ("Calendar") }, { "ContactsDisabled", N_ ("Contacts") },
+  { "FilesDisabled", N_ ("Files") }, { "PhotosDisabled", N_ ("Photos") }, { "DocumentsDisabled", N_ ("Documents") },
+  { "ChatDisabled", N_ ("Chat") }, { "MapsDisabled", N_ ("Maps") }, { "MusicDisabled", N_ ("Music") },
+  { "TodoDisabled", N_ ("Tasks") },
 };
 
 static void
@@ -220,8 +223,8 @@ goa_removed (gboolean yes, gpointer row)
 static void
 goa_remove (GtkWidget *row, gpointer data)
 {
-  ns_confirm (row, "Remove this account?", "Its mail, calendars and contacts leave the phone. The account itself "
-              "stays with its provider.", "Remove", TRUE, goa_removed, row);
+  ns_confirm (row, _ ("Remove this account?"), _ ("Its mail, calendars and contacts leave the phone. The account itself "
+              "stays with its provider."), _ ("Remove"), TRUE, goa_removed, row);
 }
 
 /* signing in is GOA's own: its backend library brings each provider's dialog (a web page for most), shown over
@@ -292,7 +295,7 @@ providers_got (GObject *src, GAsyncResult *res, gpointer group)
   GList *all = NULL;
   g_autoptr (GError) err = NULL;
   if (!goa_provider_get_all_finish (&all, res, &err))
-    ns_row (group, NULL, NULL, "No providers", err->message);
+    ns_row (group, NULL, NULL, _ ("No providers"), err->message);
   for (GList *l = all; l; l = l->next) {
     GoaProvider *p = l->data;
     g_autofree char *name = goa_provider_get_provider_name (p, NULL);
@@ -313,7 +316,7 @@ static void
 add_account (GtkWidget *row, gpointer data)
 {
   GtkWidget *c;
-  AdwNavigationPage *page = ns_page_new ("Add account", &c);
+  AdwNavigationPage *page = ns_page_new (_ ("Add account"), &c);
   GtkWidget *g = ns_group (c, NULL);
   goa_provider_get_all (providers_got, g_object_ref (g));
   ns_push (page);
@@ -356,19 +359,19 @@ static void
 account_page (GtkWidget *row, gpointer props)
 {
   const char *path = g_object_get_data (G_OBJECT (row), "ns-path");
-  const char *provider = "Account", *who = NULL;
+  const char *provider = _ ("Account"), *who = NULL;
   g_variant_lookup (props, "ProviderName", "&s", &provider);
   g_variant_lookup (props, "PresentationIdentity", "&s", &who);
   GtkWidget *c;
   AdwNavigationPage *page = ns_page_new (provider, &c);
   GtkWidget *g = ns_group (c, NULL);
-  ns_row_info (g, "Account", who);
-  g = ns_group (c, "Use for");
+  ns_row_info (g, _ ("Account"), who);
+  g = ns_group (c, _ ("Use for"));
   for (guint i = 0; i < G_N_ELEMENTS (features); i++) {
     gboolean off;
     if (!g_variant_lookup (props, features[i][0], "b", &off))
       continue;
-    GtkWidget *r = ns_row_switch (g, features[i][1], NULL, NULL, NULL);
+    GtkWidget *r = ns_row_switch (g, gettext (features[i][1]), NULL, NULL, NULL);
     GtkWidget *sw = ns_row_get_switch (r);
     gtk_switch_set_active (GTK_SWITCH (sw), !off);
     g_object_set_data_full (G_OBJECT (sw), "ns-path", g_strdup (path), g_free);
@@ -378,9 +381,9 @@ account_page (GtkWidget *row, gpointer props)
   g = ns_group (c, NULL);
   gboolean attention = FALSE;
   g_variant_lookup (props, "AttentionNeeded", "b", &attention);
-  GtkWidget *r = ns_row_button (g, attention ? "Sign in again" : "Account settings", FALSE, account_dialog, NULL);
+  GtkWidget *r = ns_row_button (g, attention ? _ ("Sign in again") : _ ("Account settings"), FALSE, account_dialog, NULL);
   g_object_set_data_full (G_OBJECT (r), "ns-path", g_strdup (path), g_free);
-  r = ns_row_button (g, "Remove account", TRUE, goa_remove, NULL);
+  r = ns_row_button (g, _ ("Remove account"), TRUE, goa_remove, NULL);
   g_object_set_data_full (G_OBJECT (r), "ns-path", g_strdup (path), g_free);
   ns_push (page);
 }
@@ -408,7 +411,7 @@ accounts_got (GObject *src, GAsyncResult *res, gpointer group)
       g_variant_lookup (acc, "PresentationIdentity", "&s", &who);
       g_variant_lookup (acc, "AttentionNeeded", "b", &attention);
       GtkWidget *r = ns_row (group, "avatar-default-symbolic", "blue", provider,
-                             attention ? "Needs you to sign in again" : who);
+                             attention ? _ ("Needs you to sign in again") : who);
       g_object_set_data_full (G_OBJECT (r), "ns-path", g_strdup (path), g_free);
       g_object_set_data_full (G_OBJECT (r), "ns-props", acc, (GDestroyNotify) g_variant_unref);
       ns_row_on_activate (r, account_page, acc);
@@ -451,20 +454,20 @@ void
 ns_page_accounts (GtkWidget *row, gpointer data)
 {
   GtkWidget *c;
-  AdwNavigationPage *page = ns_page_new ("Accounts", &c);
-  GtkWidget *g = ns_group (c, "Online accounts");
+  AdwNavigationPage *page = ns_page_new (_ ("Accounts"), &c);
+  GtkWidget *g = ns_group (c, _ ("Online accounts"));
   ns_group_set_visible (g, FALSE);
   g_object_set_data (G_OBJECT (page), "ns-accounts", g);
-  GtkWidget *none = ns_note (c, "No online accounts yet. Add one to get its mail, calendars and contacts here.");
+  GtkWidget *none = ns_note (c, _ ("No online accounts yet. Add one to get its mail, calendars and contacts here."));
   gtk_widget_set_visible (none, FALSE);
   g_object_set_data (G_OBJECT (g), "ns-none", none);
   GtkWidget *a = ns_group (c, NULL);
-  ns_row_button (a, "Add account", FALSE, add_account, NULL);
+  ns_row_button (a, _ ("Add account"), FALSE, add_account, NULL);
   if (ns_minerva_available ()) {   /* the phone agent's accounts, API providers and keys (minerva-config) */
     ns_messaging_token_add (c, page, NULL);
     ns_accounts_minerva (c);
     GtkWidget *k = ns_group (c, NULL);
-    GtkWidget *r = ns_row (k, "dialog-password-symbolic", "violet", "API keys", "Providers and their keys");
+    GtkWidget *r = ns_row (k, "dialog-password-symbolic", "violet", _ ("API keys"), _ ("Providers and their keys"));
     ns_row_on_activate (r, ns_page_api_keys, NULL);
   }
   ns_later_init (page, accounts_refresh);
@@ -483,46 +486,47 @@ ns_page_accounts (GtkWidget *row, gpointer data)
 /* ---- Accessibility ---- */
 
 static const int cursors[] = { 24, 32, 48, 64, 96 };
-static const char *const cursor_labels[] = { "Default", "Medium", "Large", "Larger", "Largest", NULL };
+static const char *const cursor_labels[] = { N_ ("Default"), N_ ("Medium"), N_ ("Large"), N_ ("Larger"),
+                                                N_ ("Largest"), NULL };
 
 void
 ns_page_accessibility (GtkWidget *row, gpointer data)
 {
   GtkWidget *c;
-  AdwNavigationPage *page = ns_page_new ("Accessibility", &c);
+  AdwNavigationPage *page = ns_page_new (_ ("Accessibility"), &c);
   GSettings *a11y = ns_page_settings (page, "org.gnome.desktop.a11y.interface");
   GSettings *iface = ns_page_settings (page, "org.gnome.desktop.interface");
   GSettings *apps = ns_page_settings (page, "org.gnome.desktop.a11y.applications");
   GSettings *keys = ns_page_settings (page, "org.gnome.desktop.a11y.keyboard");
 
   /* No "High contrast in bright light" (Phosh's automatic-high-contrast): nothing switches it by the light now */
-  GtkWidget *g = ns_group (c, "Vision");
+  GtkWidget *g = ns_group (c, _ ("Vision"));
   if (ns_has_key (a11y, "high-contrast"))
-    ns_row_switch (g, "High contrast", "Stronger colours and outlines", a11y, "high-contrast");
+    ns_row_switch (g, _ ("High contrast"), _ ("Stronger colours and outlines"), a11y, "high-contrast");
   if (ns_has_key (iface, "enable-animations"))
-    inverted (g, "Reduce animations", "Less movement on screen", iface, "enable-animations");
-  GtkWidget *r = ns_row (g, NULL, NULL, "Font size", "Display settings");
+    inverted (g, _ ("Reduce animations"), _ ("Less movement on screen"), iface, "enable-animations");
+  GtkWidget *r = ns_row (g, NULL, NULL, _ ("Font size"), _ ("Display settings"));
   ns_row_on_activate (r, ns_page_display, NULL);
   if (ns_has_key (iface, "cursor-size"))
-    int_row (g, "Pointer size", iface, "cursor-size", cursors, cursor_labels);
+    int_row (g, _ ("Pointer size"), iface, "cursor-size", cursors, cursor_labels);
   /* the screen reader is Orca: only when it is installed */
   g_autofree char *orca = g_find_program_in_path ("orca");
   if (orca && ns_has_key (apps, "screen-reader-enabled"))
-    ns_row_switch (g, "Screen reader", "Orca reads out what is on screen", apps, "screen-reader-enabled");
+    ns_row_switch (g, _ ("Screen reader"), _ ("Orca reads out what is on screen"), apps, "screen-reader-enabled");
 
-  g = ns_group (c, "Interaction");
+  g = ns_group (c, _ ("Interaction"));
   /* GNOME Shell's keyboard opens by itself for the touchscreen; the key keeps it on for other input too */
   if (ns_has_key (apps, "screen-keyboard-enabled"))
-    ns_row_switch (g, "Show on-screen keyboard", "Also while a hardware keyboard or a mouse is used", apps,
+    ns_row_switch (g, _ ("Show on-screen keyboard"), _ ("Also while a hardware keyboard or a mouse is used"), apps,
                    "screen-keyboard-enabled");
 
   /* the hardware keyboard's helpers: mutter does them (its a11y keyboard settings, read live) */
   if (ns_has_key (keys, "stickykeys-enable")) {
-    g = ns_group (c, "Hardware keyboard");
-    ns_row_switch (g, "Sticky keys", "Shift, Ctrl and Alt stay pressed until the next key", keys,
+    g = ns_group (c, _ ("Hardware keyboard"));
+    ns_row_switch (g, _ ("Sticky keys"), _ ("Shift, Ctrl and Alt stay pressed until the next key"), keys,
                    "stickykeys-enable");
-    ns_row_switch (g, "Slow keys", "A key counts only when held a moment", keys, "slowkeys-enable");
-    ns_row_switch (g, "Bounce keys", "A key pressed again at once counts once", keys, "bouncekeys-enable");
+    ns_row_switch (g, _ ("Slow keys"), _ ("A key counts only when held a moment"), keys, "slowkeys-enable");
+    ns_row_switch (g, _ ("Bounce keys"), _ ("A key pressed again at once counts once"), keys, "bouncekeys-enable");
   }
   ns_push (page);
 }

@@ -7,3 +7,4 @@ usr/share/dbus-1/services/de.yesman.Dialer.service
 usr/share/dbus-1/services/de.yesman.Dialer.Calls.service
 usr/share/glib-2.0/schemas/de.yesman.Dialer.gschema.xml
 usr/share/icons/hicolor/scalable/apps/de.yesman.Dialer.svg
+usr/share/locale/*/LC_MESSAGES/neo-dialer.mo

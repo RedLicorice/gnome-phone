@@ -1111,7 +1111,7 @@ calls_answer (Calls *self, guint id, GError **error)
     return FALSE;
   if (!is_ringing (call) || !call->path)
     {
-      g_set_error (error, G_IO_ERROR, G_IO_ERROR_FAILED, "Call %u is not ringing", id);
+      g_set_error (error, G_IO_ERROR, G_IO_ERROR_FAILED, _("Call %u is not ringing"), id);
       return FALSE;
     }
   /* the ringtone first: the call's audio takes the phone's sound away from it */
@@ -1252,7 +1252,7 @@ calls_send_dtmf (Calls *self, guint id, const char *tones, GError **error)
     return FALSE;
   if (call->state != CALL_STATE_ACTIVE || !call->path)
     {
-      g_set_error (error, G_IO_ERROR, G_IO_ERROR_FAILED, "Call %u is not up", id);
+      g_set_error (error, G_IO_ERROR, G_IO_ERROR_FAILED, _("Call %u is not up"), id);
       return FALSE;
     }
   g_dbus_connection_call (self->system, MM_NAME, call->path, CALL_INTERFACE, "SendDtmf", g_variant_new ("(s)", tones),
@@ -1269,7 +1269,7 @@ calls_continue_post_dial (Calls *self, guint id, gboolean proceed, GError **erro
     return FALSE;
   if (!call->post_dial_waiting)
     {
-      g_set_error (error, G_IO_ERROR, G_IO_ERROR_FAILED, "Call %u is not waiting to send tones", id);
+      g_set_error (error, G_IO_ERROR, G_IO_ERROR_FAILED, _("Call %u is not waiting to send tones"), id);
       return FALSE;
     }
   call->post_dial_waiting = FALSE;

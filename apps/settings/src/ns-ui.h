@@ -37,7 +37,8 @@ GtkWidget *ns_row_switch (GtkWidget *group, const char *title, const char *subti
 GtkWidget *ns_row_widget (GtkWidget *group, const char *title, GtkWidget *child);
 /* an integer key as a −/+ stepper */
 GtkWidget *ns_row_spin (GtkWidget *group, const char *title, GSettings *s, const char *key, int lo, int hi);
-/* a string key from a fixed list: a row that shows the choice and opens a picker page */
+/* a string key from a fixed list: a row that shows the choice and opens a picker page; the labels are shown through
+ * gettext, so a static table holds N_() texts (a label that is no msgid, such as a theme's own name, shows as it is) */
 GtkWidget *ns_row_choice (GtkWidget *group, const char *title, GSettings *s, const char *key,
                           const char *const *values, const char *const *labels);
 
@@ -65,8 +66,8 @@ GtkWidget *ns_row_button (GtkWidget *group, const char *title, gboolean destruct
 /* a slider from `lo` to `hi` with an icon in front; the GtkScale is returned in `scale` */
 GtkWidget *ns_row_scale (GtkWidget *group, const char *title, const char *icon, double lo, double hi, double step,
                          GtkWidget **scale);
-/* a choice by position: a row that shows labels[selected] and opens a picker page (the labels are copied);
- * `picked` gets the position */
+/* a choice by position: a row that shows labels[selected] and opens a picker page (the labels are copied, and
+ * shown through gettext like ns_row_choice's); `picked` gets the position */
 typedef void (*NsPicked) (GtkWidget *row, guint index, gpointer data);
 GtkWidget *ns_row_pick (GtkWidget *group, const char *title, const char *const *labels, guint selected,
                         NsPicked picked, gpointer data);
@@ -86,9 +87,6 @@ const char *ns_row_value_get (GtkWidget *row);
 void        ns_row_value_set (GtkWidget *row, const char *value);
 /* what the on-screen keyboard shows for the field: GTK_INPUT_PURPOSE_PIN, the number pad */
 void        ns_row_value_set_purpose (GtkWidget *row, GtkInputPurpose purpose);
-/* the texts of the value rows ("Not set", the dialog's "Save") and of every dialog's "Cancel" inside `scope` (a page's
- * column, or a part of one): pages in another language set theirs; NULL or "" keeps the English one */
-void        ns_texts_set (GtkWidget *scope, const char *not_set, const char *save, const char *cancel);
 
 /* a dim line of text below the cards so far */
 GtkWidget *ns_note (GtkWidget *content, const char *text);

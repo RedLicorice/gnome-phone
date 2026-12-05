@@ -6,8 +6,8 @@
 #include <json-glib/json-glib.h>
 
 /* conf: the "preview" object of the kiosk's SettingsDescribe (sizes, profile, zoom key, poses, engine options);
- * lang: the labels' language. NULL when conf is NULL or the face library is not installed. */
-GtkWidget *ns_avatar_preview_new (JsonObject *conf, const char *lang);
+ * its labels come in the system language. NULL when conf is NULL or the face library is not installed. */
+GtkWidget *ns_avatar_preview_new (JsonObject *conf);
 
 /* The same face without the pose strip, for a host that drives it (the voice enrollment dialog) */
 GtkWidget *ns_avatar_preview_new_bare (JsonObject *conf);

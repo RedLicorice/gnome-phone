@@ -12,17 +12,17 @@ function check(name, ok, detail = '') {
 }
 
 // --- the words
-check('ready has its words', fingerHint('ready') === 'Tocca il sensore');
-check('miss asks to try again', fingerHint('miss') === 'Non riconosciuto, riprova');
+check('ready has its words', fingerHint('ready') === 'Touch the sensor');
+check('miss asks to try again', fingerHint('miss') === 'Not recognized, try again');
 check('a state nobody named says nothing', fingerHint('') === '' && fingerHint('nonsense') === '');
 check('the secret is named per lock type',
-    fingerHint('tooMany', 'pin') === 'Troppi tentativi, usa il PIN' &&
-    fingerHint('tooMany', 'pattern') === 'Troppi tentativi, usa il disegno');
+    fingerHint('tooMany', 'pin') === 'Too many attempts, use your PIN' &&
+    fingerHint('tooMany', 'pattern') === 'Too many attempts, use your pattern');
 check('restart is named per lock type',
-    fingerHint('restart', 'pin') === 'Dopo il riavvio usa il PIN' &&
-    fingerHint('restart', 'pattern') === 'Dopo il riavvio usa il disegno');
+    fingerHint('restart', 'pin') === 'After a restart, use your PIN' &&
+    fingerHint('restart', 'pattern') === 'After a restart, use your pattern');
 check('the way to the secret is named per lock type',
-    secretWord('pin') === 'PIN' && secretWord('pattern') === 'Disegno' && secretWord('nonsense') === 'PIN');
+    secretWord('pin') === 'PIN' && secretWord('pattern') === 'Pattern' && secretWord('nonsense') === 'PIN');
 for (const state of Object.keys(FingerStrings)) {
     check(`every lock type has words for ${state}`,
         !!fingerHint(state, 'pin') && !!fingerHint(state, 'pattern'));

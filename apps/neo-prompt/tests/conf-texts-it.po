@@ -1,0 +1,14 @@
+# A test catalog of minerva-config's domain: texts of Neo Prompt's data files and their translations.
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: it\n"
+
+msgid "Edit {assistant}"
+msgstr "Modifica {assistant}"
+
+msgid "Edit"
+msgstr "Modifica"
+
+msgid "edit"
+msgstr "modifica"

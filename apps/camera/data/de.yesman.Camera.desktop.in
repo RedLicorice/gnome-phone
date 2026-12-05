@@ -1,9 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Camera
-Name[de]=Kamera
 Comment=Take photos and videos, scan barcodes
-Comment[de]=Fotos und Videos aufnehmen, Barcodes scannen
 Exec=neo-camera
 Icon=de.yesman.Camera
 Terminal=false
@@ -16,5 +14,4 @@ Actions=ScanKey;
 
 [Desktop Action ScanKey]
 Name=Import key (QR)
-Name[de]=Schlüssel importieren (QR)
 Exec=neo-camera --scan

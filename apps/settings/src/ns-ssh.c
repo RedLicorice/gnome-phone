@@ -20,6 +20,7 @@
 #include "ns-pages.h"
 #include "ns-pattern.h"
 #include "ns-ui.h"
+#include <glib/gi18n.h>
 
 #include <errno.h>
 #include <glib/gstdio.h>
@@ -142,17 +143,17 @@ key_kind (const char *type)
 {
   static const struct { const char *prefix, *name; } kinds[] = {
     { "ssh-ed25519", "Ed25519" }, { "ssh-rsa", "RSA" }, { "ecdsa-sha2-", "ECDSA" },
-    { "sk-ssh-ed25519", "Ed25519 security key" }, { "sk-ecdsa-", "ECDSA security key" }, { "ssh-dss", "DSA" },
+    { "sk-ssh-ed25519", N_ ("Ed25519 security key") }, { "sk-ecdsa-", N_ ("ECDSA security key") }, { "ssh-dss", "DSA" },
   };
   const char *name = type;
 
   for (guint i = 0; i < G_N_ELEMENTS (kinds); i++) {
     if (g_str_has_prefix (type, kinds[i].prefix)) {
-      name = kinds[i].name;
+      name = _ (kinds[i].name);
       break;
     }
   }
-  return g_strdup_printf ("%s%s", name, strstr (type, "-cert-") ? " certificate" : "");
+  return strstr (type, "-cert-") ? g_strdup_printf (_ ("%s certificate"), name) : g_strdup (name);
 }
 
 /* the key alone, as a service wants it pasted: type, key, name */
@@ -312,7 +313,7 @@ say (GtkWidget *parent, const char *heading, const char *body)
   if (!gtk_widget_get_root (parent))
     return;
   AdwDialog *d = adw_alert_dialog_new (heading, body);
-  adw_alert_dialog_add_response (ADW_ALERT_DIALOG (d), "ok", "OK");
+  adw_alert_dialog_add_response (ADW_ALERT_DIALOG (d), "ok", _ ("OK"));
   adw_dialog_present (d, parent);
 }
 
@@ -329,7 +330,7 @@ copy_tapped (GtkWidget *row, gpointer data)
 {
   g_autofree char *text = key_public_text (data);
   gdk_clipboard_set_text (gtk_widget_get_clipboard (row), text);
-  ns_row_set_subtitle (row, "Copied");
+  ns_row_set_subtitle (row, _ ("Copied"));
 }
 
 /* ---- allowed to log in: removing ----------------------------------------------------------------------------- */
@@ -372,7 +373,7 @@ remove_verified (gboolean ok, gpointer data)
     refresh ();
     back (r->row);
   } else {
-    say (r->row, "The key was not removed", error ? error->message : "It is no longer in the file.");
+    say (r->row, _ ("The key was not removed"), error ? error->message : _ ("It is no longer in the file."));
   }
   removal_free (r);
 }
@@ -384,9 +385,9 @@ remove_tapped (GtkWidget *row, gpointer data)
   Removal *r = g_new0 (Removal, 1);
   r->row = g_object_ref (row);
   r->line = g_strdup (k->line);
-  g_autofree char *reason = g_strdup_printf ("Remove “%s”? It will no longer log in to this phone.",
+  g_autofree char *reason = g_strdup_printf (_ ("Remove “%s”? It will no longer log in to this phone."),
                                              k->comment ? k->comment : k->fingerprint);
-  ns_pattern_verify_present (row, "Remove key", reason, remove_verified, r);
+  ns_pattern_verify_present (row, _ ("Remove key"), reason, remove_verified, r);
 }
 
 static void
@@ -395,21 +396,21 @@ allowed_tapped (GtkWidget *row, gpointer data)
   SshKey *listed = g_object_get_data (G_OBJECT (row), "ns-key");
   SshKey *k = ssh_key_parse (listed->line);  /* the page's own: the list's rows go when it is filled again */
   GtkWidget *c;
-  AdwNavigationPage *page = ns_page_new (k->comment ? k->comment : "Key", &c);
+  AdwNavigationPage *page = ns_page_new (k->comment ? k->comment : _ ("Key"), &c);
   g_object_set_data_full (G_OBJECT (page), "ns-key", k, (GDestroyNotify) ssh_key_free);
   g_autofree char *kind = key_kind (k->type);
 
   GtkWidget *g = ns_group (c, NULL);
-  ns_row_info (g, "Name", k->comment ? k->comment : "None");
-  ns_row_info (g, "Type", kind);
-  ns_row_info (g, "Fingerprint", k->fingerprint);
+  ns_row_info (g, _ ("Name"), k->comment ? k->comment : _ ("None"));
+  ns_row_info (g, _ ("Type"), kind);
+  ns_row_info (g, _ ("Fingerprint"), k->fingerprint);
   if (k->options)
-    ns_row_info (g, "Restrictions", k->options);
-  ns_note (c, "To be sure it is the right key, compare the fingerprint with what “ssh-keygen -lf” shows for it on "
-              "the device it belongs to.");
+    ns_row_info (g, _ ("Restrictions"), k->options);
+  ns_note (c, _ ("To be sure it is the right key, compare the fingerprint with what “ssh-keygen -lf” shows for it on "
+                 "the device it belongs to."));
   g = ns_group (c, NULL);
-  ns_row_button (g, "Copy key", FALSE, copy_tapped, k);
-  ns_row_button (g, "Remove", TRUE, remove_tapped, k);
+  ns_row_button (g, _ ("Copy key"), FALSE, copy_tapped, k);
+  ns_row_button (g, _ ("Remove"), TRUE, remove_tapped, k);
   ns_push (page);
 }
 
@@ -443,7 +444,7 @@ add_verified (gboolean ok, gpointer data)
     if (lines && write_authorized (lines, &error))
       refresh ();
     else
-      say (a->row, "The key was not added", error->message);
+      say (a->row, _ ("The key was not added"), error->message);
   }
   adding_free (a);
 }
@@ -461,7 +462,7 @@ add_checked (GObject *source, GAsyncResult *res, gpointer data)
   for (const char *p = out; ok && p && *p; p++)
     n += *p == '\n';
   if (!ok || n != a->keys->len) {
-    say (a->row, "Not a valid key", "ssh-keygen could not read it. Check that the whole key was copied.");
+    say (a->row, _ ("Not a valid key"), _ ("ssh-keygen could not read it. Check that the whole key was copied."));
     adding_free (a);
     return;
   }
@@ -470,8 +471,8 @@ add_checked (GObject *source, GAsyncResult *res, gpointer data)
     SshKey *k = g_ptr_array_index (a->keys, i);
     g_string_append_printf (names, "%s“%s”", i ? ", " : "", k->comment ? k->comment : k->fingerprint);
   }
-  g_autofree char *reason = g_strdup_printf ("Let %s log in to this phone as you, without a password?", names->str);
-  ns_pattern_verify_present (a->row, a->keys->len == 1 ? "Add key" : "Add keys", reason, add_verified, a);
+  g_autofree char *reason = g_strdup_printf (_ ("Let %s log in to this phone as you, without a password?"), names->str);
+  ns_pattern_verify_present (a->row, ngettext ("Add key", "Add keys", a->keys->len), reason, add_verified, a);
 }
 
 /* public keys in `text` (pasted, or a file's), one per line */
@@ -487,14 +488,14 @@ add_text (GtkWidget *row, const char *text)
   guint already = 0;
 
   if (strstr (text, "PRIVATE KEY")) {
-    say (row, "That is a private key",
-         "Add the public key instead: the .pub file, or the line that starts with ssh-ed25519, ssh-rsa or "
-         "ecdsa-sha2. A private key should never leave the device it was made on.");
+    say (row, _ ("That is a private key"),
+         _ ("Add the public key instead: the .pub file, or the line that starts with ssh-ed25519, ssh-rsa or "
+            "ecdsa-sha2. A private key should never leave the device it was made on."));
     return;
   }
   lines = read_lines (path, &error);
   if (!lines) {
-    say (row, "The allowed keys could not be read", error->message);
+    say (row, _ ("The allowed keys could not be read"), error->message);
     return;
   }
   have = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, NULL);
@@ -522,10 +523,10 @@ add_text (GtkWidget *row, const char *text)
   }
   if (!a->keys->len) {
     if (already)
-      say (row, "Already allowed", "That key can already log in to this phone.");
+      say (row, _ ("Already allowed"), _ ("That key can already log in to this phone."));
     else
-      say (row, "No public key found",
-           "Paste the whole line: the key type (ssh-ed25519, ssh-rsa, …), the key, and its name if it has one.");
+      say (row, _ ("No public key found"),
+           _ ("Paste the whole line: the key type (ssh-ed25519, ssh-rsa, …), the key, and its name if it has one."));
     adding_free (a);
     return;
   }
@@ -533,7 +534,7 @@ add_text (GtkWidget *row, const char *text)
   const char *argv[] = { "ssh-keygen", "-l", "-f", "-", NULL };
   g_autoptr (GSubprocess) proc = keygen (NULL, argv, &error);
   if (!proc) {
-    say (row, "ssh-keygen is missing", error->message);
+    say (row, _ ("ssh-keygen is missing"), error->message);
     adding_free (a);
     return;
   }
@@ -552,8 +553,8 @@ pasted (const char *text, gpointer data)
 static void
 add_paste_tapped (GtkWidget *row, gpointer data)
 {
-  ns_ask (row, "Add a key", "Paste the public key of the device that should log in, for example the contents of "
-                            "its ~/.ssh/id_ed25519.pub.", NULL, FALSE, "Add", pasted, g_object_ref (row));
+  ns_ask (row, _ ("Add a key"), _ ("Paste the public key of the device that should log in, for example the contents of "
+                                    "its ~/.ssh/id_ed25519.pub."), NULL, FALSE, _ ("Add"), pasted, g_object_ref (row));
 }
 
 static void
@@ -567,7 +568,7 @@ add_file_chosen (GObject *source, GAsyncResult *res, gpointer data)
   if (file && g_file_load_contents (file, NULL, &text, NULL, NULL, &error))
     add_text (row, text);
   else if (file)
-    say (row, "The file could not be read", error->message);
+    say (row, _ ("The file could not be read"), error->message);
   g_object_unref (row);
 }
 
@@ -575,7 +576,7 @@ static void
 add_file_tapped (GtkWidget *row, gpointer data)
 {
   g_autoptr (GtkFileDialog) d = gtk_file_dialog_new ();
-  gtk_file_dialog_set_title (d, "Public key file");
+  gtk_file_dialog_set_title (d, _ ("Public key file"));
   gtk_file_dialog_open (d, GTK_WINDOW (gtk_widget_get_root (row)), NULL, add_file_chosen, g_object_ref (row));
 }
 
@@ -662,7 +663,7 @@ qr_tapped (GtkWidget *row, gpointer data)
   GtkWidget *area = ns_qr_new (text);
 
   if (!area) {
-    say (row, "No QR code", "libqrencode is not installed, or the key is too long for a QR code.");
+    say (row, _ ("No QR code"), _ ("libqrencode is not installed, or the key is too long for a QR code."));
     return;
   }
   AdwDialog *d = adw_dialog_new ();
@@ -674,8 +675,8 @@ qr_tapped (GtkWidget *row, gpointer data)
   gtk_widget_set_margin_bottom (box, 24);
   gtk_widget_set_size_request (area, 320, 320);
   gtk_box_append (GTK_BOX (box), area);
-  GtkWidget *label = gtk_label_new ("The public key, to scan on the other device. It lets this phone log in "
-                                    "where it is added; it reveals nothing secret.");
+  GtkWidget *label = gtk_label_new (_ ("The public key, to scan on the other device. It lets this phone log in "
+                                        "where it is added; it reveals nothing secret."));
   gtk_label_set_wrap (GTK_LABEL (label), TRUE);
   gtk_label_set_justify (GTK_LABEL (label), GTK_JUSTIFY_CENTER);
   gtk_widget_add_css_class (label, "dim-label");
@@ -707,9 +708,9 @@ saved (GObject *source, GAsyncResult *res, gpointer data)
 
   if (file && !g_file_replace_contents (file, s->text, strlen (s->text), NULL, FALSE, G_FILE_CREATE_NONE, NULL,
                                         NULL, &error))
-    say (s->row, "The key was not saved", error->message);
+    say (s->row, _ ("The key was not saved"), error->message);
   else if (file)
-    ns_row_set_subtitle (s->row, "Saved");
+    ns_row_set_subtitle (s->row, _ ("Saved"));
   g_object_unref (s->row);
   g_free (s->text);
   g_free (s);
@@ -726,7 +727,7 @@ save_tapped (GtkWidget *row, gpointer data)
 
   s->row = g_object_ref (row);
   s->text = g_strconcat (key, "\n", NULL);
-  gtk_file_dialog_set_title (d, "Save the public key");
+  gtk_file_dialog_set_title (d, _ ("Save the public key"));
   gtk_file_dialog_set_initial_name (d, initial);
   gtk_file_dialog_save (d, GTK_WINDOW (gtk_widget_get_root (row)), NULL, saved, s);
 }
@@ -753,7 +754,7 @@ delete_verified (gboolean ok, gpointer data)
                   NULL, NULL, NULL);
     if (g_unlink (priv) < 0 && errno != ENOENT) {
       g_autofree char *body = g_strdup_printf ("%s: %s", priv, g_strerror (errno));
-      say (d->row, "The key was not deleted", body);
+      say (d->row, _ ("The key was not deleted"), body);
     } else {
       g_unlink (pub);
       refresh ();
@@ -772,9 +773,9 @@ delete_tapped (GtkWidget *row, gpointer data)
   Deletion *d = g_new0 (Deletion, 1);
   d->row = g_object_ref (row);
   d->name = g_strdup (p->name);
-  g_autofree char *reason = g_strdup_printf ("Delete the key “%s”? This phone can then no longer log in where its "
-                                             "public key was added. This cannot be undone.", p->name);
-  ns_pattern_verify_present (row, "Delete key", reason, delete_verified, d);
+  g_autofree char *reason = g_strdup_printf (_ ("Delete the key “%s”? This phone can then no longer log in where its "
+                                                 "public key was added. This cannot be undone."), p->name);
+  ns_pattern_verify_present (row, _ ("Delete key"), reason, delete_verified, d);
 }
 
 static void
@@ -791,24 +792,24 @@ mine_tapped (GtkWidget *row, gpointer data)
   g_autofree char *file = ssh_path (p->name);
 
   GtkWidget *g = ns_group (c, NULL);
-  ns_row_info (g, "Type", kind);
-  ns_row_info (g, "Name in the key", p->key->comment ? p->key->comment : "None");
-  ns_row_info (g, "Fingerprint", p->key->fingerprint);
-  ns_row_info (g, "File", file);
-  g = ns_group (c, "Share the public key");
-  ns_row_button (g, "Copy", FALSE, copy_tapped, p->key);
-  ns_row_button (g, "Show QR code", FALSE, qr_tapped, p);
-  ns_row_button (g, "Save to a file", FALSE, save_tapped, p);
-  ns_note (c, "Add the public key to a service or another device and this phone can log in there. The private key "
-              "stays on the phone.");
+  ns_row_info (g, _ ("Type"), kind);
+  ns_row_info (g, _ ("Name in the key"), p->key->comment ? p->key->comment : _ ("None"));
+  ns_row_info (g, _ ("Fingerprint"), p->key->fingerprint);
+  ns_row_info (g, _ ("File"), file);
+  g = ns_group (c, _ ("Share the public key"));
+  ns_row_button (g, _ ("Copy"), FALSE, copy_tapped, p->key);
+  ns_row_button (g, _ ("Show QR code"), FALSE, qr_tapped, p);
+  ns_row_button (g, _ ("Save to a file"), FALSE, save_tapped, p);
+  ns_note (c, _ ("Add the public key to a service or another device and this phone can log in there. The private key "
+                 "stays on the phone."));
   g = ns_group (c, NULL);
-  ns_row_button (g, "Delete key", TRUE, delete_tapped, p);
+  ns_row_button (g, _ ("Delete key"), TRUE, delete_tapped, p);
   ns_push (page);
 }
 
 /* ---- my keys: a new one -------------------------------------------------------------------------------------- */
 
-static const char *const new_types[] = { "Ed25519 (recommended)", "RSA, 4096 bits", NULL };
+static const char *const new_types[] = { N_ ("Ed25519 (recommended)"), N_ ("RSA, 4096 bits"), NULL };
 static const char *const new_type_args[] = { "ed25519", "rsa" };
 static const char *const new_type_names[] = { "id_ed25519", "id_rsa" };
 
@@ -853,7 +854,7 @@ pass_confirmed (const char *text, gpointer data)
   }
   ns_row_value_set (nk->pass, NULL);
   if (text)
-    say (nk->pass, "The passphrases are different", "The key gets no passphrase until you set one again.");
+    say (nk->pass, _ ("The passphrases are different"), _ ("The key gets no passphrase until you set one again."));
 }
 
 static void
@@ -865,7 +866,7 @@ pass_entered (const char *text, gpointer data)
     ns_row_value_set (nk->pass, NULL);
     return;
   }
-  ns_ask (nk->pass, "Passphrase again", "Type the passphrase again to confirm it.", NULL, TRUE, "OK",
+  ns_ask (nk->pass, _ ("Passphrase again"), _ ("Type the passphrase again to confirm it."), NULL, TRUE, _ ("OK"),
           pass_confirmed, nk);
 }
 
@@ -883,7 +884,7 @@ created (GObject *source, GAsyncResult *res, gpointer data)
     refresh ();
     back (row);
   } else {
-    say (row, "The key was not made", err && *err ? g_strstrip (err) : "ssh-keygen failed.");
+    say (row, _ ("The key was not made"), err && *err ? g_strstrip (err) : _ ("ssh-keygen failed."));
   }
   g_object_unref (row);
 }
@@ -897,16 +898,16 @@ create_go (GtkWidget *row, gpointer data)
   g_autoptr (GError) error = NULL;
 
   if (!valid_key_name (name)) {
-    say (row, "Choose another file name", "Use letters, digits, “-”, “_” and “.”, not starting with a dot and not "
-                                          "ending in .pub.");
+    say (row, _ ("Choose another file name"), _ ("Use letters, digits, “-”, “_” and “.”, not starting with a dot and not "
+                                                 "ending in .pub."));
     return;
   }
   if (!key_name_free (name)) {
-    say (row, "That name is taken", "There is already a key with that file name.");
+    say (row, _ ("That name is taken"), _ ("There is already a key with that file name."));
     return;
   }
   if (!ensure_ssh_dir (&error)) {
-    say (row, "The key was not made", error->message);
+    say (row, _ ("The key was not made"), error->message);
     return;
   }
   g_autofree char *path = ssh_path (name);
@@ -932,11 +933,11 @@ create_go (GtkWidget *row, gpointer data)
   g_autoptr (GSubprocess) proc = keygen (nk->passphrase ? nk->passphrase : "",
                                          (const char *const *) argv->pdata, &error);
   if (!proc) {
-    say (row, "The key was not made", error->message);
+    say (row, _ ("The key was not made"), error->message);
     return;
   }
   gtk_widget_set_sensitive (row, FALSE);
-  ns_row_set_subtitle (row, nk->type == 1 ? "Making the key, this takes a while…" : "Making the key…");
+  ns_row_set_subtitle (row, nk->type == 1 ? _ ("Making the key, this takes a while…") : _ ("Making the key…"));
   g_subprocess_communicate_utf8_async (proc, NULL, NULL, created, g_object_ref (row));
 }
 
@@ -944,21 +945,21 @@ static void
 create_tapped (GtkWidget *row, gpointer data)
 {
   GtkWidget *c;
-  AdwNavigationPage *page = ns_page_new ("New key", &c);
+  AdwNavigationPage *page = ns_page_new (_ ("New key"), &c);
   NewKey *nk = g_new0 (NewKey, 1);
   g_object_set_data_full (G_OBJECT (page), "ns-new-key", nk, (GDestroyNotify) new_key_free);
   g_autofree char *name = free_key_name (new_type_names[0]);
   g_autofree char *comment = g_strdup_printf ("%s@%s", g_get_user_name (), g_get_host_name ());
 
   GtkWidget *g = ns_group (c, NULL);
-  ns_row_pick (g, "Type", new_types, 0, type_picked, nk);
-  nk->name = ns_row_value (g, "File name", name, FALSE, NULL, NULL);
-  nk->comment = ns_row_value (g, "Name in the key", comment, FALSE, NULL, NULL);
-  nk->pass = ns_row_value (g, "Passphrase", NULL, TRUE, pass_entered, nk);
-  ns_note (c, "The name in the key is how other devices list it. A passphrase protects the key should the file "
-              "ever be copied off the phone; without one, the key works without typing anything.");
+  ns_row_pick (g, _ ("Type"), new_types, 0, type_picked, nk);
+  nk->name = ns_row_value (g, _ ("File name"), name, FALSE, NULL, NULL);
+  nk->comment = ns_row_value (g, _ ("Name in the key"), comment, FALSE, NULL, NULL);
+  nk->pass = ns_row_value (g, _ ("Passphrase"), NULL, TRUE, pass_entered, nk);
+  ns_note (c, _ ("The name in the key is how other devices list it. A passphrase protects the key should the file "
+                 "ever be copied off the phone; without one, the key works without typing anything."));
   g = ns_group (c, NULL);
-  nk->create = ns_row_button (g, "Create key", FALSE, create_go, nk);
+  nk->create = ns_row_button (g, _ ("Create key"), FALSE, create_go, nk);
   ns_push (page);
 }
 
@@ -1003,7 +1004,7 @@ import_install (Import *im, const char *public_line)
   g_autofree char *base = g_path_get_basename (im->src);
 
   if (!k) {
-    say (im->row, "The key was not imported", "ssh-keygen gave no public key for it.");
+    say (im->row, _ ("The key was not imported"), _ ("ssh-keygen gave no public key for it."));
     return;
   }
   /* the same key already here */
@@ -1019,13 +1020,13 @@ import_install (Import *im, const char *public_line)
       continue;
     g_autoptr (SshKey) other = ssh_key_parse (text);
     if (other && g_str_equal (other->fingerprint, k->fingerprint)) {
-      g_autofree char *body = g_strdup_printf ("It is already here, as “%.*s”.", (int) strlen (n) - 4, n);
-      say (im->row, "Already imported", body);
+      g_autofree char *body = g_strdup_printf (_ ("It is already here, as “%.*s”."), (int) strlen (n) - 4, n);
+      say (im->row, _ ("Already imported"), body);
       return;
     }
   }
   if (!ensure_ssh_dir (&error) || !g_file_get_contents (im->src, &contents, &len, &error)) {
-    say (im->row, "The key was not imported", error->message);
+    say (im->row, _ ("The key was not imported"), error->message);
     return;
   }
   g_autofree char *name = free_key_name (valid_key_name (base) ? base : "imported_key");
@@ -1036,7 +1037,7 @@ import_install (Import *im, const char *public_line)
                 g_file_set_contents_full (pub, pub_text, -1, G_FILE_SET_CONTENTS_CONSISTENT, 0644, &error);
   memset (contents, 0, len);
   if (!ok)
-    say (im->row, "The key was not imported", error->message);
+    say (im->row, _ ("The key was not imported"), error->message);
   refresh ();
 }
 
@@ -1051,12 +1052,12 @@ import_tried (GObject *source, GAsyncResult *res, gpointer data)
   if (ok) {
     import_install (im, out ? out : "");
   } else if (err && strstr (err, "passphrase")) {
-    ns_ask (im->row, "Passphrase", im->asked ? "That passphrase is not the key's. Try again."
-                                             : "This key is protected by a passphrase. Enter it to import the key.",
-            NULL, TRUE, "Import", import_pass, im);
+    ns_ask (im->row, _ ("Passphrase"), im->asked ? _ ("That passphrase is not the key's. Try again.")
+                                             : _ ("This key is protected by a passphrase. Enter it to import the key."),
+            NULL, TRUE, _ ("Import"), import_pass, im);
     return;
   } else {
-    say (im->row, "Not a private key", "ssh-keygen could not read it. Pick the private key file (without .pub).");
+    say (im->row, _ ("Not a private key"), _ ("ssh-keygen could not read it. Pick the private key file (without .pub)."));
   }
   import_free (im);
 }
@@ -1069,7 +1070,7 @@ import_try (Import *im, const char *passphrase)
   g_autoptr (GSubprocess) proc = keygen (passphrase, argv, &error);
 
   if (!proc) {
-    say (im->row, "ssh-keygen is missing", error->message);
+    say (im->row, _ ("ssh-keygen is missing"), error->message);
     import_free (im);
     return;
   }
@@ -1098,7 +1099,7 @@ static void
 import_tapped (GtkWidget *row, gpointer data)
 {
   g_autoptr (GtkFileDialog) d = gtk_file_dialog_new ();
-  gtk_file_dialog_set_title (d, "Private key file");
+  gtk_file_dialog_set_title (d, _ ("Private key file"));
   gtk_file_dialog_open (d, GTK_WINDOW (gtk_widget_get_root (row)), NULL, import_chosen, g_object_ref (row));
 }
 
@@ -1137,8 +1138,8 @@ ssh_fill (AdwNavigationPage *page)
   g_autoptr (GPtrArray) lines = read_lines (path, &error);
   guint n = 0;
 
-  ns_row_set_subtitle (s->server, g_strcmp0 (state, "active") == 0 ? "On: devices with an allowed key can log in"
-                                                                    : "Off: nothing can log in over SSH");
+  ns_row_set_subtitle (s->server, g_strcmp0 (state, "active") == 0 ? _ ("On: devices with an allowed key can log in")
+                                                                    : _ ("Off: nothing can log in over SSH"));
   ns_group_clear (s->allowed);
   for (guint i = 0; lines && i < lines->len; i++) {
     SshKey *k = ssh_key_parse (g_ptr_array_index (lines, i));
@@ -1146,18 +1147,18 @@ ssh_fill (AdwNavigationPage *page)
       continue;
     g_autofree char *kind = key_kind (k->type);
     g_autofree char *sub = g_strdup_printf ("%s • %.19s…", kind, k->fingerprint);
-    GtkWidget *r = ns_row (s->allowed, "channel-secure-symbolic", "green", k->comment ? k->comment : "Key without a name",
+    GtkWidget *r = ns_row (s->allowed, "channel-secure-symbolic", "green", k->comment ? k->comment : _ ("Key without a name"),
                            sub);
     g_object_set_data_full (G_OBJECT (r), "ns-key", k, (GDestroyNotify) ssh_key_free);
     ns_row_on_activate (r, allowed_tapped, NULL);
     n++;
   }
   if (!lines)
-    ns_row (s->allowed, NULL, NULL, "The allowed keys could not be read", error->message);
+    ns_row (s->allowed, NULL, NULL, _ ("The allowed keys could not be read"), error->message);
   else if (!n)
-    ns_row (s->allowed, NULL, NULL, "No keys yet", "Only your password logs in");
-  ns_row_button (s->allowed, "Add a key", FALSE, add_paste_tapped, NULL);
-  ns_row_button (s->allowed, "Add a key from a file", FALSE, add_file_tapped, NULL);
+    ns_row (s->allowed, NULL, NULL, _ ("No keys yet"), _ ("Only your password logs in"));
+  ns_row_button (s->allowed, _ ("Add a key"), FALSE, add_paste_tapped, NULL);
+  ns_row_button (s->allowed, _ ("Add a key from a file"), FALSE, add_file_tapped, NULL);
 
   ns_group_clear (s->mine);
   g_autofree char *dirpath = ssh_path (NULL);
@@ -1187,15 +1188,15 @@ ssh_fill (AdwNavigationPage *page)
     g_object_set_data_full (G_OBJECT (r), "ns-pair", p, (GDestroyNotify) pair_free);
     ns_row_on_activate (r, mine_tapped, NULL);
   }
-  ns_row_button (s->mine, "Create a key", FALSE, create_tapped, NULL);
-  ns_row_button (s->mine, "Import a key", FALSE, import_tapped, NULL);
+  ns_row_button (s->mine, _ ("Create a key"), FALSE, create_tapped, NULL);
+  ns_row_button (s->mine, _ ("Import a key"), FALSE, import_tapped, NULL);
 }
 
 void
 ns_page_ssh (GtkWidget *row, gpointer data)
 {
   GtkWidget *c;
-  AdwNavigationPage *page = ns_page_new ("SSH", &c);
+  AdwNavigationPage *page = ns_page_new (_ ("SSH"), &c);
   Ssh *s = g_new0 (Ssh, 1);
   g_object_set_data_full (G_OBJECT (page), "ns-ssh", s, (GDestroyNotify) ssh_free);
   ns_later_init (page, ssh_fill);
@@ -1203,13 +1204,13 @@ ns_page_ssh (GtkWidget *row, gpointer data)
   g_object_add_weak_pointer (G_OBJECT (page), (gpointer *) &ssh_page);
 
   GtkWidget *g = ns_group (c, NULL);
-  s->server = ns_row (g, "network-server-symbolic", "violet", "SSH server", NULL);
-  s->allowed = ns_group (c, "Allowed to log in to this phone");
-  ns_note (c, "Each of these keys logs in as you without a password. Adding or removing one asks for your PIN or a "
-              "fingerprint.");
-  s->mine = ns_group (c, "My keys");
-  ns_note (c, "Keys this phone uses to log in elsewhere. Share a public key by copying it or as a QR code; the "
-              "private key never leaves the phone.");
+  s->server = ns_row (g, "network-server-symbolic", "violet", _ ("SSH server"), NULL);
+  s->allowed = ns_group (c, _ ("Allowed to log in to this phone"));
+  ns_note (c, _ ("Each of these keys logs in as you without a password. Adding or removing one asks for your PIN or a "
+                 "fingerprint."));
+  s->mine = ns_group (c, _ ("My keys"));
+  ns_note (c, _ ("Keys this phone uses to log in elsewhere. Share a public key by copying it or as a QR code; the "
+                 "private key never leaves the phone."));
 
   /* what changes in ~/.ssh shows here, also when something else changed it */
   g_autofree char *dirpath = ssh_path (NULL);

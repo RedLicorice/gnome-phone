@@ -126,6 +126,8 @@ main (int argc, char **argv)
   setlocale (LC_ALL, "");
   bindtextdomain (GETTEXT_PACKAGE, LOCALEDIR);
   bind_textdomain_codeset (GETTEXT_PACKAGE, "UTF-8");
+  bindtextdomain (CONF_TEXT_DOMAIN, LOCALEDIR);   /* messaging.conf's texts (sms_provider_text) */
+  bind_textdomain_codeset (CONF_TEXT_DOMAIN, "UTF-8");
   textdomain (GETTEXT_PACKAGE);
 
   app = gtk_application_new (MESSAGING_APP_ID, G_APPLICATION_HANDLES_OPEN);

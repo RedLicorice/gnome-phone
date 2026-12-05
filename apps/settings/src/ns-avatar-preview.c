@@ -312,7 +312,7 @@ pose_clicked (GtkButton *b, Preview *p)
 }
 
 static GtkWidget *
-preview_new (JsonObject *conf, const char *lang, gboolean poses_strip)
+preview_new (JsonObject *conf, gboolean poses_strip)
 {
   if (conf == NULL || !face_load ())
     return NULL;
@@ -334,9 +334,7 @@ preview_new (JsonObject *conf, const char *lang, gboolean poses_strip)
   /* the poses: a strip that scrolls sideways on a narrow phone (none when a host drives the face) */
   for (guint i = 0; poses_strip && poses && i < json_array_get_length (poses); i++) {
     JsonObject *o = json_array_get_object_element (poses, i);
-    JsonObject *label = json_object_get_object_member (o, "label");
-    const char *text = label && json_object_has_member (label, lang) ? json_object_get_string_member (label, lang)
-                       : str_of (label, "en", str_of (o, "pose", ""));
+    const char *text = str_of (o, "label", str_of (o, "pose", ""));   /* in the system language: the kiosk translates it */
     if (i == 0) {
       GtkWidget *scroll = gtk_scrolled_window_new ();
       strip = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 6);
@@ -373,15 +371,15 @@ preview_new (JsonObject *conf, const char *lang, gboolean poses_strip)
 }
 
 GtkWidget *
-ns_avatar_preview_new (JsonObject *conf, const char *lang)
+ns_avatar_preview_new (JsonObject *conf)
 {
-  return preview_new (conf, lang, TRUE);
+  return preview_new (conf, TRUE);
 }
 
 GtkWidget *
 ns_avatar_preview_new_bare (JsonObject *conf)
 {
-  return preview_new (conf, "en", FALSE);
+  return preview_new (conf, FALSE);
 }
 
 void
@@ -420,7 +418,7 @@ ns_avatar_preview_level (GtkWidget *preview, double level)
 #else
 
 GtkWidget *
-ns_avatar_preview_new (JsonObject *conf, const char *lang)
+ns_avatar_preview_new (JsonObject *conf)
 {
   return NULL;   /* built without libminerva-face's headers: no preview */
 }

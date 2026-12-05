@@ -3,3 +3,4 @@ usr/share/applications/de.yesman.Calculator.desktop
 usr/share/dbus-1/services/de.yesman.Calculator.service
 usr/share/glib-2.0/schemas/de.yesman.Calculator.gschema.xml
 usr/share/icons/hicolor/scalable/apps/de.yesman.Calculator.svg
+usr/share/locale/*/LC_MESSAGES/neo-calculator.mo

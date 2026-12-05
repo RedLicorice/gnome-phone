@@ -1,12 +1,12 @@
 [Desktop Entry]
 Type=Application
 Name=Neo Prompt
-Comment=I testi lunghi di @ASSISTANT@ e il contesto che riceve l'agente
+Comment=@ASSISTANT@'s long texts and the context the agent is given
 Exec=neo-prompt
 Icon=de.yesman.NeoPrompt
 Terminal=false
 StartupNotify=false
 DBusActivatable=true
 Categories=Utility;TextEditor;GTK;
-Keywords=Minerva;@ASSISTANT@;Prompt;Editor;Contesto;
+Keywords=Minerva;@ASSISTANT@;Prompt;Editor;Context;
 X-Purism-FormFactor=Workstation;Mobile;

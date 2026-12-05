@@ -8,6 +8,13 @@ add_project_arguments('-DNS_REKEY="@0@"'.format(get_option('prefix') / get_optio
                       language: 'c')
 
 gnome = import('gnome')
+i18n = import('i18n')
+# the translations (po/LINGUAS), installed as neo-settings.mo
+subdir('po')
+add_project_arguments('-DGETTEXT_PACKAGE="neo-settings"',
+                      '-DCONF_TEXT_DOMAIN="minerva-config"',   # messaging.conf's texts (messaging's sms-provider.c)
+                      '-DLOCALEDIR="@0@"'.format(get_option('prefix') / get_option('localedir')),
+                      '-DMINERVA_LANGUAGE="@0@"'.format(get_option('minerva-language')), language: 'c')
 cc = meson.get_compiler('c')
 deps = [dependency('gtk4', version: '>= 4.14'), dependency('libadwaita-1', version: '>= 1.5'),
         dependency('json-glib-1.0'), dependency('goa-backend-1.0'), dependency('gio-unix-2.0'), dependency('gmodule-2.0'),
@@ -29,7 +36,7 @@ resources = gnome.compile_resources('ns-resources', 'src/neo-settings.gresource.
 executable('neo-settings',
   'src/main.c', 'src/ns-ui.c', 'src/ns-pages.c', 'src/ns-parallax.c', 'src/ns-net.c', 'src/ns-bt.c',
   'src/ns-sound.c', 'src/ns-apps.c', 'src/ns-shell.c', 'src/ns-fprint.c', 'src/ns-pattern.c', 'src/ns-pattern-pad.c', 'src/ns-privacy.c', 'src/ns-system.c', 'src/ns-look.c',
-  'src/ns-minerva.c', 'src/ns-avatar.c', 'src/ns-avatar-preview.c', 'src/ns-voice-enroll.c', 'src/ns-backup.c', 'src/ns-developer.c', 'src/ns-prompt.c', 'src/ns-events.c', 'src/ns-federation.c', 'src/ns-provider.c', 'src/ns-mc.c', 'src/ns-charge.c', 'src/ns-apikeys.c', 'src/ns-setup.c', 'src/ns-account.c', 'src/ns-ssh.c', 'src/ns-cockpit.c', 'src/ns-perm.c', 'src/ns-agents.c',
+  'src/ns-minerva.c', 'src/ns-avatar.c', 'src/ns-avatar-preview.c', 'src/ns-voice-enroll.c', 'src/ns-backup.c', 'src/ns-developer.c', 'src/ns-prompt.c', 'src/ns-events.c', 'src/ns-federation.c', 'src/ns-provider.c', 'src/ns-mc.c', 'src/ns-charge.c', 'src/ns-apikeys.c', 'src/ns-setup.c', 'src/ns-account.c', 'src/ns-ssh.c', 'src/ns-cockpit.c', 'src/ns-perm.c', 'src/ns-agents.c', 'src/ns-language.c',
   # the node's assistant ({assistant} in a text), read the way Messaging reads it: its sources, not a copy
   '../messaging/src/msg-assistant.c', '../messaging/src/sms-provider.c', '../../common/minerva-layers.c',
   # a chat's contact opens in the Contacts app through its actions, with the Dialer's helpers (libneo: their snackbar)
@@ -52,3 +59,7 @@ service.set('bindir', get_option('prefix') / get_option('bindir'))
 configure_file(input: 'data/de.yesman.NeoSettings.service.in', output: 'de.yesman.NeoSettings.service',
                configuration: service, install_dir: get_option('datadir') / 'dbus-1' / 'services')
 gnome.post_install(glib_compile_schemas: true)
+# the system language's state (ns-language.c), without a display
+test('language', executable('test-language', 'tests/test-language.c', 'src/ns-language.c',
+                            include_directories: include_directories('src'),
+                            dependencies: [dependency('gio-unix-2.0'), dependency('json-glib-1.0')]))

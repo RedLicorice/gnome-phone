@@ -2,6 +2,8 @@
  * `minerva-config` (a shipped list plus the owner's own endpoints); this page names none of them. Everything is
  * read with `providers list --json` and written through `minerva-config` (ns-mc.c); a key travels on its standard
  * input (never in argv) and is shown only as "set, …last4" or "missing". */
+#include <glib/gi18n.h>
+
 #include "msg-assistant.h"
 #include "ns-pages.h"
 #include "ns-mc.h"
@@ -77,7 +79,7 @@ key_text (JsonObject *p)
   const char *k = ns_json_str (p, "key");
   if (key_is_set (p))
     return g_strdup (k);
-  return g_strdup (is_builtin (p) ? "Missing" : "No key (optional)");
+  return g_strdup (is_builtin (p) ? _ ("Missing") : _ ("No key (optional)"));
 }
 
 /* "language models • speech • dictation": the capability tags in words */
@@ -88,11 +90,11 @@ caps_text (JsonObject *p)
   g_autoptr (GString) s = g_string_new ("");
   for (guint i = 0; a && i < json_array_get_length (a); i++) {
     const char *c = json_array_get_string_element (a, i);
-    const char *w = !g_strcmp0 (c, "llm") ? "Language models" : !g_strcmp0 (c, "tts") ? "Speech" :
-                    !g_strcmp0 (c, "stt") ? "Dictation" : c;
+    const char *w = !g_strcmp0 (c, "llm") ? _ ("Language models") : !g_strcmp0 (c, "tts") ? _ ("Speech") :
+                    !g_strcmp0 (c, "stt") ? _ ("Dictation") : c;
     g_string_append_printf (s, "%s%s", s->len ? ", " : "", w);
   }
-  return g_strdup (s->len ? s->str : "None");
+  return g_strdup (s->len ? s->str : _ ("None"));
 }
 
 static const char *
@@ -128,15 +130,17 @@ op_done (JsonObject *root, const char *err, gpointer data)
   Ak *ak = op->ak;
   ak->busy = FALSE;
   if (err) {
-    g_autofree char *t = g_strdup_printf ("Not saved: %s", err);
+    g_autofree char *t = g_strdup_printf (_ ("Not saved: %s"), err);
     say (ak, t, TRUE);
   } else {
     JsonObject *applied = ns_json_obj (root, "apply") ? ns_json_obj (root, "apply") : root;
     JsonArray *restarted = ns_json_arr (applied, "restarted");
-    g_autoptr (GString) s = g_string_new ("Saved and applied.");
+    g_autoptr (GString) names = g_string_new ("");
     for (guint i = 0; restarted && i < json_array_get_length (restarted); i++)
-      g_string_append_printf (s, "%s%s", i ? ", " : " Restarted: ", json_array_get_string_element (restarted, i));
-    say (ak, s->str, FALSE);
+      g_string_append_printf (names, "%s%s", i ? ", " : "", json_array_get_string_element (restarted, i));
+    g_autofree char *s = names->len ? g_strdup_printf (_ ("Saved and applied. Restarted: %s"), names->str)
+                                    : g_strdup (_ ("Saved and applied."));
+    say (ak, s, FALSE);
     if (op->pop && op->from)
       gtk_widget_activate_action (op->from, "navigation.pop", NULL);
   }
@@ -148,11 +152,11 @@ static void
 op_run (Ak *ak, const char *const *args, const char *stdin_text, gboolean pop, GtkWidget *from)
 {
   if (ak->busy) {
-    say (ak, "Still applying the last change…", FALSE);
+    say (ak, _ ("Still applying the last change…"), FALSE);
     return;
   }
   ak->busy = TRUE;
-  say (ak, "Applying…", FALSE);
+  say (ak, _ ("Applying…"), FALSE);
   Op *op = g_new0 (Op, 1);
   op->ak = ak;
   op->pop = pop;
@@ -178,7 +182,7 @@ detail_update (Detail *d)
   if (d->models) {
     JsonArray *m = ns_json_arr (p, "models");
     g_autofree char *t = m && json_array_get_length (m) ? g_strdup_printf ("%u", json_array_get_length (m))
-                                                          : g_strdup ("None listed");
+                                                          : g_strdup (_ ("None listed"));
     ns_row_set_subtitle (d->models, t);
   }
 }
@@ -198,9 +202,9 @@ key_activated (GtkWidget *row, gpointer data)
 {
   Detail *d = data;
   JsonObject *p = find_provider (d->ak, d->id);
-  g_autofree char *heading = g_strdup_printf ("%s key", ns_json_str (p, "name"));
-  ns_ask (row, heading, "Paste the key. It is stored on this phone, readable by you only, and never shown again.", "",
-          TRUE, "Save", key_entered, d);
+  g_autofree char *heading = g_strdup_printf (_ ("%s key"), ns_json_str (p, "name"));
+  ns_ask (row, heading, _ ("Paste the key. It is stored on this phone, readable by you only, and never shown again."), "",
+          TRUE, _ ("Save"), key_entered, d);
 }
 
 static void
@@ -218,8 +222,8 @@ key_remove_clicked (GtkWidget *row, gpointer data)
 {
   Detail *d = data;
   JsonObject *p = find_provider (d->ak, d->id);
-  g_autofree char *heading = g_strdup_printf ("Remove the %s key?", ns_json_str (p, "name"));
-  ns_confirm (row, heading, "The key is deleted from this phone. You can enter one again at any time.", "Remove", TRUE,
+  g_autofree char *heading = g_strdup_printf (_ ("Remove the %s key?"), ns_json_str (p, "name"));
+  ns_confirm (row, heading, _ ("The key is deleted from this phone. You can enter one again at any time."), _ ("Remove"), TRUE,
               key_removed, d);
 }
 
@@ -255,9 +259,9 @@ delete_clicked (GtkWidget *row, gpointer data)
 {
   Detail *d = data;
   JsonObject *p = find_provider (d->ak, d->id);
-  g_autofree char *heading = g_strdup_printf ("Delete %s?", ns_json_str (p, "name"));
-  ns_confirm (row, heading, "The provider and its key are removed from this phone. Models that use it stop working.",
-              "Delete", TRUE, deleted, d);
+  g_autofree char *heading = g_strdup_printf (_ ("Delete %s?"), ns_json_str (p, "name"));
+  ns_confirm (row, heading, _ ("The provider and its key are removed from this phone. Models that use it stop working."),
+              _ ("Delete"), TRUE, deleted, d);
 }
 
 static void
@@ -286,27 +290,27 @@ provider_open (GtkWidget *row, gpointer data)
   ak->detail = d;
   g_object_set_data_full (G_OBJECT (page), "ak-detail", d, (GDestroyNotify) detail_free);
 
-  GtkWidget *g = ns_group (c, "Key");
-  d->key_row = ns_row (g, NULL, NULL, "API key", "");
+  GtkWidget *g = ns_group (c, _ ("Key"));
+  d->key_row = ns_row (g, NULL, NULL, _ ("API key"), "");
   ns_row_on_activate (d->key_row, key_activated, d);
-  d->remove_row = ns_row_button (g, "Remove key", TRUE, key_remove_clicked, d);
+  d->remove_row = ns_row_button (g, _ ("Remove key"), TRUE, key_remove_clicked, d);
   const char *docs = ns_json_str (p, "docs_url");
   if (*docs) {
     g_object_set_data_full (G_OBJECT (page), "ak-docs", g_strdup (docs), g_free);
-    ns_row_button (g, "Get a key…", FALSE, docs_open, g_object_get_data (G_OBJECT (page), "ak-docs"));
+    ns_row_button (g, _ ("Get a key…"), FALSE, docs_open, g_object_get_data (G_OBJECT (page), "ak-docs"));
   }
 
-  g = ns_group (c, "Provider");
-  d->type = ns_row_info (g, "API type", "");
-  d->where = ns_row_info (g, "Endpoint", "");
-  d->does = ns_row_info (g, "Used for", "");
+  g = ns_group (c, _ ("Provider"));
+  d->type = ns_row_info (g, _ ("API type"), "");
+  d->where = ns_row_info (g, _ ("Endpoint"), "");
+  d->does = ns_row_info (g, _ ("Used for"), "");
   if (!is_builtin (p)) {
-    d->models = ns_row_info (g, "Models", "");
+    d->models = ns_row_info (g, _ ("Models"), "");
     g = ns_group (c, NULL);
-    ns_row_button (g, "Edit provider", FALSE, edit_clicked, d);
-    ns_row_button (g, "Delete provider", TRUE, delete_clicked, d);
+    ns_row_button (g, _ ("Edit provider"), FALSE, edit_clicked, d);
+    ns_row_button (g, _ ("Delete provider"), TRUE, delete_clicked, d);
   } else {
-    ns_note (c, "A shipped provider: its address cannot be changed here. Only the key is yours.");
+    ns_note (c, _ ("A shipped provider: its address cannot be changed here. Only the key is yours."));
   }
   detail_update (d);
   ns_push (page);
@@ -356,7 +360,7 @@ added (JsonObject *root, const char *err, gpointer data)
   Ak *ak = t->f->ak;
   ak->busy = FALSE;
   if (err || !*ns_json_str (root, "id")) {
-    g_autofree char *m = g_strdup_printf ("Not saved: %s", err ? err : "no id");
+    g_autofree char *m = g_strdup_printf (_ ("Not saved: %s"), err ? err : _ ("no ID"));
     say (ak, m, TRUE);
     form_error (t->f, m);
   } else {
@@ -376,7 +380,7 @@ form_submit (GtkWidget *row, gpointer data)
   const char *name = ns_row_value_get (f->name), *where = ns_row_value_get (f->where),
              *models = ns_row_value_get (f->models), *key = ns_row_value_get (f->key);
   if (!*name || !*where) {
-    form_error (f, "A name and an address are needed.");
+    form_error (f, _ ("A name and an address are needed."));
     return;
   }
   const char *kind = f->kinds->pdata[f->kind];
@@ -400,13 +404,13 @@ form_submit (GtkWidget *row, gpointer data)
   gtk_widget_set_visible (f->msg, FALSE);
   Ak *ak = f->ak;
   if (ak->busy) {
-    form_error (f, "Still applying the last change…");
+    form_error (f, _ ("Still applying the last change…"));
     return;
   }
   if (*key && !f->edit_id) {
     /* the key needs the provider's id: add first, then set the key from its answer */
     ak->busy = TRUE;
-    say (ak, "Applying…", FALSE);
+    say (ak, _ ("Applying…"), FALSE);
     Two *t = g_new0 (Two, 1);
     t->f = f;
     t->key = g_strdup (key);
@@ -421,7 +425,7 @@ provider_form (Ak *ak, const char *edit_id)
 {
   JsonObject *p = edit_id ? find_provider (ak, edit_id) : NULL;
   GtkWidget *c;
-  AdwNavigationPage *page = ns_page_new (edit_id ? "Edit provider" : "Add provider", &c);
+  AdwNavigationPage *page = ns_page_new (edit_id ? _ ("Edit provider") : _ ("Add provider"), &c);
   Form *f = g_new0 (Form, 1);
   f->ak = ak;
   f->edit_id = g_strdup (edit_id);
@@ -435,7 +439,7 @@ provider_form (Ak *ak, const char *edit_id)
   gtk_widget_set_margin_top (f->msg, 0);
 
   GtkWidget *g = ns_group (c, NULL);
-  f->name = ns_row_value (g, "Name", p ? ns_json_str (p, "name") : "", FALSE, NULL, NULL);
+  f->name = ns_row_value (g, _ ("Name"), p ? ns_json_str (p, "name") : "", FALSE, NULL, NULL);
 
   /* the API types that can be added: data of minerva-config */
   JsonArray *kinds = ns_json_arr (ak->data, "kinds");
@@ -451,23 +455,23 @@ provider_form (Ak *ak, const char *edit_id)
     g_ptr_array_add (labels, (char *) ns_json_str (k, "label"));
   }
   g_ptr_array_add (labels, NULL);
-  ns_row_pick (g, "API type", (const char *const *) labels->pdata, f->kind, kind_picked, f);
-  f->where = ns_row_value (g, "Address", p ? ns_json_str (p, "base_url") : "", FALSE, NULL, NULL);
+  ns_row_pick (g, _ ("API type"), (const char *const *) labels->pdata, f->kind, kind_picked, f);
+  f->where = ns_row_value (g, _ ("Address"), p ? ns_json_str (p, "base_url") : "", FALSE, NULL, NULL);
   g_autoptr (GString) ms = g_string_new ("");
   JsonArray *ma = ns_json_arr (p, "models");
   for (guint i = 0; ma && i < json_array_get_length (ma); i++)
     g_string_append_printf (ms, "%s%s", i ? ", " : "", json_array_get_string_element (ma, i));
-  f->models = ns_row_value (g, "Models", ms->str, FALSE, NULL, NULL);
+  f->models = ns_row_value (g, _ ("Models"), ms->str, FALSE, NULL, NULL);
   if (!edit_id)
-    f->key = ns_row_value (g, "API key (optional)", "", TRUE, NULL, NULL);
-  g_autofree char *about = msg_assistant_fill ("The address is the API root, for example http://my-pc:8080/v1. Models are "
-                                               "found by asking the address when the list is left empty. A provider "
-                                               "that can chat can then be picked as {assistant}'s model. A key can be "
-                                               "added or changed after saving.");
+    f->key = ns_row_value (g, _ ("API key (optional)"), "", TRUE, NULL, NULL);
+  g_autofree char *about = msg_assistant_fill (_ ("The address is the API root, for example http://my-pc:8080/v1. Models are "
+                                                 "found by asking the address when the list is left empty. A provider "
+                                                 "that can chat can then be picked as {assistant}'s model. A key can be "
+                                                 "added or changed after saving."));
   ns_note (c, about);
 
   g = ns_group (c, NULL);
-  ns_row_button (g, edit_id ? "Save" : "Add provider", FALSE, form_submit, f);
+  ns_row_button (g, edit_id ? _ ("Save") : _ ("Add provider"), FALSE, form_submit, f);
   ns_push (page);
 }
 
@@ -515,7 +519,7 @@ import_clicked (GtkWidget *row, gpointer data)
   g_autoptr (GError) err = NULL;
   GSubprocess *p = g_subprocess_new (G_SUBPROCESS_FLAGS_NONE, &err, "neo-camera", "--scan", NULL);
   if (!p) {
-    g_autofree char *t = g_strdup_printf ("Could not open the camera: %s", err->message);
+    g_autofree char *t = g_strdup_printf (_ ("Could not open the camera: %s"), err->message);
     say (ak, t, TRUE);
     return;
   }
@@ -552,7 +556,7 @@ list_done (JsonObject *root, const char *err, gpointer data)
 {
   Ak *ak = data;
   if (err || !root) {
-    g_autofree char *t = g_strdup_printf ("Could not read the providers: %s", err ? err : "no answer");
+    g_autofree char *t = g_strdup_printf (_ ("Could not read the providers: %s"), err ? err : _ ("no answer"));
     say (ak, t, TRUE);
     return;
   }
@@ -583,7 +587,7 @@ void
 ns_page_api_keys (GtkWidget *row, gpointer data)
 {
   GtkWidget *c;
-  AdwNavigationPage *page = ns_page_new ("API keys", &c);
+  AdwNavigationPage *page = ns_page_new (_ ("API keys"), &c);
   Ak *ak = g_new0 (Ak, 1);
   ak->page = page;
   g_object_set_data_full (G_OBJECT (page), "ak", ak, (GDestroyNotify) ak_free);
@@ -593,17 +597,18 @@ ns_page_api_keys (GtkWidget *row, gpointer data)
   gtk_widget_set_margin_top (ak->msg, 0);
 
   GtkWidget *scan = ns_group (c, NULL);
-  GtkWidget *import = ns_row (scan, "camera-photo-symbolic", "blue", "Import from QR code", "Scan a key from another device");
+  GtkWidget *import = ns_row (scan, "camera-photo-symbolic", "blue", _ ("Import from QR code"),
+                              _ ("Scan a key from another device"));
   ns_row_on_activate (import, import_clicked, ak);
 
-  ak->list = ns_group (c, "Providers");
-  g_autofree char *tap = msg_assistant_fill ("Tap a provider to set or remove its key. A key is never shown again, only "
-                                             "its last four characters. Providers that can chat offer their models to "
-                                             "{assistant}'s brain and fallbacks.");
+  ak->list = ns_group (c, _ ("Providers"));
+  g_autofree char *tap = msg_assistant_fill (_ ("Tap a provider to set or remove its key. A key is never shown again, only "
+                                               "its last four characters. Providers that can chat offer their models to "
+                                               "{assistant}'s brain and fallbacks."));
   ns_note (c, tap);
   GtkWidget *g = ns_group (c, NULL);
-  ns_row_button (g, "Add provider", FALSE, add_clicked, ak);
-  ns_note (c, "Add an endpoint of your own, such as a model running on your computer.");
+  ns_row_button (g, _ ("Add provider"), FALSE, add_clicked, ak);
+  ns_note (c, _ ("Add an endpoint of your own, such as a model running on your computer."));
   ak_refresh (ak);
   ns_push (page);
 }

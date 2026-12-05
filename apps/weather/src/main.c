@@ -11,7 +11,9 @@
  * What: one Open-Meteo forecast (no key) with yesterday in it (past_days=1), fetched in curl and kept in
  * ~/.cache/neo-launcher/forecast.json; the page shows that at once and asks again when it is 15 minutes old. */
 #include <adwaita.h>
+#include <glib/gi18n.h>
 #include <json-glib/json-glib.h>
+#include <locale.h>
 #include <math.h>
 #ifdef HAVE_SPONGY
 #include <spongy-gtk.h>
@@ -71,15 +73,15 @@ static const char *
 wx_name (int code)
 {
   static const struct { int upto; const char *name; } names[] = {
-    { 0, "Clear" }, { 1, "Mostly clear" }, { 2, "Partly cloudy" }, { 3, "Cloudy" }, { 48, "Fog" },
-    { 55, "Drizzle" }, { 57, "Freezing drizzle" }, { 63, "Rain" }, { 65, "Heavy rain" }, { 67, "Freezing rain" },
-    { 75, "Snow" }, { 77, "Snow grains" }, { 81, "Showers" }, { 82, "Heavy showers" }, { 86, "Snow showers" },
-    { 99, "Thunderstorm" },
+    { 0, N_ ("Clear") }, { 1, N_ ("Mostly clear") }, { 2, N_ ("Partly cloudy") }, { 3, N_ ("Cloudy") },
+    { 48, N_ ("Fog") }, { 55, N_ ("Drizzle") }, { 57, N_ ("Freezing drizzle") }, { 63, N_ ("Rain") },
+    { 65, N_ ("Heavy rain") }, { 67, N_ ("Freezing rain") }, { 75, N_ ("Snow") }, { 77, N_ ("Snow grains") },
+    { 81, N_ ("Showers") }, { 82, N_ ("Heavy showers") }, { 86, N_ ("Snow showers") }, { 99, N_ ("Thunderstorm") },
   };
   for (guint i = 0; i < G_N_ELEMENTS (names); i++)
     if (code <= names[i].upto)
-      return names[i].name;
-  return "Cloudy";
+      return _ (names[i].name);
+  return _ ("Cloudy");
 }
 
 /* The sky behind the page, top to bottom: four colours and where each sits (0..1).
@@ -325,8 +327,8 @@ hourly_strip (JsonObject *hourly, guint first, JsonArray *sunrise, JsonArray *su
   g_autoptr (GPtrArray) kinds = g_ptr_array_new ();
   for (guint d = 0; sunrise && d < json_array_get_length (sunrise); d++) {
     GDateTime *r = parse_local (str (sunrise, d)), *s = parse_local (str (sunset, d));
-    if (r) { g_ptr_array_add (events, r); g_ptr_array_add (kinds, "Sunrise"); }
-    if (s) { g_ptr_array_add (events, s); g_ptr_array_add (kinds, "Sunset"); }
+    if (r) { g_ptr_array_add (events, r); g_ptr_array_add (kinds, (gpointer) "sunrise"); }
+    if (s) { g_ptr_array_add (events, s); g_ptr_array_add (kinds, (gpointer) "sunset"); }
   }
 
   for (guint i = first; time && i < first + HOURS && i < json_array_get_length (time); i++) {
@@ -344,8 +346,9 @@ hourly_strip (JsonObject *hourly, guint first, JsonArray *sunrise, JsonArray *su
       if (g_date_time_compare (at, t) > 0 && g_date_time_compare (at, next) < 0) {
         g_autofree char *el = g_date_time_format (at, "%H:%M");
         double frac = g_date_time_difference (at, t) / (double) G_TIME_SPAN_HOUR, tn = num (temp, i + 1);
-        gboolean rise = !g_strcmp0 (kinds->pdata[e], "Sunrise");
-        add_slot (&st, el, rise ? "daytime-sunrise-symbolic" : "daytime-sunset-symbolic", kinds->pdata[e], FALSE,
+        gboolean rise = !g_strcmp0 (kinds->pdata[e], "sunrise");
+        add_slot (&st, el, rise ? "daytime-sunrise-symbolic" : "daytime-sunset-symbolic",
+                  rise ? _ ("Sunrise") : _ ("Sunset"), FALSE,
                   isnan (tn) ? tc : tc + (tn - tc) * frac, NAN, FALSE);
       }
     }
@@ -385,7 +388,7 @@ card (void)
 static const char *
 uv_word (double uv)
 {
-  return uv < 3 ? "Low" : uv < 6 ? "Moderate" : uv < 8 ? "High" : uv < 11 ? "Very high" : "Extreme";
+  return uv < 3 ? _ ("Low") : uv < 6 ? _ ("Moderate") : uv < 8 ? _ ("High") : uv < 11 ? _ ("Very high") : _ ("Extreme");
 }
 
 static GtkWidget *
@@ -447,7 +450,7 @@ fill (Page *p, JsonObject *o)
   gtk_box_append (GTK_BOX (head), label (wx_name (code), "wx-cond", 0));
   g_autofree char *hi = fmt_temp (num (dmax, 1)), *lo = fmt_temp (num (dmin, 1));
   g_autofree char *feels = fmt_temp (cur (c, "apparent_temperature"));
-  g_autofree char *range = g_strdup_printf ("↑%s / ↓%s\nFeels like %s", hi, lo, feels);
+  g_autofree char *range = g_strdup_printf (_ ("↑%s / ↓%s\nFeels like %s"), hi, lo, feels);
   GtkWidget *rl = label (range, "wx-range", 0);
   gtk_widget_set_margin_top (rl, 70);
   gtk_box_append (GTK_BOX (head), rl);
@@ -455,7 +458,7 @@ fill (Page *p, JsonObject *o)
 
   /* the next 24 hours */
   GtkWidget *hours = card ();
-  g_autofree char *summary = g_strdup_printf ("%s. High %s, low %s.", wx_name ((int) num (dcode, 1)), hi, lo);
+  g_autofree char *summary = g_strdup_printf (_ ("%s. High %s, low %s."), wx_name ((int) num (dcode, 1)), hi, lo);
   gtk_box_append (GTK_BOX (hours), label (summary, "wx-summary", 0));
   gtk_box_append (GTK_BOX (hours), gtk_separator_new (GTK_ORIENTATION_HORIZONTAL));
   JsonArray *htime = arr (h, "time");
@@ -477,14 +480,14 @@ fill (Page *p, JsonObject *o)
     GtkWidget *cmp = card ();
     GtkWidget *t = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 6);
     gtk_box_append (GTK_BOX (t), gtk_image_new_from_icon_name ("temperature-symbolic"));
-    gtk_box_append (GTK_BOX (t), label ("Today's temperature", "wx-dim", 0));
+    gtk_box_append (GTK_BOX (t), label (_ ("Today's temperature"), "wx-dim", 0));
     gtk_box_append (GTK_BOX (cmp), t);
     GtkWidget *row = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 12);
-    const char *say = fabs (diff) < 1 ? "About the same as yesterday"
-                    : diff < 0 ? (diff > -4 ? "Temperatures a little lower than yesterday"
-                                            : "Much colder than yesterday")
-                               : (diff < 4 ? "Temperatures a little higher than yesterday"
-                                           : "Much warmer than yesterday");
+    const char *say = fabs (diff) < 1 ? _ ("About the same as yesterday")
+                    : diff < 0 ? (diff > -4 ? _ ("Temperatures a little lower than yesterday")
+                                            : _ ("Much colder than yesterday"))
+                               : (diff < 4 ? _ ("Temperatures a little higher than yesterday")
+                                           : _ ("Much warmer than yesterday"));
     GtkWidget *sl = label (say, "wx-big", 0);
     gtk_widget_set_hexpand (sl, TRUE);
     gtk_box_append (GTK_BOX (row), sl);
@@ -504,7 +507,7 @@ fill (Page *p, JsonObject *o)
   for (guint i = 0; dtime && i < json_array_get_length (dtime); i++) {
     g_autofree char *noon = g_strconcat (str (dtime, i) ? str (dtime, i) : "", "T12:00", NULL);
     g_autoptr (GDateTime) dt = parse_local (noon);
-    g_autofree char *name = i == 0 ? g_strdup ("Yesterday") : i == 1 ? g_strdup ("Today")
+    g_autofree char *name = i == 0 ? g_strdup (_ ("Yesterday")) : i == 1 ? g_strdup (_ ("Today"))
                           : dt ? g_date_time_format (dt, "%a") : g_strdup ("");
     g_autofree char *mx = fmt_temp (num (dmax, i)), *mn = fmt_temp (num (dmin, i));
     g_autofree char *temps = g_strdup_printf ("%s  %s", mx, mn);
@@ -532,17 +535,17 @@ fill (Page *p, JsonObject *o)
   g_autoptr (GDateTime) s = parse_local (str (set, 1));
   g_autofree char *rs = r ? g_date_time_format (r, "%H:%M") : g_strdup ("–");
   g_autofree char *ss = s ? g_date_time_format (s, "%H:%M") : g_strdup ("–");
-  g_autofree char *ssub = g_strdup_printf ("Sunset %s", ss);
+  g_autofree char *ssub = g_strdup_printf (_ ("Sunset %s"), ss);
   double u = num (uv, 1);
   g_autofree char *uvs = isnan (u) ? g_strdup ("–") : g_strdup_printf ("%.0f", u);
   g_autofree char *hum = g_strdup_printf ("%.0f%%", cur (c, "relative_humidity_2m"));
-  g_autofree char *wind = g_strdup_printf ("%.0f km/h", cur (c, "wind_speed_10m"));
-  g_autofree char *pres = g_strdup_printf ("%.0f hPa", cur (c, "pressure_msl"));
-  gtk_grid_attach (GTK_GRID (dg), detail ("Sunrise", rs, ssub), 0, 0, 1, 1);
-  gtk_grid_attach (GTK_GRID (dg), detail ("UV index", uvs, isnan (u) ? NULL : uv_word (u)), 1, 0, 1, 1);
-  gtk_grid_attach (GTK_GRID (dg), detail ("Humidity", hum, NULL), 0, 1, 1, 1);
-  gtk_grid_attach (GTK_GRID (dg), detail ("Wind", wind, NULL), 1, 1, 1, 1);
-  gtk_grid_attach (GTK_GRID (dg), detail ("Pressure", pres, NULL), 0, 2, 1, 1);
+  g_autofree char *wind = g_strdup_printf (_ ("%.0f km/h"), cur (c, "wind_speed_10m"));
+  g_autofree char *pres = g_strdup_printf (_ ("%.0f hPa"), cur (c, "pressure_msl"));
+  gtk_grid_attach (GTK_GRID (dg), detail (_ ("Sunrise"), rs, ssub), 0, 0, 1, 1);
+  gtk_grid_attach (GTK_GRID (dg), detail (_ ("UV index"), uvs, isnan (u) ? NULL : uv_word (u)), 1, 0, 1, 1);
+  gtk_grid_attach (GTK_GRID (dg), detail (_ ("Humidity"), hum, NULL), 0, 1, 1, 1);
+  gtk_grid_attach (GTK_GRID (dg), detail (_ ("Wind"), wind, NULL), 1, 1, 1, 1);
+  gtk_grid_attach (GTK_GRID (dg), detail (_ ("Pressure"), pres, NULL), 0, 2, 1, 1);
   gtk_box_append (GTK_BOX (more), dg);
   gtk_box_append (GTK_BOX (p->body), more);
 
@@ -694,8 +697,8 @@ nowhere (Page *p)
   for (GtkWidget *ch; (ch = gtk_widget_get_first_child (p->body));)
     gtk_box_remove (GTK_BOX (p->body), ch);
   gtk_box_append (GTK_BOX (p->body),
-                  label ("No location. Choose a city, or turn on Location in Settings and tap reload.", "wx-summary", 0));
-  GtkWidget *choose = gtk_button_new_with_label ("Choose a city");
+                  label (_ ("No location. Choose a city, or turn on Location in Settings and tap reload."), "wx-summary", 0));
+  GtkWidget *choose = gtk_button_new_with_label (_ ("Choose a city"));
   gtk_widget_add_css_class (choose, "pill");
   gtk_widget_set_halign (choose, GTK_ALIGN_START);
   g_signal_connect_swapped (choose, "clicked", G_CALLBACK (show_search), p);
@@ -988,7 +991,7 @@ hit_activated (AdwActionRow *row, Search *s)
   adw_dialog_close (s->dlg);
 }
 
-/* "Use my location": the chosen city goes, the place follows GNOME Weather or GeoClue again */
+/* _ ("Use my location"): the chosen city goes, the place follows GNOME Weather or GeoClue again */
 static void
 mine_activated (AdwActionRow *row, Search *s)
 {
@@ -1045,13 +1048,13 @@ searched (GObject *src, GAsyncResult *res, gpointer data)
     gtk_list_box_remove_all (GTK_LIST_BOX (s->results));
     if (!ok || !out || !json_parser_load_from_data (jp, out, -1, NULL) ||
         !JSON_NODE_HOLDS_OBJECT (json_parser_get_root (jp))) {
-      search_status (s, "No answer. Check the network and try again.");
+      search_status (s, _ ("No answer. Check the network and try again."));
     } else {
       JsonObject *o = json_node_get_object (json_parser_get_root (jp));
       JsonArray *list = json_object_has_member (o, "results") ? json_object_get_array_member (o, "results") : NULL;
       for (guint i = 0; list && i < json_array_get_length (list); i++)
         search_add (s, json_array_get_object_element (list, i));
-      search_status (s, gtk_widget_get_first_child (s->results) ? NULL : "No city found.");
+      search_status (s, gtk_widget_get_first_child (s->results) ? NULL : _ ("No city found."));
     }
   }
   g_object_unref (q->dlg);
@@ -1068,7 +1071,7 @@ search_changed (GtkSearchEntry *entry, Search *s)
   s->cancel = g_cancellable_new ();
   gtk_list_box_remove_all (GTK_LIST_BOX (s->results));
   if (g_utf8_strlen (text, -1) < GEOCODE_MIN_LEN) {
-    search_status (s, "Type the name of a city.");
+    search_status (s, _ ("Type the name of a city."));
     return;
   }
   g_autofree char *q = g_uri_escape_string (text, NULL, FALSE);
@@ -1078,10 +1081,10 @@ search_changed (GtkSearchEntry *entry, Search *s)
   const char *argv[] = { "curl", "-sf", "--max-time", wait, "-A", UA, url, NULL };
   GSubprocess *sp = g_subprocess_newv (argv, G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_SILENCE, NULL);
   if (!sp) {
-    search_status (s, "No answer. Check the network and try again.");
+    search_status (s, _ ("No answer. Check the network and try again."));
     return;
   }
-  search_status (s, "Searching…");
+  search_status (s, _ ("Searching…"));
   Query *query = g_new0 (Query, 1);
   query->s = s;
   query->dlg = g_object_ref (s->dlg);
@@ -1098,7 +1101,7 @@ show_search (Page *p)
   s->cancel = g_cancellable_new ();
   AdwDialog *dlg = s->dlg = adw_dialog_new ();
   g_object_set_data_full (G_OBJECT (dlg), "search", s, (GDestroyNotify) search_free);
-  adw_dialog_set_title (dlg, "Location");
+  adw_dialog_set_title (dlg, _ ("Location"));
   adw_dialog_set_content_width (dlg, DIALOG_W);
   adw_dialog_set_content_height (dlg, DIALOG_H);
   g_signal_connect (dlg, "closed", G_CALLBACK (search_closed), s);
@@ -1110,14 +1113,14 @@ show_search (Page *p)
   gtk_widget_set_margin_end (box, 12);
 
   s->entry = gtk_search_entry_new ();
-  gtk_search_entry_set_placeholder_text (GTK_SEARCH_ENTRY (s->entry), "Search for a city");
+  gtk_search_entry_set_placeholder_text (GTK_SEARCH_ENTRY (s->entry), _ ("Search for a city"));
   gtk_search_entry_set_search_delay (GTK_SEARCH_ENTRY (s->entry), SEARCH_DELAY_MS);
   g_signal_connect (s->entry, "search-changed", G_CALLBACK (search_changed), s);
   gtk_box_append (GTK_BOX (box), s->entry);
 
   GtkWidget *mine = adw_action_row_new ();
-  adw_preferences_row_set_title (ADW_PREFERENCES_ROW (mine), "Use my location");
-  adw_action_row_set_subtitle (ADW_ACTION_ROW (mine), "Needs Location turned on in Settings");
+  adw_preferences_row_set_title (ADW_PREFERENCES_ROW (mine), _ ("Use my location"));
+  adw_action_row_set_subtitle (ADW_ACTION_ROW (mine), _ ("Needs Location turned on in Settings"));
   gtk_list_box_row_set_activatable (GTK_LIST_BOX_ROW (mine), TRUE);
   g_signal_connect (mine, "activated", G_CALLBACK (mine_activated), s);
   GtkWidget *mine_list = gtk_list_box_new ();
@@ -1138,7 +1141,7 @@ show_search (Page *p)
   gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (sc), s->results);
   gtk_widget_set_vexpand (sc, TRUE);
   gtk_box_append (GTK_BOX (box), sc);
-  search_status (s, "Type the name of a city.");
+  search_status (s, _ ("Type the name of a city."));
 
   GtkWidget *tv = adw_toolbar_view_new ();
   adw_toolbar_view_add_top_bar (ADW_TOOLBAR_VIEW (tv), adw_header_bar_new ());
@@ -1199,7 +1202,7 @@ activate (GtkApplication *app, gpointer data)
   Page *p = g_new0 (Page, 1);
   GtkWidget *win = p->win = adw_application_window_new (app);
   g_object_set_data_full (G_OBJECT (win), "page", p, (GDestroyNotify) page_free);
-  gtk_window_set_title (GTK_WINDOW (win), "Weather");
+  gtk_window_set_title (GTK_WINDOW (win), _ ("Weather"));
   gtk_window_set_default_size (GTK_WINDOW (win), 360, 720);
   gtk_widget_add_css_class (win, "wx");
   add_back (win);
@@ -1237,7 +1240,7 @@ activate (GtkApplication *app, gpointer data)
   GtkWidget *pick = gtk_button_new_from_icon_name ("mark-location-symbolic");
   gtk_widget_add_css_class (pick, "flat");
   gtk_widget_add_css_class (pick, "circular");
-  gtk_widget_set_tooltip_text (pick, "Choose a city");
+  gtk_widget_set_tooltip_text (pick, _ ("Choose a city"));
   g_signal_connect_swapped (pick, "clicked", G_CALLBACK (show_search), p);
   gtk_box_append (GTK_BOX (bar), p->spinner);
   gtk_box_append (GTK_BOX (bar), pick);
@@ -1251,13 +1254,17 @@ activate (GtkApplication *app, gpointer data)
     if (!load_cache (p))
       fetch (p);
   } else
-    gtk_box_append (GTK_BOX (p->body), label ("Finding where you are…", "wx-summary", 0));
+    gtk_box_append (GTK_BOX (p->body), label (_ ("Finding where you are…"), "wx-summary", 0));
   where (p);
 }
 
 int
 main (int argc, char **argv)
 {
+  setlocale (LC_ALL, "");
+  bindtextdomain (GETTEXT_PACKAGE, LOCALEDIR);
+  bind_textdomain_codeset (GETTEXT_PACKAGE, "UTF-8");
+  textdomain (GETTEXT_PACKAGE);
   g_autoptr (AdwApplication) app = adw_application_new ("de.yesman.NeoWeather", G_APPLICATION_DEFAULT_FLAGS);
   g_signal_connect (app, "activate", G_CALLBACK (activate), NULL);
   return g_application_run (G_APPLICATION (app), argc, argv);

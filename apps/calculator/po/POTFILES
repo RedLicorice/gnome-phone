@@ -1,0 +1,6 @@
+src/calc-display.c
+src/calc-history.c
+src/calc-licenses.c
+src/calc-window.c
+src/evaluator.c
+data/de.yesman.Calculator.desktop.in

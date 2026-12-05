@@ -11,6 +11,8 @@
 #include "ns-mc.h"
 #include "ns-ui.h"
 
+#include <glib/gi18n.h>
+
 #include <json-glib/json-glib.h>
 
 #define str_of ns_json_str
@@ -697,7 +699,7 @@ fd_status (JsonObject *root, const char *err, gpointer data)
 {
   Fd *fd = data;
   if (err || !root || !*str_of (obj_of (root, "ui"), "title")) {
-    say (fd, err ? err : "minerva-config federation: no data");
+    say (fd, err ? err : _ ("No federation data from minerva-config."));
     return;
   }
   if (fd->st)

@@ -4,6 +4,8 @@
  * owner enters it at an address on any device (or scans the address as a QR code), and this page asks for the state
  * every two seconds until it is approved. The token stays in the tool's own storage: it is in no output of
  * minerva-config, so this page never sees one. */
+#include <glib/gi18n.h>
+
 #include "msg-assistant.h"
 #include "ns-pages.h"
 #include "ns-mc.h"
@@ -72,14 +74,14 @@ state_text (JsonObject *a)
 {
   const char *st = ns_json_str (a, "state"), *login = ns_json_str (a, "login"), *e = ns_json_str (a, "error");
   if (!jbool (a, "installed"))
-    return g_strdup ("Not available on this phone");
+    return g_strdup (_ ("Not available on this phone"));
   if (!g_strcmp0 (st, "connected"))
-    return *login ? g_strdup_printf ("Connected as %s", login) : g_strdup ("Connected");
+    return *login ? g_strdup_printf (_ ("Connected as %s"), login) : g_strdup (_ ("Connected"));
   if (!g_strcmp0 (st, "pending"))
-    return g_strdup ("Waiting for approval");
+    return g_strdup (_ ("Waiting for approval"));
   if (!g_strcmp0 (st, "error"))
-    return *e ? g_strdup_printf ("Error: %s", e) : g_strdup ("Error");
-  return g_strdup ("Not connected");
+    return *e ? g_strdup_printf (_ ("Error: %s"), e) : g_strdup (_ ("Error"));
+  return g_strdup (_ ("Not connected"));
 }
 
 /* ---- an account page ---- */
@@ -147,7 +149,7 @@ det_update (Det *d)
   gtk_widget_set_visible (d->login, conn && *login);
   g_autofree char *granted = join (ns_json_arr (a, "granted_scopes")), *asked = join (ns_json_arr (a, "scopes"));
   g_autofree char *scopes = conn && *granted ? g_strdup (granted)
-                          : *asked ? g_strdup_printf ("%s (asked for)", asked) : g_strdup ("None");
+                          : *asked ? g_strdup_printf (_ ("%s (asked for)"), asked) : g_strdup (_ ("None"));
   ns_row_set_subtitle (d->scopes, scopes);
   ns_row_set_subtitle (d->host, ns_json_str (a, "host"));
   gtk_widget_set_visible (d->host, *ns_json_str (a, "host") != '\0');
@@ -156,23 +158,23 @@ det_update (Det *d)
   if (!inst) {
     const char *hint = ns_json_str (a, "install_hint"), *cli = ns_json_str (a, "cli");
     g_autofree char *t = *hint ? g_strdup (hint)
-                       : *cli ? g_strdup_printf ("%s needs the program “%s”, which is not installed on this phone.", kl, cli)
-                       : g_strdup_printf ("The program %s needs is not installed on this phone, so it cannot be "
-                                          "connected.", kl);
+                       : *cli ? g_strdup_printf (_ ("%s needs the program “%s”, which is not installed on this phone."), kl, cli)
+                       : g_strdup_printf (_ ("The program %s needs is not installed on this phone, so it cannot be "
+                                          "connected."), kl);
     gtk_label_set_text (GTK_LABEL (d->missing), t);
   }
   gtk_widget_set_visible (d->missing, !inst);
 
   ns_group_set_visible (d->code_group, pending);
   if (pending) {
-    g_autofree char *how = g_strdup_printf ("Enter this code at the address below, on any device where you are "
-                                            "signed in to %s, or scan the address with it.", kl);
+    g_autofree char *how = g_strdup_printf (_ ("Enter this code at the address below, on any device where you are "
+                                            "signed in to %s, or scan the address with it."), kl);
     gtk_label_set_text (GTK_LABEL (d->how), how);
     gtk_label_set_text (GTK_LABEL (d->code), ns_json_str (a, "code"));
     gtk_label_set_text (GTK_LABEL (d->url), ns_json_str (a, "url"));
     qr_set (d, ns_json_str (a, "url"));
     gint64 left = jint (a, "expires_in");
-    g_autofree char *exp = left > 0 ? g_strdup_printf ("The code expires in %d:%02d", (int) (left / 60), (int) (left % 60))
+    g_autofree char *exp = left > 0 ? g_strdup_printf (_ ("The code expires in %d:%02d"), (int) (left / 60), (int) (left % 60))
                                     : g_strdup ("");
     gtk_label_set_text (GTK_LABEL (d->expires), exp);
     gtk_widget_set_visible (d->expires, *exp != '\0');
@@ -201,7 +203,7 @@ status_done (JsonObject *root, const char *err, gpointer data)
   if (d->busy)   /* an action answers with the newer state */
     return;
   if (err || !root) {
-    g_autofree char *t = g_strdup_printf ("Could not read the account: %s", err ? err : "no answer");
+    g_autofree char *t = g_strdup_printf (_ ("Could not read the account: %s"), err ? err : _ ("no answer"));
     say (d, t, TRUE);
     g_clear_handle_id (&d->poll, g_source_remove);
     return;
@@ -229,7 +231,7 @@ act_done (JsonObject *root, const char *err, gpointer data)
   Det *d = data;
   d->busy = FALSE;
   if (err || !root) {
-    g_autofree char *t = g_strdup_printf ("Did not work: %s", err ? err : "no answer");
+    g_autofree char *t = g_strdup_printf (_ ("Did not work: %s"), err ? err : _ ("no answer"));
     say (d, t, TRUE);
     return;
   }
@@ -254,20 +256,20 @@ act_run (Det *d, const char *action, const char *progress)
 static void
 connect_clicked (GtkWidget *row, gpointer data)
 {
-  act_run (data, "connect", "Asking for a code…");
+  act_run (data, "connect", _ ("Asking for a code…"));
 }
 
 static void
 cancel_clicked (GtkWidget *row, gpointer data)
 {
-  act_run (data, "cancel", "Cancelling…");
+  act_run (data, "cancel", _ ("Cancelling…"));
 }
 
 static void
 disconnected (gboolean yes, gpointer data)
 {
   if (yes)
-    act_run (data, "disconnect", "Disconnecting…");
+    act_run (data, "disconnect", _ ("Disconnecting…"));
 }
 
 static void
@@ -275,11 +277,11 @@ disconnect_clicked (GtkWidget *row, gpointer data)
 {
   Det *d = data;
   const char *kl = kind_label (d->acc);
-  g_autofree char *heading = g_strdup_printf ("Disconnect %s?", ns_json_str (d->acc, "name"));
+  g_autofree char *heading = g_strdup_printf (_ ("Disconnect %s?"), ns_json_str (d->acc, "name"));
   g_autofree char *who = msg_assistant_fill ("{assistant}");
-  g_autofree char *body = g_strdup_printf ("This phone signs out of %s. %s's agent can no longer use the account "
-                                           "until you connect it again.", kl, who);
-  ns_confirm (row, heading, body, "Disconnect", TRUE, disconnected, d);
+  g_autofree char *body = g_strdup_printf (_ ("This phone signs out of %s. %s's agent can no longer use the account "
+                                           "until you connect it again."), kl, who);
+  ns_confirm (row, heading, body, _ ("Disconnect"), TRUE, disconnected, d);
 }
 
 static void
@@ -289,7 +291,7 @@ copy_code (GtkWidget *row, gpointer data)
   const char *code = ns_json_str (d->acc, "code");
   if (*code) {
     gdk_clipboard_set_text (gtk_widget_get_clipboard (row), code);
-    say (d, "Code copied.", FALSE);
+    say (d, _ ("Code copied."), FALSE);
   }
 }
 
@@ -346,7 +348,7 @@ det_open (const char *id, JsonObject *acc, GtkWidget *row)
 {
   GtkWidget *c;
   const char *name = acc ? ns_json_str (acc, "name") : "";
-  AdwNavigationPage *page = ns_page_new (*name ? name : "Account", &c);
+  AdwNavigationPage *page = ns_page_new (*name ? name : _ ("Account"), &c);
   Det *d = g_new0 (Det, 1);
   d->page = page;
   d->id = id && *id ? g_strdup (id) : NULL;
@@ -362,15 +364,15 @@ det_open (const char *id, JsonObject *acc, GtkWidget *row)
   d->missing = ns_note (c, "");
   gtk_widget_set_visible (d->missing, FALSE);
 
-  GtkWidget *g = ns_group (c, "Account");
-  d->status = ns_row_info (g, "Status", "…");
-  d->login = ns_row_info (g, "Signed in as", "");
+  GtkWidget *g = ns_group (c, _ ("Account"));
+  d->status = ns_row_info (g, _ ("Status"), "…");
+  d->login = ns_row_info (g, _ ("Signed in as"), "");
   gtk_widget_set_visible (d->login, FALSE);
-  d->scopes = ns_row_info (g, "Permissions", "");
-  d->host = ns_row_info (g, "Server", "");
+  d->scopes = ns_row_info (g, _ ("Permissions"), "");
+  d->host = ns_row_info (g, _ ("Server"), "");
 
   /* the one-time code, big, with the address and its QR code */
-  d->code_group = ns_group (c, "Sign in");
+  d->code_group = ns_group (c, _ ("Sign in"));
   GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 10);
   gtk_widget_set_margin_top (box, 12);
   gtk_widget_set_margin_bottom (box, 12);
@@ -390,23 +392,23 @@ det_open (const char *id, JsonObject *acc, GtkWidget *row)
   d->expires = label ("dim-label", "caption");
   gtk_box_append (GTK_BOX (box), d->expires);
   ns_row_widget (d->code_group, NULL, box);
-  ns_row_button (d->code_group, "Copy code", FALSE, copy_code, d);
-  ns_row_button (d->code_group, "Open the address on this phone", FALSE, open_url, d);
-  ns_row_button (d->code_group, "Cancel", TRUE, cancel_clicked, d);
+  ns_row_button (d->code_group, _ ("Copy code"), FALSE, copy_code, d);
+  ns_row_button (d->code_group, _ ("Open the address on this phone"), FALSE, open_url, d);
+  ns_row_button (d->code_group, _ ("Cancel"), TRUE, cancel_clicked, d);
   ns_group_set_visible (d->code_group, FALSE);
 
   d->actions = ns_group (c, NULL);
-  d->connect = ns_row_button (d->actions, "Connect", FALSE, connect_clicked, d);
-  d->disconnect = ns_row_button (d->actions, "Disconnect", TRUE, disconnect_clicked, d);
+  d->connect = ns_row_button (d->actions, _ ("Connect"), FALSE, connect_clicked, d);
+  d->disconnect = ns_row_button (d->actions, _ ("Disconnect"), TRUE, disconnect_clicked, d);
   ns_group_set_visible (d->actions, FALSE);
 
   d->web = ns_group (c, NULL);
-  ns_row_button (d->web, "Manage access on the web…", FALSE, open_docs, d);
+  ns_row_button (d->web, _ ("Manage access on the web…"), FALSE, open_docs, d);
   ns_group_set_visible (d->web, FALSE);
 
-  g_autofree char *kept = msg_assistant_fill ("The sign-in is kept by the account's own program on this phone, readable "
+  g_autofree char *kept = msg_assistant_fill (_ ("The sign-in is kept by the account's own program on this phone, readable "
                                               "by you only; {assistant} never shows it. The agent asks you before it "
-                                              "publishes or changes anything with this account.");
+                                              "publishes or changes anything with this account."));
   ns_note (c, kept);
 
   if (acc) {

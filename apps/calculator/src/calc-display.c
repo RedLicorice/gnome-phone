@@ -6,6 +6,7 @@
 #include "calc-display.h"
 #include "calc-text.h"
 
+#include <glib/gi18n.h>
 #include <math.h>
 #include <neo.h>
 
@@ -231,7 +232,7 @@ calc_display_new (gboolean one_line)
   self->overflow = neo_icon_button_new ("calc-more-symbolic");
   gtk_widget_add_css_class (self->overflow, "calc-toolbar-icon");
   gtk_widget_set_tooltip_text (self->overflow, NULL);
-  gtk_accessible_update_property (GTK_ACCESSIBLE (self->overflow), GTK_ACCESSIBLE_PROPERTY_LABEL, "More options", -1);
+  gtk_accessible_update_property (GTK_ACCESSIBLE (self->overflow), GTK_ACCESSIBLE_PROPERTY_LABEL, _("More options"), -1);
   gtk_widget_set_parent (self->overflow, GTK_WIDGET (self));
   return GTK_WIDGET (self);
 }

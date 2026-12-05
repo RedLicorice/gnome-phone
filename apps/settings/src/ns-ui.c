@@ -1,6 +1,7 @@
 /* Neo Settings' building blocks (see ns-ui.h). */
 #include "ns-ui.h"
 #include <string.h>
+#include <glib/gi18n.h>
 #include "ns-look.h"
 
 #include <math.h>
@@ -559,7 +560,14 @@ typedef struct {
   gboolean            font;   /* the values are font families: every label is drawn in its own family */
 } Choice;
 
-#define FONT_SAMPLE "The quick brown fox 0123"
+#define FONT_SAMPLE N_ ("The quick brown fox 0123")
+
+/* a choice's label as shown: its translation (gettext of "" would be the catalogue's header) */
+static const char *
+label_text (const char *label)
+{
+  return label && *label ? gettext (label) : label;
+}
 
 /* `label` drawn in `family` (a family, or a CSS style chain "A, B, serif"; Pango takes both) */
 static void
@@ -578,7 +586,7 @@ choice_label (Choice *c)
   g_autofree char *v = g_settings_get_string (c->s, c->key);
   for (guint i = 0; c->values[i]; i++)
     if (!g_strcmp0 (c->values[i], v))
-      return c->labels[i];
+      return label_text (c->labels[i]);
   return "";
 }
 
@@ -591,7 +599,7 @@ choice_show (Choice *c)
     ns_row_set_subtitle (c->row, choice_label (c));
     return;
   }
-  g_autofree char *t = g_strdup_printf ("%s • %s", choice_label (c), FONT_SAMPLE);
+  g_autofree char *t = g_strdup_printf ("%s • %s", choice_label (c), _ (FONT_SAMPLE));
   ns_row_set_subtitle (c->row, t);
   font_preview (g_object_get_data (G_OBJECT (c->row), "ns-subtitle"), v);
 }
@@ -620,7 +628,7 @@ choice_open (GtkWidget *row, gpointer data)
   GtkWidget *g = ns_group (content, NULL);
   g_autofree char *v = g_settings_get_string (c->s, c->key);
   for (guint i = 0; c->values[i]; i++) {
-    GtkWidget *r = ns_row (g, NULL, NULL, c->labels[i], c->font ? FONT_SAMPLE : NULL);
+    GtkWidget *r = ns_row (g, NULL, NULL, label_text (c->labels[i]), c->font ? _ (FONT_SAMPLE) : NULL);
     if (c->font) {
       font_preview (g_object_get_data (G_OBJECT (r), "ns-title-label"), c->values[i]);
       font_preview (g_object_get_data (G_OBJECT (r), "ns-subtitle"), c->values[i]);
@@ -865,7 +873,7 @@ pick_open (GtkWidget *row, gpointer data)
   AdwNavigationPage *page = ns_page_new (g_object_get_data (G_OBJECT (row), "ns-title"), &content);
   GtkWidget *g = ns_group (content, NULL);
   for (guint i = 0; p->labels[i]; i++) {
-    GtkWidget *r = mark_row (g, p->labels[i], i == p->selected);
+    GtkWidget *r = mark_row (g, label_text (p->labels[i]), i == p->selected);
     const char *reason = p->reasons && i < g_strv_length (p->reasons) ? p->reasons[i] : NULL;
     if (reason && *reason) {
       ns_row_set_subtitle (r, reason);
@@ -908,7 +916,7 @@ ns_row_pick_select (GtkWidget *row, guint selected)
 {
   Pick *p = g_object_get_data (G_OBJECT (row), "ns-pick");
   p->selected = selected;
-  ns_row_set_subtitle (row, selected < g_strv_length (p->labels) ? p->labels[selected] : NULL);
+  ns_row_set_subtitle (row, selected < g_strv_length (p->labels) ? label_text (p->labels[selected]) : NULL);
 }
 
 void
@@ -917,33 +925,6 @@ ns_row_pick_set_reasons (GtkWidget *row, const char *const *reasons)
   Pick *p = g_object_get_data (G_OBJECT (row), "ns-pick");
   g_strfreev (p->reasons);
   p->reasons = g_strdupv ((char **) reasons);
-}
-
-/* ---- texts of the rows and dialogs below: English, unless a caller set its own on an ancestor (ns_texts_set) ---- */
-
-#define NS_TEXT_NOT_SET "ns-text-not-set"
-#define NS_TEXT_SAVE    "ns-text-save"
-#define NS_TEXT_CANCEL  "ns-text-cancel"
-
-void
-ns_texts_set (GtkWidget *scope, const char *not_set, const char *save, const char *cancel)
-{
-  const char *names[] = { NS_TEXT_NOT_SET, NS_TEXT_SAVE, NS_TEXT_CANCEL };
-  const char *texts[] = { not_set, save, cancel };
-  for (guint i = 0; i < G_N_ELEMENTS (names); i++)
-    g_object_set_data_full (G_OBJECT (scope), names[i], texts[i] && *texts[i] ? g_strdup (texts[i]) : NULL, g_free);
-}
-
-/* the text `name` of the nearest ancestor of `w` (itself included) that has one, else `fallback` */
-static const char *
-ns_text (GtkWidget *w, const char *name, const char *fallback)
-{
-  for (; w; w = gtk_widget_get_parent (w)) {
-    const char *t = g_object_get_data (G_OBJECT (w), name);
-    if (t)
-      return t;
-  }
-  return fallback;
 }
 
 /* ---- inline fields: a row's own text field under its title, typed into at once (no dialog); its value is kept on
@@ -1053,7 +1034,7 @@ ns_row_entry (GtkWidget *group, const char *title, GSettings *s, const char *key
   e->key = g_strdup (key);
   e->row = ns_row (group, NULL, NULL, title, NULL);
   g_autofree char *t = entry_text (e);
-  e->field = field_new (e->row, t, FALSE, ns_text (e->row, NS_TEXT_NOT_SET, "Not set"), entry_done, e);
+  e->field = field_new (e->row, t, FALSE, _ ("Not set"), entry_done, e);
   g_autofree char *sig = g_strconcat ("changed::", key, NULL);
   g_signal_connect (s, sig, G_CALLBACK (entry_show), e);
   g_object_set_data_full (G_OBJECT (e->row), "ns-own", e, (GDestroyNotify) entry_free);
@@ -1098,7 +1079,7 @@ ns_row_value (GtkWidget *group, const char *title, const char *value, gboolean s
   v->value = g_strdup (value ? value : "");
   v->changed = changed;
   v->data = data;
-  v->field = field_new (v->row, value, secret, ns_text (v->row, NS_TEXT_NOT_SET, "Not set"), value_done, v);
+  v->field = field_new (v->row, value, secret, _ ("Not set"), value_done, v);
   g_object_set_data_full (G_OBJECT (v->row), "ns-value", v, (GDestroyNotify) value_free);
   return v->row;
 }
@@ -1355,8 +1336,7 @@ static AdwDialog *
 alert (GtkWidget *parent, const char *heading, const char *body, const char *ok, gboolean destructive, Ask *a)
 {
   AdwDialog *d = adw_alert_dialog_new (heading, body);
-  adw_alert_dialog_add_responses (ADW_ALERT_DIALOG (d), "cancel", ns_text (parent, NS_TEXT_CANCEL, "Cancel"), "ok", ok,
-                                  NULL);
+  adw_alert_dialog_add_responses (ADW_ALERT_DIALOG (d), "cancel", _ ("Cancel"), "ok", ok, NULL);
   adw_alert_dialog_set_response_appearance (ADW_ALERT_DIALOG (d), "ok",
                                             destructive ? ADW_RESPONSE_DESTRUCTIVE : ADW_RESPONSE_SUGGESTED);
   adw_alert_dialog_set_default_response (ADW_ALERT_DIALOG (d), "ok");

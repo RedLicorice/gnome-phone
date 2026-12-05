@@ -3,6 +3,7 @@
  * last. The list is libspongy's, as the drawer's. */
 #include "omni.h"
 
+#include <glib/gi18n.h>
 #include <math.h>
 #include <string.h>
 #include <xkbcommon/xkbcommon-keysyms.h>
@@ -206,7 +207,7 @@ omni_bar_draw (float x, float y, float w, float h)
 {
   fonts ();
   if (!O.hint_l)
-    O.hint_l = text_layout (O.font, "Cerca o chiedi a Minerva", 0, 1, TEXT_LEFT);
+    O.hint_l = text_layout (O.font, _("Search or ask Minerva"), 0, 1, TEXT_LEFT);
   float r[4];
   bar_rect (y, h, r);
   draw_field (x + r[0], r[1], r[2], r[3], NULL, false, 1);
@@ -270,8 +271,10 @@ rows_rebuild (void)
   g_array_set_size (O.rows, 0);
   float y = dp (4);
   if (O.apps->len) {
-    if (!O.apps_l)
-      O.apps_l = text_layout (O.head, "APP", 0, 1, TEXT_LEFT);
+    if (!O.apps_l) {
+      g_autofree char *up = g_utf8_strup (_("Apps"), -1);
+      O.apps_l = text_layout (O.head, up, 0, 1, TEXT_LEFT);
+    }
     row_add (ROW_HEADER, NULL, NULL, NULL, &y, dp (HEADER_H_DP), 0);
     for (guint i = 0; i < O.apps->len; i++) {
       if (O.app_names->len <= i) {
@@ -295,7 +298,7 @@ rows_rebuild (void)
     }
     if (grp->n_total > grp->hits->len) {
       if (!grp->more_l) {
-        g_autofree char *s = g_strdup_printf ("Mostra tutti (%u)", grp->n_total);
+        g_autofree char *s = g_strdup_printf (_("Show all (%u)"), grp->n_total);
         grp->more_l = text_layout (O.small, s, 0, 1, TEXT_LEFT);
       }
       row_add (ROW_MORE, grp, NULL, NULL, &y, dp (MORE_H_DP), dp (ROW_GAP_DP));
@@ -303,7 +306,7 @@ rows_rebuild (void)
   }
   if (O.query->len) {
     if (!O.ask_l) {
-      g_autofree char *s = g_strdup_printf ("Chiedi a Minerva: «%s»", O.query->str);
+      g_autofree char *s = g_strdup_printf (_("Ask Minerva: “%s”"), O.query->str);
       O.ask_l = text_layout (O.font, s, text_room (), 1, TEXT_LEFT);
     }
     y += dp (8);
@@ -539,7 +542,7 @@ omni_open (void)
   if (!O.search)
     O.search = search_new (on_group, NULL);
   if (!O.hint_l)
-    O.hint_l = text_layout (O.font, "Cerca o chiedi a Minerva", 0, 1, TEXT_LEFT);
+    O.hint_l = text_layout (O.font, _("Search or ask Minerva"), 0, 1, TEXT_LEFT);
   omni_layout ();
   g_string_truncate (O.query, 0);
   g_ptr_array_set_size (O.groups, 0);

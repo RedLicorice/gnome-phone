@@ -7,6 +7,7 @@
 #include <math.h>
 
 #include <adwaita.h>
+#include <glib/gi18n.h>
 #include <json-glib/json-glib.h>
 
 #include "ns-avatar-preview.h"
@@ -62,28 +63,23 @@ typedef struct {
   GtkWidget         *card;      /* the groups' accordions */
   GDBusConnection   *bus;
   JsonObject        *texts;     /* the schema's own texts (reset rows, the error) */
-  const char        *lang;      /* "it" or "en": the labels' language */
   GHashTable        *controls;  /* key -> its control widget (to show a value again) */
   gboolean           syncing;   /* the page is showing values: no set */
 } Av;
 
 static void av_load (Av *a);
 
+/* a text of the schema (in the system language: the kiosk translates them), "" when absent */
 static const char *
-text_of (JsonObject *labels, const char *lang)
+text_of (JsonObject *o, const char *member)
 {
-  if (labels == NULL)
-    return "";
-  if (json_object_has_member (labels, lang))
-    return json_object_get_string_member (labels, lang);
-  return json_object_has_member (labels, "en") ? json_object_get_string_member (labels, "en") : "";
+  return o && json_object_has_member (o, member) ? json_object_get_string_member (o, member) : "";
 }
 
 static const char *
 av_text (Av *a, const char *id)
 {
-  return text_of (a->texts && json_object_has_member (a->texts, id) ? json_object_get_object_member (a->texts, id) : NULL,
-                  a->lang);
+  return text_of (a->texts, id);
 }
 
 static void
@@ -335,7 +331,7 @@ colour_control (Av *a, JsonObject *s)
     ids[i] = g_strdup (id);
     hexes[i] = g_strdup (swatches && json_object_has_member (swatches, id) ? json_object_get_string_member (swatches, id) : "");
     gtk_string_list_append (shown, labels && json_object_has_member (labels, id)
-                                   ? text_of (json_object_get_object_member (labels, id), a->lang) : id);
+                                   ? text_of (labels, id) : id);
   }
   if (json_object_has_member (s, "pattern"))   /* the colour dialog for any other colour, as the kiosk allows */
     gtk_string_list_append (shown, av_text (a, "custom_colour"));
@@ -409,17 +405,16 @@ setting_row (Av *a, JsonObject *s)
 {
   const char *key = json_object_get_string_member (s, "key");
   const char *type = json_object_get_string_member (s, "type");
-  JsonObject *help = json_object_has_member (s, "help") ? json_object_get_object_member (s, "help") : NULL;
   gboolean slider = g_strcmp0 (type, "bool") && g_strcmp0 (type, "choice") && g_strcmp0 (type, "colour");
   GtkWidget *row = NULL;
   GtkWidget *control = NULL;
-  g_autoptr (GString) sub = g_string_new (text_of (help, a->lang));
+  g_autoptr (GString) sub = g_string_new (text_of (s, "help"));
 
   if (!g_strcmp0 (json_object_get_string_member_with_default (s, "apply", ""), "new"))
     g_string_append_printf (sub, "%s%s", sub->len ? " • " : "", av_text (a, "applies_new"));
   if (!slider) {   /* a switch or a drop-down: one row, its title and subtitle wrap */
     row = adw_action_row_new ();
-    adw_preferences_row_set_title (ADW_PREFERENCES_ROW (row), text_of (json_object_get_object_member (s, "label"), a->lang));
+    adw_preferences_row_set_title (ADW_PREFERENCES_ROW (row), text_of (s, "label"));
     adw_action_row_set_subtitle (ADW_ACTION_ROW (row), sub->str);
     adw_action_row_set_title_lines (ADW_ACTION_ROW (row), 0);
     adw_action_row_set_subtitle_lines (ADW_ACTION_ROW (row), 0);
@@ -441,7 +436,7 @@ setting_row (Av *a, JsonObject *s)
       const char *id = json_array_get_string_element (choices, i);
       ids[i] = g_strdup (id);
       gtk_string_list_append (shown, labels && json_object_has_member (labels, id)
-                                     ? text_of (json_object_get_object_member (labels, id), a->lang) : id);
+                                     ? text_of (labels, id) : id);
     }
     control = gtk_drop_down_new (G_LIST_MODEL (g_object_ref (shown)), NULL);
     g_object_set_data_full (G_OBJECT (control), "av-ids", ids, (GDestroyNotify) g_strfreev);
@@ -456,7 +451,7 @@ setting_row (Av *a, JsonObject *s)
     Grid *g = g_new0 (Grid, 1);
     GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 4);
     GtkWidget *head = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
-    GtkWidget *title = gtk_label_new (text_of (json_object_get_object_member (s, "label"), a->lang));
+    GtkWidget *title = gtk_label_new (text_of (s, "label"));
     GtkWidget *label = gtk_label_new ("");
     g->lo = json_object_get_double_member (s, "min");
     g->hi = json_object_get_double_member (s, "max");
@@ -565,7 +560,7 @@ described (Av *a, JsonNode *reply, const char *err)
   }
   JsonArray *groups = json_object_get_array_member (root, "groups");
   GtkWidget *preview = ns_avatar_preview_new (json_object_has_member (root, "preview")
-                                              ? json_object_get_object_member (root, "preview") : NULL, a->lang);
+                                              ? json_object_get_object_member (root, "preview") : NULL);
   GtkWidget *view = adw_navigation_page_get_child (a->page);
   if (preview != NULL && ADW_IS_TOOLBAR_VIEW (view))   /* above the scrolling page: it stays in sight */
     adw_toolbar_view_add_top_bar (ADW_TOOLBAR_VIEW (view), preview);
@@ -574,7 +569,7 @@ described (Av *a, JsonNode *reply, const char *err)
     JsonObject *grp = json_array_get_object_element (groups, g);
     const char *id = json_object_get_string_member (grp, "id");
     GtkWidget *exp = adw_expander_row_new ();
-    adw_preferences_row_set_title (ADW_PREFERENCES_ROW (exp), text_of (json_object_get_object_member (grp, "label"), a->lang));
+    adw_preferences_row_set_title (ADW_PREFERENCES_ROW (exp), text_of (grp, "label"));
     for (guint i = 0; i < json_array_get_length (settings); i++) {
       JsonObject *s = json_array_get_object_element (settings, i);
       if (!g_strcmp0 (json_object_get_string_member (s, "group"), id))
@@ -615,11 +610,8 @@ void
 ns_page_minerva_avatar (GtkWidget *row, gpointer data)
 {
   Av *a = g_new0 (Av, 1);
-  const char *const *langs = g_get_language_names ();
-
-  a->lang = langs[0] && g_str_has_prefix (langs[0], "it") ? "it" : "en";
   a->controls = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, NULL);
-  a->page = ns_page_new ("Avatar", &a->content);
+  a->page = ns_page_new (_ ("Avatar"), &a->content);
   g_object_set_data_full (G_OBJECT (a->page), "ns-avatar", a, (GDestroyNotify) av_free);
   a->bus = g_bus_get_sync (G_BUS_TYPE_SESSION, NULL, NULL);
   if (a->bus != NULL)

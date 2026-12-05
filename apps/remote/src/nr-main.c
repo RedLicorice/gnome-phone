@@ -4,7 +4,10 @@
  * org.minerva.Ir1; this program is its face. Its words, icons and settings are data (ui.json in the resources). */
 #include "nr-ir.h"
 #include "nr-window.h"
+#include "minerva-texts.h"
 
+#include <glib/gi18n.h>
+#include <locale.h>
 #include <neo.h>
 
 #define APP_ID "de.yesman.NeoRemote"
@@ -29,6 +32,7 @@ on_startup (GApplication *app, gpointer data)
   ui = json_parser_new ();
   if (!bytes || !json_parser_load_from_data (ui, g_bytes_get_data (bytes, NULL), g_bytes_get_size (bytes), &error))
     g_error ("ui.json: %s", error ? error->message : "missing");
+  minerva_texts_translate (json_parser_get_root (ui), GETTEXT_PACKAGE);   /* its texts in the system language */
   conf = json_object_get_object_member (json_node_get_object (json_parser_get_root (ui)), "conf");
   nr_ir_set_timeout ((int) json_object_get_int_member (conf, "dbus_timeout_ms"));
 }
@@ -47,6 +51,10 @@ main (int argc, char **argv)
   g_autoptr(GtkApplication) app = gtk_application_new (APP_ID, G_APPLICATION_DEFAULT_FLAGS);
   int status;
 
+  setlocale (LC_ALL, "");
+  bindtextdomain (GETTEXT_PACKAGE, LOCALEDIR);
+  bind_textdomain_codeset (GETTEXT_PACKAGE, "UTF-8");
+  textdomain (GETTEXT_PACKAGE);
   g_signal_connect (app, "startup", G_CALLBACK (on_startup), NULL);
   g_signal_connect (app, "activate", G_CALLBACK (on_activate), NULL);
   status = g_application_run (G_APPLICATION (app), argc, argv);

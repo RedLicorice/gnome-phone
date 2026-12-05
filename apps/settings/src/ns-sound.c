@@ -7,6 +7,8 @@
  * de.yesman.Clock default-alarm-ringtone at alarm-volume; both set the speaker to that volume while they ring. The
  * sounds to pick from are the ones those apps list: sounds/android/ringtones and sounds/android/alarms in the
  * system data dirs. */
+#include <glib/gi18n.h>
+
 #include "ns-pages.h"
 #include "ns-sound.h"
 #include "ns-ui.h"
@@ -144,9 +146,9 @@ sinks_got (pa_context *c, const pa_sink_info *i, int eol, void *data)
     g_ptr_array_add (labels, NULL);
     ns_group_clear (shown->outs);
     if (shown->names->len > 1)
-      ns_row_pick (shown->outs, "Play sound on", (const char *const *) labels->pdata, sel, out_picked, NULL);
+      ns_row_pick (shown->outs, _ ("Play sound on"), (const char *const *) labels->pdata, sel, out_picked, NULL);
     else if (labels->len > 1)
-      ns_row_info (shown->outs, "Play sound on", labels->pdata[0]);
+      ns_row_info (shown->outs, _ ("Play sound on"), labels->pdata[0]);
     ns_group_set_visible (shown->outs, labels->len > 1);
   }
   g_string_truncate (names, 0);
@@ -389,7 +391,7 @@ tone_row (GtkWidget *g, const char *title, GSettings *s, const char *key, const 
 
   g_autoptr (GPtrArray) labels = g_ptr_array_new ();
   if (none)
-    g_ptr_array_add (labels, (gpointer) "None");
+    g_ptr_array_add (labels, (gpointer) N_ ("None"));
   for (guint i = 0; i < k->tones->len; i++)
     g_ptr_array_add (labels, ((Tone *) k->tones->pdata[i])->title);
   g_ptr_array_add (labels, NULL);
@@ -428,7 +430,7 @@ level_row (GtkWidget *g, const char *title, const char *icon, GSettings *s, cons
 /* ---- the page ---- */
 
 static const char *const profiles[] = { "full", "quiet", "silent", NULL };
-static const char *const profile_labels[] = { "Sound", "Vibrate", "Mute", NULL };
+static const char *const profile_labels[] = { N_ ("Sound"), N_ ("Vibrate"), N_ ("Mute"), NULL };
 
 /* "Louder than 100%" moves the end of the media slider at once */
 static void
@@ -456,7 +458,7 @@ void
 ns_page_sound (GtkWidget *row, gpointer data)
 {
   GtkWidget *c;
-  AdwNavigationPage *page = ns_page_new ("Sounds and vibration", &c);
+  AdwNavigationPage *page = ns_page_new (_ ("Sounds and vibration"), &c);
   Sound *s = g_new0 (Sound, 1);
   s->names = g_ptr_array_new_with_free_func (g_free);
   g_object_set_data_full (G_OBJECT (page), "sound", s, (GDestroyNotify) sound_free);
@@ -471,50 +473,50 @@ ns_page_sound (GtkWidget *row, gpointer data)
   GtkWidget *g;
   if (fb) {
     g = ns_group (c, NULL);
-    ns_row_choice (g, "Sound mode", fb, "profile", profiles, profile_labels);
+    ns_row_choice (g, _ ("Sound mode"), fb, "profile", profiles, profile_labels);
   }
 
   GSettings *snd = ns_page_settings (page, "org.gnome.desktop.sound");
   double top = snd && ns_has_key (snd, "allow-volume-above-100-percent")
                && g_settings_get_boolean (snd, "allow-volume-above-100-percent") ? 150 : 100;
-  g = ns_group (c, "Volume");
+  g = ns_group (c, _ ("Volume"));
   if (ns_has_key (phone, "ring-volume"))
-    level_row (g, "Ringtone", "call-start-symbolic", phone, "ring-volume");
-  ns_row_scale (g, "Media", "audio-volume-high-symbolic", 0, top, 1, &s->media);
+    level_row (g, _ ("Ringtone"), "call-start-symbolic", phone, "ring-volume");
+  ns_row_scale (g, _ ("Media"), "audio-volume-high-symbolic", 0, top, 1, &s->media);
   g_signal_connect (s->media, "value-changed", G_CALLBACK (volume_set), NULL);
   if (ns_has_key (clock, "alarm-volume"))
-    level_row (g, "Alarms", "alarm-symbolic", clock, "alarm-volume");
-  GtkWidget *mr = ns_row_scale (g, "Microphone", "audio-input-microphone-symbolic", 0, 100, 1, &s->mic);
+    level_row (g, _ ("Alarms"), "alarm-symbolic", clock, "alarm-volume");
+  GtkWidget *mr = ns_row_scale (g, _ ("Microphone"), "audio-input-microphone-symbolic", 0, 100, 1, &s->mic);
   gtk_widget_set_visible (mr, FALSE);
   g_signal_connect (s->mic, "value-changed", G_CALLBACK (volume_set), GINT_TO_POINTER (1));
   s->outs = ns_group (c, NULL);
   ns_group_set_visible (s->outs, FALSE);
 
   if (fb || phone) {
-    g = ns_group (c, "Vibration");
+    g = ns_group (c, _ ("Vibration"));
     if (ns_has_key (fb, "max-haptic-strength")) {
       GtkWidget *scale;
-      ns_row_scale (g, "Vibration intensity", "phone-symbolic", 0, 100, 10, &scale);
+      ns_row_scale (g, _ ("Vibration intensity"), "phone-symbolic", 0, 100, 10, &scale);
       gtk_range_set_value (GTK_RANGE (scale), 100 * g_settings_get_double (fb, "max-haptic-strength"));
       g_signal_connect (scale, "value-changed", G_CALLBACK (haptic_set), fb);
     }
     if (ns_has_key (phone, "vibrate-when-ringing"))
-      ns_row_switch (g, "Vibrate while ringing", "Calls vibrate as well as ring in Sound mode", phone,
+      ns_row_switch (g, _ ("Vibrate while ringing"), _ ("Calls vibrate as well as ring in Sound mode"), phone,
                      "vibrate-when-ringing");
   }
 
   if (phone || clock) {
-    g = ns_group (c, "Ringtones");
+    g = ns_group (c, _ ("Ringtones"));
     /* the defaults are the apps' own (ringer.c DEFAULT_RINGTONE, alarm-klaxon.c's kinds[]) */
     if (ns_has_key (phone, "ringtone"))
-      tone_row (g, "Ringtone", phone, "ringtone", "sounds/android/ringtones", "Orion", "none");
+      tone_row (g, _ ("Ringtone"), phone, "ringtone", "sounds/android/ringtones", "Orion", "none");
     if (ns_has_key (clock, "default-alarm-ringtone"))
-      tone_row (g, "Alarm sound", clock, "default-alarm-ringtone", "sounds/android/alarms", "Hassium", NULL);
+      tone_row (g, _ ("Alarm sound"), clock, "default-alarm-ringtone", "sounds/android/alarms", "Hassium", NULL);
   }
 
   if (ns_has_key (snd, "allow-volume-above-100-percent")) {
     g = ns_group (c, NULL);
-    ns_row_switch (g, "Louder than 100%", "Can distort the sound", snd, "allow-volume-above-100-percent");
+    ns_row_switch (g, _ ("Louder than 100%"), _ ("Can distort the sound"), snd, "allow-volume-above-100-percent");
     g_signal_connect_object (snd, "changed::allow-volume-above-100-percent", G_CALLBACK (louder_changed), s->media,
                              0);
   }

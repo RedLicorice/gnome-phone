@@ -1,0 +1,534 @@
+# Italian translations for neo-camera package.
+# Copyright (C) 2026 THE neo-camera'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the neo-camera package.
+# Automatically generated, 2026.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: neo-camera\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-05 03:24+0000\n"
+"PO-Revision-Date: 2026-12-05 03:24+0000\n"
+"Last-Translator: Automatically generated\n"
+"Language-Team: none\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: src/cam-dialogs.c:88 src/cam-dialogs.c:275
+msgid "Cancel"
+msgstr "Annulla"
+
+#: src/cam-dialogs.c:192
+msgid "Add photo and video locations"
+msgstr "Aggiungi la posizione a foto e video"
+
+#: src/cam-dialogs.c:193
+msgid "Map your memories by including location metadata with each capture."
+msgstr "Metti i tuoi ricordi sulla mappa includendo la posizione in ogni scatto."
+
+#: src/cam-dialogs.c:195
+msgid "Later"
+msgstr "Più tardi"
+
+#: src/cam-dialogs.c:196
+msgid "Turn on"
+msgstr "Attiva"
+
+#: src/cam-dialogs.c:265
+msgid "Passphrase"
+msgstr "Passphrase"
+
+#: src/cam-dialogs.c:276 src/cam-qr-sheet.c:963
+msgid "Import"
+msgstr "Importa"
+
+#: src/cam-key-import.c:101 src/cam-qr-sheet.c:730 src/cam-qr-sheet.c:732
+msgid "The key could not be saved"
+msgstr "Impossibile salvare la chiave"
+
+#: src/cam-key-import.c:109
+msgid "minerva-config gave no answer"
+msgstr "minerva-config non ha risposto"
+
+#: src/cam-key-import.c:184
+msgid "The code names no provider"
+msgstr "Il codice non indica alcun fornitore"
+
+#. camera_mode_photo / _video / _qr, upper-cased by textAllCaps
+#: src/cam-mode-selector.c:177
+msgctxt "mode"
+msgid "PHOTO"
+msgstr "FOTO"
+
+#: src/cam-mode-selector.c:177
+msgctxt "mode"
+msgid "VIDEO"
+msgstr "VIDEO"
+
+#: src/cam-mode-selector.c:177
+msgctxt "mode"
+msgid "SCAN"
+msgstr "SCANSIONE"
+
+#: src/cam-mode-selector.c:177
+msgctxt "mode"
+msgid "NIGHT"
+msgstr "NOTTE"
+
+#: src/cam-qr-sheet.c:249 src/cam-qr-sheet.c:282 src/cam-qr-sheet.c:296
+#: src/cam-qr-sheet.c:1021
+msgid "Not a code this app can import"
+msgstr "Questo codice non può essere importato dall'app"
+
+#: src/cam-qr-sheet.c:287
+#, c-format
+msgid "%s • pairing"
+msgstr "%s • abbinamento"
+
+#: src/cam-qr-sheet.c:299
+#, c-format
+msgid "%s • passphrase needed"
+msgstr "%s • passphrase necessaria"
+
+#: src/cam-qr-sheet.c:498
+msgid "Open URL"
+msgstr "Apri URL"
+
+#: src/cam-qr-sheet.c:499
+msgid "Add contact"
+msgstr "Aggiungi contatto"
+
+#: src/cam-qr-sheet.c:500
+msgid "Add event to calendar"
+msgstr "Aggiungi evento al calendario"
+
+#: src/cam-qr-sheet.c:501
+msgid "Send a new email"
+msgstr "Invia una nuova email"
+
+#: src/cam-qr-sheet.c:502
+msgid "Open this location"
+msgstr "Apri questa posizione"
+
+#: src/cam-qr-sheet.c:503
+msgid "Call phone number"
+msgstr "Chiama il numero"
+
+#: src/cam-qr-sheet.c:504
+msgid "Send a new SMS"
+msgstr "Invia un nuovo SMS"
+
+#: src/cam-qr-sheet.c:505
+msgid "Lookup this ISBN"
+msgstr "Cerca questo ISBN"
+
+#: src/cam-qr-sheet.c:506
+msgid "Lookup product"
+msgstr "Cerca prodotto"
+
+#: src/cam-qr-sheet.c:507
+msgid "Lookup VIN"
+msgstr "Cerca VIN"
+
+#: src/cam-qr-sheet.c:508
+msgid "Minerva API key"
+msgstr "Chiave API di Minerva"
+
+#: src/cam-qr-sheet.c:509
+msgid "Minerva pairing"
+msgstr "Abbinamento Minerva"
+
+#: src/cam-qr-sheet.c:510 src/cam-qr-sheet.c:917
+msgid "Text"
+msgstr "Testo"
+
+#: src/cam-qr-sheet.c:715
+#, c-format
+msgid "Key for %s saved"
+msgstr "Chiave per %s salvata"
+
+#: src/cam-qr-sheet.c:716
+msgid "Key saved"
+msgstr "Chiave salvata"
+
+#: src/cam-qr-sheet.c:742
+msgid "Saving…"
+msgstr "Salvataggio…"
+
+#: src/cam-qr-sheet.c:755 src/cam-qr-sheet.c:756
+msgid "Paired"
+msgstr "Abbinato"
+
+#: src/cam-qr-sheet.c:764
+msgid "The code could not be used"
+msgstr "Impossibile usare il codice"
+
+#: src/cam-qr-sheet.c:777
+msgid "Pairing…"
+msgstr "Abbinamento…"
+
+#: src/cam-qr-sheet.c:799
+#, c-format
+msgid "The %s key is protected. Enter the passphrase it was saved with."
+msgstr "La chiave %s è protetta. Inserisci la passphrase con cui è stata salvata."
+
+#: src/cam-qr-sheet.c:858 src/cam-window.c:1183
+msgid "No app available to handle this action"
+msgstr "Nessuna app disponibile per questa azione"
+
+#: src/cam-qr-sheet.c:982
+msgid "Copy to clipboard"
+msgstr "Copia negli appunti"
+
+#: src/cam-settings.c:322 src/cam-settings.c:514
+msgid "Settings"
+msgstr "Impostazioni"
+
+#: src/cam-settings.c:488
+msgctxt "mirror"
+msgid "Off"
+msgstr "Disattivato"
+
+#: src/cam-settings.c:489
+msgctxt "mirror"
+msgid "On"
+msgstr "Attivato"
+
+#: src/cam-settings.c:490
+msgid "Front facing camera only"
+msgstr "Solo fotocamera anteriore"
+
+#: src/cam-settings.c:491
+msgid "Automatic"
+msgstr "Automatico"
+
+#: src/cam-settings.c:492
+msgid "Tap to focus only"
+msgstr "Solo tocco per mettere a fuoco"
+
+#: src/cam-settings.c:493
+msgid "Manual"
+msgstr "Manuale"
+
+#: src/cam-settings.c:494 src/cam-widgets.c:377 src/cam-window.c:2780
+msgid "Shutter"
+msgstr "Scatto"
+
+#: src/cam-settings.c:495
+msgid "Focus"
+msgstr "Messa a fuoco"
+
+#: src/cam-settings.c:496
+msgid "Microphone mute"
+msgstr "Disattiva microfono"
+
+#: src/cam-settings.c:497
+msgid "Zoom"
+msgstr "Zoom"
+
+#. Android's default: the system's volume change
+#: src/cam-settings.c:499
+msgid "System default"
+msgstr "Predefinito di sistema"
+
+#: src/cam-settings.c:500
+msgid "Nothing"
+msgstr "Nulla"
+
+#: src/cam-settings.c:510
+msgid "Navigate up"
+msgstr "Torna su"
+
+#. the shell's back gesture presses a "Back" button at the window's top over the accessibility bus
+#: src/cam-settings.c:512
+msgid "Back"
+msgstr "Indietro"
+
+#: src/cam-settings.c:536
+msgid "General"
+msgstr "Generali"
+
+#: src/cam-settings.c:537
+msgid "Bright screen"
+msgstr "Schermo luminoso"
+
+#: src/cam-settings.c:537
+msgid "Locks brightness to 100%"
+msgstr "Blocca la luminosità al 100%"
+
+#: src/cam-settings.c:538
+msgid "Save location data"
+msgstr "Salva la posizione"
+
+#: src/cam-settings.c:538
+msgid "Include GPS location in metadata"
+msgstr "Includi la posizione GPS nei metadati"
+
+#: src/cam-settings.c:546
+msgid "Shutter sound"
+msgstr "Suono dello scatto"
+
+#: src/cam-settings.c:546
+msgid "Play a sound on capture"
+msgstr "Riproduci un suono allo scatto"
+
+#: src/cam-settings.c:547
+msgid "Leveler"
+msgstr "Livella"
+
+#: src/cam-settings.c:547
+msgid "Indicator that shows device orientation"
+msgstr "Indicatore dell'orientamento del dispositivo"
+
+#: src/cam-settings.c:548
+msgid "Gestures"
+msgstr "Gesti"
+
+#: src/cam-settings.c:552
+msgid "Photos"
+msgstr "Foto"
+
+#: src/cam-settings.c:553
+msgid "Mirror front camera"
+msgstr "Specchia fotocamera anteriore"
+
+#: src/cam-settings.c:554
+msgid "Save front camera photos as they appear in the preview"
+msgstr "Salva le foto della fotocamera anteriore come appaiono nell'anteprima"
+
+#: src/cam-settings.c:557
+msgctxt "settings"
+msgid "Focus"
+msgstr "Messa a fuoco"
+
+#: src/cam-settings.c:558
+msgid "Autofocus"
+msgstr "Messa a fuoco automatica"
+
+#: src/cam-settings.c:561
+msgctxt "settings"
+msgid "Video"
+msgstr "Video"
+
+#: src/cam-settings.c:562
+msgid "Enable video mirroring"
+msgstr "Attiva la specchiatura dei video"
+
+#: src/cam-settings.c:568
+msgid "Volume buttons"
+msgstr "Tasti volume"
+
+#: src/cam-settings.c:569
+msgid "Volume buttons action"
+msgstr "Azione dei tasti volume"
+
+#: src/cam-settings.c:570
+msgid "Invert volume buttons"
+msgstr "Inverti tasti volume"
+
+#: src/cam-settings.c:571
+msgid "Invert volume up and down behavior"
+msgstr "Inverti il comportamento di volume su e giù"
+
+#: src/cam-tune.c:28
+msgid "Gamma"
+msgstr "Gamma"
+
+#: src/cam-tune.c:29
+msgid "Contrast"
+msgstr "Contrasto"
+
+#: src/cam-tune.c:30
+msgid "Saturation"
+msgstr "Saturazione"
+
+#: src/cam-tune.c:76
+#, c-format
+msgid "Tune · %s"
+msgstr "Regola · %s"
+
+#: src/cam-tune.c:131
+msgid "Reset"
+msgstr "Ripristina"
+
+#: src/cam-tune.c:132
+msgid "Done"
+msgstr "Fatto"
+
+#: src/cam-widgets.c:523 src/cam-window.c:2784
+msgid "Flip camera"
+msgstr "Cambia fotocamera"
+
+#: src/cam-widgets.c:643 src/cam-window.c:2788
+msgid "Pause/resume video recording"
+msgstr "Metti in pausa/riprendi la registrazione"
+
+#: src/cam-widgets.c:775 src/cam-window.c:2776
+msgid "Gallery"
+msgstr "Galleria"
+
+#: src/cam-window.c:433
+msgid ""
+"On photo mode, you can long press the flash button to switch into torch mode."
+msgstr "In modalità foto, tieni premuto il pulsante del flash per passare alla torcia."
+
+#: src/cam-window.c:433 src/cam-window.c:2177
+msgid "OK"
+msgstr "OK"
+
+#: src/cam-window.c:690
+msgid "Front"
+msgstr "Anteriore"
+
+#: src/cam-window.c:690
+#, c-format
+msgid "Back %s"
+msgstr "Posteriore %s"
+
+#: src/cam-window.c:885
+msgid "GRID OFF"
+msgstr "GRIGLIA NO"
+
+#: src/cam-window.c:885
+msgid "GRID 3x3"
+msgstr "GRIGLIA 3x3"
+
+#: src/cam-window.c:885
+msgid "GRID 4x4"
+msgstr "GRIGLIA 4x4"
+
+#: src/cam-window.c:885
+msgid "GRID φ"
+msgstr "GRIGLIA φ"
+
+#: src/cam-window.c:888
+msgid "TIMER 3s"
+msgstr "TIMER 3s"
+
+#: src/cam-window.c:888
+msgid "TIMER 10s"
+msgstr "TIMER 10s"
+
+#: src/cam-window.c:888
+msgid "TIMER OFF"
+msgstr "TIMER NO"
+
+#. the camera's own rate: there is no other to choose, so AUTO and disabled, as Aperture shows a single option
+#: src/cam-window.c:904
+msgid "AUTO FPS"
+msgstr "FPS AUTO"
+
+#: src/cam-window.c:907
+msgid "MIC ON"
+msgstr "MICROFONO SÌ"
+
+#: src/cam-window.c:907
+msgid "MIC OFF"
+msgstr "MICROFONO NO"
+
+#: src/cam-window.c:910
+msgid "TUNE"
+msgstr "REGOLA"
+
+#: src/cam-window.c:911
+msgid "SETTINGS"
+msgstr "IMPOSTAZIONI"
+
+#: src/cam-window.c:1224 src/cam-window.c:1303 src/cam-window.c:2018
+#: src/cam-window.c:2989
+msgid ""
+"There was an error while preparing the stream. Please report this to the "
+"developers."
+msgstr "Errore durante la preparazione del flusso video. Segnalalo agli sviluppatori."
+
+#: src/cam-window.c:1286
+msgid "This camera did not start, back to the one before"
+msgstr "Questa fotocamera non si è avviata, torno a quella precedente"
+
+#: src/cam-window.c:1299
+msgid "This camera is already in use, try closing the app using it."
+msgstr "Questa fotocamera è già in uso, prova a chiudere l'app che la usa."
+
+#: src/cam-window.c:1306 src/cam-window.c:1984
+msgid "Error while setting up the session. The app will try to recover."
+msgstr "Errore durante la configurazione della sessione. L'app proverà a ripristinarla."
+
+#: src/cam-window.c:1374
+msgid "No camera supports video recording."
+msgstr "Nessuna fotocamera supporta la registrazione video."
+
+#: src/cam-window.c:1431
+msgid "Too dark to focus"
+msgstr "Troppo buio per mettere a fuoco"
+
+#: src/cam-window.c:1433
+msgid "Focusing took too long"
+msgstr "La messa a fuoco ha richiesto troppo tempo"
+
+#: src/cam-window.c:1435
+msgid "Nothing to focus on here"
+msgstr "Niente da mettere a fuoco qui"
+
+#: src/cam-window.c:1724 src/cam-window.c:1895
+msgid "The burst could not be saved."
+msgstr "Impossibile salvare la raffica."
+
+#: src/cam-window.c:2160
+msgid ""
+"Moderate thermal throttling, make sure the device isn't under direct "
+"sunlight."
+msgstr "Limitazione termica moderata, assicurati che il dispositivo non sia alla luce diretta del sole."
+
+#: src/cam-window.c:2163
+msgid ""
+"Severe thermal throttling, it is recommended to let the device cool down a "
+"bit."
+msgstr "Limitazione termica grave, è consigliabile lasciar raffreddare il dispositivo."
+
+#: src/cam-window.c:2166
+msgid "Critical thermal throttling, the app might be closed soon."
+msgstr "Limitazione termica critica, l'app potrebbe chiudersi a breve."
+
+#: src/cam-window.c:2169
+msgid "Emergency thermal throttling, the app will close now."
+msgstr "Limitazione termica di emergenza, l'app ora si chiude."
+
+#: src/cam-window.c:2172
+msgid "Shutdown thermal throttling, the device will power off."
+msgstr "Limitazione termica di spegnimento, il dispositivo si spegnerà."
+
+#: src/cam-window.c:2204
+msgid "Location permissions not granted by the user."
+msgstr "L'utente non ha concesso i permessi di posizione."
+
+#: src/cam-window.c:2262 src/cam-window.c:2965
+#: data/de.yesman.Camera.desktop.in:3
+msgid "Camera"
+msgstr "Fotocamera"
+
+#: src/cam-window.c:2763
+msgid "Pro settings"
+msgstr "Impostazioni pro"
+
+#: src/cam-window.c:2769
+msgid "Flash mode"
+msgstr "Modalità flash"
+
+#: src/cam-window.c:3026
+msgid "No cameras were found on the device, cannot start the app."
+msgstr "Nessuna fotocamera trovata sul dispositivo, impossibile avviare l'app."
+
+#: data/de.yesman.Camera.desktop.in:4
+msgid "Take photos and videos, scan barcodes"
+msgstr "Scatta foto e video, scansiona codici a barre"
+
+#: data/de.yesman.Camera.desktop.in:11
+msgid "Camera;Photo;Video;Picture;Selfie;QR;Barcode;"
+msgstr "Camera;Photo;Video;Picture;Selfie;QR;Barcode;Fotocamera;Foto;Immagine;Codice a barre;"
+
+#: data/de.yesman.Camera.desktop.in:16
+msgid "Import key (QR)"
+msgstr "Importa chiave (QR)"

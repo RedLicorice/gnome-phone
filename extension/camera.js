@@ -190,7 +190,7 @@ export class CameraSheet {
         const panel = this._panel;
         panel.destroy_all_children();
         const {active, history} = this._watch;
-        panel.add_child(label(active.length ? 'Fotocamera in uso' : 'Fotocamera non in uso', TITLE_SP, 700, Color.onSurface));
+        panel.add_child(label(active.length ? 'Camera in use' : 'Camera not in use', TITLE_SP, 700, Color.onSurface));
         for (const entry of active)
             panel.add_child(this._card(entry));
         if (active.length)  // the release button: Minerva's capture is asked to stop, another app is closed, on the tap
@@ -198,7 +198,7 @@ export class CameraSheet {
                 panel.add_child(this._releaseButton(entry));
         const past = history.slice(0, HISTORY_MAX);
         if (past.length) {
-            const heading = label('Ultime riprese', LINE_SP, 700, Color.onSurface);
+            const heading = label('Recent captures', LINE_SP, 700, Color.onSurface);
             heading.style += ` margin-top: ${px(GAP)}px;`;
             panel.add_child(heading);
             for (const entry of past) {
@@ -210,7 +210,7 @@ export class CameraSheet {
         // the picture of the latest capture that kept one: what the faces were boxed on
         const shot = history.find(e => e.thumb);
         if (shot && !active.some(e => e.thumb)) {
-            const caption = label(`Ultima immagine, ${clock(shot.end)}`, SMALL_SP, 500, Color.onSurfaceVariant);
+            const caption = label(`Last image, ${clock(shot.end)}`, SMALL_SP, 500, Color.onSurfaceVariant);
             caption.style += ` margin-top: ${px(GAP)}px;`;
             panel.add_child(caption);
             panel.add_child(this._thumb(shot.thumb));
@@ -225,7 +225,7 @@ export class CameraSheet {
         const card = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, style: `margin-top: ${px(GAP)}px;`});
         card.add_child(label(`${owner(entry)} · ${entry.label}`, LINE_SP, 700, Color.primary));
         card.add_child(label(doing(entry), LINE_SP, 500, Color.onSurface));
-        card.add_child(label(`dalle ${clock(entry.since)}`, SMALL_SP, 500, Color.onSurfaceVariant));
+        card.add_child(label(`Since ${clock(entry.since)}`, SMALL_SP, 500, Color.onSurfaceVariant));
         const faces = facesText(entry);
         if (faces)
             card.add_child(label(faces, LINE_SP, 500, Color.onSurface));

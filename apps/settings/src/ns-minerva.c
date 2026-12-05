@@ -4,6 +4,7 @@
  * and never shows a key: it takes one in a password dialog, hands it to `minerva-config key set` on stdin (never in
  * argv) and shows only "set, …last4" or "missing". */
 #include <gio/gdesktopappinfo.h>
+#include <glib/gi18n.h>
 #include "ns-pages.h"
 #include "ns-mc.h"
 #include "ns-ui.h"
@@ -23,8 +24,8 @@ typedef struct Mn Mn;
 
 /* which of Minerva's pages this is: the index and the pages it lists. Each builds only the cards it has, so a
  * refresh fills what is there and skips the rest. MN_GROUPS is a page made only of data: the setting groups and the
- * link rows that name its id (`gpage`), Minerva's own (Memoria, Rete intelligente) or a system page's (Display,
- * Connessioni...) that takes them in (ns_minerva_embed). */
+ * link rows that name its id (`gpage`), Minerva's own (Memory, Smart network) or a system page's (Display,
+ * Connections...) that takes them in (ns_minerva_embed). */
 typedef enum { MN_INDEX, MN_BRAIN, MN_VOICE, MN_PROMPT, MN_BUDGET, MN_GROUPS } MnKind;
 
 struct Mn {
@@ -159,7 +160,7 @@ typedef struct {
   const char *sees, *free, *not_listed;
 } ModelTags;
 
-static const ModelTags PICK_TAGS = { "sees images", "free", "not listed" };
+static const ModelTags PICK_TAGS = { N_ ("sees images"), N_ ("free"), N_ ("not listed") };
 
 static ModelTags
 mn_tags (Mn *m)
@@ -1046,7 +1047,7 @@ nm_text (JsonObject *o, const char *key, const char *what, const char *value)
   return g_string_free (g_steal_pointer (&t), FALSE);
 }
 
-/* "Sveglia: «ehi mimi» • In conversazione: «mimi»": the phrases of an entry, each list in its own words */
+/* "Wake: «hey mimi» • In conversation: «mimi»": the phrases of an entry, each list in its own words */
 static void
 nm_forms_append (GString *s, JsonObject *ui, JsonArray *forms, const char *label)
 {
@@ -1382,8 +1383,6 @@ status_done (Mn *m, JsonObject *root, const char *err, gpointer data)
   if (m->st)
     json_object_unref (m->st);
   m->st = json_object_ref (root);
-  /* Settings' own rows and dialogs inside this page's column speak the page's language */
-  ns_texts_set (m->content, mn_label (m, NULL, "not_set"), mn_label (m, NULL, "save"), mn_label (m, NULL, "cancel"));
   if (m->kind == MN_INDEX) {
     index_fill (m);
     return;
@@ -1627,7 +1626,7 @@ build_links (Mn *m, const char *id)
   }
 }
 
-/* a page of data only: its groups, then its links (Memoria; Rete intelligente; a system page's part) */
+/* a page of data only: its groups, then its links (Memory; Smart network; a system page's part) */
 static void
 groups_build (Mn *m)
 {
@@ -1711,7 +1710,7 @@ mn_groups_open (const char *id)
   ns_push (m->page);
 }
 
-/* Minerva's part of a system page (Connessioni, Display, Blocco schermo, Notifiche, Rete mobile): the setting groups
+/* Minerva's part of a system page (Connections, Display, Lock screen, Notifications, Mobile network): the setting groups
  * and link rows of minerva_ui.json and settings_ui.json that name `id`, appended to `content` when the status comes.
  * The same rows as Minerva's own pages, reading and writing the same keys; nothing when Minerva is not there. */
 void
@@ -1748,7 +1747,7 @@ ns_page_minerva_brain (GtkWidget *row, gpointer data)
   mn_page_open (MN_BRAIN);
 }
 
-/* Minerva > Voce (`--page voice`): the speech engines, the recognizers, the wake word and the reply */
+/* Minerva > Voice (`--page voice`): the speech engines, the recognizers, the wake word and the reply */
 void
 ns_page_minerva_voice (GtkWidget *row, gpointer data)
 {
@@ -1762,7 +1761,7 @@ ns_page_minerva_budget (GtkWidget *row, gpointer data)
   mn_page_open (MN_BUDGET);
 }
 
-/* Minerva > Memoria (`--page memory`): what she learns, her recall, her notebook (Neo Prompt), the people's trust
+/* Minerva > Memory (`--page memory`): what she learns, her recall, her notebook (Neo Prompt), the people's trust
  * (Contacts) */
 void
 ns_page_minerva_memory (GtkWidget *row, gpointer data)
@@ -1770,7 +1769,7 @@ ns_page_minerva_memory (GtkWidget *row, gpointer data)
   mn_groups_open ("memory");
 }
 
-/* Connessioni > Rete intelligente (`--page smart-network`): Wi-Fi first, mobile data, the internet check, the repair
+/* Connections > Smart network (`--page smart-network`): Wi-Fi first, mobile data, the internet check, the repair
  * ladder (minerva-net) */
 void
 ns_page_minerva_smart_network (GtkWidget *row, gpointer data)
@@ -1885,9 +1884,10 @@ model_pick_done (JsonArray *list, const char *err, gpointer data)
   for (guint i = 0; list && i < json_array_get_length (list); i++) {
     JsonObject *o = json_array_get_object_element (list, i);
     const char *id = str_of (o, "id");
-    g_autofree char *label = model_label (o, &PICK_TAGS);
+    ModelTags tags = { _ (PICK_TAGS.sees), _ (PICK_TAGS.free), _ (PICK_TAGS.not_listed) };
+    g_autofree char *label = model_label (o, &tags);
     gboolean cur = !g_strcmp0 (id, p->current);
-    GtkWidget *r = ns_row (g, NULL, NULL, label, cur ? "In use now" : NULL);
+    GtkWidget *r = ns_row (g, NULL, NULL, label, cur ? _ ("In use now") : NULL);
     g_object_set_data_full (G_OBJECT (r), "mp-id", g_strdup (id), g_free);
     if (cur) {
       GtkWidget *mark = gtk_image_new_from_icon_name ("object-select-symbolic");
@@ -1898,11 +1898,11 @@ model_pick_done (JsonArray *list, const char *err, gpointer data)
     n++;
   }
   if (!n) {
-    g_autofree char *t = err && *err ? g_strdup_printf ("Could not read the models: %s", err)
-                                     : g_strdup ("No model is listed. Is the agent server running?");
+    g_autofree char *t = err && *err ? g_strdup_printf (_ ("Could not read the models: %s"), err)
+                                     : g_strdup (_ ("No model is listed. Is the agent server running?"));
     ns_note (c, t);
   } else {
-    ns_note (c, "The models the phone's agent offers. Fallbacks stay as they are.");
+    ns_note (c, _ ("The models the phone's agent offers. Fallbacks stay as they are."));
   }
   ns_push (page);
 }
