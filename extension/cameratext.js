@@ -3,16 +3,16 @@
 // (tests/camera.test.js).
 
 const PURPOSE = {
-    who: 'Sto riconoscendo chi è davanti alla fotocamera',
-    look: 'Sto guardando attraverso la fotocamera',
-    preview: 'Anteprima della fotocamera',
-    watch: 'Sto osservando chi passa',
-    greeter: 'Saluto al risveglio dello schermo',
+    who: 'Recognizing who is in front of the camera',
+    look: 'Looking through the camera',
+    preview: 'Camera preview',
+    watch: 'Watching who walks by',
+    greeter: 'Greeting as the screen wakes',
 };
 
 // Known programs by their process name
 const APPS = {
-    'neo-camera': 'Fotocamera',
+    'neo-camera': 'Camera',
     'snapshot': 'Snapshot',
     'gst-launch-1.0': 'gst-launch',
 };
@@ -27,33 +27,33 @@ export function parseState(text) {
     }
 }
 
-// Who has the camera: Minerva for its own captures, else the program (or "Un'app")
+// Who has the camera: Minerva for its own captures, else the program (or "An app")
 export function owner(entry) {
     if (entry.source === 'minerva')
         return 'Minerva';
     const names = (entry.who ?? '').split(', ').filter(Boolean).map(n => APPS[n] ?? n);
-    return names.join(', ') || "Un'app";
+    return names.join(', ') || 'An app';
 }
 
-// What it is doing: "Sto imparando il volto di Mario" for an enrolment, the tool's line for Minerva's other
-// captures, "usa la fotocamera <which>" for another app
+// What it is doing: "Learning the face of Mario" for an enrolment, the tool's line for Minerva's other
+// captures, "is using the <which> camera" for another app
 export function doing(entry) {
     if (entry.source !== 'minerva')
-        return `sta usando la fotocamera ${entry.label}`;
+        return `is using the ${entry.label} camera`;
     if (entry.purpose === 'enroll')
-        return `Sto imparando il volto di ${entry.detail || 'una persona'}`;
+        return `Learning the face of ${entry.detail || 'a person'}`;
     if (entry.purpose === 'enroll_pet')
-        return `Sto imparando a riconoscere ${entry.detail || 'una bestiola'}`;
-    return PURPOSE[entry.purpose] ?? 'Minerva sta usando la fotocamera';
+        return `Learning to recognize ${entry.detail || 'a pet'}`;
+    return PURPOSE[entry.purpose] ?? 'Minerva is using the camera';
 }
 
-const fixed = score => score.toFixed(2).replace('.', ',');
+const fixed = score => score.toFixed(2);
 
-// "Mario (0,71), sconosciuto (0,31)"; the capture's note ("nessun volto", "campione 2 di 5") when it has no face
+// "Mario (0.71), unknown (0.31)"; the capture's note (Minerva's words) when it has no face
 export function facesText(entry) {
     const faces = entry.faces ?? [];
     if (faces.length)
-        return faces.map(f => `${f.name === 'unknown' ? 'sconosciuto' : f.name} (${fixed(f.score)})`).join(', ');
+        return faces.map(f => `${f.name} (${fixed(f.score)})`).join(', ');
     return entry.note ?? '';
 }
 
@@ -65,12 +65,12 @@ export function clock(seconds) {
 
 // What the sheet's release button says: Minerva's capture lets go of the camera, another app is closed
 export function releaseLabel(entry) {
-    return entry.source === 'minerva' ? 'Rilascia fotocamera' : `Chiudi ${owner(entry)}`;
+    return entry.source === 'minerva' ? 'Release camera' : `Close ${owner(entry)}`;
 }
 
-// The line of a past capture: "22:41  Minerva · Sto riconoscendo chi è davanti alla fotocamera · Mario (0,71)"
+// The line of a past capture: "22:41  Minerva · Recognizing who is in front of the camera · Mario (0.71)"
 export function historyLine(entry) {
-    const parts = [owner(entry), entry.source === 'minerva' ? doing(entry) : `fotocamera ${entry.label}`];
+    const parts = [owner(entry), entry.source === 'minerva' ? doing(entry) : `${entry.label} camera`];
     const faces = facesText(entry);
     if (faces)
         parts.push(faces);

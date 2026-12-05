@@ -1,11 +1,11 @@
 [Desktop Entry]
 Type=Application
-Name=Telecomando
-Comment=Il telefono come telecomando a infrarossi: TV e altri apparecchi, tasti e macro
+Name=Remote
+Comment=The phone as an infrared remote: TV and other devices, buttons and macros
 Exec=neo-remote
 Icon=de.yesman.NeoRemote
 Terminal=false
 StartupNotify=false
 Categories=Utility;GTK;
-Keywords=Telecomando;Infrarossi;IR;TV;Remote;
+Keywords=Remote;Infrared;IR;TV;
 X-Purism-FormFactor=Workstation;Mobile;

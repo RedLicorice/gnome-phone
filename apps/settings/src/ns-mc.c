@@ -1,6 +1,8 @@
 /* Running `minerva-config` (and the other programs beside it); see ns-mc.h. */
 #include "ns-mc.h"
 
+#include <glib/gi18n.h>
+
 #include <gio/gdesktopappinfo.h>
 
 /* the program's path: `prog`'s own env var ("minerva-perm" -> MINERVA_PERM_BIN), else the directory the Minerva
@@ -50,7 +52,7 @@ answer_parse (GSubprocess *p, const char *out, const char *err, const GError *e,
     g_autofree char *copy = g_strdup (err);
     return g_strdup (g_strstrip (copy));
   }
-  return g_strdup (e ? e->message : "minerva-config failed");
+  return g_strdup (e ? e->message : _ ("minerva-config failed"));
 }
 
 typedef struct {
@@ -181,7 +183,7 @@ watch_line (GObject *src, GAsyncResult *res, gpointer user)
     if (!w->gone) {
       g_object_steal_data (w->owner, w->key);
       g_subprocess_force_exit (w->proc);
-      w->each (NULL, err ? err->message : "ended", w->data);
+      w->each (NULL, err ? err->message : _ ("the program ended"), w->data);
     }
     watch_free (w);
     return;
@@ -227,7 +229,7 @@ ns_mc_run_sync (const char *prog, const char *const *args, char **err)
   JsonNode *n = json_parser_get_root (parser);
   if (why || !n) {
     if (err)
-      *err = why ? g_steal_pointer (&why) : g_strdup ("no answer");
+      *err = why ? g_steal_pointer (&why) : g_strdup (_ ("no answer"));
     return NULL;
   }
   return json_node_copy (n);

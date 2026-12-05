@@ -4,6 +4,9 @@ add_project_arguments('-Wno-unused-parameter', '-Wno-missing-field-initializers'
                       '-DGETTEXT_PACKAGE="neo-calculator"',
                       '-DLOCALEDIR="@0@"'.format(get_option('prefix') / get_option('localedir')), language: 'c')
 
+i18n = import('i18n')
+# the translations (po/LINGUAS), installed as neo-calculator.mo
+subdir('po')
 gio = dependency('gio-2.0', version: '>= 2.76')
 m = meson.get_compiler('c').find_library('m')
 engine_deps = [gio, m, dependency('gmp'), dependency('sqlite3')]
@@ -29,7 +32,8 @@ executable('neo-calculator', 'src/calc-main.c', 'src/calc-window.c', 'src/calc-d
 
 configure_file(input: 'data/de.yesman.Calculator.service.in', output: 'de.yesman.Calculator.service',
                configuration: configuration_data({'bindir': bindir}), install_dir: datadir / 'dbus-1/services')
-install_data('data/de.yesman.Calculator.desktop', install_dir: datadir / 'applications')
+i18n.merge_file(input: 'data/de.yesman.Calculator.desktop.in', output: 'de.yesman.Calculator.desktop', type: 'desktop',
+                po_dir: 'po', install: true, install_dir: datadir / 'applications')
 install_data('data/de.yesman.Calculator.svg', install_dir: datadir / 'icons/hicolor/scalable/apps')
 install_data('data/de.yesman.Calculator.gschema.xml', install_dir: datadir / 'glib-2.0/schemas')
 gnome.post_install(glib_compile_schemas: true, gtk_update_icon_cache: true, update_desktop_database: true)

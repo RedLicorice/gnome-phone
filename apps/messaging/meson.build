@@ -2,11 +2,15 @@ project('neo-messaging', 'c', version: '1.0', meson_version: '>= 1.0',
         default_options: ['warning_level=2', 'c_std=gnu11', 'buildtype=release'])
 add_project_arguments('-Wno-unused-parameter', '-Wno-missing-field-initializers',
                       '-DGETTEXT_PACKAGE="neo-messaging"',
+                      '-DCONF_TEXT_DOMAIN="minerva-config"',   # messaging.conf's texts: the catalog of the package that ships it
                       '-DLOCALEDIR="@0@"'.format(get_option('prefix') / get_option('localedir')), language: 'c')
 
 gio = dependency('gio-unix-2.0', version: '>= 2.76')
 ebook = dependency('libebook-1.2')
 sqlite = dependency('sqlite3')
+i18n = import('i18n')
+# the translations (po/LINGUAS), installed as neo-messaging.mo
+subdir('po')
 bindir = get_option('prefix') / get_option('bindir')
 datadir = get_option('prefix') / get_option('datadir')
 
@@ -62,7 +66,8 @@ configure_file(input: 'data/de.yesman.Messaging.Sms.service.in', output: 'de.yes
                configuration: unit, install_dir: datadir / 'dbus-1/services')
 configure_file(input: 'data/de.yesman.Messaging.service.in', output: 'de.yesman.Messaging.service',
                configuration: unit, install_dir: datadir / 'dbus-1/services')
-install_data('data/de.yesman.Messaging.desktop', install_dir: datadir / 'applications')
+i18n.merge_file(input: 'data/de.yesman.Messaging.desktop.in', output: 'de.yesman.Messaging.desktop', type: 'desktop',
+                po_dir: 'po', install: true, install_dir: datadir / 'applications')
 install_data('data/de.yesman.Messaging.svg', install_dir: datadir / 'icons/hicolor/scalable/apps')
 install_data('data/de.yesman.Messaging.gschema.xml', install_dir: datadir / 'glib-2.0/schemas')
 install_data('data/sounds/message_sent.wav', install_dir: datadir / 'neo-messaging/sounds')
@@ -74,7 +79,10 @@ test('sms-segments', executable('test-sms-segments', 'tests/test-sms-segments.c'
 test('msg-markdown', executable('test-msg-markdown', 'tests/test-msg-markdown.c', 'src/msg-markdown.c',
                                  include_directories: 'src', dependencies: [gio, md4c]))
 test('sms-group', executable('test-sms-group', 'tests/test-sms-group.c', link_with: provider, dependencies: [gio, json]))
-test('sms-layers', executable('test-sms-layers', 'tests/test-sms-layers.c', link_with: provider, dependencies: [gio, json]))
+conf_texts_mo = custom_target('conf-texts-mo', input: 'tests/conf-texts-it.po', output: 'conf-texts-it.mo',
+                              command: [find_program('msgfmt'), '-o', '@OUTPUT@', '@INPUT@'])
+test('sms-layers', executable('test-sms-layers', 'tests/test-sms-layers.c', link_with: provider, dependencies: [gio, json]),
+     env: ['CONF_TEXTS_MO=' + conf_texts_mo.full_path()], depends: conf_texts_mo)
 # the message flows end to end, against a mock modem and notification server on buses of their own
 test('sms-flow', find_program('python3'), timeout: 120,
      args: [files('tests/test-sms.py'), meson.current_build_dir(), meson.current_source_dir()])

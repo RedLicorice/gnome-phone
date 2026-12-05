@@ -1,0 +1,5 @@
+data/de.yesman.NeoPrompt.desktop.in
+src/np-context.c
+src/np-editor.c
+src/np-history.c
+src/np-store.c

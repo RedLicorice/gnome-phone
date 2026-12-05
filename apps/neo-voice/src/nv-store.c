@@ -3,7 +3,10 @@
 
 #include <gio/gunixfdlist.h>
 #include <gio/gunixinputstream.h>
+#include <glib/gi18n.h>
 #include <string.h>
+
+#include "minerva-texts.h"
 
 #define UI_RESOURCE "/de/yesman/NeoVoice/neo-voice-ui.json"
 
@@ -22,24 +25,6 @@ member_object (JsonObject *o, const char *name)
   return node && JSON_NODE_HOLDS_OBJECT (node) ? json_node_get_object (node) : NULL;
 }
 
-/* the first of the user's languages the file has, else conf.default_lang */
-static JsonObject *
-pick_language (JsonObject *root, JsonObject *conf)
-{
-  const char * const *langs = g_get_language_names ();
-
-  for (guint i = 0; langs[i]; i++)
-    {
-      g_autofree char *two = g_strndup (langs[i], 2);
-      JsonObject *strings = strlen (two) == 2 ? member_object (root, two) : NULL;
-
-      if (strings)
-        return strings;
-    }
-  return member_object (root, conf && json_object_has_member (conf, "default_lang")
-                                ? json_object_get_string_member (conf, "default_lang") : "en");
-}
-
 NvStore *
 nv_store_new (void)
 {
@@ -52,13 +37,13 @@ nv_store_new (void)
     {
       JsonNode *root = json_parser_get_root (parser);
 
+      minerva_texts_translate (root, GETTEXT_PACKAGE);   /* its texts in the system language */
       if (JSON_NODE_HOLDS_OBJECT (root))
         self->root = json_object_ref (json_node_get_object (root));
     }
   if (!self->root)
     self->root = json_object_new ();
   self->conf = member_object (self->root, "conf");
-  self->strings = pick_language (self->root, self->conf);
   self->bus = g_bus_get_sync (G_BUS_TYPE_SESSION, NULL, &error);
   if (!self->bus)
     g_warning ("no session bus: %s", error ? error->message : "?");
@@ -77,7 +62,7 @@ const char *
 nv_ui (NvStore *self, const char *key)
 {
   g_auto(GStrv) parts = g_strsplit (key, ".", -1);
-  JsonObject *o = self->strings;
+  JsonObject *o = self->root;
 
   for (guint i = 0; o && parts[i]; i++)
     {
@@ -172,7 +157,7 @@ call (NvStore *self, const char *method, GVariant *args, const char *out, Call *
   if (!self->bus)
     {
       if (c->reply)
-        c->reply (c->data, NULL, "no session bus");
+        c->reply (c->data, NULL, _ ("No session bus"));
       g_free (c);
       if (args)
         g_variant_unref (g_variant_ref_sink (args));
@@ -243,7 +228,7 @@ on_clip_reply (GObject *source, GAsyncResult *result, gpointer data)
         }
     }
   else if (reply && !error)
-    g_set_error_literal (&error, G_IO_ERROR, G_IO_ERROR_FAILED, "no fd in the reply");
+    g_set_error_literal (&error, G_IO_ERROR, G_IO_ERROR_FAILED, _ ("No file in the reply"));
   c->clip (c->data, bytes, error ? error_text (error) : NULL);
   g_free (c);
 }
@@ -255,7 +240,7 @@ nv_clip (NvStore *self, const char *id, NvClip cb, gpointer data)
 
   if (!self->bus)
     {
-      cb (data, NULL, "no session bus");
+      cb (data, NULL, _ ("No session bus"));
       g_free (c);
       return;
     }

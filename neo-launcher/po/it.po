@@ -1,0 +1,87 @@
+# Italian translations for neo-launcher package.
+# Copyright (C) 2026 THE neo-launcher'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the neo-launcher package.
+# Automatically generated, 2026.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: neo-launcher\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-05 03:37+0000\n"
+"PO-Revision-Date: 2026-12-05 03:37+0000\n"
+"Last-Translator: Automatically generated\n"
+"Language-Team: none\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: src/apps.c:80
+msgid "Android Settings"
+msgstr "Impostazioni Android"
+
+#: src/drag.c:656 src/popup.c:212
+msgid "Remove"
+msgstr "Rimuovi"
+
+#: src/drag.c:657
+msgid "Cancel"
+msgstr "Annulla"
+
+#: src/drawer.c:166
+msgid "Search apps"
+msgstr "Cerca app"
+
+#: src/drawer.c:285
+#, c-format
+msgid "No apps found matching “%s”"
+msgstr "Nessuna app trovata per “%s”"
+
+#. TRANSLATORS: the home screen clock's date, a g_date_time_format() pattern: weekday and day of the month
+#: src/home.c:149
+#, no-c-format
+msgid "%a, %b %-d"
+msgstr "%a %-d %b"
+
+#: src/omni.c:210 src/omni.c:545
+msgid "Search or ask Minerva"
+msgstr "Cerca o chiedi a Minerva"
+
+#: src/omni.c:275
+msgid "Apps"
+msgstr "App"
+
+#: src/omni.c:301
+#, c-format
+msgid "Show all (%u)"
+msgstr "Mostra tutti (%u)"
+
+#: src/omni.c:309
+#, c-format
+msgid "Ask Minerva: “%s”"
+msgstr "Chiedi a Minerva: «%s»"
+
+#: src/popup.c:208
+msgid "App info"
+msgstr "Informazioni app"
+
+#: src/popup.c:210
+msgid "Add to home screen"
+msgstr "Aggiungi alla schermata Home"
+
+#: src/popup.c:259
+msgid "Wallpaper & style"
+msgstr "Sfondo e stile"
+
+#: src/popup.c:260
+msgid "Apps list"
+msgstr "Elenco app"
+
+#: src/popup.c:261
+msgid "Home settings"
+msgstr "Impostazioni Home"
+
+#: src/wl.c:824
+msgid "Home"
+msgstr "Home"

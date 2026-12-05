@@ -1,3 +1,4 @@
 usr/bin/neo-compass
 usr/share/applications/de.yesman.Compass.desktop
 usr/share/icons/hicolor/scalable/apps/de.yesman.Compass.svg
+usr/share/locale/*/LC_MESSAGES/neo-compass.mo

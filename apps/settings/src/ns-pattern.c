@@ -22,6 +22,7 @@
 #include "ns-pattern-pad.h"
 
 #include <adwaita.h>
+#include <glib/gi18n.h>
 #include <math.h>
 #include <pango/pangocairo.h>
 #include <security/pam_appl.h>
@@ -140,14 +141,21 @@ static void update_next (PatternDialog *pd);
 static char *
 current_prompt (PatternDialog *pd, const char *note)
 {
-  const char *what = pd->current_is_pattern ? "pattern" : pd->text_mode ? "password" : "PIN";
-  const char *verb = pd->current_is_pattern ? "Draw" : "Enter";
+  /* whole sentences per kind of secret (pattern, password, PIN), so each translates as one */
+  const char *ask;
 
   if (!pd->verify)
-    return g_strdup_printf ("%s your current %s.", verb, what);
-  g_autofree char *ask = pd->fp_listening
-                         ? g_strdup_printf ("%s your %s or touch the fingerprint sensor.", verb, what)
-                         : g_strdup_printf ("%s your %s.", verb, what);
+    return g_strdup (pd->current_is_pattern ? _ ("Draw your current pattern.")
+                     : pd->text_mode        ? _ ("Enter your current password.")
+                                            : _ ("Enter your current PIN."));
+  if (pd->fp_listening)
+    ask = pd->current_is_pattern ? _ ("Draw your pattern or touch the fingerprint sensor.")
+          : pd->text_mode        ? _ ("Enter your password or touch the fingerprint sensor.")
+                                 : _ ("Enter your PIN or touch the fingerprint sensor.");
+  else
+    ask = pd->current_is_pattern ? _ ("Draw your pattern.")
+          : pd->text_mode        ? _ ("Enter your password.")
+                                 : _ ("Enter your PIN.");
   return g_strjoin ("\n\n", pd->reason ? pd->reason : ask, pd->reason ? (note ? note : ask) : NULL,
                     pd->reason && note ? ask : NULL, NULL);
 }
@@ -168,23 +176,23 @@ set_stage (PatternDialog *pd, Stage stage)
   gtk_widget_set_visible (pd->dots, pad);
   gtk_widget_set_visible (pd->entry, !draw && !pad);
   gtk_widget_set_visible (pd->use_text, stage == STAGE_CURRENT && !pd->current_is_pattern);
-  gtk_button_set_label (GTK_BUTTON (pd->use_text), pd->text_mode ? "Use the PIN pad" : "Use password");
+  gtk_button_set_label (GTK_BUTTON (pd->use_text), pd->text_mode ? _ ("Use the PIN pad") : _ ("Use password"));
   clear_typed (pd);
   if (stage == STAGE_CURRENT) {
     g_autofree char *prompt = current_prompt (pd, NULL);
     gtk_label_set_text (GTK_LABEL (pd->message), prompt);
-    gtk_button_set_label (GTK_BUTTON (pd->next), pd->verify ? "Confirm" : "Continue");
+    gtk_button_set_label (GTK_BUTTON (pd->next), pd->verify ? _ ("Confirm") : _ ("Continue"));
     if (!pd->current_is_pattern && pd->text_mode)
       gtk_widget_grab_focus (pd->entry);
   } else if (stage == STAGE_DRAW) {
     gtk_label_set_text (GTK_LABEL (pd->message),
-                        pd->pin ? "Enter a new PIN of at least 4 digits. It becomes your password."
-                                : "Draw your unlock pattern. It becomes your password: connect at least 4 dots.");
-    gtk_button_set_label (GTK_BUTTON (pd->next), "Continue");
+                        pd->pin ? _ ("Enter a new PIN of at least 4 digits. It becomes your password.")
+                                : _ ("Draw your unlock pattern. It becomes your password: connect at least 4 dots."));
+    gtk_button_set_label (GTK_BUTTON (pd->next), _ ("Continue"));
   } else {
-    gtk_label_set_text (GTK_LABEL (pd->message), pd->pin ? "Enter the PIN again to confirm."
-                                                         : "Draw the pattern again to confirm.");
-    gtk_button_set_label (GTK_BUTTON (pd->next), "Confirm");
+    gtk_label_set_text (GTK_LABEL (pd->message), pd->pin ? _ ("Enter the PIN again to confirm.")
+                                                         : _ ("Draw the pattern again to confirm."));
+    gtk_button_set_label (GTK_BUTTON (pd->next), _ ("Confirm"));
   }
   gtk_widget_set_sensitive (pd->next, FALSE);
   gtk_widget_queue_draw (pd->area);
@@ -221,13 +229,13 @@ on_pattern_finished (PatternDialog *pd)
     gtk_widget_set_sensitive (pd->next, TRUE);
   } else if (!ns_pattern_pad_complete (pad)) {
     ns_pattern_pad_set_error (pad, TRUE);
-    gtk_label_set_text (GTK_LABEL (pd->message), "Connect at least 4 dots. Try again.");
+    gtk_label_set_text (GTK_LABEL (pd->message), _ ("Connect at least 4 dots. Try again."));
   } else if (pd->stage == STAGE_CONFIRM && g_strcmp0 (pd->seq, pd->first) != 0) {
     ns_pattern_pad_set_error (pad, TRUE);
-    gtk_label_set_text (GTK_LABEL (pd->message), "That was a different pattern. Try again.");
+    gtk_label_set_text (GTK_LABEL (pd->message), _ ("That was a different pattern. Try again."));
   } else {
     gtk_label_set_text (GTK_LABEL (pd->message),
-                        pd->stage == STAGE_DRAW ? "Pattern recorded." : "Pattern confirmed.");
+                        pd->stage == STAGE_DRAW ? _ ("Pattern recorded.") : _ ("Pattern confirmed."));
     gtk_widget_set_sensitive (pd->next, TRUE);
   }
 }
@@ -338,17 +346,17 @@ on_fp_status (GDBusConnection *bus, const char *sender, const char *path, const 
   }
   if (g_str_equal (result, "verify-no-match")) {
     pd->fp_misses++;
-    fp_say (pd, pd->fp_misses < FP_MAX_MISSES ? "Fingerprint not recognised." : NULL);
+    fp_say (pd, pd->fp_misses < FP_MAX_MISSES ? _ ("Fingerprint not recognised.") : NULL);
   } else if (g_str_has_prefix (result, "verify-retry") || g_str_has_prefix (result, "verify-swipe")
              || g_str_equal (result, "verify-finger-not-centered") || g_str_equal (result, "verify-remove-and-retry")) {
-    fp_say (pd, "Try the finger again.");
+    fp_say (pd, _ ("Try the finger again."));
   }
   if (!done)
     return;
   /* the verify is over (a miss, the sensor gone, its own timeout): listen again unless that was the last try */
   pd->fp_listening = FALSE;
   if (pd->fp_misses >= FP_MAX_MISSES || !g_str_equal (result, "verify-no-match")) {
-    fp_say (pd, pd->fp_misses >= FP_MAX_MISSES ? "Too many tries with the finger." : NULL);
+    fp_say (pd, pd->fp_misses >= FP_MAX_MISSES ? _ ("Too many tries with the finger.") : NULL);
     return;
   }
   g_dbus_connection_call (pd->fp_bus, FP_BUS, pd->fp_device, FP_DEVICE, "VerifyStop", NULL, NULL,
@@ -445,7 +453,7 @@ rekey_keyring (PatternDialog *pd)
   /* the new password, then the current one: with it the keyring's password is changed in place */
   g_autofree char *line = g_strconcat (pd->first, "\n", pd->current, "\n", NULL);
 
-  gtk_label_set_text (GTK_LABEL (pd->message), "Moving the keyring to the new password…");
+  gtk_label_set_text (GTK_LABEL (pd->message), _ ("Moving the keyring to the new password…"));
   proc = g_subprocess_new (G_SUBPROCESS_FLAGS_STDIN_PIPE | G_SUBPROCESS_FLAGS_STDOUT_SILENCE |
                            G_SUBPROCESS_FLAGS_STDERR_PIPE, &error,
                            NS_REKEY, NULL);
@@ -467,7 +475,7 @@ on_password_set (GObject *source, GAsyncResult *res, gpointer data)
 
   if (!ret) {
     g_warning ("Setting the password failed: %s", error->message);
-    gtk_label_set_text (GTK_LABEL (pd->message), "The password was not changed (not authorized?). Try again.");
+    gtk_label_set_text (GTK_LABEL (pd->message), _ ("The password was not changed (not authorized?). Try again."));
     gtk_widget_set_sensitive (pd->next, TRUE);
     gtk_widget_set_sensitive (pd->cancel, TRUE);
     return;
@@ -487,14 +495,14 @@ on_user_found (GObject *source, GAsyncResult *res, gpointer data)
 
   if (!ret) {
     g_warning ("AccountsService has no user: %s", error->message);
-    gtk_label_set_text (GTK_LABEL (pd->message), "AccountsService is not available: the password was not changed.");
+    gtk_label_set_text (GTK_LABEL (pd->message), _ ("AccountsService is not available: the password was not changed."));
     gtk_widget_set_sensitive (pd->cancel, TRUE);
     return;
   }
   g_variant_get (ret, "(&o)", &path);
   hashed = hash_password (pd->first);
   if (!hashed) {
-    gtk_label_set_text (GTK_LABEL (pd->message), "Could not hash the password.");
+    gtk_label_set_text (GTK_LABEL (pd->message), _ ("Could not hash the password."));
     gtk_widget_set_sensitive (pd->cancel, TRUE);
     return;
   }
@@ -569,9 +577,9 @@ on_checked (GObject *source, GAsyncResult *res, gpointer data)
   memset (pd->current, 0, sizeof pd->current);
   if (NS_IS_PATTERN_PAD (pd->area))
     ns_pattern_pad_set_error (NS_PATTERN_PAD (pd->area), TRUE);
-  gtk_label_set_text (GTK_LABEL (pd->message), pd->current_is_pattern ? "That is not your current pattern. Try again."
-                                               : pd->text_mode         ? "That is not your current password."
-                                                                       : "That is not your current PIN.");
+  gtk_label_set_text (GTK_LABEL (pd->message), pd->current_is_pattern ? _ ("That is not your current pattern. Try again.")
+                                               : pd->text_mode         ? _ ("That is not your current password.")
+                                                                       : _ ("That is not your current PIN."));
   clear_typed (pd);
   gtk_widget_queue_draw (pd->area);
   pd_unref (pd);
@@ -589,7 +597,7 @@ check_current (PatternDialog *pd)
   gtk_widget_set_sensitive (pd->next, FALSE);
   gtk_widget_set_sensitive (pd->cancel, FALSE);
   gtk_widget_set_sensitive (pd->pad, FALSE);
-  gtk_label_set_text (GTK_LABEL (pd->message), "Checking…");
+  gtk_label_set_text (GTK_LABEL (pd->message), _ ("Checking…"));
   /* the dialog stays until the answer is in: on_checked writes to it */
   adw_dialog_set_can_close (pd->dialog, FALSE);
   g_task_set_task_data (task, g_strdup (pd->current), g_free);
@@ -630,17 +638,17 @@ on_next (PatternDialog *pd)
     return;
   }
   if (pd->pin && g_strcmp0 (pd->first, typed_text (pd))) {
-    gtk_label_set_text (GTK_LABEL (pd->message), "That was a different PIN. Try again.");
+    gtk_label_set_text (GTK_LABEL (pd->message), _ ("That was a different PIN. Try again."));
     clear_typed (pd);
     gtk_widget_set_sensitive (pd->next, FALSE);
     return;
   }
   gtk_widget_set_sensitive (pd->next, FALSE);
   gtk_widget_set_sensitive (pd->cancel, FALSE);
-  gtk_label_set_text (GTK_LABEL (pd->message), "Setting the pattern as your password…");
+  gtk_label_set_text (GTK_LABEL (pd->message), _ ("Setting the pattern as your password…"));
   bus = g_bus_get_sync (G_BUS_TYPE_SYSTEM, NULL, NULL);
   if (!bus) {
-    gtk_label_set_text (GTK_LABEL (pd->message), "No system bus: the password was not changed.");
+    gtk_label_set_text (GTK_LABEL (pd->message), _ ("No system bus: the password was not changed."));
     gtk_widget_set_sensitive (pd->cancel, TRUE);
     return;
   }
@@ -920,7 +928,7 @@ present (GtkWidget *parent, gboolean pin, gboolean verify, const char *title, co
   pd->dialog = ADW_DIALOG (adw_dialog_new ());
   /* floating, not a bottom sheet: a sheet is dragged down to close, the same stroke that draws a pattern */
   adw_dialog_set_presentation_mode (pd->dialog, ADW_DIALOG_FLOATING);
-  adw_dialog_set_title (pd->dialog, verify ? title : pin ? "Set PIN" : "Set pattern");
+  adw_dialog_set_title (pd->dialog, verify ? title : pin ? _ ("Set PIN") : _ ("Set pattern"));
   adw_dialog_set_content_width (pd->dialog, 360);
   adw_dialog_set_content_height (pd->dialog, 620);
 
@@ -941,7 +949,7 @@ present (GtkWidget *parent, gboolean pin, gboolean verify, const char *title, co
     g_signal_connect_swapped (pd->area, "started", G_CALLBACK (on_pattern_started), pd);
     g_signal_connect_swapped (pd->area, "finished", G_CALLBACK (on_pattern_finished), pd);
   } else {
-    pd->area = gtk_label_new ("The unlock pattern is not installed (minerva-pattern).");
+    pd->area = gtk_label_new (_ ("The unlock pattern is not installed (minerva-pattern)."));
     gtk_label_set_wrap (GTK_LABEL (pd->area), TRUE);
   }
   gtk_widget_set_size_request (pd->area, NS_PATTERN_PAD_SIDE, NS_PATTERN_PAD_SIDE);
@@ -975,7 +983,7 @@ present (GtkWidget *parent, gboolean pin, gboolean verify, const char *title, co
   }
   gtk_box_append (GTK_BOX (box), pd->pad);
 
-  pd->use_text = gtk_button_new_with_label ("Use password");
+  pd->use_text = gtk_button_new_with_label (_ ("Use password"));
   gtk_widget_add_css_class (pd->use_text, "flat");
   gtk_widget_set_halign (pd->use_text, GTK_ALIGN_CENTER);
   g_signal_connect_swapped (pd->use_text, "clicked", G_CALLBACK (on_use_text), pd);
@@ -983,9 +991,9 @@ present (GtkWidget *parent, gboolean pin, gboolean verify, const char *title, co
 
   buttons = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 12);
   gtk_box_set_homogeneous (GTK_BOX (buttons), TRUE);
-  pd->cancel = gtk_button_new_with_label ("Cancel");
+  pd->cancel = gtk_button_new_with_label (_ ("Cancel"));
   gtk_widget_add_css_class (pd->cancel, "pill");
-  pd->next = gtk_button_new_with_label ("Continue");
+  pd->next = gtk_button_new_with_label (_ ("Continue"));
   gtk_widget_add_css_class (pd->next, "pill");
   gtk_widget_add_css_class (pd->next, "suggested-action");
   g_signal_connect_swapped (pd->cancel, "clicked", G_CALLBACK (on_cancel), pd);

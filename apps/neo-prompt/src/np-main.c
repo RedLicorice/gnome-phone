@@ -7,6 +7,8 @@
  * editor rows and the Contacts card do. NEO_PROMPT_OPEN="<id>[:<person>]" does the same for a test run. */
 #include "np-window.h"
 
+#include <libintl.h>
+#include <locale.h>
 #include <neo.h>
 #include <string.h>
 
@@ -116,6 +118,12 @@ main (int argc, char **argv)
   g_autoptr(GtkApplication) app = gtk_application_new (APP_ID, G_APPLICATION_HANDLES_OPEN);
   int status;
 
+  setlocale (LC_ALL, "");
+  bindtextdomain (CONF_TEXT_DOMAIN, LOCALEDIR);   /* the texts files' catalog (np-store.c) */
+  bind_textdomain_codeset (CONF_TEXT_DOMAIN, "UTF-8");
+  bindtextdomain (GETTEXT_PACKAGE, LOCALEDIR);    /* the app's own texts (po/) */
+  bind_textdomain_codeset (GETTEXT_PACKAGE, "UTF-8");
+  textdomain (GETTEXT_PACKAGE);
   g_signal_connect (app, "startup", G_CALLBACK (on_startup), NULL);
   g_signal_connect (app, "activate", G_CALLBACK (on_activate), NULL);
   g_signal_connect (app, "open", G_CALLBACK (on_open), NULL);

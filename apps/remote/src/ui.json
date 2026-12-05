@@ -1,5 +1,5 @@
 {
-  "_doc": "Neo Remote's words, icons and settings: data, the program holds none. The IR settings (device, timing of the scan) are minerva-ir's ir.conf; the service hands the scan's timing over with each step.",
+  "_doc": "Neo Remote's words, icons and settings: data, the program holds none. The texts are English msgids of the neo-remote catalog (po/DATAFILES), translated when the file is read. The IR settings (device, timing of the scan) are minerva-ir's ir.conf; the service hands the scan's timing over with each step.",
   "conf": {
     "dbus_timeout_ms": 120000,
     "macro_wait_s": 1.0,
@@ -13,78 +13,78 @@
     "delete": "user-trash-symbolic",
     "search": "system-search-symbolic"
   },
-  "app": { "name": "Telecomando" },
+  "app": { "name": "Remote" },
   "home": {
-    "remotes": "Telecomandi",
-    "macros": "Macro",
-    "no_remotes": "Nessun telecomando. Tocca + e scegli la marca del tuo apparecchio.",
-    "buttons": "%d tasti",
-    "steps": "%d passi",
-    "macro_done": "Macro «%s» eseguita",
-    "macro_deleted": "Macro «%s» eliminata"
+    "remotes": "Remotes",
+    "macros": "Macros",
+    "no_remotes": "No remotes. Tap + and pick your device's brand.",
+    "buttons": "Buttons: %d",
+    "steps": "Steps: %d",
+    "macro_done": "Macro \"%s\" run",
+    "macro_deleted": "Macro \"%s\" deleted"
   },
   "add": {
-    "title": "Nuovo telecomando",
-    "scan": "Cerca per marca",
-    "db": "Cerca il modello",
-    "empty": "Telecomando vuoto",
-    "cancel": "Annulla"
+    "title": "New remote",
+    "scan": "Search by brand",
+    "db": "Search the model",
+    "empty": "Empty remote",
+    "cancel": "Cancel"
   },
   "name": {
-    "title": "Nome",
-    "ok": "Salva",
-    "cancel": "Annulla",
-    "remote_hint": "Es. TV del soggiorno",
-    "macro_hint": "Es. Serata film"
+    "title": "Name",
+    "ok": "Save",
+    "cancel": "Cancel",
+    "remote_hint": "E.g. Living room TV",
+    "macro_hint": "E.g. Movie night"
   },
   "remote": {
-    "empty": "Nessun tasto. Tocca + per aggiungerne uno.",
-    "edit_title": "Tasto «%s»",
-    "delete_button": "Elimina tasto",
-    "delete_remote": "Eliminare il telecomando «%s»?",
-    "delete": "Elimina",
-    "cancel": "Annulla",
-    "sent": "%s inviato",
-    "record_on": "Registrazione macro: tocca i tasti in ordine",
-    "record_step": "%d passi registrati",
-    "record_wait": "Pausa",
-    "record_empty": "Nessun passo registrato"
+    "empty": "No buttons. Tap + to add one.",
+    "edit_title": "Button \"%s\"",
+    "delete_button": "Delete button",
+    "delete_remote": "Delete the remote \"%s\"?",
+    "delete": "Delete",
+    "cancel": "Cancel",
+    "sent": "%s sent",
+    "record_on": "Recording a macro: tap the buttons in order",
+    "record_step": "Steps recorded: %d",
+    "record_wait": "Pause",
+    "record_empty": "No steps recorded"
   },
   "button": {
-    "title": "Nuovo tasto",
-    "name": "Nome",
-    "protocol": "Protocollo (es. NEC, Samsung32; vuoto per codice grezzo)",
-    "address": "Indirizzo (es. 0x07)",
-    "command": "Comando (es. 0x02)",
-    "frequency": "Frequenza portante, Hz (codice grezzo)",
-    "raw": "Impulsi e pause in µs (codice grezzo)",
-    "ok": "Salva",
-    "cancel": "Annulla"
+    "title": "New button",
+    "name": "Name",
+    "protocol": "Protocol (e.g. NEC, Samsung32; empty for a raw code)",
+    "address": "Address (e.g. 0x07)",
+    "command": "Command (e.g. 0x02)",
+    "frequency": "Carrier frequency, Hz (raw code)",
+    "raw": "Pulses and gaps in µs (raw code)",
+    "ok": "Save",
+    "cancel": "Cancel"
   },
   "brands": {
-    "title": "Marca",
-    "filter": "Cerca la marca",
-    "none": "Nessuna marca trovata"
+    "title": "Brand",
+    "filter": "Search the brand",
+    "none": "No brand found"
   },
   "scan": {
-    "title": "Cerca per marca",
-    "point": "Punta la parte alta del telefono verso l'apparecchio.",
-    "count": "Codice %d di %d",
-    "question": "L'apparecchio si è acceso o spento?",
-    "wait": "Invio…",
-    "yes": "Sì, ha reagito",
-    "next": "No, prossimo",
-    "resend": "Invia di nuovo",
-    "none": "Nessun codice di questa marca ha funzionato. Prova «Cerca il modello».",
-    "saved": "Salvato come «%s»"
+    "title": "Search by brand",
+    "point": "Point the top of the phone at the device.",
+    "count": "Code %d of %d",
+    "question": "Did the device turn on or off?",
+    "wait": "Sending…",
+    "yes": "Yes, it reacted",
+    "next": "No, next",
+    "resend": "Send again",
+    "none": "No code of this brand worked. Try \"Search the model\".",
+    "saved": "Saved as \"%s\""
   },
   "search": {
-    "title": "Cerca il modello",
-    "hint": "Marca e modello, es. samsung bn59",
-    "none": "Nessun risultato",
-    "imported": "Aggiunto «%s»"
+    "title": "Search the model",
+    "hint": "Brand and model, e.g. samsung bn59",
+    "none": "No results",
+    "imported": "Added \"%s\""
   },
   "errors": {
-    "service": "Il servizio del telecomando non risponde: %s"
+    "service": "The remote service does not answer: %s"
   }
 }

@@ -4,22 +4,22 @@
 // Data and pure functions only, no shell imports: the test runs it under plain gjs (tests/finger.test.js), which
 // has no St or Clutter to import.
 
-// The words are the phone's, not a translation of Android's: Italian, the language its owner reads on this screen.
+// The words are the phone's own, not a copy of Android's.
 // The states that name the secret have one text per lock type.
 export const FingerStrings = {
-    ready: 'Tocca il sensore',
-    scanning: 'Lettura in corso',
-    miss: 'Non riconosciuto, riprova',
+    ready: 'Touch the sensor',
+    scanning: 'Scanning',
+    miss: 'Not recognized, try again',
     tooMany: {
-        pin: 'Troppi tentativi, usa il PIN',
-        pattern: 'Troppi tentativi, usa il disegno',
+        pin: 'Too many attempts, use your PIN',
+        pattern: 'Too many attempts, use your pattern',
     },
     restart: {
-        pin: 'Dopo il riavvio usa il PIN',
-        pattern: 'Dopo il riavvio usa il disegno',
+        pin: 'After a restart, use your PIN',
+        pattern: 'After a restart, use your pattern',
     },
-    lockedOut: 'Attendi per riprovare',
-    unavailable: 'Sensore non disponibile',
+    lockedOut: 'Wait to try again',
+    unavailable: 'Sensor unavailable',
 };
 
 // fprintd's device signals (net.reactivated.Fprint.Device.VerifyStatus), as the states they mean. The ones that say
@@ -40,7 +40,7 @@ export const VERIFY_STATES = {
 // way to the PIN pad is visible where the swipe up is not. One word per lock type, as the states above have.
 export const SecretWords = {
     pin: 'PIN',
-    pattern: 'Disegno',
+    pattern: 'Pattern',
 };
 
 // @kind: the bouncer's kind (the lock type); an unknown one reads as the PIN's

@@ -3,6 +3,7 @@
  * shrinks the home to 0.97 and blurs both behind it. */
 #include <glib.h>
 #include <glib-unix.h>
+#include <glib/gi18n.h>
 #include <linux/input-event-codes.h>
 #include <locale.h>
 #include <math.h>
@@ -881,6 +882,9 @@ int
 main (int argc, char **argv)
 {
   setlocale (LC_ALL, "");
+  bindtextdomain (GETTEXT_PACKAGE, LOCALEDIR);
+  bind_textdomain_codeset (GETTEXT_PACKAGE, "UTF-8");
+  textdomain (GETTEXT_PACKAGE);
   static const WlCallbacks cb = { on_resize, on_frame,  on_touch, on_key,   on_close,
                                   on_shown,  on_suspended, on_text, on_erase, on_submit };
   A.loop = g_main_loop_new (NULL, FALSE);

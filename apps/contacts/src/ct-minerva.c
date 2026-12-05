@@ -303,7 +303,7 @@ on_clear (GtkWidget *button, gpointer data)
                      ask_new (m, NULL, NULL));
 }
 
-/* ---- Crea il notebook, Collega a una persona ---- */
+/* ---- Create the notebook, Link to a person ---- */
 
 static void
 created (JsonObject *root, const char *err, gpointer data)

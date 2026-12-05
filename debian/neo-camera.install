@@ -4,3 +4,4 @@ usr/share/dbus-1/services/de.yesman.Camera.service
 usr/share/glib-2.0/schemas/de.yesman.Camera.gschema.xml
 usr/share/icons/hicolor/scalable/apps/de.yesman.Camera.svg
 usr/share/neo-camera
+usr/share/locale/*/LC_MESSAGES/neo-camera.mo

@@ -8,6 +8,9 @@ add_project_arguments('-Wno-unused-parameter', '-Wno-missing-field-initializers'
 add_project_arguments('-DMINERVA_BIN_DIR="@0@"'.format(get_option('minerva-bin-dir')), language: 'c')
 
 gnome = import('gnome')
+i18n = import('i18n')
+# the translations (po/LINGUAS), installed as neo-contacts.mo; the .desktop file takes its Name/Comment from them
+subdir('po')
 gio = dependency('gio-unix-2.0', version: '>= 2.76')
 ebook = dependency('libebook-1.2')
 m = meson.get_compiler('c').find_library('m')
@@ -40,7 +43,8 @@ executable('neo-contacts', 'src/ct-main.c', 'src/ct-window.c', 'src/ct-page.c', 
 unit = configuration_data({'bindir': bindir})
 configure_file(input: 'data/de.yesman.Contacts.service.in', output: 'de.yesman.Contacts.service',
                configuration: unit, install_dir: datadir / 'dbus-1/services')
-install_data('data/de.yesman.Contacts.desktop', install_dir: datadir / 'applications')
+i18n.merge_file(input: 'data/de.yesman.Contacts.desktop.in', output: 'de.yesman.Contacts.desktop', type: 'desktop',
+                po_dir: 'po', install: true, install_dir: datadir / 'applications')
 install_data('data/de.yesman.Contacts.svg', install_dir: datadir / 'icons/hicolor/scalable/apps')
 install_data('data/de.yesman.Contacts.gschema.xml', install_dir: datadir / 'glib-2.0/schemas')
 gnome.post_install(glib_compile_schemas: true, gtk_update_icon_cache: true, update_desktop_database: true)

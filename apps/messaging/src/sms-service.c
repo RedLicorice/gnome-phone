@@ -339,7 +339,7 @@ setting_uint (Service *self, const char *key)
 static void
 update_notification (Service *self, gboolean alert)
 {
-  static const char *actions[] = { "default", "Open", NULL };
+  const char *actions[] = { "default", _("Open"), NULL };
   g_autoptr(GPtrArray) unseen = sms_store_list_unseen (self->store);
   g_autoptr(GArray) conversations = g_array_new (FALSE, FALSE, sizeof (gint64));
   g_autoptr(GString) body = g_string_new (NULL);
@@ -426,7 +426,7 @@ update_notification (Service *self, gboolean alert)
 static void
 update_failures (Service *self, gboolean alert)
 {
-  static const char *actions[] = { "default", "Open", NULL };
+  const char *actions[] = { "default", _("Open"), NULL };
   guint messages = g_hash_table_size (self->failed);
   g_autoptr(GHashTable) conversations = g_hash_table_new (g_int64_hash, g_int64_equal);
   g_autofree char *title = NULL, *body = NULL;

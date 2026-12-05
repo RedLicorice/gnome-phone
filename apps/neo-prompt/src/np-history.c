@@ -3,6 +3,7 @@
 #include "np-diff.h"
 #include "np-ui.h"
 
+#include <glib/gi18n.h>
 #include <neo.h>
 #include <string.h>
 
@@ -162,11 +163,13 @@ np_history_refresh (NpHistory *self)
 
       if (text)
         {
-          guint lines = 0;
           g_auto(GStrv) split = g_strsplit (text, "\n", -1);
+          int lines = (int) g_strv_length (split);
+          int chars = (int) g_utf8_strlen (text, -1);
+          g_autofree char *lines_text = g_strdup_printf (ngettext ("%d line", "%d lines", lines), lines);
+          g_autofree char *chars_text = g_strdup_printf (ngettext ("%d character", "%d characters", chars), chars);
 
-          lines = g_strv_length (split);
-          sub = g_strdup_printf ("%d righe · %d caratteri", lines, (int) g_utf8_strlen (text, -1));
+          sub = g_strdup_printf ("%s · %s", lines_text, chars_text);
         }
       else
         sub = g_strdup ("?");

@@ -1,3 +1,7 @@
+# the translations (po/LINGUAS), installed as neo-launcher.mo
+i18n = import('i18n')
+subdir('po')
+
 deps = [
   dependency('vulkan'),
   dependency('wayland-client'),
@@ -41,6 +45,7 @@ executable('neo-launcher',
   'src/icons.c', 'src/search.c', 'src/model.c', 'src/tiles.c', 'src/home.c', 'src/drawer.c', 'src/nav.c',
   'src/popup.c', 'src/drag.c', 'src/widgets.c', 'src/omni.c',
   proto_src,
+  c_args: ['-DGETTEXT_PACKAGE="neo-launcher"', '-DLOCALEDIR="@0@"'.format(get_option('prefix') / get_option('localedir'))],
   include_directories: include_directories('src', 'shaders'),
   dependencies: deps,
   install: true)

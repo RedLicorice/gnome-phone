@@ -1,6 +1,7 @@
 /* The clock's alarms and their instances (alarm-model.h). */
 #include "alarm-model.h"
 
+#include <glib/gi18n.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -205,7 +206,7 @@ alarm_days_text (guint days, GDateWeekday first_day)
   g_autoptr(GDateTime) monday = g_date_time_new_utc (2024, 1, 1, 12, 0, 0);
 
   if ((days & ALARM_EVERY_DAY) == ALARM_EVERY_DAY)
-    return g_strdup (g_dgettext ("neo-clock", "Every day"));
+    return g_strdup (_("Every day"));
   /* one day is named in full (Weekdays.toString: "Monday"), several by their short names */
   if (days && !(days & (days - 1)))
     {

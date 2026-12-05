@@ -1,14 +1,16 @@
-/* The first run setup on the phone (`neo-settings --setup`, Minerva's minerva-setup-app user unit): the assistant's
- * name, the Wi-Fi, the screen lock (a PIN, a pattern, or none), whether the phone is a new one or joins a federation, the
- * owner's contact, then the address to open on the PC and the code to type there (owner, 2026-11-30). Portrait, one
- * step a page, each page replacing the one before (no way back into a step that is done). The steps' work is
- * Minerva's programs': `minerva-setup name` names the assistant (before her leaves are made: they carry her id), the
- * Wi-Fi is Settings' own page, `minerva-setup pin` or `minerva-setup pattern` sets the account's secret, or `minerva-setup none` chooses no lock (the
+/* The first run setup on the phone (`neo-settings --setup`, Minerva's minerva-setup-app user unit): the system
+ * language (owner, 2026-12-04), the assistant's name, the Wi-Fi, the screen lock (a PIN, a pattern, or none), whether
+ * the phone is a new one or joins a federation, the owner's contact, then the address to open on the PC and the code
+ * to type there (owner, 2026-11-30). Portrait, one step a page, each page replacing the one before (no way back into a
+ * step that is done). The steps' work is Minerva's programs': `minerva-language set` (ns-language.c) makes the system
+ * language, and the phone restarts in it before the next step; `minerva-setup name` names the assistant (before her
+ * leaves are made: they carry her id), the Wi-Fi is Settings' own page, `minerva-setup pin` or `minerva-setup pattern` sets the account's secret, or `minerva-setup none` chooses no lock (the
  * service refuses a second one; a pattern is libminerva-pattern's digits, drawn on its pad) and the lock screen's
  * de.yesman.neo lock-type follows, `minerva-contacts create` makes the owner's card with the id `minerva-setup
  * state` names. Joining a federation is not there yet: its choice says so. Minerva's design:
  * docs/superpowers/specs/2026-11-28-first-run-setup-design.md. */
 #include "ns-setup.h"
+#include "ns-language.h"
 #include "ns-look.h"
 #include "ns-mc.h"
 #include "ns-net.h"
@@ -16,13 +18,16 @@
 #include "ns-pattern-pad.h"
 #include "ns-ui.h"
 
-#define STEPS 6
+#include <glib/gi18n.h>
+
+#define STEPS 7
 
 static AdwNavigationView *nav;
 static char *owner_id;      /* [setup] owner_contact, from `minerva-setup state` */
 static char *setup_path;    /* [setup] setup_path */
 static char *assistant_name; /* her name in assistant.conf: the name step's first value */
 
+static void show_language (void);
 static void show_name (void);
 static void show_wifi (void);
 static void show_lock (void);
@@ -41,13 +46,12 @@ replace (AdwNavigationPage *page)
   adw_navigation_view_replace (nav, pages, 1);
 }
 
-/* a step's page: its number, the title, what it is for, the column to add to; the texts of its dialogs in Italian */
+/* a step's page: its number, the title, what it is for, the column to add to */
 static AdwNavigationPage *
 step_page (const char *title, int step, const char *what, GtkWidget **content)
 {
   AdwNavigationPage *page = ns_page_new (title, content);
-  ns_texts_set (*content, "Non impostato", "Salva", "Annulla");
-  g_autofree char *note = step ? g_strdup_printf ("Passo %d di %d · %s", step, STEPS, what) : g_strdup (what);
+  g_autofree char *note = step ? g_strdup_printf (_ ("Step %d of %d · %s"), step, STEPS, what) : g_strdup (what);
   ns_note (*content, note);
   return page;
 }
@@ -65,7 +69,75 @@ say (GtkWidget *content, const char *text)
   gtk_label_set_text (GTK_LABEL (note), text);
 }
 
-/* ---- 1. The assistant's name ---- */
+/* ---- 1. The system language: first, so the restart it asks for comes before anything else is set ---- */
+
+static void
+language_done (void)
+{
+  g_autoptr (GSettings) s = ns_settings ("de.yesman.NeoSettings");
+  if (s)
+    g_settings_set_boolean (s, "setup-language-chosen", TRUE);
+}
+
+static void
+language_set (gboolean ok, gpointer data)
+{
+  GtkWidget *content = data;
+  if (!ok) {
+    say (content, _ ("Could not change the language, try again"));
+    return;
+  }
+  language_done ();
+  GtkWidget *c;
+  replace (step_page (_ ("Restarting…"), 0, _ ("The phone restarts in the new language, then the setup goes on."), &c));
+  ns_reboot ();
+}
+
+static void
+language_picked (GtkWidget *row, gpointer code)
+{
+  GtkWidget *content = g_object_get_data (G_OBJECT (row), "ns-setup-content");
+  g_autofree char *running = ns_language_running ("");
+  if (!g_strcmp0 (running, code)) {      /* the phone already speaks it: nothing to restart */
+    language_done ();
+    show_name ();
+    return;
+  }
+  ns_language_set (G_OBJECT (content), code, language_set, content);
+}
+
+static void
+languages_listed (JsonObject *list, const char *err, gpointer data)
+{
+  GtkWidget *content = data;
+  JsonArray *langs = list ? ns_json_arr (list, "languages") : NULL;
+  if (!langs) {                          /* no helper: the language stays as it is */
+    language_done ();
+    show_name ();
+    return;
+  }
+  GtkWidget *g = ns_group (content, NULL);
+  for (guint i = 0; i < json_array_get_length (langs); i++) {
+    JsonObject *o = json_array_get_object_element (langs, i);
+    GtkWidget *r = ns_row (g, NULL, NULL, ns_json_str (o, "name"), NULL);
+    g_object_set_data (G_OBJECT (r), "ns-setup-content", content);
+    char *code = g_strdup (ns_json_str (o, "code"));
+    g_object_set_data_full (G_OBJECT (r), "ns-setup-code", code, g_free);
+    ns_row_on_activate (r, language_picked, code);
+  }
+}
+
+static void
+show_language (void)
+{
+  GtkWidget *content;
+  AdwNavigationPage *page = step_page (_ ("Language"), 1, _ ("The phone's language: the voice speaks it too. Settings "
+                                       "can change both later."), &content);
+  ns_language_list (G_OBJECT (page), languages_listed, content);
+  replace (page);
+}
+
+/* ---- 2. The assistant's name ---- */
 
 typedef struct {
   GtkWidget *content, *name, *next;
@@ -89,7 +161,7 @@ name_next (GtkWidget *row, gpointer data)
   Name *n = data;
   const char *name = ns_row_value_get (n->name);
   if (!name || !*name) {
-    say (n->content, "Scrivi il suo nome.");
+    say (n->content, _ ("Write her name."));
     return;
   }
   g_autofree char *line = g_strconcat (name, "\n", NULL);
@@ -102,17 +174,17 @@ static void
 show_name (void)
 {
   GtkWidget *content;
-  AdwNavigationPage *page = step_page ("Come si chiama?", 1, "Il nome della tua assistente: la svegli chiamandola "
-                                       "così.", &content);
+  AdwNavigationPage *page = step_page (_ ("What is her name?"), 2, _ ("Your assistant's name: you wake her by calling it."),
+                                       &content);
   Name *n = g_new0 (Name, 1);
   g_object_set_data_full (G_OBJECT (page), "ns-setup", n, g_free);
   n->content = content;
-  n->name = ns_row_value (ns_group (content, NULL), "Nome", assistant_name, FALSE, NULL, NULL);
-  n->next = ns_row_button (ns_group (content, NULL), "Avanti", FALSE, name_next, n);
+  n->name = ns_row_value (ns_group (content, NULL), _ ("Name"), assistant_name, FALSE, NULL, NULL);
+  n->next = ns_row_button (ns_group (content, NULL), _ ("Next"), FALSE, name_next, n);
   replace (page);
 }
 
-/* ---- 2. The Wi-Fi: Settings' own page, then on ---- */
+/* ---- 3. The Wi-Fi: Settings' own page, then on ---- */
 
 typedef struct {
   GtkWidget *state, *next;
@@ -123,7 +195,7 @@ wifi_fill (AdwNavigationPage *page)
 {
   Wifi *w = g_object_get_data (G_OBJECT (page), "ns-setup");
   g_autofree char *ip = ns_net_primary_ipv4 ();
-  ns_row_set_subtitle (w->state, ip ? ip : "Non collegato");
+  ns_row_set_subtitle (w->state, ip ? ip : _ ("Not connected"));
   gtk_widget_set_sensitive (w->next, ip != NULL);
 }
 
@@ -137,33 +209,33 @@ static void
 show_wifi (void)
 {
   GtkWidget *content;
-  AdwNavigationPage *page = step_page ("Wi-Fi", 2, "Collega il telefono alla rete del tuo PC.", &content);
+  AdwNavigationPage *page = step_page (_ ("Wi-Fi"), 3, _ ("Connect the phone to your PC's network."), &content);
   Wifi *w = g_new0 (Wifi, 1);
   g_object_set_data_full (G_OBJECT (page), "ns-setup", w, g_free);
   GtkWidget *g = ns_group (content, NULL);
-  ns_row_on_activate (ns_row (g, "network-wireless-symbolic", "blue", "Scegli la rete", "Le reti a portata"),
+  ns_row_on_activate (ns_row (g, "network-wireless-symbolic", "blue", _ ("Choose the network"), _ ("The networks in range")),
                       ns_page_wifi, NULL);
-  w->state = ns_row (g, NULL, NULL, "Indirizzo del telefono", "Non collegato");
-  w->next = ns_row_button (ns_group (content, NULL), "Avanti", FALSE, wifi_next, NULL);
+  w->state = ns_row (g, NULL, NULL, _ ("Phone address"), _ ("Not connected"));
+  w->next = ns_row_button (ns_group (content, NULL), _ ("Next"), FALSE, wifi_next, NULL);
   ns_later_init (page, wifi_fill);
   ns_net_follow (page);
   replace (page);
 }
 
-/* ---- 3. The screen lock: a PIN or a pattern, the account's password ---- */
+/* ---- 4. The screen lock: a PIN or a pattern, the account's password ---- */
 
 static void
 show_lock (void)
 {
   GtkWidget *content;
-  AdwNavigationPage *page = step_page ("Blocco schermo", 3, "Sblocca il telefono e approva le azioni importanti. "
-                                       "È anche la password del telefono.", &content);
+  AdwNavigationPage *page = step_page (_ ("Screen lock"), 4, _ ("Unlocks the phone and approves important actions. It is also "
+                                       "the phone's password."), &content);
   GtkWidget *g = ns_group (content, NULL);
-  ns_row_on_activate (ns_row (g, "dialpad-symbolic", "blue", "PIN", "Solo cifre"), show_pin, NULL);
+  ns_row_on_activate (ns_row (g, "dialpad-symbolic", "blue", _ ("PIN"), _ ("Digits only")), show_pin, NULL);
   if (ns_pattern_pad_available ())
-    ns_row_on_activate (ns_row (g, "view-grid-symbolic", "blue", "Segno", "Unisci i punti con il dito"),
+    ns_row_on_activate (ns_row (g, "view-grid-symbolic", "blue", _ ("Pattern"), _ ("Join the dots with your finger")),
                         show_pattern, NULL);
-  ns_row_on_activate (ns_row (g, "changes-allow-symbolic", "orange", "Nessun blocco", "Il telefono resta sempre aperto"),
+  ns_row_on_activate (ns_row (g, "changes-allow-symbolic", "orange", _ ("No lock"), _ ("The phone always stays open")),
                       show_none, NULL);
   replace (page);
 }
@@ -207,7 +279,7 @@ pin_next (GtkWidget *row, gpointer data)
   Pin *p = data;
   const char *pin = ns_row_value_get (p->pin), *again = ns_row_value_get (p->again);
   if (!pin || !*pin || g_strcmp0 (pin, again) != 0) {
-    say (p->content, "I due PIN sono diversi: scrivili di nuovo.");
+    say (p->content, _ ("The two PINs are different: enter them again."));
     return;
   }
   g_autofree char *line = g_strconcat (pin, "\n", NULL);
@@ -220,17 +292,17 @@ static void
 show_pin (GtkWidget *row, gpointer data)
 {
   GtkWidget *content;
-  AdwNavigationPage *page = step_page ("Scegli il PIN", 3, "Solo cifre.", &content);
+  AdwNavigationPage *page = step_page (_ ("Choose the PIN"), 4, _ ("Digits only."), &content);
   Pin *p = g_new0 (Pin, 1);
   g_object_set_data_full (G_OBJECT (page), "ns-setup", p, g_free);
   p->content = content;
   GtkWidget *g = ns_group (content, NULL);
-  p->pin = ns_row_value (g, "PIN", NULL, TRUE, NULL, NULL);
-  p->again = ns_row_value (g, "Di nuovo", NULL, TRUE, NULL, NULL);
+  p->pin = ns_row_value (g, _ ("PIN"), NULL, TRUE, NULL, NULL);
+  p->again = ns_row_value (g, _ ("Again"), NULL, TRUE, NULL, NULL);
   ns_row_value_set_purpose (p->pin, GTK_INPUT_PURPOSE_PIN);
   ns_row_value_set_purpose (p->again, GTK_INPUT_PURPOSE_PIN);
-  p->next = ns_row_button (ns_group (content, NULL), "Avanti", FALSE, pin_next, p);
-  ns_row_on_activate (ns_row (ns_group (content, NULL), NULL, NULL, "Scegli un altro blocco", NULL),
+  p->next = ns_row_button (ns_group (content, NULL), _ ("Next"), FALSE, pin_next, p);
+  ns_row_on_activate (ns_row (ns_group (content, NULL), NULL, NULL, _ ("Choose another lock"), NULL),
                       lock_again, NULL);
   replace (page);
 }
@@ -253,7 +325,7 @@ pattern_set (JsonObject *root, const char *err, gpointer data)
   Pattern *p = data;
   if (err) {
     g_clear_pointer (&p->first, g_free);
-    gtk_label_set_text (GTK_LABEL (p->message), "Disegna il segno.");
+    gtk_label_set_text (GTK_LABEL (p->message), _ ("Draw the pattern."));
   }
   secret_set ("pattern", p->content, err);
 }
@@ -267,24 +339,24 @@ pattern_finished (Pattern *p)
   const char *digits = ns_pattern_pad_get_digits (pad);
   if (!ns_pattern_pad_complete (pad)) {
     ns_pattern_pad_set_error (pad, TRUE);
-    gtk_label_set_text (GTK_LABEL (p->message), "Troppo corto: unisci più punti.");
+    gtk_label_set_text (GTK_LABEL (p->message), _ ("Too short: join more dots."));
     return;
   }
   if (!p->first) {
     p->first = g_strdup (digits);
     ns_pattern_pad_clear (pad);
-    gtk_label_set_text (GTK_LABEL (p->message), "Disegnalo di nuovo.");
+    gtk_label_set_text (GTK_LABEL (p->message), _ ("Draw it again."));
     return;
   }
   if (g_strcmp0 (digits, p->first) != 0) {
     ns_pattern_pad_set_error (pad, TRUE);
-    gtk_label_set_text (GTK_LABEL (p->message), "Era un segno diverso: disegnalo di nuovo.");
+    gtk_label_set_text (GTK_LABEL (p->message), _ ("That was a different pattern: draw it again."));
     return;
   }
   g_autofree char *line = g_strconcat (digits, "\n", NULL);
   const char *args[] = { "pattern", NULL };
   ns_pattern_pad_clear (pad);
-  gtk_label_set_text (GTK_LABEL (p->message), "Un momento…");
+  gtk_label_set_text (GTK_LABEL (p->message), _ ("One moment…"));
   ns_mc_run_bin (G_OBJECT (p->content), "minerva-setup", args, line, pattern_set, p);
 }
 
@@ -294,27 +366,27 @@ pattern_again (GtkWidget *row, gpointer data)
   Pattern *p = data;
   g_clear_pointer (&p->first, g_free);
   ns_pattern_pad_clear (NS_PATTERN_PAD (p->pad));
-  gtk_label_set_text (GTK_LABEL (p->message), "Disegna il segno.");
+  gtk_label_set_text (GTK_LABEL (p->message), _ ("Draw the pattern."));
 }
 
 static void
 show_pattern (GtkWidget *row, gpointer data)
 {
   GtkWidget *content;
-  AdwNavigationPage *page = step_page ("Scegli il segno", 3, "Unisci i punti con il dito, poi rifallo uguale.",
+  AdwNavigationPage *page = step_page (_ ("Choose the pattern"), 4, _ ("Join the dots with your finger, then do it again the same way."),
                                        &content);
   Pattern *p = g_new0 (Pattern, 1);
   g_object_set_data_full (G_OBJECT (page), "ns-setup", p, (GDestroyNotify) pattern_free);
   p->content = content;
-  p->message = ns_note (content, "Disegna il segno.");
+  p->message = ns_note (content, _ ("Draw the pattern."));
   p->pad = ns_pattern_pad_new ();
   gtk_widget_set_size_request (p->pad, NS_PATTERN_PAD_SIDE, NS_PATTERN_PAD_SIDE);
   gtk_widget_set_halign (p->pad, GTK_ALIGN_CENTER);
   g_signal_connect_swapped (p->pad, "finished", G_CALLBACK (pattern_finished), p);
   gtk_box_append (GTK_BOX (content), p->pad);
   GtkWidget *g = ns_group (content, NULL);
-  ns_row_button (g, "Ricomincia", FALSE, pattern_again, p);
-  ns_row_on_activate (ns_row (g, NULL, NULL, "Scegli un altro blocco", NULL), lock_again, NULL);
+  ns_row_button (g, _ ("Start over"), FALSE, pattern_again, p);
+  ns_row_on_activate (ns_row (g, NULL, NULL, _ ("Choose another lock"), NULL), lock_again, NULL);
   replace (page);
 }
 
@@ -345,36 +417,35 @@ static void
 show_none (GtkWidget *row, gpointer data)
 {
   GtkWidget *content;
-  AdwNavigationPage *page = step_page ("Nessun blocco", 3, "Il telefono non si blocca mai e le chiavi si aprono da "
-                                       "sole all'avvio: chi lo ha in mano lo usa e approva le azioni importanti con "
-                                       "un tocco.", &content);
+  AdwNavigationPage *page = step_page (_ ("No lock"), 4, _ ("The phone never locks and the keys open by themselves at startup: whoever holds it "
+                                       "uses it and approves important actions with a tap."), &content);
   NoLock *n = g_new0 (NoLock, 1);
   g_object_set_data_full (G_OBJECT (page), "ns-setup", n, g_free);
   n->content = content;
   GtkWidget *g = ns_group (content, NULL);
-  n->next = ns_row_button (g, "Usa nessun blocco", TRUE, none_next, n);
-  ns_row_on_activate (ns_row (g, NULL, NULL, "Scegli un altro blocco", NULL), lock_again, NULL);
+  n->next = ns_row_button (g, _ ("Use no lock"), TRUE, none_next, n);
+  ns_row_on_activate (ns_row (g, NULL, NULL, _ ("Choose another lock"), NULL), lock_again, NULL);
   replace (page);
 }
 
-/* ---- 4. A new phone, or one that joins a federation ---- */
+/* ---- 5. A new phone, or one that joins a federation ---- */
 
 static void
 show_choice (void)
 {
   GtkWidget *content;
-  AdwNavigationPage *page = step_page ("Questo telefono", 4, "È il tuo primo telefono, o si unisce a quelli che "
-                                       "hai già?", &content);
+  AdwNavigationPage *page = step_page (_ ("This phone"), 5, _ ("Is it your first phone, or does it join the ones you already have?"),
+                                       &content);
   GtkWidget *g = ns_group (content, NULL);
-  ns_row_on_activate (ns_row (g, "phone-symbolic", "blue", "Telefono nuovo", "Lo configuri da qui e dal PC"),
+  ns_row_on_activate (ns_row (g, "phone-symbolic", "blue", _ ("New phone"), _ ("You set it up from here and from the PC")),
                       show_contact, NULL);
-  GtkWidget *join = ns_row (g, "network-workgroup-symbolic", "blue", "Collega a federazione",
-                            "Non ancora disponibile");
+  GtkWidget *join = ns_row (g, "network-workgroup-symbolic", "blue", _ ("Join a federation"),
+                            _ ("Not available yet"));
   gtk_widget_set_sensitive (join, FALSE);
   replace (page);
 }
 
-/* ---- 5. The owner's contact ---- */
+/* ---- 6. The owner's contact ---- */
 
 typedef struct {
   GtkWidget *content, *name, *surname, *phone, *email, *next;
@@ -399,7 +470,7 @@ contact_next (GtkWidget *row, gpointer data)
   const char *name = ns_row_value_get (c->name), *surname = ns_row_value_get (c->surname);
   const char *phone = ns_row_value_get (c->phone), *email = ns_row_value_get (c->email);
   if (!name || !*name) {
-    say (c->content, "Scrivi almeno il tuo nome.");
+    say (c->content, _ ("Write at least your first name."));
     return;
   }
   g_autoptr (GStrvBuilder) b = g_strv_builder_new ();
@@ -420,21 +491,21 @@ static void
 show_contact (GtkWidget *row, gpointer data)
 {
   GtkWidget *content;
-  AdwNavigationPage *page = step_page ("Chi sei?", 5, "Questa è la tua scheda: la tua assistente saprà che il "
-                                       "telefono è tuo.", &content);
+  AdwNavigationPage *page = step_page (_ ("Who are you?"), 6, _ ("This is your contact card: your assistant will know the phone "
+                                       "is yours."), &content);
   Contact *c = g_new0 (Contact, 1);
   g_object_set_data_full (G_OBJECT (page), "ns-setup", c, g_free);
   c->content = content;
   GtkWidget *g = ns_group (content, NULL);
-  c->name = ns_row_value (g, "Nome", NULL, FALSE, NULL, NULL);
-  c->surname = ns_row_value (g, "Cognome", NULL, FALSE, NULL, NULL);
-  c->phone = ns_row_value (g, "Telefono", NULL, FALSE, NULL, NULL);
-  c->email = ns_row_value (g, "Email", NULL, FALSE, NULL, NULL);
-  c->next = ns_row_button (ns_group (content, NULL), "Avanti", FALSE, contact_next, c);
+  c->name = ns_row_value (g, _ ("Name"), NULL, FALSE, NULL, NULL);
+  c->surname = ns_row_value (g, _ ("Surname"), NULL, FALSE, NULL, NULL);
+  c->phone = ns_row_value (g, _ ("Phone"), NULL, FALSE, NULL, NULL);
+  c->email = ns_row_value (g, _ ("Email"), NULL, FALSE, NULL, NULL);
+  c->next = ns_row_button (ns_group (content, NULL), _ ("Next"), FALSE, contact_next, c);
   replace (page);
 }
 
-/* ---- 6. The address to open on the PC, and the code to type there ---- */
+/* ---- 7. The address to open on the PC, and the code to type there ---- */
 
 typedef struct {
   GtkWidget *content, *url, *code, *until, *again;
@@ -446,7 +517,7 @@ address_fill (AdwNavigationPage *page)
   Address *a = g_object_get_data (G_OBJECT (page), "ns-setup");
   g_autofree char *ip = ns_net_primary_ipv4 ();
   g_autofree char *url = ip ? g_strdup_printf ("http://%s%s", ip, setup_path) : NULL;
-  gtk_label_set_text (GTK_LABEL (a->url), url ? url : "Il telefono non è collegato: torna al Wi-Fi.");
+  gtk_label_set_text (GTK_LABEL (a->url), url ? url : _ ("The phone is not connected: go back to Wi-Fi."));
 }
 
 /* the code as it is now (minerva-setup code --watch: a new one when asked for, voided by wrong tries or expired; the
@@ -461,13 +532,13 @@ code_seen (JsonObject *root, const char *err, gpointer data)
   }
   if (json_object_get_boolean_member_with_default (root, "paired", FALSE)) {
     gtk_label_set_text (GTK_LABEL (a->code), "✓");
-    gtk_label_set_text (GTK_LABEL (a->until), "Il PC è collegato: continua il setup nella pagina.");
+    gtk_label_set_text (GTK_LABEL (a->until), _ ("The PC is connected: continue the setup on the page."));
     return;
   }
   gtk_label_set_text (GTK_LABEL (a->code), ns_json_str (root, "code"));
   g_autoptr (GDateTime) end = g_date_time_new_from_unix_local (json_object_get_int_member_with_default (root, "expires", 0));
   g_autofree char *hm = end ? g_date_time_format (end, "%H:%M") : NULL;
-  g_autofree char *until = g_strdup_printf ("Vale una volta sola, fino alle %s.", hm ? hm : "?");
+  g_autofree char *until = g_strdup_printf (_ ("Valid once only, until %s."), hm ? hm : "?");
   gtk_label_set_text (GTK_LABEL (a->until), until);
 }
 
@@ -494,7 +565,7 @@ static void
 show_address (void)
 {
   GtkWidget *content;
-  AdwNavigationPage *page = step_page ("Continua dal PC", 6, "Sul PC, nella stessa rete, apri:", &content);
+  AdwNavigationPage *page = step_page (_ ("Continue on the PC"), 7, _ ("On the PC, on the same network, open:"), &content);
   Address *a = g_new0 (Address, 1);
   g_object_set_data_full (G_OBJECT (page), "ns-setup", a, g_free);
   a->content = content;
@@ -504,17 +575,17 @@ show_address (void)
   gtk_widget_add_css_class (a->url, "title-2");
   gtk_widget_add_css_class (a->url, "ns-setup-url");
   ns_row_widget (ns_group (content, NULL), NULL, a->url);
-  ns_note (content, "e scrivi nella pagina questo codice:");
+  ns_note (content, _ ("Then type this code on the page:"));
   a->code = gtk_label_new ("…");
   gtk_label_set_selectable (GTK_LABEL (a->code), TRUE);
   gtk_widget_add_css_class (a->code, "title-1");
   gtk_widget_add_css_class (a->code, "ns-setup-code");
   GtkWidget *g = ns_group (content, NULL);
   ns_row_widget (g, NULL, a->code);
-  a->again = ns_row_button (g, "Nuovo codice", FALSE, code_new, a);
+  a->again = ns_row_button (g, _ ("New code"), FALSE, code_new, a);
   a->until = ns_note (content, "");
-  ns_row_on_activate (ns_row (ns_group (content, NULL), "network-wireless-symbolic", "blue", "Wi-Fi",
-                              "Cambia rete"), ns_page_wifi, NULL);
+  ns_row_on_activate (ns_row (ns_group (content, NULL), "network-wireless-symbolic", "blue", _ ("Wi-Fi"),
+                              _ ("Change network")), ns_page_wifi, NULL);
   ns_later_init (page, address_fill);
   ns_net_follow (page);
   replace (page);
@@ -539,7 +610,7 @@ state_known (JsonObject *root, const char *err, gpointer data)
   GtkWindow *win = data;
   if (err) {
     GtkWidget *content;
-    AdwNavigationPage *page = step_page ("Setup", 0, "Il servizio di setup non risponde.", &content);
+    AdwNavigationPage *page = step_page (_ ("Setup"), 0, _ ("The setup service does not answer."), &content);
     say (content, err);
     replace (page);
     return;
@@ -555,7 +626,11 @@ state_known (JsonObject *root, const char *err, gpointer data)
   g_free (assistant_name);
   assistant_name = g_strdup (ns_json_str (root, "assistant_name"));
   if (!json_object_get_boolean_member_with_default (root, "named", FALSE)) {
-    show_name ();
+    g_autoptr (GSettings) s = ns_settings ("de.yesman.NeoSettings");
+    if (s && !g_settings_get_boolean (s, "setup-language-chosen"))
+      show_language ();
+    else
+      show_name ();
   } else if (ns_net_primary_ipv4 () == NULL) {
     show_wifi ();
   } else if (!json_object_get_boolean_member_with_default (root, "pin", FALSE)) {
@@ -570,10 +645,10 @@ void
 ns_setup_open (GtkApplication *app)
 {
   GtkWidget *win = adw_application_window_new (app);
-  gtk_window_set_title (GTK_WINDOW (win), "Setup");
+  gtk_window_set_title (GTK_WINDOW (win), _ ("Setup"));
   gtk_window_set_default_size (GTK_WINDOW (win), 360, 720);
   gtk_widget_add_css_class (win, "ns-window");
-  /* the setup cannot be skipped (owner 2026-12-01: "schermo intero, niente bottoncini"): the whole screen, and no
+  /* the setup cannot be skipped (owner 2026-12-01: "full screen, no little buttons"): the whole screen, and no
    * window control (a window that is not deletable gets no close button in its header bars) */
   gtk_window_set_deletable (GTK_WINDOW (win), FALSE);
   gtk_window_fullscreen (GTK_WINDOW (win));
@@ -582,7 +657,7 @@ ns_setup_open (GtkApplication *app)
   ns_ui_init (nav);
   adw_application_window_set_content (ADW_APPLICATION_WINDOW (win), GTK_WIDGET (nav));
   GtkWidget *content;
-  replace (step_page ("Setup", 0, "Un momento…", &content));
+  replace (step_page (_ ("Setup"), 0, _ ("One moment…"), &content));
   gtk_window_present (GTK_WINDOW (win));
   const char *args[] = { "state", NULL };
   ns_mc_run_bin (G_OBJECT (win), "minerva-setup", args, NULL, state_known, win);

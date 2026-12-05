@@ -9,6 +9,8 @@
  * of the compass, so the sensor is released only after 3 s in the background, and coming back within that time
  * keeps it. */
 #include <adwaita.h>
+#include <glib/gi18n.h>
+#include <locale.h>
 #include <math.h>
 
 #define APP_ID      "de.yesman.Compass"
@@ -22,7 +24,13 @@
 #define EASE_TAU_US 102600.0
 #define GEO_EXACT   8          /* GClueAccuracyLevel: exact (the dial prints tenths of a second) */
 
-static const char *const NAMES[] = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
+/* a compass point's letters (NC_ in the tables) in the reader's language */
+#define POINT(s)    g_dpgettext2 (GETTEXT_PACKAGE, "compass point", (s))
+
+static const char *const NAMES[] = {NC_ ("compass point", "N"), NC_ ("compass point", "NE"),
+                                    NC_ ("compass point", "E"), NC_ ("compass point", "SE"),
+                                    NC_ ("compass point", "S"), NC_ ("compass point", "SW"),
+                                    NC_ ("compass point", "W"), NC_ ("compass point", "NW")};
 
 typedef struct {
   GtkWidget    *win, *area, *status;
@@ -120,11 +128,11 @@ on_claimed (GObject *src, GAsyncResult *res, gpointer data)
   if (!ret) {
     c->claimed = FALSE;
     g_message ("compass: claim failed: %s", error->message);
-    g_autofree char *text = g_strdup_printf ("Could not use the compass: %s", error->message);
+    g_autofree char *text = g_strdup_printf (_ ("Could not use the compass: %s"), error->message);
     set_status (c, text);
     return;
   }
-  set_status (c, "Hold the phone flat, away from metal. Move it in a figure 8 to calibrate.");
+  set_status (c, _ ("Hold the phone flat, away from metal. Move it in a figure 8 to calibrate."));
 }
 
 static void
@@ -145,13 +153,13 @@ on_sensor_proxy (GObject *src, GAsyncResult *res, gpointer data)
   c->sensor = g_dbus_proxy_new_for_bus_finish (res, &error);
   c->sensor_asked = FALSE;
   if (!c->sensor) {
-    g_autofree char *text = g_strdup_printf ("No sensor service: %s", error->message);
+    g_autofree char *text = g_strdup_printf (_ ("No sensor service: %s"), error->message);
     set_status (c, text);
     return;
   }
   g_autoptr (GVariant) has = g_dbus_proxy_get_cached_property (c->sensor, "HasCompass");
   if (has && !g_variant_get_boolean (has)) {
-    set_status (c, "This phone reports no compass.");
+    set_status (c, _ ("This phone reports no compass."));
     g_clear_object (&c->sensor);
     return;
   }
@@ -189,7 +197,7 @@ geo_failed (Compass *c, const char *what, GError *error)
 {
   g_message ("compass: %s: %s", what, error ? error->message : "?");
   g_free (c->geo_error);
-  c->geo_error = g_strdup ("Location unavailable");
+  c->geo_error = g_strdup (_ ("Location unavailable"));
   gtk_widget_queue_draw (c->area);
 }
 
@@ -468,14 +476,19 @@ draw (GtkDrawingArea *area, cairo_t *cr, int w, int h, gpointer data)
     g_snprintf (deg, sizeof deg, "%d", a);
     along (cr, wd, a, R - 38, deg, R * 0.075, FALSE, 0.92, 0.92, 0.94);
   }
-  static const struct { int a; const char *t; } cardinals[] = {{0, "N"}, {90, "E"}, {180, "S"}, {270, "W"}},
-                                                 inter[] = {{45, "NE"}, {135, "SE"}, {225, "SW"}, {315, "NW"}};
+  static const struct { int a; const char *t; } cardinals[] = {{0, NC_ ("compass point", "N")}, {90, NC_ ("compass point", "E")},
+                                                                {180, NC_ ("compass point", "S")},
+                                                                {270, NC_ ("compass point", "W")}},
+                                                 inter[] = {{45, NC_ ("compass point", "NE")},
+                                                            {135, NC_ ("compass point", "SE")},
+                                                            {225, NC_ ("compass point", "SW")},
+                                                            {315, NC_ ("compass point", "NW")}};
   for (guint i = 0; i < G_N_ELEMENTS (cardinals); i++) {
     gboolean north = cardinals[i].a == 0;
-    along (cr, wd, cardinals[i].a, rim * 0.80, cardinals[i].t, R * 0.14, TRUE, 1, north ? 0.18 : 1, north ? 0.15 : 1);
+    along (cr, wd, cardinals[i].a, rim * 0.80, POINT (cardinals[i].t), R * 0.14, TRUE, 1, north ? 0.18 : 1, north ? 0.15 : 1);
   }
   for (guint i = 0; i < G_N_ELEMENTS (inter); i++)
-    along (cr, wd, inter[i].a, rim * 0.80, inter[i].t, R * 0.065, FALSE, 0.75, 0.75, 0.78);
+    along (cr, wd, inter[i].a, rim * 0.80, POINT (inter[i].t), R * 0.065, FALSE, 0.75, 0.75, 0.78);
   cairo_restore (cr);
 
   /* the fixed red pointer at the top: where the phone points */
@@ -495,7 +508,8 @@ draw (GtkDrawingArea *area, cairo_t *cr, int w, int h, gpointer data)
   if (c->heading < 0)
     g_strlcpy (hd, "—", sizeof hd);
   else
-    g_snprintf (hd, sizeof hd, "%d°%s", (int) lround (c->heading) % 360, NAMES[(int) lround (c->heading / 45) % 8]);
+    g_snprintf (hd, sizeof hd, "%d°%s", (int) lround (c->heading) % 360,
+                POINT (NAMES[(int) lround (c->heading / 45) % 8]));
   cairo_set_source_rgb (cr, 1, 1, 1);
   centred (cr, wd, hd, R * 0.24, FALSE, cx, cy - R * 0.04);
   cairo_set_source_rgba (cr, 1, 1, 1, 0.35);
@@ -515,16 +529,16 @@ draw (GtkDrawingArea *area, cairo_t *cr, int w, int h, gpointer data)
   cairo_arc (cr, cx, py, pr * 0.42, 0, 2 * G_PI);
   cairo_fill (cr);
   cairo_set_source_rgb (cr, 0.92, 0.92, 0.94);
-  centred (cr, wd, "Location", R * 0.07, TRUE, cx, cy + R * 0.38);
+  centred (cr, wd, _ ("Location"), R * 0.07, TRUE, cx, cy + R * 0.38);
   if (c->have_position) {
     char lat[32], lon[32];
-    dms (lat, sizeof lat, c->lat, "N", "S");
-    dms (lon, sizeof lon, c->lon, "E", "W");
+    dms (lat, sizeof lat, c->lat, C_ ("compass point", "N"), C_ ("compass point", "S"));
+    dms (lon, sizeof lon, c->lon, C_ ("compass point", "E"), C_ ("compass point", "W"));
     centred (cr, wd, lat, R * 0.062, FALSE, cx, cy + R * 0.49);
     centred (cr, wd, lon, R * 0.062, FALSE, cx, cy + R * 0.59);
   } else {
     cairo_set_source_rgba (cr, 1, 1, 1, 0.5);
-    centred (cr, wd, c->geo_error ? c->geo_error : "Locating…", R * 0.062, FALSE, cx, cy + R * 0.49);
+    centred (cr, wd, c->geo_error ? c->geo_error : _ ("Locating…"), R * 0.062, FALSE, cx, cy + R * 0.49);
   }
 }
 
@@ -551,7 +565,7 @@ on_activate (GtkApplication *app, gpointer data)
   g_object_unref (css);
 
   c->win = adw_application_window_new (app);
-  gtk_window_set_title (GTK_WINDOW (c->win), "Compass");
+  gtk_window_set_title (GTK_WINDOW (c->win), _ ("Compass"));
   gtk_window_set_default_size (GTK_WINDOW (c->win), 360, 720);
   gtk_widget_add_css_class (c->win, "compass");
 
@@ -583,6 +597,11 @@ int
 main (int argc, char **argv)
 {
   Compass c = {.heading = -1};
+
+  setlocale (LC_ALL, "");
+  bindtextdomain (GETTEXT_PACKAGE, LOCALEDIR);
+  bind_textdomain_codeset (GETTEXT_PACKAGE, "UTF-8");
+  textdomain (GETTEXT_PACKAGE);
   g_autoptr (AdwApplication) app = adw_application_new (APP_ID, G_APPLICATION_DEFAULT_FLAGS);
 
   g_signal_connect (app, "activate", G_CALLBACK (on_activate), &c);

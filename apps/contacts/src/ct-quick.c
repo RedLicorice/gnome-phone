@@ -864,7 +864,7 @@ static GtkWidget *
 about_card (Quick *quick)
 {
   g_autoptr(CtName) name = ct_contact_get_name (quick->contact);
-  g_autofree char *title = *name->given ? g_strdup_printf ("%s %s", _("About"), name->given) : g_strdup (_("About"));
+  g_autofree char *title = *name->given ? g_strdup_printf (_("About %s"), name->given) : g_strdup (_("About"));
   GtkWidget *card = card_new (quick, title);
   gboolean first = TRUE;
   g_autoptr(GPtrArray) items = NULL;

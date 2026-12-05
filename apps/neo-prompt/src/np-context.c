@@ -6,6 +6,7 @@
 #include "np-context.h"
 #include "np-ui.h"
 
+#include <glib/gi18n.h>
 #include <neo.h>
 #include <string.h>
 
@@ -322,8 +323,9 @@ static void
 draw_block (NpContext *self, Block *block)
 {
   g_autofree char *freq = freq_label (self, block->freq);
-  g_autofree char *tokens = block->tokens < 0 ? g_strdup (np_ui (self->store, "context.unknown_tokens"))
-                                               : g_strdup_printf ("≈ %d token", block->tokens);
+  g_autofree char *tokens = block->tokens < 0
+                            ? g_strdup (np_ui (self->store, "context.unknown_tokens"))
+                            : g_strdup_printf (ngettext ("≈ %d token", "≈ %d tokens", block->tokens), block->tokens);
   g_autofree char *sub = g_strdup_printf ("%s · %s · %s", block->source ? block->source : "", tokens, freq);
   GtkWidget *row = np_row (block->title, sub, "np-block");
 

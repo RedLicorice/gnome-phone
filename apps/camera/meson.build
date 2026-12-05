@@ -14,6 +14,9 @@ add_project_arguments('-Wno-unused-parameter', '-Wno-missing-field-initializers'
 add_project_arguments('-DMINERVA_BIN_DIR="@0@"'.format(get_option('minerva-bin-dir')), language: 'c')
 
 gnome = import('gnome')
+i18n = import('i18n')
+# the translations (po/LINGUAS), installed as neo-camera.mo
+subdir('po')
 m = meson.get_compiler('c').find_library('m')
 deps = [dependency('gtk4', version: '>= 4.14'), dependency('gio-unix-2.0'), dependency('gdk-pixbuf-2.0'),
         dependency('gstreamer-1.0', version: '>= 1.22'), dependency('gstreamer-app-1.0'),
@@ -32,7 +35,8 @@ executable('neo-camera',
 
 configure_file(input: 'data/de.yesman.Camera.service.in', output: 'de.yesman.Camera.service',
                configuration: configuration_data({'bindir': bindir}), install_dir: datadir / 'dbus-1/services')
-install_data('data/de.yesman.Camera.desktop', install_dir: datadir / 'applications')
+i18n.merge_file(input: 'data/de.yesman.Camera.desktop.in', output: 'de.yesman.Camera.desktop', type: 'desktop',
+                po_dir: 'po', install: true, install_dir: datadir / 'applications')
 install_data('data/de.yesman.Camera.svg', install_dir: datadir / 'icons/hicolor/scalable/apps')
 install_data('data/de.yesman.Camera.gschema.xml', install_dir: datadir / 'glib-2.0/schemas')
 # Aperture's camera sounds (AOSP frameworks/base data/sounds, Apache-2.0) and Droid Sans Mono (Apache-2.0)

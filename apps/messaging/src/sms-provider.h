@@ -32,7 +32,8 @@ gboolean sms_provider_flag (const char *provider_id, const char *key);
 /* any key of a provider's section, trimmed, or NULL; its address */
 char *sms_provider_value (const char *provider_id, const char *key);
 char *sms_provider_address (const char *provider_id);
-/* a key of any section without the quotes that keep its spaces ([agents] bubble_label, say), or NULL */
+/* a text of any section ([agents] bubble_label, say) without the quotes that keep its spaces, translated into the
+ * system language (CONF_TEXT_DOMAIN: messaging.conf's texts are English msgids), or NULL */
 char *sms_provider_text (const char *section, const char *key);
 
 /* a scalar of provider @provider_id's manifest at the dotted @path ("contact.impp"), or NULL: the registry's other

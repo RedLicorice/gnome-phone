@@ -6,6 +6,9 @@ add_project_arguments('-Wno-unused-parameter', '-Wno-missing-field-initializers'
                       '-DFM_VERSION="@0@"'.format(meson.project_version()), language: 'c')
 
 gnome = import('gnome')
+i18n = import('i18n')
+# the translations (po/LINGUAS), installed as neo-files.mo
+subdir('po')
 # g_sort_array (stable sorting) is 2.82
 gio = dependency('gio-unix-2.0', version: '>= 2.82')
 m = meson.get_compiler('c').find_library('m')
@@ -36,7 +39,8 @@ executable('neo-files', 'src/fm-main.c', 'src/fm-window.c', 'src/fm-ui.c', 'src/
 unit = configuration_data({'bindir': bindir})
 configure_file(input: 'data/de.yesman.Files.service.in', output: 'de.yesman.Files.service',
                configuration: unit, install_dir: datadir / 'dbus-1/services')
-install_data('data/de.yesman.Files.desktop', install_dir: datadir / 'applications')
+i18n.merge_file(input: 'data/de.yesman.Files.desktop.in', output: 'de.yesman.Files.desktop', type: 'desktop', po_dir: 'po',
+                install: true, install_dir: datadir / 'applications')
 install_data('data/de.yesman.Files.svg', install_dir: datadir / 'icons/hicolor/scalable/apps')
 install_data('data/de.yesman.Files.gschema.xml', install_dir: datadir / 'glib-2.0/schemas')
 gnome.post_install(glib_compile_schemas: true, gtk_update_icon_cache: true, update_desktop_database: true)

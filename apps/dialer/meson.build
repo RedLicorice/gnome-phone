@@ -5,6 +5,9 @@ add_project_arguments('-Wno-unused-parameter', '-Wno-missing-field-initializers'
                       '-DLOCALEDIR="@0@"'.format(get_option('prefix') / get_option('localedir')), language: 'c')
 
 gnome = import('gnome')
+i18n = import('i18n')
+# the translations (po/LINGUAS), installed as neo-dialer.mo; the .desktop files take their Name/Comment from them
+subdir('po')
 gio = dependency('gio-unix-2.0', version: '>= 2.76')
 ebook = dependency('libebook-1.2')
 m = meson.get_compiler('c').find_library('m')
@@ -40,8 +43,10 @@ configure_file(input: 'data/de.yesman.Dialer.Calls.service.in', output: 'de.yesm
                configuration: unit, install_dir: datadir / 'dbus-1/services')
 configure_file(input: 'data/de.yesman.Dialer.service.in', output: 'de.yesman.Dialer.service',
                configuration: unit, install_dir: datadir / 'dbus-1/services')
-install_data('data/de.yesman.Dialer.desktop', 'data/de.yesman.Dialer.InCall.desktop',
-             install_dir: datadir / 'applications')
+foreach desktop : ['de.yesman.Dialer.desktop', 'de.yesman.Dialer.InCall.desktop']
+  i18n.merge_file(input: 'data' / desktop + '.in', output: desktop, type: 'desktop', po_dir: 'po', install: true,
+                  install_dir: datadir / 'applications')
+endforeach
 install_data('data/de.yesman.Dialer.svg', install_dir: datadir / 'icons/hicolor/scalable/apps')
 install_data('data/de.yesman.Dialer.gschema.xml', install_dir: datadir / 'glib-2.0/schemas')
 gnome.post_install(glib_compile_schemas: true, gtk_update_icon_cache: true, update_desktop_database: true)

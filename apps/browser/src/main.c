@@ -8,6 +8,7 @@
  * One process holds every tab; a second start hands its command line to it. */
 #include "nb.h"
 
+#include <locale.h>
 #include <neo.h>
 #include <string.h>
 
@@ -86,6 +87,10 @@ on_command_line (GApplication *app, GApplicationCommandLine *cmd, gpointer data)
 int
 main (int argc, char **argv)
 {
+  setlocale (LC_ALL, "");
+  bindtextdomain (GETTEXT_PACKAGE, LOCALEDIR);
+  bind_textdomain_codeset (GETTEXT_PACKAGE, "UTF-8");
+  textdomain (GETTEXT_PACKAGE);
   g_autoptr (GtkApplication) app = gtk_application_new (NB_APP_ID, G_APPLICATION_HANDLES_COMMAND_LINE);
   static const GOptionEntry entries[] = {
     { "incognito", 0, 0, G_OPTION_ARG_NONE, NULL, "Open an incognito tab", NULL },

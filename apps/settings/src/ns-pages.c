@@ -4,6 +4,7 @@
 #include "ns-pages.h"
 #include "ns-parallax.h"
 #include "ns-ui.h"
+#include <glib/gi18n.h>
 
 #include <fcntl.h>
 #include <json-glib/json-glib.h>
@@ -65,12 +66,12 @@ void
 ns_page_connections (GtkWidget *row, gpointer data)
 {
   GtkWidget *c;
-  AdwNavigationPage *page = ns_page_new ("Connections", &c);
+  AdwNavigationPage *page = ns_page_new (_ ("Connections"), &c);
   GtkWidget *g = ns_group (c, NULL);
-  page_row (g, "network-wireless-symbolic", "blue", "Wi-Fi", "Networks • Saved networks", ns_page_wifi);
-  page_row (g, "bluetooth-symbolic", "blue", "Bluetooth", "Pair • Connected devices", ns_page_bluetooth);
-  GtkWidget *air = ns_row (g, "airplane-mode-symbolic", "orange", "Flight mode",
-                           "Turn off calls, messages and mobile data");
+  page_row (g, "network-wireless-symbolic", "blue", _ ("Wi-Fi"), _ ("Networks • Saved networks"), ns_page_wifi);
+  page_row (g, "bluetooth-symbolic", "blue", _ ("Bluetooth"), _ ("Pair • Connected devices"), ns_page_bluetooth);
+  GtkWidget *air = ns_row (g, "airplane-mode-symbolic", "orange", _ ("Flight mode"),
+                           _ ("Turn off calls, messages and mobile data"));
   GtkWidget *sw = gtk_switch_new ();
   ns_row_suffix (air, sw);
   ns_row_on_activate (air, toggle, sw);
@@ -84,18 +85,18 @@ ns_page_connections (GtkWidget *row, gpointer data)
                             G_VARIANT_TYPE ("(v)"), G_DBUS_CALL_FLAGS_NONE, 3000, NULL, airplane_got,
                             g_object_ref (air));
   g = ns_group (c, NULL);
-  page_row (g, "network-cellular-symbolic", "green", "Mobile network", "Mobile data • Access points • SIM",
+  page_row (g, "network-cellular-symbolic", "green", _ ("Mobile network"), _ ("Mobile data • Access points • SIM"),
             ns_page_mobile);
-  page_row (g, "network-wireless-hotspot-symbolic", "green", "Mobile hotspot", "Share the mobile data",
+  page_row (g, "network-wireless-hotspot-symbolic", "green", _ ("Mobile hotspot"), _ ("Share the mobile data"),
             ns_page_hotspot);
-  page_row (g, "network-wired-symbolic", "violet", "Network and VPN", "VPN • USB • Proxy", ns_page_network);
-  ns_minerva_embed (page, c, "connections");   /* Rete intelligente: how Minerva picks Wi-Fi or mobile data */
+  page_row (g, "network-wired-symbolic", "violet", _ ("Network and VPN"), _ ("VPN • USB • Proxy"), ns_page_network);
+  ns_minerva_embed (page, c, "connections");   /* Smart network: how Minerva picks Wi-Fi or mobile data */
   g = ns_group (c, NULL);
-  page_row (g, "emblem-shared-symbolic", "orange", "Sharing", "Phone name • Visibility", ns_page_sharing);
+  page_row (g, "emblem-shared-symbolic", "orange", _ ("Sharing"), _ ("Phone name • Visibility"), ns_page_sharing);
   /* printing needs CUPS, which a phone rarely has: GNOME Settings' page, only when it is there */
   g_autofree char *cups = g_find_program_in_path ("lpstat");
   if (cups)
-    page_row (g, "printer-symbolic", "grey", "Printers", NULL, ns_page_printers);
+    page_row (g, "printer-symbolic", "grey", _ ("Printers"), NULL, ns_page_printers);
   ns_push (page);
 }
 
@@ -158,7 +159,7 @@ display_has_gamma (void)
 #define NIGHT_COOLEST 4700
 
 enum { NIGHT_NONE, NIGHT_CUSTOM, NIGHT_SUN };
-static const char *const night_schedules[] = { "None", "Turns on at custom time", "Turns on from sunset to sunrise",
+static const char *const night_schedules[] = { N_ ("None"), N_ ("Turns on at custom time"), N_ ("Turns on from sunset to sunrise"),
                                                NULL };
 
 typedef struct {
@@ -213,17 +214,17 @@ static char *
 night_summary (GSettings *color, GSettings *iface)
 {
   if (!g_settings_get_boolean (color, "night-light-enabled"))
-    return g_strdup ("Off");
+    return g_strdup (_ ("Off"));
   switch (night_mode (color)) {
   case NIGHT_SUN:
-    return g_strdup ("On from sunset to sunrise");
+    return g_strdup (_ ("On from sunset to sunrise"));
   case NIGHT_CUSTOM: {
     g_autofree char *from = night_time (iface, g_settings_get_double (color, "night-light-schedule-from"));
     g_autofree char *to = night_time (iface, g_settings_get_double (color, "night-light-schedule-to"));
-    return g_strdup_printf ("On from %s to %s", from, to);
+    return g_strdup_printf (_ ("On from %s to %s"), from, to);
   }
   default:
-    return g_strdup ("On");
+    return g_strdup (_ ("On"));
   }
 }
 
@@ -253,13 +254,13 @@ night_show (Night *n)
   double sunset = night_sun (n, "Sunset"), sunrise = night_sun (n, "Sunrise");
   if (mode == NIGHT_SUN && sunset > 0 && sunrise > 0) {
     g_autofree char *set = night_time (n->iface, sunset), *rise = night_time (n->iface, sunrise);
-    g_autofree char *line = g_strdup_printf ("From sunset (%s) to sunrise (%s)", set, rise);
+    g_autofree char *line = g_strdup_printf (_ ("From sunset (%s) to sunrise (%s)"), set, rise);
     ns_row_set_subtitle (n->schedule, line);
   } else if (mode == NIGHT_SUN && n->gsd) {
     /* gsd falls back to the custom times while it does not know where the phone is */
     g_autofree char *from = night_time (n->iface, g_settings_get_double (n->color, "night-light-schedule-from"));
     g_autofree char *to = night_time (n->iface, g_settings_get_double (n->color, "night-light-schedule-to"));
-    g_autofree char *line = g_strdup_printf ("The phone's location is not known yet: %s to %s until it is", from, to);
+    g_autofree char *line = g_strdup_printf (_ ("The phone's location is not known yet: %s to %s until it is"), from, to);
     ns_row_set_subtitle (n->schedule, line);
   }
 
@@ -365,15 +366,15 @@ void
 ns_page_night_light (GtkWidget *row, gpointer data)
 {
   GtkWidget *c;
-  AdwNavigationPage *page = ns_page_new ("Night light", &c);
+  AdwNavigationPage *page = ns_page_new (_ ("Night light"), &c);
   GSettings *color = ns_page_settings (page, "org.gnome.settings-daemon.plugins.color");
-  GtkWidget *intro = ns_note (c, "Night light tints your screen amber. This makes it easier to look at your screen "
-                                 "or read in dim light, and may help you fall asleep more easily.");
+  GtkWidget *intro = ns_note (c, _ ("Night light tints your screen amber. This makes it easier to look at your screen "
+                                    "or read in dim light, and may help you fall asleep more easily."));
   gtk_widget_remove_css_class (intro, "ns-note");
   gtk_widget_add_css_class (intro, "ns-intro");
   if (!color || !display_has_gamma ()) {
-    ns_note (c, color ? "This screen cannot change its colours." : "Night light is GNOME's settings daemon's, "
-                                                                   "which is not installed.");
+    ns_note (c, color ? _ ("This screen cannot change its colours.")
+                     : _ ("Night light needs GNOME's settings daemon, which is not installed."));
     ns_push (page);
     return;
   }
@@ -383,19 +384,19 @@ ns_page_night_light (GtkWidget *row, gpointer data)
   g_object_set_data_full (G_OBJECT (page), "ns-night", n, (GDestroyNotify) night_free);
 
   GtkWidget *g = ns_group (c, NULL);
-  n->use = ns_row_switch (g, "Use night light", NULL, color, "night-light-enabled");
+  n->use = ns_row_switch (g, _ ("Use night light"), NULL, color, "night-light-enabled");
 
   g = ns_group (c, NULL);
-  n->schedule = ns_row_pick (g, "Schedule", night_schedules, night_mode (color), night_schedule_picked, NULL);
+  n->schedule = ns_row_pick (g, _ ("Schedule"), night_schedules, night_mode (color), night_schedule_picked, NULL);
   g_autoptr (GPtrArray) times = g_ptr_array_new_with_free_func (g_free);
   for (int i = 0; i < 48; i++)
     g_ptr_array_add (times, night_time (n->iface, i / 2.0));
   g_ptr_array_add (times, NULL);
-  n->start = ns_row_pick (g, "Start time", (const char *const *) times->pdata, 0, night_start_picked, n);
-  n->end = ns_row_pick (g, "End time", (const char *const *) times->pdata, 0, night_end_picked, n);
+  n->start = ns_row_pick (g, _ ("Start time"), (const char *const *) times->pdata, 0, night_start_picked, n);
+  n->end = ns_row_pick (g, _ ("End time"), (const char *const *) times->pdata, 0, night_end_picked, n);
 
   g = ns_group (c, NULL);
-  n->intensity = ns_row_scale (g, "Intensity", NULL, 0, 100, 1, &n->scale);
+  n->intensity = ns_row_scale (g, _ ("Intensity"), NULL, 0, 100, 1, &n->scale);
   g_signal_connect (n->scale, "value-changed", G_CALLBACK (night_moved), n);
 
   /* the page follows the keys, whoever changes them (the shell's quick setting, GNOME Settings) */
@@ -418,7 +419,7 @@ night_row_changed (GSettings *color, const char *key, GtkWidget *row)
 static void
 night_row (GtkWidget *g, GSettings *color, GSettings *iface)
 {
-  GtkWidget *r = ns_row (g, NULL, NULL, "Night light", NULL);
+  GtkWidget *r = ns_row (g, NULL, NULL, _ ("Night light"), NULL);
   GtkWidget *sw = gtk_switch_new ();
   g_settings_bind (color, "night-light-enabled", sw, "active", G_SETTINGS_BIND_DEFAULT);
   ns_row_suffix (r, sw);
@@ -537,7 +538,7 @@ static void
 brightness_row (GtkWidget *g)
 {
   Brightness *b = g_new0 (Brightness, 1);
-  b->row = ns_row_scale (g, "Brightness", "display-brightness-symbolic", 0, 100, 1, &b->scale);
+  b->row = ns_row_scale (g, _ ("Brightness"), "display-brightness-symbolic", 0, 100, 1, &b->scale);
   gtk_widget_set_visible (b->row, FALSE);
   g_object_set_data_full (G_OBJECT (b->row), "ns-brightness", b, (GDestroyNotify) brightness_free);
   g_signal_connect (b->scale, "value-changed", G_CALLBACK (brightness_moved), b);
@@ -569,7 +570,7 @@ adaptive_row (GtkWidget *g, GSettings *power)
 {
   if (!ns_has_key (power, "ambient-enabled"))
     return;
-  GtkWidget *r = ns_row_switch (g, "Adaptive brightness", "Follows the light around you", power, "ambient-enabled");
+  GtkWidget *r = ns_row_switch (g, _ ("Adaptive brightness"), _ ("Follows the light around you"), power, "ambient-enabled");
   gtk_widget_set_visible (r, FALSE);
   g_autoptr (GDBusConnection) bus = g_bus_get_sync (G_BUS_TYPE_SYSTEM, NULL, NULL);
   if (bus)
@@ -595,17 +596,17 @@ dark_set (const GValue *value, const GVariantType *type, gpointer data)
 static GtkWidget *
 dark_row (GtkWidget *g, GSettings *iface)
 {
-  GtkWidget *r = ns_row_switch (g, "Dark mode", "Dark backgrounds for apps and the system", NULL, NULL);
+  GtkWidget *r = ns_row_switch (g, _ ("Dark mode"), _ ("Dark backgrounds for apps and the system"), NULL, NULL);
   g_settings_bind_with_mapping (iface, "color-scheme", ns_row_get_switch (r), "active", G_SETTINGS_BIND_DEFAULT,
                                 dark_get, dark_set, NULL, NULL);
   return r;
 }
 
 static const double text_scales[] = { 0.9, 1.0, 1.15, 1.3 };
-static const char *const text_labels[] = { "Small", "Default", "Large", "Larger", NULL };
+static const char *const text_labels[] = { N_ ("Small"), N_ ("Default"), N_ ("Large"), N_ ("Larger"), NULL };
 static const guint timeouts[] = { 30, 60, 120, 300, 600, 0 };
-static const char *const timeout_labels[] = { "30 seconds", "1 minute", "2 minutes", "5 minutes", "10 minutes",
-                                              "Never", NULL };
+static const char *const timeout_labels[] = { N_ ("30 seconds"), N_ ("1 minute"), N_ ("2 minutes"), N_ ("5 minutes"), N_ ("10 minutes"),
+                                              N_ ("Never"), NULL };
 
 static void
 text_picked (GtkWidget *row, guint i, gpointer iface)
@@ -628,7 +629,7 @@ font_size_row (GtkWidget *g, GSettings *iface)
   for (guint i = 0; i < G_N_ELEMENTS (text_scales); i++)
     if (ABS (text_scales[i] - f) < 0.01)
       ti = i;
-  ns_row_pick (g, "Font size", text_labels, ti, text_picked, iface);
+  ns_row_pick (g, _ ("Font size"), text_labels, ti, text_picked, iface);
 }
 
 static int
@@ -660,7 +661,7 @@ font_row (GtkWidget *g, GSettings *look, const char *title, const char *key, gbo
 
   GPtrArray *values = g_ptr_array_new (), *labels = g_ptr_array_new ();
   g_ptr_array_add (values, g_variant_dup_string (def, NULL));
-  g_ptr_array_add (labels, g_strdup (can_default ? "Theme default" : "Stock face"));
+  g_ptr_array_add (labels, g_strdup (can_default ? N_ ("Theme default") : N_ ("Stock face")));
   gboolean found = !g_strcmp0 (current, values->pdata[0]);
   for (guint i = 0; i < names->len; i++) {
     if (!*(char *) names->pdata[i] || !g_strcmp0 (names->pdata[i], "Sans") || !g_strcmp0 (names->pdata[i], "Serif"))
@@ -672,7 +673,7 @@ font_row (GtkWidget *g, GSettings *look, const char *title, const char *key, gbo
   }
   if (!found) {
     g_ptr_array_add (values, g_strdup (current));
-    g_ptr_array_add (labels, g_strdup (*current ? current : "Stock face"));
+    g_ptr_array_add (labels, g_strdup (*current ? current : N_ ("Stock face")));
   }
   g_ptr_array_add (values, NULL);
   g_ptr_array_add (labels, NULL);
@@ -696,7 +697,7 @@ void
 ns_page_display (GtkWidget *row, gpointer data)
 {
   GtkWidget *c;
-  AdwNavigationPage *page = ns_page_new ("Display", &c);
+  AdwNavigationPage *page = ns_page_new (_ ("Display"), &c);
   GSettings *iface = ns_page_settings (page, "org.gnome.desktop.interface");
 
   /* the look, the fonts and Dark mode live on Wallpaper and style (ns_page_wallpaper); Display keeps the screen */
@@ -724,23 +725,23 @@ ns_page_display (GtkWidget *row, gpointer data)
   for (guint i = 0; i < G_N_ELEMENTS (timeouts); i++)
     if (timeouts[i] == idle)
       sel = i;
-  g = ns_group (c, "Screen");
-  ns_row_pick (g, "Screen timeout", timeout_labels, sel, timeout_picked, session);
+  g = ns_group (c, _ ("Screen"));
+  ns_row_pick (g, _ ("Screen timeout"), timeout_labels, sel, timeout_picked, session);
   GSettings *touch = ns_page_settings (page, "org.gnome.settings-daemon.peripherals.touchscreen");
   if (touch) {
-    GtkWidget *r = ns_row_switch (g, "Auto rotate", "Turn the screen with the phone", NULL, NULL);
+    GtkWidget *r = ns_row_switch (g, _ ("Auto rotate"), _ ("Turn the screen with the phone"), NULL, NULL);
     g_settings_bind (touch, "orientation-lock", ns_row_get_switch (r), "active", G_SETTINGS_BIND_INVERT_BOOLEAN);
   }
   GSettings *neo = ns_page_settings (page, "de.yesman.neo");
   if (neo && ns_has_key (neo, "aod"))
-    ns_row_switch (g, "Always On Display",
-                   ns_panel_is_oled () ? "The time, the date and notifications while the screen is off"
-                                       : "Keeps the whole backlight on while the screen is off: it costs battery",
+    ns_row_switch (g, _ ("Always On Display"),
+                   ns_panel_is_oled () ? _ ("The time, the date and notifications while the screen is off")
+                                       : _ ("Keeps the whole backlight on while the screen is off: it costs battery"),
                    neo, "aod");
   ns_power_rows (c, g);
   if (neo) {
     g = ns_group (c, NULL);
-    ns_row_switch (g, "Double tap to wake", "Wake the screen with a double tap", neo, "double-tap-wake");
+    ns_row_switch (g, _ ("Double tap to wake"), _ ("Wake the screen with a double tap"), neo, "double-tap-wake");
   }
   ns_minerva_embed (page, c, "display");   /* the dock that keeps the screen on, the states that hold it on */
   ns_push (page);
@@ -753,8 +754,8 @@ duration (gint64 s)
 {
   if (s <= 0)
     return NULL;
-  return s >= 3600 ? g_strdup_printf ("%d h %d min", (int) (s / 3600), (int) (s % 3600 / 60))
-                   : g_strdup_printf ("%d min", (int) (s / 60));
+  return s >= 3600 ? g_strdup_printf (_ ("%d h %d min"), (int) (s / 3600), (int) (s % 3600 / 60))
+                   : g_strdup_printf (_ ("%d min"), (int) (s / 60));
 }
 
 typedef struct {
@@ -783,10 +784,10 @@ charge_got (GObject *src, GAsyncResult *res, gpointer page)
   gtk_level_bar_set_value (GTK_LEVEL_BAR (ch->bar), p);
   g_autofree char *left = duration (empty);
   g_autofree char *tofull = duration (full);
-  g_autofree char *say = st == 1 ? (tofull ? g_strdup_printf ("Charging • full in %s", tofull) : g_strdup ("Charging"))
-                       : st == 4 ? g_strdup ("Fully charged")
-                       : left ? g_strdup_printf ("About %s left", left) : g_strdup ("On battery");
-  gtk_label_set_text (GTK_LABEL (ch->state), props ? say : "No battery information");
+  g_autofree char *say = st == 1 ? (tofull ? g_strdup_printf (_ ("Charging • full in %s"), tofull) : g_strdup (_ ("Charging")))
+                       : st == 4 ? g_strdup (_ ("Fully charged"))
+                       : left ? g_strdup_printf (_ ("About %s left"), left) : g_strdup (_ ("On battery"));
+  gtk_label_set_text (GTK_LABEL (ch->state), props ? say : _ ("No battery information"));
   g_object_unref (page);
 }
 
@@ -813,8 +814,8 @@ charge_got (GObject *src, GAsyncResult *res, gpointer page)
 static const char *const battery_health_chargers[] = { "qcom-smbx-charger", NULL };
 
 enum { BAT_TECHNOLOGY, BAT_HEALTH, BAT_TEMPERATURE, BAT_VOLTAGE, BAT_DESIGN, BAT_MAXIMUM, BAT_ROWS };
-static const char *const battery_titles[BAT_ROWS] = { "Technology", "Health", "Temperature", "Voltage",
-                                                      "Design capacity", "Maximum capacity" };
+static const char *const battery_titles[BAT_ROWS] = { N_ ("Technology"), N_ ("Health"), N_ ("Temperature"), N_ ("Voltage"),
+                                                      N_ ("Design capacity"), N_ ("Maximum capacity") };
 
 static char *
 supply_read (const char *dir, const char *file)
@@ -967,16 +968,16 @@ void
 ns_page_battery_info (GtkWidget *row, gpointer data)
 {
   GtkWidget *c;
-  AdwNavigationPage *page = ns_page_new ("Battery information", &c);
+  AdwNavigationPage *page = ns_page_new (_ ("Battery information"), &c);
   BatInfo *b = g_new0 (BatInfo, 1);
   GtkWidget *g = ns_group (c, NULL);
   g_object_set_data_full (G_OBJECT (g), "ns-batinfo", b, (GDestroyNotify) bat_info_free);
   for (int i = 0; i < BAT_ROWS; i++) {
-    b->rows[i] = ns_row_info (g, battery_titles[i], NULL);
+    b->rows[i] = ns_row_info (g, _ (battery_titles[i]), NULL);
     gtk_widget_set_visible (b->rows[i], FALSE);
   }
   ns_group_set_visible (g, FALSE);
-  b->none = ns_note (c, "This phone's battery reports none of these.");
+  b->none = ns_note (c, _ ("This phone's battery reports none of these."));
   gtk_widget_set_visible (b->none, FALSE);
   /* shown once read: the first reading comes before the page has slid in */
   ns_push (page);
@@ -989,7 +990,7 @@ void
 ns_page_battery (GtkWidget *row, gpointer data)
 {
   GtkWidget *c;
-  AdwNavigationPage *page = ns_page_new ("Battery", &c);
+  AdwNavigationPage *page = ns_page_new (_ ("Battery"), &c);
   Charge *ch = g_new0 (Charge, 1);
   g_object_set_data_full (G_OBJECT (page), "charge", ch, g_free);
 
@@ -1018,7 +1019,7 @@ ns_page_battery (GtkWidget *row, gpointer data)
    * Android 16's battery (statusbar.js paintBattery), which has no number in it yet. It needs the level drawn into
    * the battery's body, as Android's BatteryWithPercent does, when the key is on. */
   g = ns_group (c, NULL);
-  page_row (g, NULL, NULL, "Battery information", "Health • Temperature • Capacity", ns_page_battery_info);
+  page_row (g, NULL, NULL, _ ("Battery information"), _ ("Health • Temperature • Capacity"), ns_page_battery_info);
   ns_push (page);
 }
 
@@ -1029,6 +1030,9 @@ static const char *const accents[][2] = {
   { "orange", "#ed5b00" }, { "red", "#e62d42" }, { "pink", "#d56199" }, { "purple", "#9141ac" },
   { "slate", "#6f8396" },
 };
+/* the accents' names, in the order of `accents`: the tooltip of each dot */
+static const char *const accent_names[] = { N_ ("Blue"), N_ ("Teal"), N_ ("Green"), N_ ("Yellow"), N_ ("Orange"),
+                                            N_ ("Red"), N_ ("Pink"), N_ ("Purple"), N_ ("Slate") };
 
 static void
 accent_toggled (GtkToggleButton *b, GSettings *iface)
@@ -1048,7 +1052,7 @@ accent_picker (GSettings *iface)
   GtkWidget *first = NULL;
   for (guint i = 0; i < G_N_ELEMENTS (accents); i++) {
     GtkWidget *b = gtk_toggle_button_new ();
-    gtk_widget_set_tooltip_text (b, accents[i][0]);
+    gtk_widget_set_tooltip_text (b, _ (accent_names[i]));
     g_autofree char *cls = g_strconcat ("ns-accent-", accents[i][0], NULL);
     gtk_widget_add_css_class (b, "ns-accent-dot");
     gtk_widget_add_css_class (b, cls);
@@ -1088,14 +1092,14 @@ void
 ns_page_wallpaper (GtkWidget *row, gpointer data)
 {
   GtkWidget *c;
-  AdwNavigationPage *page = ns_page_new ("Wallpaper and style", &c);
+  AdwNavigationPage *page = ns_page_new (_ ("Wallpaper and style"), &c);
   GSettings *bg = ns_page_settings (page, "org.gnome.desktop.background");
   GSettings *iface = ns_page_settings (page, "org.gnome.desktop.interface");
 
   GSettings *neo = ns_page_settings (page, "de.yesman.neo");
   if (neo) {
-    GtkWidget *g = ns_group (c, "Parallax wallpaper");
-    GtkWidget *hint = gtk_label_new ("Layers that move as you tilt the phone. Off picks a still picture instead.");
+    GtkWidget *g = ns_group (c, _ ("Parallax wallpaper"));
+    GtkWidget *hint = gtk_label_new (_ ("Layers that move as you tilt the phone. Off picks a still picture instead."));
     gtk_label_set_wrap (GTK_LABEL (hint), TRUE);
     gtk_label_set_xalign (GTK_LABEL (hint), 0);
     gtk_widget_add_css_class (hint, "ns-sub");
@@ -1105,46 +1109,46 @@ ns_page_wallpaper (GtkWidget *row, gpointer data)
     ns_row_widget (g, NULL, v);
   }
 
-  GtkWidget *g = ns_group (c, "Picture");
-  GtkWidget *r = page_row (g, "preferences-desktop-wallpaper-symbolic", "pink", "Wallpapers", NULL,
+  GtkWidget *g = ns_group (c, _ ("Picture"));
+  GtkWidget *r = page_row (g, "preferences-desktop-wallpaper-symbolic", "pink", _ ("Wallpapers"), NULL,
                            ns_page_wallpapers);
   picture_changed (bg, NULL, r);
   g_signal_connect_object (bg, "changed::picture-uri", G_CALLBACK (picture_changed), r, 0);
 
-  g = ns_group (c, "Style");
+  g = ns_group (c, _ ("Style"));
   GSettings *look = ns_page_settings (page, "de.yesman.GnomePhone.Theme");
   if (look) {
     static const char *const looks[] = { "default", "renaissance", NULL };
-    static const char *const look_labels[] = { "Stock", "Cyberpunk Renaissance", NULL };
-    ns_row_choice (g, "Look", look, "name", looks, look_labels);
+    static const char *const look_labels[] = { N_ ("Stock"), N_ ("Cyberpunk Renaissance"), NULL };
+    ns_row_choice (g, _ ("Look"), look, "name", looks, look_labels);
     /* the two variants: the day one is used while Dark mode (below) is off, the night one while it is on. Picking
      * applies at once (the choice writes the setting, libneo, the shell and this window follow it live). Older schemas
      * have no such keys. */
     if (ns_has_key (look, "day-look") && ns_has_key (look, "night-look")) {
       static const char *const days[] = { "marble", "sea", NULL };
-      static const char *const day_labels[] = { "Marmo", "Marino", NULL };
+      static const char *const day_labels[] = { N_ ("Marble"), N_ ("Sea"), NULL };
       static const char *const nights[] = { "forest", "plum", NULL };
-      static const char *const night_labels[] = { "Bosco", "Prugna", NULL };
-      GtkWidget *day = ns_row_choice (g, "Day look", look, "day-look", days, day_labels);
-      GtkWidget *night = ns_row_choice (g, "Night look", look, "night-look", nights, night_labels);
+      static const char *const night_labels[] = { N_ ("Forest"), N_ ("Plum"), NULL };
+      GtkWidget *day = ns_row_choice (g, _ ("Day look"), look, "day-look", days, day_labels);
+      GtkWidget *night = ns_row_choice (g, _ ("Night look"), look, "night-look", nights, night_labels);
       /* they only mean something while the Renaissance look is on */
       g_settings_bind_with_mapping (look, "name", day, "visible", G_SETTINGS_BIND_GET, renaissance_get, NULL, NULL, NULL);
       g_settings_bind_with_mapping (look, "name", night, "visible", G_SETTINGS_BIND_GET, renaissance_get, NULL, NULL, NULL);
     }
   }
   dark_row (g, iface);
-  ns_row_widget (g, "Accent colour", accent_picker (iface));
+  ns_row_widget (g, _ ("Accent colour"), accent_picker (iface));
   icon_theme_row (g, page, iface);
 
   /* the font families and the size are one decision: they sit together here, and Font size keeps its Display row too */
-  g = ns_group (c, "Fonts");
+  g = ns_group (c, _ ("Fonts"));
   if (look) {
     GSettingsSchema *schema = NULL;
     g_object_get (look, "settings-schema", &schema, NULL);
     if (g_settings_schema_has_key (schema, "font-display")) {
-      font_row (g, look, "Display font", "font-display", TRUE);
-      font_row (g, look, "Body font", "font-body", FALSE);
-      font_row (g, look, "Mono font", "font-mono", TRUE);
+      font_row (g, look, _ ("Display font"), "font-display", TRUE);
+      font_row (g, look, _ ("Body font"), "font-body", FALSE);
+      font_row (g, look, _ ("Mono font"), "font-mono", TRUE);
     }
     g_settings_schema_unref (schema);
   }
@@ -1156,9 +1160,9 @@ ns_page_wallpaper (GtkWidget *row, gpointer data)
 
 static const char *const shape_values[] = { "system", "circle", "squircle", "rounded", "square", "teardrop",
                                             "cupertino", "cylinder", "egg", "octagon", "hexagon", "diamond", NULL };
-static const char *const shape_labels[] = { "Pack / system", "Circle", "Squircle", "Rounded square", "Square",
-                                            "Teardrop", "Cupertino", "Cylinder", "Egg", "Octagon", "Hexagon",
-                                            "Diamond", NULL };
+static const char *const shape_labels[] = { N_ ("Pack / system"), N_ ("Circle"), N_ ("Squircle"), N_ ("Rounded square"), N_ ("Square"),
+                                            N_ ("Teardrop"), N_ ("Cupertino"), N_ ("Cylinder"), N_ ("Egg"), N_ ("Octagon"), N_ ("Hexagon"),
+                                            N_ ("Diamond"), NULL };
 
 typedef struct {
   char *id, *title;
@@ -1271,7 +1275,7 @@ icon_theme_row (GtkWidget *group, AdwNavigationPage *page, GSettings *iface)
   g_strv_builder_unref (lb);
   g_object_set_data_full (G_OBJECT (page), "icon-themes", values, (GDestroyNotify) g_strfreev);
   g_object_set_data_full (G_OBJECT (page), "icon-theme-labels", labels, (GDestroyNotify) g_strfreev);
-  ns_row_choice (group, "Icon theme", iface, "icon-theme", (const char *const *) values, (const char *const *) labels);
+  ns_row_choice (group, _ ("Icon theme"), iface, "icon-theme", (const char *const *) values, (const char *const *) labels);
 }
 
 /* ---- Home screen: the layout ---- */
@@ -1282,7 +1286,7 @@ icon_theme_row (GtkWidget *group, AdwNavigationPage *page, GSettings *iface)
 static const int grid_sizes[][2] = { { 4, 5 }, { 4, 6 }, { 5, 5 }, { 5, 6 } };
 static const char *const grid_labels[] = { "4 × 5", "4 × 6", "5 × 5", "5 × 6", NULL };
 static const int drawer_sizes[] = { 4, 5 };
-static const char *const drawer_labels[] = { "4 columns", "5 columns", NULL };
+static const char *const drawer_labels[] = { N_ ("4 columns"), N_ ("5 columns"), NULL };
 /* the icons' size, of Launcher3's 56 dp: 110 % is the most a 5-column cell holds (the press grows it by 10 %) */
 static const double icon_scales[] = { 0.8, 0.9, 1.0, 1.1 };
 static const char *const icon_labels[] = { "80%", "90%", "100%", "110%", NULL };
@@ -1331,7 +1335,7 @@ layout_show (Layout *l)
   int dcols = g_settings_get_int (l->neo, "drawer-grid-columns");
   for (i = 0; i < G_N_ELEMENTS (drawer_sizes) && drawer_sizes[i] != dcols; i++)
     ;
-  g_autofree char *drawer = g_strdup_printf ("%d columns", dcols);
+  g_autofree char *drawer = g_strdup_printf (ngettext ("%d column", "%d columns", dcols), dcols);
   pick_show (l->drawer, i, G_N_ELEMENTS (drawer_sizes), drawer);
 
   GtkWidget *sizes[] = { l->icons, l->drawer_icons };
@@ -1380,17 +1384,17 @@ layout_group (AdwNavigationPage *page, GtkWidget *c, GSettings *neo)
   g_object_set_data_full (G_OBJECT (page), "ns-layout", l, (GDestroyNotify) layout_free);
   gboolean sizes = ns_has_key (neo, "desktop-icon-scale") && ns_has_key (neo, "drawer-icon-scale");
 
-  GtkWidget *g = ns_group (c, "Layout");
-  l->grid = ns_row_pick (g, "Home screen grid", grid_labels, 0, grid_picked, l);
+  GtkWidget *g = ns_group (c, _ ("Layout"));
+  l->grid = ns_row_pick (g, _ ("Home screen grid"), grid_labels, 0, grid_picked, l);
   if (sizes)
-    l->icons = ns_row_pick (g, "Home screen icon size", icon_labels, 0, icons_picked, l);
-  GtkWidget *names = ns_row_switch (g, "App names", "Under the home screen's icons", NULL, NULL);
+    l->icons = ns_row_pick (g, _ ("Home screen icon size"), icon_labels, 0, icons_picked, l);
+  GtkWidget *names = ns_row_switch (g, _ ("App names"), _ ("Under the home screen's icons"), NULL, NULL);
   g_settings_bind (neo, "desktop-hide-app-labels", ns_row_get_switch (names), "active",
                    G_SETTINGS_BIND_DEFAULT | G_SETTINGS_BIND_INVERT_BOOLEAN);
-  l->drawer = ns_row_pick (g, "App drawer grid", drawer_labels, 0, drawer_picked, l);
+  l->drawer = ns_row_pick (g, _ ("App drawer grid"), drawer_labels, 0, drawer_picked, l);
   if (sizes)
-    l->drawer_icons = ns_row_pick (g, "App drawer icon size", icon_labels, 0, icons_picked, l);
-  ns_row_switch (g, "Search bar in the app drawer", NULL, neo, "search-drawer-enabled");
+    l->drawer_icons = ns_row_pick (g, _ ("App drawer icon size"), icon_labels, 0, icons_picked, l);
+  ns_row_switch (g, _ ("Search bar in the app drawer"), NULL, neo, "search-drawer-enabled");
 
   static const char *const keys[] = { "changed::desktop-grid-columns", "changed::desktop-grid-rows",
                                       "changed::drawer-grid-columns", "changed::desktop-icon-scale",
@@ -1420,14 +1424,14 @@ running_apps_group (AdwNavigationPage *page, GtkWidget *c)
   int lo = 0, hi = 0;
   if (g_strcmp0 (type, "range") == 0)
     g_variant_get (bounds, "(ii)", &lo, &hi);
-  GtkWidget *g = ns_group (c, "Running apps");
-  GtkWidget *hint = gtk_label_new ("Apps that are not pinned beyond this limit close, the least recently used first. "
-                                   "Pull an app's card down to pin it. 0: no limit.");
+  GtkWidget *g = ns_group (c, _ ("Running apps"));
+  GtkWidget *hint = gtk_label_new (_ ("Apps that are not pinned beyond this limit close, the least recently used first. "
+                                       "Pull an app's card down to pin it. 0: no limit."));
   gtk_label_set_wrap (GTK_LABEL (hint), TRUE);
   gtk_label_set_xalign (GTK_LABEL (hint), 0);
   gtk_widget_add_css_class (hint, "ns-sub");
   ns_row_widget (g, NULL, hint);
-  ns_row_spin (g, "Running apps not pinned", shell, "max-unpinned-apps", lo, hi);
+  ns_row_spin (g, _ ("Running apps not pinned"), shell, "max-unpinned-apps", lo, hi);
 }
 
 /* The home screen is neo-launcher. It follows de.yesman.neo live: the layout keys (main.c layout_read: the grid,
@@ -1445,13 +1449,13 @@ ns_page_home (GtkWidget *row, gpointer data)
   if (!neo)
     return;
   GtkWidget *c;
-  AdwNavigationPage *page = ns_page_new ("Home screen", &c);
+  AdwNavigationPage *page = ns_page_new (_ ("Home screen"), &c);
   g_object_set_data_full (G_OBJECT (page), "neo", neo, g_object_unref);
 
   /* icon packs: what is installed */
   GStrvBuilder *vb = g_strv_builder_new (), *lb = g_strv_builder_new ();
   g_strv_builder_add (vb, "");
-  g_strv_builder_add (lb, "None (theme icons)");
+  g_strv_builder_add (lb, N_ ("None (theme icons)"));
   g_autoptr (GPtrArray) packs = icon_packs ();
   for (guint i = 0; i < packs->len; i++) {
     PackName *p = packs->pdata[i];
@@ -1465,17 +1469,17 @@ ns_page_home (GtkWidget *row, gpointer data)
   g_object_set_data_full (G_OBJECT (page), "pack-labels", labels, (GDestroyNotify) g_strfreev);
   layout_group (page, c, neo);
   running_apps_group (page, c);
-  GtkWidget *g = ns_group (c, "Icons");
-  ns_row_choice (g, "Icon pack", neo, "icon-pack", (const char *const *) values, (const char *const *) labels);
-  ns_row_choice (g, "Icon shape", neo, "icon-shape", shape_values, shape_labels);
-  ns_row_switch (g, "Wrap unthemed icons", "Icons the pack does not cover get its background", neo,
+  GtkWidget *g = ns_group (c, _ ("Icons"));
+  ns_row_choice (g, _ ("Icon pack"), neo, "icon-pack", (const char *const *) values, (const char *const *) labels);
+  ns_row_choice (g, _ ("Icon shape"), neo, "icon-shape", shape_values, shape_labels);
+  ns_row_switch (g, _ ("Wrap unthemed icons"), _ ("Icons the pack does not cover get its background"), neo,
                  "icon-wrap-unthemed");
   if (ns_has_key (neo, "icon-shape-legacy"))
-    ns_row_switch (g, "Shape legacy icons", "Icons without pack art on a shaped background", neo,
+    ns_row_switch (g, _ ("Shape legacy icons"), _ ("Icons without pack art on a shaped background"), neo,
                    "icon-shape-legacy");
 
   g = ns_group (c, NULL);
-  page_row (g, "preferences-desktop-wallpaper-symbolic", "pink", "Wallpaper and style", "Parallax • Picture",
+  page_row (g, "preferences-desktop-wallpaper-symbolic", "pink", _ ("Wallpaper and style"), _ ("Parallax • Picture"),
             ns_page_wallpaper);
   ns_push (page);
 }
@@ -1486,18 +1490,18 @@ void
 ns_page_general (GtkWidget *row, gpointer data)
 {
   GtkWidget *c;
-  AdwNavigationPage *page = ns_page_new ("General management", &c);
+  AdwNavigationPage *page = ns_page_new (_ ("General management"), &c);
   GtkWidget *g = ns_group (c, NULL);
-  page_row (g, "preferences-desktop-locale-symbolic", "violet", "Language and region", "Language • Formats",
+  page_row (g, "preferences-desktop-locale-symbolic", "violet", _ ("Language and region"), _ ("Language • Formats"),
             ns_page_language);
-  page_row (g, "preferences-system-time-symbolic", "blue", "Date and time", "Automatic time • Time zone",
+  page_row (g, "preferences-system-time-symbolic", "blue", _ ("Date and time"), _ ("Automatic time • Time zone"),
             ns_page_datetime);
-  page_row (g, "input-keyboard-symbolic", "grey", "Keyboard", "On-screen keyboard • Layouts", ns_page_keyboard);
-  page_row (g, "input-mouse-symbolic", "grey", "Mouse and touchpad", "Pointer speed • Hardware keyboard",
+  page_row (g, "input-keyboard-symbolic", "grey", _ ("Keyboard"), _ ("On-screen keyboard • Layouts"), ns_page_keyboard);
+  page_row (g, "input-mouse-symbolic", "grey", _ ("Mouse and touchpad"), _ ("Pointer speed • Hardware keyboard"),
             ns_page_mouse);
   g = ns_group (c, NULL);
-  page_row (g, "system-users-symbolic", "orange", "Users", "Your account • Password", ns_page_users);
-  page_row (g, "view-grid-symbolic", "blue", "Default apps", "Browser • Email • Music", ns_page_default_apps);
+  page_row (g, "system-users-symbolic", "orange", _ ("Users"), _ ("Your account • Password"), ns_page_users);
+  page_row (g, "view-grid-symbolic", "blue", _ ("Default apps"), _ ("Browser • Email • Music"), ns_page_default_apps);
   ns_push (page);
 }
 
@@ -1539,7 +1543,7 @@ void
 ns_page_about (GtkWidget *row, gpointer data)
 {
   GtkWidget *c;
-  AdwNavigationPage *page = ns_page_new ("About phone", &c);
+  AdwNavigationPage *page = ns_page_new (_ ("About phone"), &c);
 
   g_autofree char *model = NULL;
   g_file_get_contents ("/sys/firmware/devicetree/base/model", &model, NULL, NULL);
@@ -1568,12 +1572,12 @@ ns_page_about (GtkWidget *row, gpointer data)
   g_autofree char *os = first_line_after ("/etc/os-release", "PRETTY_NAME=");
   struct utsname u;
   uname (&u);
-  ns_row_info (g, "Operating system", os);
-  ns_row_info (g, "Kernel", u.release);
+  ns_row_info (g, _ ("Operating system"), os);
+  ns_row_info (g, _ ("Kernel"), u.release);
   g_autofree char *mem = first_line_after ("/proc/meminfo", "MemTotal:");
   g_autofree char *memh = mem ? g_format_size_full ((guint64) g_ascii_strtoull (mem, NULL, 10) * 1024,
                                                     G_FORMAT_SIZE_IEC_UNITS) : NULL;
-  ns_row_info (g, "Memory", memh);
+  ns_row_info (g, _ ("Memory"), memh);
   g_autoptr (GFile) root = g_file_new_for_path ("/");
   g_autoptr (GFileInfo) fi = g_file_query_filesystem_info (root, G_FILE_ATTRIBUTE_FILESYSTEM_SIZE ","
                                                            G_FILE_ATTRIBUTE_FILESYSTEM_FREE, NULL, NULL);
@@ -1581,13 +1585,13 @@ ns_page_about (GtkWidget *row, gpointer data)
   if (fi) {
     g_autofree char *size = g_format_size (g_file_info_get_attribute_uint64 (fi, G_FILE_ATTRIBUTE_FILESYSTEM_SIZE));
     g_autofree char *free_ = g_format_size (g_file_info_get_attribute_uint64 (fi, G_FILE_ATTRIBUTE_FILESYSTEM_FREE));
-    st = g_strdup_printf ("%s free of %s", free_, size);
+    st = g_strdup_printf (_ ("%s free of %s"), free_, size);
   }
-  ns_row_info (g, "Storage", st);
-  g_autofree char *cpus = g_strdup_printf ("%u cores", g_get_num_processors ());
-  ns_row_info (g, "Processor", cpus);
+  ns_row_info (g, _ ("Storage"), st);
+  g_autofree char *cpus = g_strdup_printf (ngettext ("%u core", "%u cores", g_get_num_processors ()), g_get_num_processors ());
+  ns_row_info (g, _ ("Processor"), cpus);
 
   g = ns_group (c, NULL);
-  page_row (g, NULL, NULL, "Software information", "Phone name • Versions", ns_page_software);
+  page_row (g, NULL, NULL, _ ("Software information"), _ ("Phone name • Versions"), ns_page_software);
   ns_push (page);
 }

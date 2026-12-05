@@ -1,0 +1,937 @@
+# Italian translations for neo-contacts package.
+# Copyright (C) 2026 THE neo-contacts'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the neo-contacts package.
+# Automatically generated, 2026.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: neo-contacts\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-05 03:25+0000\n"
+"PO-Revision-Date: 2026-12-05 03:24+0000\n"
+"Last-Translator: Automatically generated\n"
+"Language-Team: none\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: data/de.yesman.Contacts.desktop.in:3 src/ct-people.c:805 src/ct-people.c:808
+#: src/ct-people.c:854 src/ct-people.c:1251 src/ct-people.c:1426
+#: src/ct-people.c:1656 src/ct-window.c:492
+msgid "Contacts"
+msgstr "Contatti"
+
+#: data/de.yesman.Contacts.desktop.in:4
+msgid "Keep the people you know in one list"
+msgstr "Tutte le persone che conosci in un unico elenco"
+
+#: data/de.yesman.Contacts.desktop.in:11
+msgid "Contacts;People;Address;Book;vCard;Friends;"
+msgstr "Contatti;Persone;Rubrica;Indirizzi;vCard;Amici;"
+
+#: data/de.yesman.Contacts.desktop.in:20
+msgid "Minerva settings"
+msgstr "Impostazioni di Minerva"
+
+#. the Device account's spinner (FallbackAccountType.addDataKindPhone, §4.10.1)
+#: src/ct-contact.c:659 src/ct-contact.c:689
+msgid "Mobile"
+msgstr "Cellulare"
+
+#: src/ct-contact.c:660 src/ct-contact.c:686 src/ct-contact.c:695
+#: src/ct-contact.c:704
+msgid "Work"
+msgstr "Lavoro"
+
+#: src/ct-contact.c:661 src/ct-contact.c:685 src/ct-contact.c:694
+#: src/ct-contact.c:703
+msgid "Home"
+msgstr "Casa"
+
+#: src/ct-contact.c:662
+msgid "Main"
+msgstr "Principale"
+
+#: src/ct-contact.c:663
+msgid "Work Fax"
+msgstr "Fax lavoro"
+
+#: src/ct-contact.c:664
+msgid "Home Fax"
+msgstr "Fax casa"
+
+#: src/ct-contact.c:665
+msgid "Pager"
+msgstr "Cercapersone"
+
+#: src/ct-contact.c:666 src/ct-contact.c:687 src/ct-contact.c:696
+#: src/ct-contact.c:705 src/ct-contact.c:713
+msgid "Other"
+msgstr "Altro"
+
+#: src/ct-contact.c:667 src/ct-contact.c:688 src/ct-contact.c:697
+#: src/ct-contact.c:706 src/ct-contact.c:714 src/ct-contact.c:733
+msgid "Custom"
+msgstr "Personalizzato"
+
+#. the rest of BaseAccountType's list: shown on the card, kept when the row is not edited
+#: src/ct-contact.c:669
+msgid "Callback"
+msgstr "Richiamata"
+
+#: src/ct-contact.c:670
+msgid "Car"
+msgstr "Auto"
+
+#: src/ct-contact.c:671
+msgid "Company Main"
+msgstr "Principale azienda"
+
+#: src/ct-contact.c:672
+msgid "ISDN"
+msgstr ""
+
+#: src/ct-contact.c:673
+msgid "Other Fax"
+msgstr "Altro fax"
+
+#: src/ct-contact.c:674
+msgid "Radio"
+msgstr "Radio"
+
+#: src/ct-contact.c:675
+msgid "Telex"
+msgstr "Telex"
+
+#: src/ct-contact.c:676
+msgid "TTY TDD"
+msgstr "TTY TDD"
+
+#: src/ct-contact.c:677
+msgid "Work Mobile"
+msgstr "Cellulare lavoro"
+
+#: src/ct-contact.c:678
+msgid "Work Pager"
+msgstr "Cercapersone lavoro"
+
+#: src/ct-contact.c:679 src/ct-contact.c:719
+msgid "Assistant"
+msgstr "Assistente"
+
+#: src/ct-contact.c:680
+msgid "MMS"
+msgstr ""
+
+#: src/ct-contact.c:711
+msgid "Birthday"
+msgstr "Compleanno"
+
+#: src/ct-contact.c:712
+msgid "Anniversary"
+msgstr "Anniversario"
+
+#: src/ct-contact.c:720
+msgid "Brother"
+msgstr "Fratello"
+
+#: src/ct-contact.c:721
+msgid "Child"
+msgstr "Figlio/a"
+
+#: src/ct-contact.c:722
+msgid "Domestic Partner"
+msgstr "Convivente"
+
+#: src/ct-contact.c:723
+msgid "Father"
+msgstr "Padre"
+
+#: src/ct-contact.c:724
+msgid "Friend"
+msgstr "Amico/a"
+
+#: src/ct-contact.c:725
+msgid "Manager"
+msgstr "Responsabile"
+
+#: src/ct-contact.c:726
+msgid "Mother"
+msgstr "Madre"
+
+#: src/ct-contact.c:727
+msgid "Parent"
+msgstr "Genitore"
+
+#: src/ct-contact.c:728
+msgid "Partner"
+msgstr "Partner"
+
+#: src/ct-contact.c:729
+msgid "Referred by"
+msgstr "Presentato da"
+
+#: src/ct-contact.c:730
+msgid "Relative"
+msgstr "Parente"
+
+#: src/ct-contact.c:731
+msgid "Sister"
+msgstr "Sorella"
+
+#: src/ct-contact.c:732
+msgid "Spouse"
+msgstr "Coniuge"
+
+#: src/ct-contact.c:986
+msgid "AIM"
+msgstr ""
+
+#: src/ct-contact.c:987
+msgid "Windows Live"
+msgstr ""
+
+#: src/ct-contact.c:988
+msgid "Yahoo"
+msgstr ""
+
+#: src/ct-contact.c:989 src/ct-contact.c:990 src/ct-contact.c:1039
+msgid "Skype"
+msgstr ""
+
+#: src/ct-contact.c:991
+msgid "QQ"
+msgstr ""
+
+#: src/ct-contact.c:992
+msgid "Hangouts"
+msgstr ""
+
+#: src/ct-contact.c:993
+msgid "ICQ"
+msgstr ""
+
+#: src/ct-contact.c:994 src/ct-contact.c:1039
+msgid "Jabber"
+msgstr ""
+
+#: src/ct-contact.c:995
+msgid "NetMeeting"
+msgstr ""
+
+#: src/ct-contact.c:996
+msgid "Gadu-Gadu"
+msgstr ""
+
+#: src/ct-contact.c:997
+msgid "GroupWise"
+msgstr ""
+
+#: src/ct-contact.c:998 src/ct-contact.c:1039
+msgid "Matrix"
+msgstr ""
+
+#. the toolbar: ✕ "Cancel", the title 72 dp in, SAVE flush with the end (§4.5)
+#: src/ct-dialogs.c:114 src/ct-dialogs.c:160 src/ct-dialogs.c:250
+#: src/ct-dialogs.c:578 src/ct-editor.c:2175
+msgid "Cancel"
+msgstr "Annulla"
+
+#: src/ct-dialogs.c:251 src/ct-main.c:111 src/ct-people.c:685
+#: src/ct-settings.c:581
+msgid "OK"
+msgstr "OK"
+
+#. Translators: the date picker's title, DateFormat.FULL (strftime; %-d is the day without a leading zero)
+#: src/ct-dialogs.c:479
+msgid "%A, %B %-d, %Y"
+msgstr "%A %-d %B %Y"
+
+#: src/ct-dialogs.c:479
+msgid "%B %-d"
+msgstr "%-d %B"
+
+#. Translators: the order of the date picker's wheels: M month, D day, Y year (German: DMY)
+#: src/ct-dialogs.c:524
+msgid "MDY"
+msgstr "DMY"
+
+#: src/ct-dialogs.c:562
+msgid "Include year"
+msgstr "Includi anno"
+
+#: src/ct-dialogs.c:579
+msgid "Set"
+msgstr "Imposta"
+
+#: src/ct-editor.c:70
+msgid "Name"
+msgstr "Nome"
+
+#: src/ct-editor.c:71 src/ct-quick.c:878
+msgid "Nickname"
+msgstr "Soprannome"
+
+#: src/ct-editor.c:73 src/ct-editor.c:74
+msgid "Company"
+msgstr "Azienda"
+
+#: src/ct-editor.c:74
+msgid "Department"
+msgstr "Reparto"
+
+#: src/ct-editor.c:74
+msgid "Title"
+msgstr "Qualifica"
+
+#: src/ct-editor.c:76
+msgid "Phone"
+msgstr "Telefono"
+
+#: src/ct-editor.c:78
+msgid "Email"
+msgstr "Email"
+
+#: src/ct-editor.c:80
+msgid "Address"
+msgstr "Indirizzo"
+
+#: src/ct-editor.c:82 src/ct-quick.c:888
+msgid "Website"
+msgstr "Sito web"
+
+#: src/ct-editor.c:84 src/ct-quick.c:914
+msgid "Event"
+msgstr "Evento"
+
+#: src/ct-editor.c:86
+msgid "Relationship"
+msgstr "Relazione"
+
+#: src/ct-editor.c:89
+msgid "Notes"
+msgstr "Note"
+
+#: src/ct-editor.c:91 src/ct-people.c:1253
+msgid "Labels"
+msgstr "Etichette"
+
+#: src/ct-editor.c:454 src/ct-editor.c:676 src/ct-editor.c:689
+msgid "Date"
+msgstr "Data"
+
+#: src/ct-editor.c:566
+msgid "Custom label name"
+msgstr "Nome etichetta personalizzata"
+
+#: src/ct-editor.c:566 src/ct-editor.c:1036 src/ct-people.c:731
+#: src/ct-people.c:1100
+msgid "Label name"
+msgstr "Nome etichetta"
+
+#: src/ct-editor.c:698
+msgid "delete"
+msgstr "elimina"
+
+#: src/ct-editor.c:701
+#, c-format
+msgid "Delete %1$s %2$s"
+msgstr "Elimina %2$s %1$s"
+
+#: src/ct-editor.c:702
+#, c-format
+msgid "Delete %s"
+msgstr "Elimina %s"
+
+#: src/ct-editor.c:857
+msgid "Name prefix"
+msgstr "Titolo"
+
+#: src/ct-editor.c:857 src/ct-settings.c:126 src/ct-settings.c:247
+msgid "First name"
+msgstr "Nome"
+
+#: src/ct-editor.c:857
+msgid "Middle name"
+msgstr "Secondo nome"
+
+#: src/ct-editor.c:857 src/ct-settings.c:126 src/ct-settings.c:247
+msgid "Last name"
+msgstr "Cognome"
+
+#: src/ct-editor.c:858
+msgid "Name suffix"
+msgstr "Suffisso"
+
+#: src/ct-editor.c:902
+msgid "Collapse name fields"
+msgstr "Comprimi campi del nome"
+
+#. the chevron: 56 dp, beside the first field (gravity top), #eaeaea
+#: src/ct-editor.c:902 src/ct-editor.c:947
+msgid "Show more name fields"
+msgstr "Mostra altri campi del nome"
+
+#: src/ct-editor.c:936
+msgid "Phonetic last name"
+msgstr "Cognome fonetico"
+
+#: src/ct-editor.c:936
+msgid "Phonetic middle name"
+msgstr "Secondo nome fonetico"
+
+#: src/ct-editor.c:937
+msgid "Phonetic first name"
+msgstr "Nome fonetico"
+
+#: src/ct-editor.c:983
+msgid "Label"
+msgstr "Etichetta"
+
+#: src/ct-editor.c:1015 src/ct-people.c:611
+msgid "That label already exists"
+msgstr "Questa etichetta esiste già"
+
+#: src/ct-editor.c:1036 src/ct-people.c:1100 src/ct-people.c:1259
+msgid "Create label"
+msgstr "Crea etichetta"
+
+#: src/ct-editor.c:1058
+msgid "Create new…"
+msgstr "Crea nuova…"
+
+#: src/ct-editor.c:1160
+msgid "Change contact photo"
+msgstr "Cambia foto del contatto"
+
+#: src/ct-editor.c:1160
+msgid "Add contact photo"
+msgstr "Aggiungi foto del contatto"
+
+#: src/ct-editor.c:1225
+msgid "Couldn't save contact photo changes"
+msgstr "Impossibile salvare le modifiche alla foto del contatto"
+
+#: src/ct-editor.c:1235
+msgid "Images"
+msgstr "Immagini"
+
+#: src/ct-editor.c:1239 src/ct-editor.c:1266
+msgid "Choose photo"
+msgstr "Scegli foto"
+
+#: src/ct-editor.c:1265
+msgid "Remove photo"
+msgstr "Rimuovi foto"
+
+#: src/ct-editor.c:1266
+msgid "Select new photo"
+msgstr "Seleziona nuova foto"
+
+#: src/ct-editor.c:1267
+msgid "Change photo"
+msgstr "Cambia foto"
+
+#: src/ct-editor.c:1312
+msgid "My local profile"
+msgstr "Il mio profilo locale"
+
+#. the phone's own book is the Device account (DrawerAdapter's account_phone)
+#: src/ct-editor.c:1312 src/ct-store.c:560
+msgid "Device"
+msgstr "Dispositivo"
+
+#: src/ct-editor.c:1319 src/ct-editor.c:1375
+msgid "Saving to"
+msgstr "Salvataggio in"
+
+#: src/ct-editor.c:1427 src/ct-quick.c:549
+msgid "Text copied"
+msgstr "Testo copiato"
+
+#: src/ct-editor.c:1561
+msgid "Can’t update this info"
+msgstr "Impossibile aggiornare queste informazioni"
+
+#: src/ct-editor.c:1859
+msgid "Couldn't save contact changes"
+msgstr "Impossibile salvare le modifiche al contatto"
+
+#. contactSavedNamedToast "%s saved", or "Contact saved" without a name
+#: src/ct-editor.c:1864
+#, c-format
+msgid "%s saved"
+msgstr "%s salvato"
+
+#: src/ct-editor.c:1864
+msgid "Contact saved"
+msgstr "Contatto salvato"
+
+#: src/ct-editor.c:2020
+msgid "Discard changes?"
+msgstr "Annullare le modifiche?"
+
+#: src/ct-editor.c:2020
+msgid "Discard"
+msgstr "Annulla modifiche"
+
+#: src/ct-editor.c:2133 src/ct-main.c:161
+msgid "Failed to open editor."
+msgstr "Impossibile aprire l'editor."
+
+#: src/ct-editor.c:2176 src/ct-people.c:1525 src/ct-people.c:1644
+#: src/ct-picker.c:346
+msgid "Create new contact"
+msgstr "Crea nuovo contatto"
+
+#: src/ct-editor.c:2176
+msgid "Edit contact"
+msgstr "Modifica contatto"
+
+#: src/ct-editor.c:2177 src/ct-settings.c:608
+msgid "Save"
+msgstr "Salva"
+
+#. "More fields": 54 dp, 72 dp in, 16 sp #81b5bc
+#: src/ct-editor.c:2203
+msgid "More fields"
+msgstr "Altri campi"
+
+#: src/ct-main.c:111
+msgid "Import contacts from vCard?"
+msgstr "Importare i contatti dal vCard?"
+
+#: src/ct-main.c:254 src/ct-main.c:325
+msgid "Choose a contact"
+msgstr "Scegli un contatto"
+
+#: src/ct-minerva-pages.c:62 src/ct-picker.c:266 src/ct-settings.c:419
+#: src/ct-settings.c:606 src/ct-settings.c:666
+msgid "Back"
+msgstr "Indietro"
+
+#: src/ct-people.c:450 src/ct-quick.c:1054
+msgid "Share contact via"
+msgid_plural "Share contacts via"
+msgstr[0] "Condividi contatto tramite"
+msgstr[1] "Condividi contatti tramite"
+
+#: src/ct-people.c:467
+msgid "Contact deleted"
+msgid_plural "Contacts deleted"
+msgstr[0] "Contatto eliminato"
+msgstr[1] "Contatti eliminati"
+
+#: src/ct-people.c:506
+msgid "Delete selected contacts?"
+msgstr "Eliminare i contatti selezionati?"
+
+#: src/ct-people.c:506 src/ct-people.c:916 src/ct-quick.c:1044
+#: src/ct-quick.c:1071
+msgid "Delete"
+msgstr "Elimina"
+
+#: src/ct-people.c:537
+msgid "Added to label"
+msgstr "Aggiunto all'etichetta"
+
+#: src/ct-people.c:546
+msgid "Select"
+msgstr "Seleziona"
+
+#: src/ct-people.c:592
+msgid "Some contacts do not have emails."
+msgstr "Alcuni contatti non hanno un indirizzo email."
+
+#: src/ct-people.c:593
+msgid "Some contacts do not have phone numbers."
+msgstr "Alcuni contatti non hanno un numero di telefono."
+
+#: src/ct-people.c:598 src/ct-quick.c:489
+msgid "No app was found to handle this action."
+msgstr "Nessuna app trovata per eseguire questa azione."
+
+#: src/ct-people.c:625
+msgid "Label updated"
+msgstr "Etichetta aggiornata"
+
+#: src/ct-people.c:658
+msgid "Label deleted"
+msgstr "Etichetta eliminata"
+
+#: src/ct-people.c:658
+msgid "Undo"
+msgstr "Annulla"
+
+#: src/ct-people.c:683
+#, c-format
+msgid "Delete the label \"%s\"? (Contacts themselves will not be deleted.)"
+msgstr "Eliminare l'etichetta \"%s\"? (I contatti non verranno eliminati.)"
+
+#: src/ct-people.c:695
+msgid "Removed from label"
+msgstr "Rimosso dall'etichetta"
+
+#: src/ct-people.c:731 src/ct-people.c:772
+msgid "Rename label"
+msgstr "Rinomina etichetta"
+
+#: src/ct-people.c:759
+msgid "Send email"
+msgstr "Invia email"
+
+#: src/ct-people.c:762
+msgid "Send message"
+msgstr "Invia messaggio"
+
+#: src/ct-people.c:767 src/ct-people.c:816
+msgid "Remove contacts"
+msgstr "Rimuovi contatti"
+
+#: src/ct-people.c:774
+msgid "Delete label"
+msgstr "Elimina etichetta"
+
+#: src/ct-people.c:779
+msgid "Remove from label"
+msgstr "Rimuovi dall'etichetta"
+
+#: src/ct-people.c:849
+msgid "Open navigation drawer"
+msgstr "Apri menu di navigazione"
+
+#. the action buttons: 56 dp wide (16 dp padding around the icon), 48 dp tall, centred in the bar
+#: src/ct-people.c:860 src/ct-people.c:884 src/ct-picker.c:268
+#: src/ct-picker.c:289
+msgid "Search contacts"
+msgstr "Cerca contatti"
+
+#: src/ct-people.c:861 src/ct-people.c:1609 src/ct-people.c:1612
+msgid "Add contact"
+msgstr "Aggiungi contatto"
+
+#: src/ct-people.c:862 src/ct-people.c:917 src/ct-picker.c:269
+#: src/ct-quick.c:1093
+msgid "More options"
+msgstr "Altre opzioni"
+
+#: src/ct-people.c:878 src/ct-picker.c:283
+msgid "stop searching"
+msgstr "interrompi ricerca"
+
+#: src/ct-people.c:890 src/ct-picker.c:295
+msgid "Clear search"
+msgstr "Cancella ricerca"
+
+#: src/ct-people.c:903 src/ct-picker.c:307
+msgid "close"
+msgstr "chiudi"
+
+#: src/ct-people.c:915 src/ct-quick.c:1079
+msgid "Share"
+msgstr "Condividi"
+
+#: src/ct-people.c:1071
+msgid "Label created"
+msgstr "Etichetta creata"
+
+#: src/ct-people.c:1183 src/ct-people.c:1222 src/ct-settings.c:423
+msgid "My info"
+msgstr "Le mie informazioni"
+
+#: src/ct-people.c:1185 src/ct-settings.c:122
+msgid "Set up your profile"
+msgstr "Configura il tuo profilo"
+
+#: src/ct-people.c:1185 src/ct-quick.c:1156 src/ct-settings.c:119
+msgid "(No name)"
+msgstr "(Senza nome)"
+
+#: src/ct-people.c:1263 src/ct-settings.c:426
+msgid "Accounts"
+msgstr "Account"
+
+#: src/ct-people.c:1294 src/ct-settings.c:381 src/ct-settings.c:420
+msgid "Settings"
+msgstr "Impostazioni"
+
+#: src/ct-people.c:1609
+msgid "Your contacts list is empty"
+msgstr "L'elenco dei contatti è vuoto"
+
+#: src/ct-people.c:1612
+msgid "No contacts in this account"
+msgstr "Nessun contatto in questo account"
+
+#: src/ct-people.c:1617
+msgid "No contacts with this label"
+msgstr "Nessun contatto con questa etichetta"
+
+#: src/ct-people.c:1617
+msgid "Add contacts"
+msgstr "Aggiungi contatti"
+
+#. nobody left to offer: the list's own "No contacts" (contact_list_empty)
+#: src/ct-people.c:1621 src/ct-picker.c:406
+msgid "No contacts"
+msgstr "Nessun contatto"
+
+#: src/ct-picker.c:96 src/ct-picker.c:209
+msgid "Select contacts"
+msgstr "Seleziona contatti"
+
+#: src/ct-picker.c:317
+msgid "Add"
+msgstr "Aggiungi"
+
+#: src/ct-quick.c:574
+msgid "Copy to clipboard"
+msgstr "Copia negli appunti"
+
+#: src/ct-quick.c:580
+msgid "Clear default"
+msgstr "Rimuovi predefinito"
+
+#: src/ct-quick.c:580
+msgid "Set default"
+msgstr "Imposta come predefinito"
+
+#: src/ct-quick.c:804
+#, c-format
+msgid "Text %s"
+msgstr "Messaggio a %s"
+
+#: src/ct-quick.c:831
+msgid "Add phone number"
+msgstr "Aggiungi numero di telefono"
+
+#: src/ct-quick.c:833
+msgid "Add email"
+msgstr "Aggiungi email"
+
+#: src/ct-quick.c:867
+#, c-format
+msgid "About %s"
+msgstr "Informazioni su %s"
+
+#: src/ct-quick.c:867
+msgid "About"
+msgstr "Informazioni"
+
+#: src/ct-quick.c:904
+msgid "Organization"
+msgstr "Organizzazione"
+
+#: src/ct-quick.c:924
+msgid "Relation"
+msgstr "Relazione"
+
+#: src/ct-quick.c:934
+msgid "IM"
+msgstr "Chat"
+
+#: src/ct-quick.c:944
+msgid "Note"
+msgstr "Nota"
+
+#: src/ct-quick.c:966
+msgid "Remove from favorites"
+msgstr "Rimuovi dai preferiti"
+
+#: src/ct-quick.c:966 src/ct-quick.c:1090
+msgid "Add to favorites"
+msgstr "Aggiungi ai preferiti"
+
+#: src/ct-quick.c:993
+#, c-format
+msgid "%s deleted"
+msgstr "%s eliminato"
+
+#: src/ct-quick.c:1044
+msgid "Delete this contact?"
+msgstr "Eliminare questo contatto?"
+
+#: src/ct-quick.c:1092
+msgid "Edit"
+msgstr "Modifica"
+
+#: src/ct-quick.c:1325
+msgid "The contact doesn't exist."
+msgstr "Il contatto non esiste."
+
+#: src/ct-settings.c:125
+msgid "Customized view"
+msgstr "Visualizzazione personalizzata"
+
+#: src/ct-settings.c:125 src/ct-settings.c:668
+msgid "All contacts"
+msgstr "Tutti i contatti"
+
+#: src/ct-settings.c:127 src/ct-settings.c:253
+msgid "First name first"
+msgstr "Prima il nome"
+
+#: src/ct-settings.c:128 src/ct-settings.c:254
+msgid "Last name first"
+msgstr "Prima il cognome"
+
+#: src/ct-settings.c:129 src/ct-settings.c:260
+msgid "Always show"
+msgstr "Mostra sempre"
+
+#: src/ct-settings.c:129 src/ct-settings.c:260
+msgid "Hide if empty"
+msgstr "Nascondi se vuoto"
+
+#: src/ct-settings.c:206 src/ct-settings.c:427
+msgid "Default account for new contacts"
+msgstr "Account predefinito per i nuovi contatti"
+
+#: src/ct-settings.c:247 src/ct-settings.c:432
+msgid "Sort by"
+msgstr "Ordina per"
+
+#: src/ct-settings.c:253 src/ct-settings.c:433
+msgid "Name format"
+msgstr "Formato nome"
+
+#: src/ct-settings.c:260 src/ct-settings.c:434
+msgid "Phonetic name"
+msgstr "Nome fonetico"
+
+#: src/ct-settings.c:297
+msgid "vCard"
+msgstr ""
+
+#: src/ct-settings.c:334
+msgid "Save imported contacts to:"
+msgstr "Salva i contatti importati in:"
+
+#: src/ct-settings.c:344
+msgid ".vcf file"
+msgstr "File .vcf"
+
+#: src/ct-settings.c:346
+msgid "Import contacts from"
+msgstr "Importa contatti da"
+
+#: src/ct-settings.c:363 src/ct-settings.c:371
+msgid "Export contacts"
+msgstr "Esporta contatti"
+
+#: src/ct-settings.c:369
+msgid "Export to .vcf file"
+msgstr "Esporta in file .vcf"
+
+#: src/ct-settings.c:381 src/ct-settings.c:439
+msgid "About Contacts"
+msgstr "Informazioni su Contatti"
+
+#: src/ct-settings.c:430 src/ct-settings.c:667
+msgid "Contacts to display"
+msgstr "Contatti da visualizzare"
+
+#: src/ct-settings.c:436
+msgid "Import"
+msgstr "Importa"
+
+#: src/ct-settings.c:437
+msgid "Export"
+msgstr "Esporta"
+
+#: src/ct-settings.c:443
+msgid "Build version"
+msgstr "Versione build"
+
+#: src/ct-settings.c:581
+msgid "Discard customizations?"
+msgstr "Annullare le personalizzazioni?"
+
+#: src/ct-settings.c:607
+msgid "Customize view"
+msgstr "Personalizza visualizzazione"
+
+#: src/ct-settings.c:670
+msgid "Customize"
+msgstr "Personalizza"
+
+#. nothing in the file is a vCard
+#: src/ct-settings.c:715 src/ct-settings.c:750
+msgid "Couldn't import vCard."
+msgstr "Impossibile importare il vCard."
+
+#: src/ct-settings.c:718
+#, c-format
+msgid "Finished importing vCard %s"
+msgstr "Importazione del vCard %s completata"
+
+#: src/ct-settings.c:740
+msgid "Couldn't read vCard data"
+msgstr "Impossibile leggere i dati vCard"
+
+#. vcard_import_will_start_message, Toast.LENGTH_LONG
+#: src/ct-settings.c:766
+#, c-format
+msgid "%s will be imported shortly."
+msgstr "%s verrà importato a breve."
+
+#: src/ct-settings.c:785
+msgid "Couldn't export"
+msgstr "Impossibile esportare"
+
+#: src/ct-settings.c:790
+#, c-format
+msgid "Finished exporting %s."
+msgstr "Esportazione di %s completata."
+
+#: src/ct-settings.c:845
+msgid "There are no contacts to share."
+msgstr "Non ci sono contatti da condividere."
+
+#: src/ct-store.c:655
+msgid "The address book is not available"
+msgstr "La rubrica non è disponibile"
+
+#: src/ct-ui.c:311
+#, c-format
+msgid "%u contact · %s"
+msgid_plural "%u contacts · %s"
+msgstr[0] "%u contatto · %s"
+msgstr[1] "%u contatti · %s"
+
+#: src/ct-ui.c:312
+#, c-format
+msgid "%u contact"
+msgid_plural "%u contacts"
+msgstr[0] "%u contatto"
+msgstr[1] "%u contatti"
+
+#: src/ct-window.c:432
+msgid "Message"
+msgstr "Messaggio"
+
+#: ../dialer/src/phone-number.c:201
+msgid "Private number"
+msgstr "Numero privato"
+
+#: ../dialer/src/phone-number.c:203
+msgid "Unknown"
+msgstr "Sconosciuto"
+
+#: ../dialer/src/phone-number.c:205
+msgid "Payphone"
+msgstr "Telefono pubblico"
+
+#: ../settings/src/ns-mc.c:55
+msgid "minerva-config failed"
+msgstr "minerva-config non riuscito"
+
+#: ../settings/src/ns-mc.c:186
+msgid "the program ended"
+msgstr "il programma è terminato"
+
+#: ../settings/src/ns-mc.c:232
+msgid "no answer"
+msgstr "nessuna risposta"

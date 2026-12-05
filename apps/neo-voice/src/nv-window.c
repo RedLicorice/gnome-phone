@@ -2,6 +2,7 @@
 #include "nv-window.h"
 #include "nv-wave.h"
 
+#include <glib/gi18n.h>
 #include <neo.h>
 
 typedef struct {
@@ -239,7 +240,8 @@ fill_rows (Win *self)
       gtk_box_append (GTK_BOX (box), label_new (sub, "nv-sub"));
       if (*str (r, "heard"))
         {
-          g_autofree char *heard = g_strdup_printf ("«%s»", str (r, "heard"));
+          /* the quotes around the words the voice service heard */
+          g_autofree char *heard = g_strdup_printf (_ ("\"%s\""), str (r, "heard"));
 
           gtk_box_append (GTK_BOX (box), label_new (heard, "nv-heard"));
         }

@@ -1,4 +1,4 @@
-/* Security and privacy > Permissions > Agenti nei canali: which agent of another machine may write into, or read,
+/* Security and privacy > Permissions > Agents in channels: which agent of another machine may write into, or read,
  * which chat (docs/external-agents-channels.md, section 2). A viewer of `minerva-config messaging agents --json`
  * (every word and every label comes from there: messaging_ui.json "agents", messaging.conf [agents] and
  * [agent-levels]), and its changes: `grant add` (minerva-config asks the finger or the PIN on the phone's sheet,
@@ -84,7 +84,7 @@ run (Agents *ag, const char *const *args)
   ns_mc_run (ag->owner, args, NULL, run_done, ag);
 }
 
-/* "agent/pc-x · Mamma · <channel label>" */
+/* "agent/pc-x · Mom · <channel label>" */
 static char *
 title_of (Agents *ag, JsonObject *r)
 {

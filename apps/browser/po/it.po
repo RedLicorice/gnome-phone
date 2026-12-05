@@ -1,0 +1,583 @@
+# Italian translations for neo-browser package.
+# Copyright (C) 2026 THE neo-browser'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the neo-browser package.
+# Automatically generated, 2026.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: neo-browser\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-05 03:29+0000\n"
+"PO-Revision-Date: 2026-12-05 03:28+0000\n"
+"Last-Translator: Automatically generated\n"
+"Language-Team: none\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: data/de.yesman.NeoBrowser.desktop.in:3 src/nb-menu.c:642
+#: src/nb-switcher.c:406 src/nb-tab.c:848
+msgid "Browser"
+msgstr "Browser"
+
+#: data/de.yesman.NeoBrowser.desktop.in:4
+msgid "Web Browser"
+msgstr "Browser web"
+
+#: data/de.yesman.NeoBrowser.desktop.in:5
+msgid "Browse the web"
+msgstr "Naviga sul web"
+
+#: data/de.yesman.NeoBrowser.desktop.in:17 src/nb-switcher.c:279
+msgid "New incognito tab"
+msgstr "Nuova scheda in incognito"
+
+#: src/nb-app.c:487
+msgid "Download complete"
+msgstr "Download completato"
+
+#: src/nb-menu.c:303
+msgid "Desktop site"
+msgstr "Sito desktop"
+
+#: src/nb-menu.c:354
+msgid "Go back"
+msgstr "Indietro"
+
+#: src/nb-menu.c:355
+msgid "Go forward"
+msgstr "Avanti"
+
+#: src/nb-menu.c:356
+msgid "Refresh page"
+msgstr "Ricarica pagina"
+
+#: src/nb-menu.c:357 src/nb-menu.c:473
+msgid "Add to favorites"
+msgstr "Aggiungi ai preferiti"
+
+#: src/nb-menu.c:359 src/nb-menu.c:470
+msgid "Share"
+msgstr "Condividi"
+
+#: src/nb-menu.c:364 src/nb-switcher.c:143 src/nb-switcher.c:280
+msgid "New tab"
+msgstr "Nuova scheda"
+
+#: src/nb-menu.c:365 src/nb-switcher.c:143
+msgid "Incognito tab"
+msgstr "Scheda in incognito"
+
+#: src/nb-menu.c:367 src/nb-pages.c:875
+msgid "Favorites"
+msgstr "Preferiti"
+
+#: src/nb-menu.c:368 src/nb-pages.c:613 src/nb-suggest.c:10
+msgid "History"
+msgstr "Cronologia"
+
+#: src/nb-menu.c:369 src/nb-pages.c:1037
+msgid "Downloads"
+msgstr "Download"
+
+#: src/nb-menu.c:371
+msgid "Add shortcut"
+msgstr "Aggiungi scorciatoia"
+
+#: src/nb-menu.c:372
+msgid "Find in page"
+msgstr "Trova nella pagina"
+
+#: src/nb-menu.c:374
+msgid "Print"
+msgstr "Stampa"
+
+#: src/nb-menu.c:376 src/nb-pages.c:1131
+msgid "Desktop shortcuts"
+msgstr "Scorciatoie sulla schermata Home"
+
+#. the pinned toolbar: the up arrow, and the collapsed title
+#: src/nb-menu.c:377 src/nb-settings.c:303 src/nb-settings.c:359
+msgid "Settings"
+msgstr "Impostazioni"
+
+#: src/nb-menu.c:467
+msgid "Open in new tab"
+msgstr "Apri in una nuova scheda"
+
+#: src/nb-menu.c:477 src/nb-tab.c:426
+msgid "Download"
+msgstr "Scarica"
+
+#: src/nb-menu.c:511
+msgid "Link copied"
+msgstr "Link copiato"
+
+#: src/nb-menu.c:542
+msgid "Copy link"
+msgstr "Copia link"
+
+#: src/nb-menu.c:558
+msgid "Send to"
+msgstr "Invia a"
+
+#: src/nb-menu.c:610
+msgid "Shortcut not added"
+msgstr "Scorciatoia non aggiunta"
+
+#: src/nb-menu.c:645
+msgid "Touch & hold the shortcut to move it around the home screen"
+msgstr ""
+"Tocca e tieni premuta la scorciatoia per spostarla nella schermata Home"
+
+#: src/nb-menu.c:675 src/nb-pages.c:586 src/nb-pages.c:799
+#: src/nb-settings.c:234 src/nb-tab.c:367 src/nb-widgets.c:344
+msgid "Cancel"
+msgstr "Annulla"
+
+#: src/nb-menu.c:675
+msgid "Add to home screen"
+msgstr "Aggiungi alla schermata Home"
+
+#: src/nb-pages.c:361
+#, no-c-format
+msgid "%A %B %d %Y, %H:%M"
+msgstr "%A %d %B %Y, %H:%M"
+
+#: src/nb-pages.c:455
+msgid "Entry deleted"
+msgstr "Voce eliminata"
+
+#: src/nb-pages.c:455
+msgid "Undo"
+msgstr "Annulla"
+
+#. deleteAll: "Clear history" over a spinner and "Clearing history…", not cancelable, gone 200 ms after
+#: src/nb-pages.c:547 src/nb-pages.c:583 src/nb-pages.c:605
+msgid "Clear history"
+msgstr "Cancella cronologia"
+
+#: src/nb-pages.c:555
+msgid "Clearing history…"
+msgstr "Cancellazione della cronologia…"
+
+#: src/nb-pages.c:584
+msgid ""
+"You're going to delete all the history, this action cannot be undone. Do you "
+"want to proceed?"
+msgstr ""
+"Stai per eliminare tutta la cronologia. L'operazione non può essere "
+"annullata. Vuoi procedere?"
+
+#: src/nb-pages.c:587
+msgid "Clear"
+msgstr "Cancella"
+
+#: src/nb-pages.c:615
+msgid "There's nothing here, browse on the internet to see your history here"
+msgstr ""
+"Non c'è niente qui. Naviga su internet per vedere qui la tua cronologia"
+
+#: src/nb-pages.c:749 src/nb-pages.c:763
+msgid "Insert a valid URL"
+msgstr "Inserisci un URL valido"
+
+#: src/nb-pages.c:780
+msgid "Edit favorite"
+msgstr "Modifica preferito"
+
+#: src/nb-pages.c:788
+msgid "Title"
+msgstr "Titolo"
+
+#: src/nb-pages.c:789
+msgid "URL"
+msgstr "URL"
+
+#: src/nb-pages.c:798
+msgid "Delete"
+msgstr "Elimina"
+
+#: src/nb-pages.c:800
+msgid "Edit"
+msgstr "Modifica"
+
+#: src/nb-pages.c:876
+msgid "There's nothing here, add a favorite link to see it here"
+msgstr "Non c'è niente qui. Aggiungi un link ai preferiti per vederlo qui"
+
+#: src/nb-pages.c:919
+#, no-c-format
+msgid "%b %-d"
+msgstr "%-d %b"
+
+#: src/nb-pages.c:921
+#, no-c-format
+msgid "%b %-d, %Y"
+msgstr "%-d %b %Y"
+
+#: src/nb-pages.c:965
+msgid "Download failed"
+msgstr "Download non riuscito"
+
+#: src/nb-pages.c:968
+#, c-format
+msgid "Downloading… %d%%"
+msgstr "Download in corso… %d%%"
+
+#: src/nb-pages.c:972
+msgid "File"
+msgstr "File"
+
+#: src/nb-pages.c:1037
+msgid "No items"
+msgstr "Nessun elemento"
+
+#: src/nb-pages.c:1125
+msgid "Save"
+msgstr "Salva"
+
+#: src/nb-settings.c:148 src/nb-settings.c:316
+msgid "Search engine"
+msgstr "Motore di ricerca"
+
+#: src/nb-settings.c:162 src/nb-settings.c:321
+msgid "Suggestions provider"
+msgstr "Fornitore dei suggerimenti"
+
+#: src/nb-settings.c:171
+msgid "Disabled"
+msgstr "Disattivata"
+
+#: src/nb-settings.c:206
+msgid "Select home page"
+msgstr "Scegli la pagina iniziale"
+
+#: src/nb-settings.c:210
+msgid "Write the home page URL"
+msgstr "Scrivi l'URL della pagina iniziale"
+
+#: src/nb-settings.c:219 src/nb-settings.c:223
+msgid "Enabled"
+msgstr "Attiva"
+
+#: src/nb-settings.c:226 src/nb-settings.c:326
+msgid "Home page"
+msgstr "Pagina iniziale"
+
+#: src/nb-settings.c:233
+msgid "Reset"
+msgstr "Ripristina"
+
+#: src/nb-settings.c:235
+msgid "OK"
+msgstr "OK"
+
+#: src/nb-settings.c:248
+msgid "Cleared all the cookies"
+msgstr "Tutti i cookie sono stati cancellati"
+
+#: src/nb-settings.c:330
+msgid "Reach mode"
+msgstr "Modalità a una mano"
+
+#: src/nb-settings.c:331
+msgid "Relocate interface elements for easier one-hand usage"
+msgstr ""
+"Sposta gli elementi dell'interfaccia per usarla più facilmente con una mano"
+
+#: src/nb-settings.c:333
+msgid "Fullscreen shortcuts"
+msgstr "Scorciatoie a schermo intero"
+
+#: src/nb-settings.c:334
+msgid "Force shortcuts to open in fullscreen mode"
+msgstr "Apri sempre le scorciatoie a schermo intero"
+
+#: src/nb-settings.c:336
+msgid "Privacy & security"
+msgstr "Privacy e sicurezza"
+
+#: src/nb-settings.c:337
+msgid "Dynamic popups"
+msgstr "Popup dinamici"
+
+#: src/nb-settings.c:338
+msgid "Allow JavaScript to open popups without user interaction"
+msgstr "Consenti a JavaScript di aprire popup senza un'azione dell'utente"
+
+#: src/nb-settings.c:340
+msgid "JavaScript"
+msgstr "JavaScript"
+
+#: src/nb-settings.c:340
+msgid "Enable JavaScript"
+msgstr "Attiva JavaScript"
+
+#: src/nb-settings.c:341
+msgid "Location"
+msgstr "Posizione"
+
+#: src/nb-settings.c:341
+msgid "Allow websites to request access to your location"
+msgstr "Consenti ai siti di chiedere l'accesso alla tua posizione"
+
+#: src/nb-settings.c:343
+msgid "Do Not Track"
+msgstr "Do Not Track"
+
+#: src/nb-settings.c:344
+msgid "Send a Do Not Track request to websites you visit"
+msgstr "Invia una richiesta Do Not Track ai siti che visiti"
+
+#: src/nb-settings.c:346
+msgid "Cookies"
+msgstr "Cookie"
+
+#: src/nb-settings.c:346
+msgid "Allow websites to save and load cookies"
+msgstr "Consenti ai siti di salvare e leggere i cookie"
+
+#: src/nb-settings.c:347
+msgid "Clear cookies"
+msgstr "Cancella i cookie"
+
+#: src/nb-suggest.c:11
+msgid "None"
+msgstr "Nessuno"
+
+#: src/nb-switcher.c:187
+#, c-format
+msgid "Close %s"
+msgstr "Chiudi %s"
+
+#: src/nb-switcher.c:211
+#, c-format
+msgid "%s, current tab"
+msgstr "%s, scheda attuale"
+
+#: src/nb-switcher.c:251
+#, c-format
+msgid "%u tab"
+msgid_plural "%u tabs"
+msgstr[0] "%u scheda"
+msgstr[1] "%u schede"
+
+#: src/nb-switcher.c:252 src/nb-switcher.c:292 src/nb-switcher.c:334
+msgid "Tabs"
+msgstr "Schede"
+
+#: src/nb-switcher.c:307
+msgid "No open tabs"
+msgstr "Nessuna scheda aperta"
+
+#: src/nb-tab.c:150
+msgid "Added to favorites"
+msgstr "Aggiunto ai preferiti"
+
+#. MainActivity.showLocationDialog
+#: src/nb-tab.c:278
+msgid "Provide location?"
+msgstr "Fornire la posizione?"
+
+#: src/nb-tab.c:279
+#, c-format
+msgid "%s wants to use your geolocation."
+msgstr "%s vuole usare la tua posizione."
+
+#: src/nb-tab.c:281
+msgid "Deny for now"
+msgstr "Nega per ora"
+
+#: src/nb-tab.c:282 src/nb-tab.c:308
+msgid "Block"
+msgstr "Blocca"
+
+#: src/nb-tab.c:283 src/nb-tab.c:309
+msgid "Allow"
+msgstr "Consenti"
+
+#: src/nb-tab.c:295
+msgid "Allow protected media?"
+msgstr "Consentire i contenuti protetti?"
+
+#: src/nb-tab.c:296
+msgid "Deny"
+msgstr "Nega"
+
+#: src/nb-tab.c:297
+msgid "Grant"
+msgstr "Consenti"
+
+#: src/nb-tab.c:303
+#, c-format
+msgid "%s wants to use your camera and microphone."
+msgstr "%s vuole usare la fotocamera e il microfono."
+
+#: src/nb-tab.c:304
+#, c-format
+msgid "%s wants to use your camera."
+msgstr "%s vuole usare la fotocamera."
+
+#: src/nb-tab.c:305
+#, c-format
+msgid "%s wants to use your microphone."
+msgstr "%s vuole usare il microfono."
+
+#: src/nb-tab.c:353
+msgid "Authentication Required"
+msgstr "Autenticazione richiesta"
+
+#: src/nb-tab.c:355
+#, c-format
+msgid "%s requires a username and password."
+msgstr "%s richiede nome utente e password."
+
+#: src/nb-tab.c:362
+msgid "User Name:"
+msgstr "Nome utente:"
+
+#: src/nb-tab.c:363
+msgid "Password:"
+msgstr "Password:"
+
+#: src/nb-tab.c:368
+msgid "Log in"
+msgstr "Accedi"
+
+#: src/nb-tab.c:418
+#, c-format
+msgid "Do you want to download %s?"
+msgstr "Vuoi scaricare %s?"
+
+#: src/nb-tab.c:419
+msgid "Download file"
+msgstr "Scarica file"
+
+#: src/nb-tab.c:425 src/nb-tab.c:530
+msgid "Dismiss"
+msgstr "Chiudi"
+
+#. DateFormat.getDateTimeInstance (): "Nov 10, 2026, 4:41:00 AM" in English
+#: src/nb-tab.c:479
+#, no-c-format
+msgid "%b %-d, %Y, %-I:%M:%S %p"
+msgstr "%-d %b %Y, %H:%M:%S"
+
+#: src/nb-tab.c:491
+msgid "SSL Certificate Details"
+msgstr "Dettagli del certificato SSL"
+
+#: src/nb-tab.c:495
+msgid "Connection is secure"
+msgstr "La connessione è sicura"
+
+#: src/nb-tab.c:497
+msgid "This certificate has expired."
+msgstr "Questo certificato è scaduto."
+
+#: src/nb-tab.c:499
+msgid "This certificate isn't valid yet."
+msgstr "Questo certificato non è ancora valido."
+
+#: src/nb-tab.c:501
+msgid "The name of the site doesn't match the name on the certificate."
+msgstr "Il nome del sito non corrisponde al nome sul certificato."
+
+#: src/nb-tab.c:503
+msgid "This certificate isn't from a trusted authority."
+msgstr "Questo certificato non proviene da un'autorità attendibile."
+
+#: src/nb-tab.c:505
+msgid "This certificate is invalid."
+msgstr "Questo certificato non è valido."
+
+#: src/nb-tab.c:506
+msgid "TRUST"
+msgstr "ATTENDIBILITÀ"
+
+#: src/nb-tab.c:510
+msgid "DOMAIN"
+msgstr "DOMINIO"
+
+#: src/nb-tab.c:514
+msgid "ISSUED TO"
+msgstr "RILASCIATO A"
+
+#: src/nb-tab.c:514
+msgid "ISSUED BY"
+msgstr "RILASCIATO DA"
+
+#: src/nb-tab.c:518
+msgid "Common Name (CN)"
+msgstr "Nome comune (CN)"
+
+#: src/nb-tab.c:519
+msgid "Organization (O)"
+msgstr "Organizzazione (O)"
+
+#: src/nb-tab.c:520
+msgid "Organizational Unit (UN)"
+msgstr "Unità organizzativa (UN)"
+
+#: src/nb-tab.c:522
+msgid "VALIDITY PERIOD"
+msgstr "PERIODO DI VALIDITÀ"
+
+#: src/nb-tab.c:524
+msgid "Issued On"
+msgstr "Rilasciato il"
+
+#: src/nb-tab.c:525
+msgid "Expires On"
+msgstr "Scade il"
+
+#: src/nb-tab.c:633
+msgid "No app can handle this link"
+msgstr "Nessuna app può aprire questo link"
+
+#: src/nb-tab.c:711
+msgid "Playing full screen"
+msgstr "Riproduzione a schermo intero"
+
+#. the shell's back gesture clicks the showing button named "Back"
+#: src/nb-tab.c:945 src/nb-widgets.c:934
+msgid "Back"
+msgstr "Indietro"
+
+#: src/nb-urlbar.c:387
+#, c-format
+msgid "Switch tabs, %u open tab"
+msgid_plural "Switch tabs, %u open tabs"
+msgstr[0] "Cambia scheda, %u scheda aperta"
+msgstr[1] "Cambia scheda, %u schede aperte"
+
+#: src/nb-urlbar.c:460
+msgid "Search or type URL"
+msgstr "Cerca o digita un URL"
+
+#: src/nb-urlbar.c:486
+msgid "More"
+msgstr "Altro"
+
+#: src/nb-urlbar.c:498
+msgid "Cancel search"
+msgstr "Annulla ricerca"
+
+#: src/nb-urlbar.c:508
+msgid "Search"
+msgstr "Cerca"
+
+#: src/nb-urlbar.c:527
+msgid "Clear search"
+msgstr "Cancella ricerca"
+
+#: src/nb-urlbar.c:534
+msgid "Previous"
+msgstr "Precedente"
+
+#: src/nb-urlbar.c:535
+msgid "Next"
+msgstr "Successivo"

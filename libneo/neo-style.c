@@ -2,6 +2,7 @@
 #include "neo-style.h"
 
 #include <glib-unix.h>
+#include <glib/gi18n-lib.h>
 #include <math.h>
 #include <signal.h>
 #include <stdlib.h>
@@ -438,6 +439,10 @@ neo_init (void)
   if (done)
     return;
   done = TRUE;
+
+  /* the library's own texts (the time picker's buttons), in its own domain beside the app's */
+  bindtextdomain (GETTEXT_PACKAGE, LOCALEDIR);
+  bind_textdomain_codeset (GETTEXT_PACKAGE, "UTF-8");
 
   GSettingsSchemaSource *source = g_settings_schema_source_get_default ();
   GSettingsSchema *schema = source ? g_settings_schema_source_lookup (source, "de.yesman.GnomePhone.Theme", TRUE) : NULL;

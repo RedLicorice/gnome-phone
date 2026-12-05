@@ -6,6 +6,7 @@
  * shrinks to fit between the drop bar's room (status bar + 104 dp) and 76 dp above the hotseat, about the
  * workspace's centre, and each shows its card: accent1_100 at 0.35, 28 dp corners, a 2 dp outline of the same on
  * the page under the drag. The hotseat stays as it is. */
+#include <glib/gi18n.h>
 #include <math.h>
 
 #include "neo.h"
@@ -143,7 +144,9 @@ home_clock_tick (void)
 {
   g_autoptr (GDateTime) now = g_date_time_new_now_local ();
   g_autofree char *time = g_date_time_format (now, "%H:%M");
-  g_autofree char *date = g_date_time_format (now, "%a, %b %-d");
+  /* xgettext:no-c-format */
+  /* TRANSLATORS: the home screen clock's date, a g_date_time_format() pattern: weekday and day of the month */
+  g_autofree char *date = g_date_time_format (now, _("%a, %b %-d"));
   text_layout_free (H.time);
   text_layout_free (H.date);
   H.time = text_layout (H.time_font, time, 0, 1, TEXT_CENTER);

@@ -1,0 +1,9 @@
+src/cam-dialogs.c
+src/cam-key-import.c
+src/cam-mode-selector.c
+src/cam-qr-sheet.c
+src/cam-settings.c
+src/cam-tune.c
+src/cam-widgets.c
+src/cam-window.c
+data/de.yesman.Camera.desktop.in

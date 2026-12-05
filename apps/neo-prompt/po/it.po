@@ -1,0 +1,79 @@
+# Italian translations for neo-prompt package.
+# Copyright (C) 2026 THE neo-prompt'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the neo-prompt package.
+# Automatically generated, 2026.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: neo-prompt\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-05 03:25+0000\n"
+"PO-Revision-Date: 2026-12-05 03:25+0000\n"
+"Last-Translator: Automatically generated\n"
+"Language-Team: none\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: data/de.yesman.NeoPrompt.desktop.in:3
+msgid "Neo Prompt"
+msgstr "Neo Prompt"
+
+#: data/de.yesman.NeoPrompt.desktop.in:4
+msgid "@ASSISTANT@'s long texts and the context the agent is given"
+msgstr "I testi lunghi di @ASSISTANT@ e il contesto che riceve l'agente"
+
+#: data/de.yesman.NeoPrompt.desktop.in:11
+msgid "Minerva;@ASSISTANT@;Prompt;Editor;Context;"
+msgstr "Minerva;@ASSISTANT@;Prompt;Editor;Contesto;"
+
+#: src/np-context.c:328
+#, c-format
+msgid "≈ %d token"
+msgid_plural "≈ %d tokens"
+msgstr[0] "≈ %d token"
+msgstr[1] "≈ %d token"
+
+#: src/np-editor.c:574
+msgid "(untitled)"
+msgstr "(senza titolo)"
+
+#: src/np-editor.c:940
+msgid "No destination"
+msgstr "Nessuna destinazione"
+
+#: src/np-history.c:169
+#, c-format
+msgid "%d line"
+msgid_plural "%d lines"
+msgstr[0] "%d riga"
+msgstr[1] "%d righe"
+
+#: src/np-history.c:170
+#, c-format
+msgid "%d character"
+msgid_plural "%d characters"
+msgstr[0] "%d carattere"
+msgstr[1] "%d caratteri"
+
+#: src/np-store.c:679
+msgid "Command not started"
+msgstr "Comando non avviato"
+
+#: src/np-store.c:693
+msgid "Refused"
+msgstr "Rifiutato"
+
+#: src/np-store.c:860
+msgid "No source"
+msgstr "Nessuna sorgente"
+
+#: src/np-store.c:970
+msgid "History folder not created"
+msgstr "Cartella della cronologia non creata"
+
+#: src/np-store.c:976
+msgid "Snapshot not written"
+msgstr "Snapshot non scritto"

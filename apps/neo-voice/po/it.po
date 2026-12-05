@@ -1,0 +1,252 @@
+# Italian translations for neo-voice package.
+# Copyright (C) 2026 THE neo-voice'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the neo-voice package.
+# Automatically generated, 2026.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: neo-voice\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-05 03:26+0000\n"
+"PO-Revision-Date: 2026-12-05 03:26+0000\n"
+"Last-Translator: Automatically generated\n"
+"Language-Team: none\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: data/de.yesman.NeoVoice.desktop.in:3
+msgid "Detections"
+msgstr "Rilevamenti"
+
+#: data/de.yesman.NeoVoice.desktop.in:4
+msgid "@ASSISTANT@'s wake word detections: listen, label, trim"
+msgstr "I rilevamenti della parola di attivazione di @ASSISTANT@: ascolta, etichetta, taglia"
+
+#: data/de.yesman.NeoVoice.desktop.in:10
+msgid "Minerva;@ASSISTANT@;Voice;Wake;Detections;"
+msgstr "Minerva;@ASSISTANT@;Voce;Attivazione;Rilevamenti;"
+
+#: src/nv-store.c:160 src/nv-store.c:243
+msgid "No session bus"
+msgstr "Nessun bus di sessione"
+
+#: src/nv-store.c:231
+msgid "No file in the reply"
+msgstr "Nessun file nella risposta"
+
+#. the quotes around the words the voice service heard
+#: src/nv-window.c:244
+#, c-format
+msgid "\"%s\""
+msgstr "«%s»"
+
+#: src/neo-voice-ui.json
+msgid "No detections. Turn the log on in Settings > Minerva > Voice."
+msgstr "Nessun rilevamento. Il registro si accende in Impostazioni > Minerva > Voce."
+
+#: src/neo-voice-ui.json
+msgid "Pick a detection"
+msgstr "Scegli un rilevamento"
+
+#: src/neo-voice-ui.json
+msgid "%.1f triggers/h · false %s · since last training: %d right, %d false"
+msgstr "%.1f scatti/ora · falsi %s · da ultimo training: %d giusti, %d falsi"
+
+#: src/neo-voice-ui.json
+msgid "All"
+msgstr "Tutti"
+
+#: src/neo-voice-ui.json
+msgid "Unlabelled"
+msgstr "Da etichettare"
+
+#: src/neo-voice-ui.json
+msgid "Accepted"
+msgstr "Accettato"
+
+#: src/neo-voice-ui.json
+msgid "Rejected"
+msgstr "Rifiutato"
+
+#: src/neo-voice-ui.json
+msgid "Vosk"
+msgstr "Vosk"
+
+#: src/neo-voice-ui.json
+msgid "DSP"
+msgstr "DSP"
+
+#: src/neo-voice-ui.json
+msgid "Your voice"
+msgstr "voce tua"
+
+#: src/neo-voice-ui.json
+msgid "Close voice"
+msgstr "voce simile"
+
+#: src/neo-voice-ui.json
+msgid "Another voice"
+msgstr "altra voce"
+
+#: src/neo-voice-ui.json
+msgid "Voice not checked"
+msgstr "voce non controllata"
+
+#: src/neo-voice-ui.json
+msgid "Right"
+msgstr "Giusta"
+
+#: src/neo-voice-ui.json
+msgid "False trigger"
+msgstr "Falso scatto"
+
+#: src/neo-voice-ui.json
+msgid "Not a wake"
+msgstr "Non è un wake"
+
+#: src/neo-voice-ui.json
+msgid "Discard"
+msgstr "Scarta"
+
+#: src/neo-voice-ui.json
+msgid "Word not heard"
+msgstr "parola non sentita"
+
+#: src/neo-voice-ui.json
+msgid "Unclear"
+msgstr "poco chiara"
+
+#: src/neo-voice-ui.json
+msgid "Voice not recognised"
+msgstr "voce non riconosciuta"
+
+#: src/neo-voice-ui.json
+msgid "Voice almost yours"
+msgstr "voce quasi tua"
+
+#: src/neo-voice-ui.json
+msgid "Screen off"
+msgstr "schermo spento"
+
+#: src/neo-voice-ui.json
+msgid "Screen not turned on"
+msgstr "schermo non acceso"
+
+#: src/neo-voice-ui.json
+msgid "\"Not talking to you\""
+msgstr "«Non parlo con te»"
+
+#: src/neo-voice-ui.json
+msgid "Verify failed"
+msgstr "verifica fallita"
+
+#: src/neo-voice-ui.json
+msgid "Voice not confirmed"
+msgstr "voce non confermata"
+
+#: src/neo-voice-ui.json
+msgid "Busy"
+msgstr "occupata"
+
+#: src/neo-voice-ui.json
+msgid "No voiceprint"
+msgstr "nessuna impronta vocale"
+
+#: src/neo-voice-ui.json
+msgid "Too short"
+msgstr "troppo breve"
+
+#: src/neo-voice-ui.json
+msgid "PIN asked"
+msgstr "chiesto il PIN"
+
+#: src/neo-voice-ui.json
+msgid "Voice"
+msgstr "voce"
+
+#: src/neo-voice-ui.json
+msgid "Check late"
+msgstr "verifica in ritardo"
+
+#: src/neo-voice-ui.json
+msgid "Play"
+msgstr "Ascolta"
+
+#: src/neo-voice-ui.json
+msgid "Stop"
+msgstr "Ferma"
+
+#: src/neo-voice-ui.json
+msgid "No clip: data only (clips are off in Settings)."
+msgstr "Nessuna clip: solo i dati (clip spente nelle impostazioni)."
+
+#: src/neo-voice-ui.json
+msgid "Save trim"
+msgstr "Salva taglio"
+
+#: src/neo-voice-ui.json
+msgid "Whole clip"
+msgstr "Clip intera"
+
+#: src/neo-voice-ui.json
+msgid "Note"
+msgstr "Nota"
+
+#: src/neo-voice-ui.json
+msgid "Save note"
+msgstr "Salva nota"
+
+#: src/neo-voice-ui.json
+msgid "Delete"
+msgstr "Elimina"
+
+#: src/neo-voice-ui.json
+msgid "Heard: \"%s\""
+msgstr "Sentito: «%s»"
+
+#: src/neo-voice-ui.json
+msgid "%.0f dBFS"
+msgstr "%.0f dBFS"
+
+#: src/neo-voice-ui.json
+msgid "score %s"
+msgstr "punteggio %s"
+
+#: src/neo-voice-ui.json
+msgid "Turn: %s"
+msgstr "turno: %s"
+
+#: src/neo-voice-ui.json
+msgid "Delete the detection?"
+msgstr "Eliminare il rilevamento?"
+
+#: src/neo-voice-ui.json
+msgid "The clip and its data are removed from the phone."
+msgstr "La clip e i suoi dati vengono cancellati dal telefono."
+
+#: src/neo-voice-ui.json
+msgid "Cancel"
+msgstr "Annulla"
+
+#: src/neo-voice-ui.json
+msgid "Label saved"
+msgstr "Etichetta salvata"
+
+#: src/neo-voice-ui.json
+msgid "Trim saved"
+msgstr "Taglio salvato"
+
+#: src/neo-voice-ui.json
+msgid "Deleted"
+msgstr "Eliminato"
+
+#: src/neo-voice-ui.json
+msgid "Note saved"
+msgstr "Nota salvata"
+
+#: src/neo-voice-ui.json
+msgid "Failed: %s"
+msgstr "Non riuscito: %s"

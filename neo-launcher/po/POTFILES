@@ -1,0 +1,7 @@
+src/apps.c
+src/drag.c
+src/drawer.c
+src/home.c
+src/omni.c
+src/popup.c
+src/wl.c

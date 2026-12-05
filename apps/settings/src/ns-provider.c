@@ -1,4 +1,4 @@
-/* Minerva > Messaggi, and one page per messaging provider. Every text is data (messaging_ui.json, through
+/* Minerva > Messages, and one page per messaging provider. Every text is data (messaging_ui.json, through
  * `minerva-config messaging ui`), as are the provider ids, their labels, the scopes and their order (messaging.conf),
  * and every change goes through `minerva-config messaging … --json`, which writes messaging.json. The page never
  * names a provider: the index draws what `messaging list --json` lists. */
@@ -50,7 +50,7 @@ bad_of (JsonObject *root, const char *err, JsonObject *ui)
 }
 
 /* the data's words for a channel in that state: `messaging ui` "channels" > the channel's id > "pairing" (its
- * manifest's per-state texts) > "state:label" (the daemon's own label, "offline:token mancante"), else "state"; for an account that is already
+ * manifest's per-state texts) > "state:label" (the daemon's own label, "offline:token missing"), else "state"; for an account that is already
  * linked the same keys with "paired:" in front come first. Members: status (the state's name), hint (what the owner
  * does now), action (start | qr | busy | scan | token), button (the action's row), wait (what is being done while the
  * answer is awaited), cancel and retry (the labels of the rows offered when it takes long) */
@@ -75,7 +75,7 @@ entry_of (JsonObject *ui, const char *id, const char *state, const char *label, 
 }
 
 /* what a status answer says, in the data's words: the state ("Collegato"), and the daemon's own label after it
- * ("token mancante"; the channel's words, which hold the generic ones with its own over them, else the generic).
+ * ("token missing"; the channel's words, which hold the generic ones with its own over them, else the generic).
  * A service that does not answer is "not running", whatever the program said */
 static char *
 status_text (JsonObject *root, const char *err, JsonObject *ui, const char *id)
@@ -329,7 +329,7 @@ prov_policy (Prov *p, JsonObject *policy)
   }
 }
 
-/* "Nessun limite", "Ultimo giorno", "Ultimi 7 giorni" */
+/* "No limit", "Last day", "Last 7 days" */
 static char *
 history_label (Prov *p, int days)
 {
@@ -744,11 +744,11 @@ chat_toggled (GtkWidget *sw, GParamSpec *pspec, gpointer data)
 }
 
 /* One chat's page. A person's chat: its contact (a tap opens it in Contacts) or "Aggiungi contatto" (Contacts makes one
- * of the chat, where the provider imports), under any read scope; under "Solo le chat scelte" also how far back the
+ * of the chat, where the provider imports), under any read scope; under "Only chosen chats" also how far back the
  * agents read it, its own depth or the provider's. A chat whose page would be empty (no contact to show or make, not
- * under "Solo le chat scelte") has none: a tap on the row turns it on or off, as the switch does. A group's page opens
- * under any read scope: what wakes her there, how she signs, Ricorda gruppo (`messaging group`), and the depth under
- * "Solo le chat scelte". */
+ * under "Only chosen chats") has none: a tap on the row turns it on or off, as the switch does. A group's page opens
+ * under any read scope: what wakes her there, how she signs, Remember group (`messaging group`), and the depth under
+ * "Only chosen chats". */
 
 typedef struct {
   Prov      *p;
@@ -912,7 +912,7 @@ group_picked (GtkWidget *row, guint index, gpointer data)
     group_run (gk, json_array_get_string_element (values, index));
 }
 
-/* one of a set: "Solo ai suoi messaggi" / "Anche ai miei", each label group_<key>_<value> */
+/* one of a set: "Only to its messages" / "To mine too", each label group_<key>_<value> */
 static void
 group_pick (ChatPage *cp, GtkWidget *g, const char *key)
 {

@@ -7,6 +7,8 @@
 #include "ns-mc.h"
 #include "ns-ui.h"
 
+#include <glib/gi18n.h>
+
 typedef struct {
   AdwNavigationPage *page;
   GtkWidget  *content, *state, *dests, *note, *actions, *msg;
@@ -255,7 +257,7 @@ ns_page_backup (GtkWidget *row, gpointer data)
 {
   Bk *b = g_new0 (Bk, 1);
   b->checks = g_ptr_array_new ();
-  b->page = ns_page_new ("Backup", &b->content);
+  b->page = ns_page_new (_ ("Backup"), &b->content);
   g_object_set_data_full (G_OBJECT (b->page), "ns-backup", b, (GDestroyNotify) bk_free);
   bk_refresh (b);
   ns_push (b->page);

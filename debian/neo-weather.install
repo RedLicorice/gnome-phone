@@ -1,3 +1,4 @@
 usr/bin/neo-weather
 usr/share/applications/de.yesman.NeoWeather.desktop
 usr/share/icons/hicolor/scalable/apps/de.yesman.NeoWeather.svg
+usr/share/locale/*/LC_MESSAGES/neo-weather.mo

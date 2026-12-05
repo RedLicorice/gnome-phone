@@ -96,9 +96,9 @@ main (int argc, char **argv)
   g_autoptr(GtkApplication) app = NULL;
 
   setlocale (LC_ALL, "");
-  bindtextdomain ("neo-files", LOCALEDIR);
-  bind_textdomain_codeset ("neo-files", "UTF-8");
-  textdomain ("neo-files");
+  bindtextdomain (GETTEXT_PACKAGE, LOCALEDIR);
+  bind_textdomain_codeset (GETTEXT_PACKAGE, "UTF-8");
+  textdomain (GETTEXT_PACKAGE);
   g_set_application_name (_("Files"));
   app = gtk_application_new (FM_APP_ID, G_APPLICATION_HANDLES_OPEN);
   g_signal_connect (app, "startup", G_CALLBACK (on_startup), NULL);

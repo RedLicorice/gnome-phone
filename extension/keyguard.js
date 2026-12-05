@@ -50,12 +50,12 @@ const VOICE_KEY = 'voice-unlock';
 const VOICE_NAME = 'org.minerva.Voice1';
 const VOICE_PATH = '/org/minerva/Voice1';
 const VOICE_IFACE = 'org.minerva.Voice1';
-const VOICE_WORD = 'Sblocca con la voce';
+const VOICE_WORD = 'Unlock with voice';
 const VoiceStrings = {
-    listening: 'Ascolto, parla ora',
-    miss: 'Voce non riconosciuta, riprova',
-    tooMany: 'Troppi tentativi, usa il PIN',
-    unavailable: 'Sblocco vocale non disponibile',
+    listening: 'Listening, speak now',
+    miss: 'Voice not recognized, try again',
+    tooMany: 'Too many attempts, use your PIN',
+    unavailable: 'Voice unlock unavailable',
 };
 
 // A finger on the side sensor (gp-auth --fingerprint, pam_fprintd: one try per run) unlocks. The sensor is in the
@@ -751,7 +751,7 @@ export class Keyguard extends Signals.EventEmitter {
         }
     }
 
-    // a tap on "Sblocca con la voce": gp-auth --voice (PAM gnome-phone-voice: 0 the voice matched, 1 it did not, 3 nothing
+    // a tap on "Unlock with voice": gp-auth --voice (PAM gnome-phone-voice: 0 the voice matched, 1 it did not, 3 nothing
     // to ask, 2 PAM could not run). A match unlocks by the path a finger takes; a miss shares the sensor's budget.
     async _voiceTapped() {
         if (this._voice || !this._voiceUnlockOn())

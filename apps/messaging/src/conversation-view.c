@@ -948,7 +948,7 @@ reload (ConversationView *self)
       /* scrolled up when a message came: "New message", VIEW scrolls down to it */
       if (!self->loading && newest && last->id != newest && MESSAGE_STATUS_IS_INCOMING (last->status)
           && !self->at_bottom)
-        msg_snackbar_show (self->snackbar, _("New message"), _("View"), on_view_new, self);
+        msg_snackbar_show (self->snackbar, C_("snackbar", "New message"), _("View"), on_view_new, self);
     }
 }
 

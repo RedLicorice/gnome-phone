@@ -1,4 +1,4 @@
-/* The voice enrollment dialog of Minerva > Voce: her face, what she makes of every attempt, Annulla in every state. */
+/* The voice enrollment dialog of Minerva > Voice: her face, what she makes of every attempt, Cancel in every state. */
 #pragma once
 
 #include <gtk/gtk.h>

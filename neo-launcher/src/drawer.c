@@ -11,6 +11,7 @@
  * a tap gives it the typing and brings the keyboard up (text-input-v3, wl.c), and the list shows the apps whose name
  * has a word starting with each word typed (DefaultAppSearchAlgorithm), then the ones whose generic name or keywords
  * do. Enter opens the first; scrolling the list puts the keyboard away; back, or the sheet closing, ends the search. */
+#include <glib/gi18n.h>
 #include <librsvg/rsvg.h>
 #include <math.h>
 #include <xkbcommon/xkbcommon-keysyms.h>
@@ -162,7 +163,7 @@ drawer_layout (void)
   if (!D.hint) {
     D.query = g_string_new (NULL);
     D.search_font = text_font_axes ("Google Sans Flex", 400, dp (SEARCH_TEXT_SP), "opsz=16");
-    D.hint = text_layout (D.search_font, "Search apps", 0, 1, TEXT_LEFT);
+    D.hint = text_layout (D.search_font, _("Search apps"), 0, 1, TEXT_LEFT);
     int px = (int) lroundf (dp (24));
     RsvgHandle *h = rsvg_handle_new_from_data ((const guint8 *) SEARCH_SVG, sizeof SEARCH_SVG - 1, NULL);
     if (h) {
@@ -281,7 +282,7 @@ search_filter (void)
       if (!name_matches (N.sorted->pdata[i]) && others_match (N.sorted->pdata[i]))
         g_ptr_array_add (D.found, N.sorted->pdata[i]);
     if (!D.found->len) {
-      g_autofree char *s = g_strdup_printf ("No apps found matching “%s”", D.query->str);
+      g_autofree char *s = g_strdup_printf (_("No apps found matching “%s”"), D.query->str);
       D.none = text_layout (D.search_font, s, N.W - 2 * dp (24), 3, TEXT_CENTER);
     }
   }

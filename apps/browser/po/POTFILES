@@ -1,0 +1,10 @@
+data/de.yesman.NeoBrowser.desktop.in
+src/nb-app.c
+src/nb-menu.c
+src/nb-pages.c
+src/nb-settings.c
+src/nb-suggest.c
+src/nb-switcher.c
+src/nb-tab.c
+src/nb-urlbar.c
+src/nb-widgets.c

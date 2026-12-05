@@ -1,5 +1,5 @@
-/* The voice enrollment dialog ("Registra la mia voce"): Minerva's own face in the middle (the Avatar page's live
- * preview, without its pose strip), what she makes of every attempt, and Annulla in every state. Every text, the face
+/* The voice enrollment dialog ("Record my voice"): Minerva's own face in the middle (the Avatar page's live
+ * preview, without its pose strip), what she makes of every attempt, and Cancel in every state. Every text, the face
  * and effect of each state and the commands come from the data (minerva-config status: the voiceprint's "dialog",
  * Minerva's config/minerva_config/settings_ui.json). The enrollment itself runs in minerva-voice, started and
  * cancelled through minerva-config (its guarded methods take only listed callers); the dialog only listens to the
@@ -102,7 +102,7 @@ set_state (Ve *v, const char *state)
   show_dots (v);
   ns_avatar_preview_set_pose (v->face, ns_json_str (s, "pose"), ns_json_str (s, "effect"));
 
-  /* the one action: Inizia before, Fine after a voiceprint, Riprova after a failure or the timeout; none meanwhile */
+  /* the one action: Start before, Done after a voiceprint, Retry after a failure or the timeout; none meanwhile */
   const char *action = !g_strcmp0 (state, "ready") ? "start" : !g_strcmp0 (state, "done") ? "done"
                        : (!g_strcmp0 (state, "expired") || !g_strcmp0 (state, "failed")) ? "retry" : NULL;
   gtk_widget_set_visible (v->action, action != NULL);

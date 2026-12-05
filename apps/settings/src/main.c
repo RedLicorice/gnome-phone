@@ -11,6 +11,9 @@
 #include "ns-sound.h"
 #include "ns-ui.h"
 
+#include <glib/gi18n.h>
+#include <locale.h>
+
 typedef struct {
   const char *icon, *color, *title, *subtitle, *keywords;
   NsActivate  page;            /* our own page, or */
@@ -24,93 +27,93 @@ typedef struct {
 
 static const char *const software[] = { "gnome-software", "--mode=updates", NULL };
 
-/* NULL title: the next card */
+/* NULL title: the next card. Titles, subtitles and keywords are msgids: the search matches their translations */
 static const Entry entries[] = {
-  { "network-wireless-symbolic", "blue", "Connections", "Wi-Fi • Bluetooth • Mobile network",
-    "wlan wifi internet sim data vpn hotspot flight airplane", ns_page_connections },
-  { "bluetooth-symbolic", "blue", "Connected devices", "Bluetooth • Pair headphones and more",
-    "pair headphones speaker watch", ns_page_bluetooth },
+  { "network-wireless-symbolic", "blue", N_ ("Connections"), N_ ("Wi-Fi • Bluetooth • Mobile network"),
+    N_ ("wlan wifi internet sim data vpn hotspot flight airplane"), ns_page_connections },
+  { "bluetooth-symbolic", "blue", N_ ("Connected devices"), N_ ("Bluetooth • Pair headphones and more"),
+    N_ ("pair headphones speaker watch"), ns_page_bluetooth },
   { NULL },
-  { "audio-volume-high-symbolic", "violet", "Sounds and vibration", "Sound mode • Volume • Ringtone",
-    "ringtone speaker microphone vibrate mute silent haptic", ns_page_sound },
-  { "preferences-system-notifications-symbolic", "orange", "Notifications", "App notifications • Do not disturb",
-    "dnd banner pop-up lock screen emergency alerts", ns_page_notifications },
+  { "audio-volume-high-symbolic", "violet", N_ ("Sounds and vibration"), N_ ("Sound mode • Volume • Ringtone"),
+    N_ ("ringtone speaker microphone vibrate mute silent haptic"), ns_page_sound },
+  { "preferences-system-notifications-symbolic", "orange", N_ ("Notifications"), N_ ("App notifications • Do not disturb"),
+    N_ ("dnd banner pop-up lock screen emergency alerts"), ns_page_notifications },
   { NULL },
-  { "display-brightness-symbolic", "lime", "Display", "Brightness • Font size • Screen timeout",
-    "screen timeout dim suspend power saving rotate scale double tap wake adaptive brightness night light intensity "
-    "warm amber aod always on always-on dock resta acceso carica",
+  { "display-brightness-symbolic", "lime", N_ ("Display"), N_ ("Brightness • Font size • Screen timeout"),
+    N_ ("screen timeout dim suspend power saving rotate scale double tap wake adaptive brightness night light intensity "
+       "warm amber aod always on always-on dock stay awake charging"),
     ns_page_display },
-  { "battery-full-symbolic", "green", "Battery", "Charge • Battery health",
-    "charge health temperature voltage capacity max charge limit",
+  { "battery-full-symbolic", "green", N_ ("Battery"), N_ ("Charge • Battery health"),
+    N_ ("charge health temperature voltage capacity max charge limit"),
     ns_page_battery },
   { NULL },
-  { "preferences-desktop-wallpaper-symbolic", "pink", "Wallpaper and style",
-    "Look • Dark mode • Fonts • Wallpapers",
-    "dark theme look font fonts display body mono cyberpunk renaissance marble sea forest plum accent background",
+  { "preferences-desktop-wallpaper-symbolic", "pink", N_ ("Wallpaper and style"),
+    N_ ("Look • Dark mode • Fonts • Wallpapers"),
+    N_ ("dark theme look font fonts display body mono cyberpunk renaissance marble sea forest plum accent background"),
     ns_page_wallpaper },
-  { "view-app-grid-symbolic", "pink", "Home screen", "Grid • Icon size • Icon pack",
-    "launcher neo grid columns rows layout icon size pack shape app names labels drawer search", ns_page_home, NULL,
+  { "view-app-grid-symbolic", "pink", N_ ("Home screen"), N_ ("Grid • Icon size • Icon pack"),
+    N_ ("launcher neo grid columns rows layout icon size pack shape app names labels drawer search"), ns_page_home, NULL,
     "de.yesman.neo" },
   { NULL },
-  { "security-high-symbolic", "purple", "Security and privacy", "Lock screen • Location • Permissions • History",
-    "lock screen lockscreen pattern pin swipe password unlock fingerprint finger biometrics gps geoclue location passkey cockpit "
-    "camera microphone history trash ssh keys permissions agent rules classifier allow deny",
+  { "security-high-symbolic", "purple", N_ ("Security and privacy"), N_ ("Lock screen • Location • Permissions • History"),
+    N_ ("lock screen lockscreen pattern pin swipe password unlock fingerprint finger biometrics gps geoclue location passkey cockpit "
+       "camera microphone history trash ssh keys permissions agent rules classifier allow deny"),
     ns_page_privacy },
   { NULL },
-  { "avatar-default-symbolic", "blue", "Accounts", "Online accounts • API keys",
-    "google nextcloud email api key token provider endpoint llm secret", ns_page_accounts },
-  { "document-save-symbolic", "green", "Backup", "Destinazioni • Ultimo backup",
-    "backup copia restic drive onedrive nextcloud cloud destinazioni federazione", ns_page_backup, NULL, NULL,
+  { "avatar-default-symbolic", "blue", N_ ("Accounts"), N_ ("Online accounts • API keys"),
+    N_ ("google nextcloud email api key token provider endpoint llm secret"), ns_page_accounts },
+  { "document-save-symbolic", "green", N_ ("Backup"), N_ ("Destinations • Last backup"),
+    N_ ("backup copy restic drive onedrive nextcloud cloud destinations federation"), ns_page_backup, NULL, NULL,
     ns_minerva_available },
   { NULL },
-  { "face-smile-symbolic", "purple", "Agente", "Modello • Voce • Prompt • Budget",   /* the platform's page */
-    "ai agent agente minerva brain cervello llm opencode piper voice voce wakeword prompt budget cost", ns_page_minerva, NULL,
+  { "face-smile-symbolic", "purple", N_ ("Agent"), N_ ("Model • Voice • Prompt • Budget"),   /* the platform's page */
+    N_ ("ai agent minerva brain llm opencode piper voice wakeword prompt budget cost"), ns_page_minerva, NULL,
     NULL, ns_minerva_available },
   { NULL },
   /* the Minerva index's pages: one row each, hidden in the menu and shown only while a search matches it, so
    * "wakeword" or "budget" lands on its own page. The titles are the index's (minerva_ui.json). */
-  { "applications-science-symbolic", "blue", "Cervello", "Modello • Catena di riserva • Ruoli",
-    "model modello brain cervello fallback catena riserva ruoli roles", ns_page_minerva_brain, NULL, NULL,
+  { "applications-science-symbolic", "blue", N_ ("Brain"), N_ ("Model • Fallback chain • Roles"),
+    N_ ("model brain fallback chain roles"), ns_page_minerva_brain, NULL, NULL,
     ns_minerva_available, TRUE },
-  { "audio-input-microphone-symbolic", "violet", "Voce", "Parola di attivazione • Risposta • Riconoscimento",
-    "voice voce wake wakeword parola attivazione risposta reply stt riconoscimento voiceprint impronta vocale engine "
-    "motore", ns_page_minerva_voice, NULL, NULL, ns_minerva_available, TRUE },
-  { "format-justify-left-symbolic", "violet", "Prompt", "System prompt • Template di stato",
-    "prompt system stato state template", ns_page_prompt, NULL, NULL, ns_minerva_available, TRUE },
-  { "preferences-system-notifications-symbolic", "orange", "Eventi", "App • Canali • Livelli • Sveglie",
-    "eventi events app canali canale livelli livello notifiche sveglie sveglia wake", ns_page_events, NULL, NULL,
+  { "audio-input-microphone-symbolic", "violet", N_ ("Voice"), N_ ("Wake word • Reply • Recognition"),
+    N_ ("voice wake wakeword reply stt recognition voiceprint engine"), ns_page_minerva_voice, NULL, NULL,
     ns_minerva_available, TRUE },
-  { "chat-message-new-symbolic", "green", "Messaggi", NULL,
-    "messaggi messaging chat provider lettura scrittura whitelist token", ns_page_messaging, NULL, NULL,
+  { "format-justify-left-symbolic", "violet", N_ ("Prompt"), N_ ("System prompt • State template"),
+    N_ ("prompt system state template"), ns_page_prompt, NULL, NULL, ns_minerva_available, TRUE },
+  { "preferences-system-notifications-symbolic", "orange", N_ ("Events"), N_ ("Apps • Channels • Levels • Alarms"),
+    N_ ("events app channels channel levels level notifications alarms alarm wake"), ns_page_events, NULL, NULL,
+    ns_minerva_available, TRUE },
+  { "chat-message-new-symbolic", "green", N_ ("Messages"), NULL,
+    N_ ("messages messaging chat provider read write whitelist token"), ns_page_messaging, NULL, NULL,
     ns_minerva_available, TRUE, TRUE },
-  { "x-office-spreadsheet-symbolic", "orange", "Budget", "Tetti di spesa • Eventi • Avvisi",
-    "budget budgets spesa costo costi quota tetti limiti eventi events bypass", ns_page_minerva_budget, NULL, NULL,
+  { "x-office-spreadsheet-symbolic", "orange", N_ ("Budget"), N_ ("Spending caps • Events • Alerts"),
+    N_ ("budget budgets spending cost costs quota caps limits events bypass"), ns_page_minerva_budget, NULL, NULL,
     ns_minerva_available, TRUE },
-  { "network-wireless-symbolic", "green", "Rete intelligente", "Soglie del Wi-Fi • Controllo di internet • Ripristino",
-    "rete intelligente smart network wifi dati mobili sim internet offline controllo ripristino soglia segnale debole "
-    "connectivity", ns_page_minerva_smart_network, NULL, NULL, ns_minerva_available, TRUE },
-  { "document-open-recent-symbolic", "purple", "Memoria", "Impara • Ricordi • Quaderno • Fiducia",
-    "memoria memory impara learning ricordi recall quaderno notebook fiducia trust sconosciuti strangers",
+  { "network-wireless-symbolic", "green", N_ ("Smart network"), N_ ("Wi-Fi thresholds • Internet check • Recovery"),
+    N_ ("smart network wifi mobile data sim internet offline check recovery threshold weak signal connectivity"),
+    ns_page_minerva_smart_network, NULL, NULL, ns_minerva_available, TRUE },
+  { "document-open-recent-symbolic", "purple", N_ ("Memory"), N_ ("Learning • Memories • Notebook • Trust"),
+    N_ ("memory learning memories recall notebook trust strangers"),
     ns_page_minerva_memory, NULL, NULL, ns_minerva_available, TRUE },
-  { "face-smile-big-symbolic", "pink", "Avatar", "Dimensioni • Animazione • Aspetto • Occhi • Gesti",
-    "avatar viso faccia face dimensione grandezza size animazione aspetto colore occhi gesti tocco pulsante flottante fab",
+  { "face-smile-big-symbolic", "pink", N_ ("Avatar"), N_ ("Size • Animation • Look • Eyes • Gestures"),
+    N_ ("avatar face size animation look color eyes gestures touch button floating fab"),
     ns_page_minerva_avatar, NULL, NULL, ns_minerva_available, TRUE },
   { NULL },
-  { "view-grid-symbolic", "blue", "Apps", "Default apps • App settings",
-    "permissions storage", ns_page_apps },
-  { "preferences-system-symbolic", "violet", "General management", "Language and keyboard • Date and time",
-    "region locale clock users mouse touchpad", ns_page_general },
-  { "preferences-desktop-accessibility-symbolic", "green", "Accessibility", "Vision • Interaction",
-    "zoom contrast screen reader animations", ns_page_accessibility },
+  { "view-grid-symbolic", "blue", N_ ("Apps"), N_ ("Default apps • App settings"),
+    N_ ("permissions storage"), ns_page_apps },
+  { "preferences-system-symbolic", "violet", N_ ("General management"), N_ ("Language and keyboard • Date and time"),
+    N_ ("region locale clock users mouse touchpad"), ns_page_general },
+  { "preferences-desktop-accessibility-symbolic", "green", N_ ("Accessibility"), N_ ("Vision • Interaction"),
+    N_ ("zoom contrast screen reader animations"), ns_page_accessibility },
   { NULL },
-  { "software-update-available-symbolic", "blue", "Software update", "Download and install",
-    "upgrade packages", NULL, software },
-  { "help-about-symbolic", "grey", "About phone", "Status • Legal information • Phone name",
-    "model kernel version memory storage", ns_page_about },
+  { "software-update-available-symbolic", "blue", N_ ("Software update"), N_ ("Download and install"),
+    N_ ("upgrade packages"), NULL, software },
+  { "help-about-symbolic", "grey", N_ ("About phone"), N_ ("Status • Legal information • Phone name"),
+    N_ ("model kernel version memory storage"), ns_page_about },
   { NULL },
-  { "applications-engineering-symbolic", "orange", "Opzioni sviluppatore", "Registro • Tentativi",
-    "developer options sviluppatore registro log journal eventi events conservazione retention tentativi retries "
-    "riavvii backoff crash", ns_page_developer, NULL, NULL, ns_minerva_available },
+  { "applications-engineering-symbolic", "orange", N_ ("Developer options"), N_ ("Log • Retries"),
+    N_ ("developer options log journal events retention retries restarts backoff crash"), ns_page_developer, NULL, NULL,
+    ns_minerva_available },
 };
 
 static GPtrArray *groups;        /* the cards, to hide the ones a search empties */
@@ -126,6 +129,13 @@ static GSettings *app_settings;  /* de.yesman.NeoSettings; NULL where it is not 
 static GtkWidget *current_row;   /* the menu row whose page the pane shows, marked side by side */
 
 static const char *entry_id (const Entry *e);
+
+/* an entry's text translated (entries[] holds msgids); NULL stays NULL */
+static const char *
+entry_text (const char *msgid)
+{
+  return msgid ? gettext (msgid) : NULL;
+}
 
 static GtkWidget *
 menu_row_for (NsActivate page)
@@ -322,12 +332,12 @@ main_page (void)
   /* One UI's head: "Settings" large on the left, search on the right */
   GtkWidget *head = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 6);
   gtk_widget_add_css_class (head, "ns-main-head");
-  title_box = gtk_label_new ("Settings");
+  title_box = gtk_label_new (_ ("Settings"));
   gtk_label_set_xalign (GTK_LABEL (title_box), 0);
   gtk_widget_set_hexpand (title_box, TRUE);
   gtk_widget_add_css_class (title_box, "ns-big");
   search_entry = gtk_search_entry_new ();
-  gtk_search_entry_set_placeholder_text (GTK_SEARCH_ENTRY (search_entry), "Search settings");
+  gtk_search_entry_set_placeholder_text (GTK_SEARCH_ENTRY (search_entry), _ ("Search settings"));
   gtk_widget_set_hexpand (search_entry, TRUE);
   gtk_widget_set_visible (search_entry, FALSE);
   g_signal_connect (search_entry, "search-changed", G_CALLBACK (search_changed), NULL);
@@ -364,11 +374,12 @@ main_page (void)
       g = ns_group (col, NULL);
       g_ptr_array_add (groups, g);
     }
-    g_autofree char *title = msg_assistant_fill (e->title);   /* {assistant} in a title: the node's assistant */
-    GtkWidget *r = ns_row (g, e->icon, e->color, title, e->subtitle);
+    g_autofree char *title = msg_assistant_fill (entry_text (e->title));   /* {assistant} in a title: the node's assistant */
+    const char *subtitle = entry_text (e->subtitle);
+    GtkWidget *r = ns_row (g, e->icon, e->color, title, subtitle);
     gtk_widget_set_visible (r, !e->search_only);
     g_object_set_data (G_OBJECT (r), "ns-search-only", GINT_TO_POINTER (e->search_only));
-    g_autofree char *text = g_strjoin (" ", title, e->subtitle, e->keywords, NULL);
+    g_autofree char *text = g_strjoin (" ", title, subtitle ? subtitle : "", entry_text (e->keywords), NULL);
     g_object_set_data_full (G_OBJECT (r), "ns-search", g_utf8_strdown (text, -1), g_free);
     ns_row_on_activate (r, activate_entry, (gpointer) e);
     g_object_set_data (G_OBJECT (r), "ns-entry", (gpointer) e);
@@ -380,7 +391,7 @@ main_page (void)
     }
   }
 
-  AdwNavigationPage *page = adw_navigation_page_new (outer, "Settings");
+  AdwNavigationPage *page = adw_navigation_page_new (outer, _ ("Settings"));
   adw_navigation_page_set_tag (page, "main");
   gtk_widget_add_css_class (GTK_WIDGET (page), "ns-root");
   return page;
@@ -456,7 +467,7 @@ static void
 pane_page_changed (AdwNavigationView *nav, GParamSpec *ps, AdwNavigationPage *pane)
 {
   AdwNavigationPage *p = adw_navigation_view_get_visible_page (nav);
-  adw_navigation_page_set_title (pane, p ? adw_navigation_page_get_title (p) : "Settings");
+  adw_navigation_page_set_title (pane, p ? adw_navigation_page_get_title (p) : _ ("Settings"));
 }
 
 /* side by side, a page opened inside the pane is what the user is at: turned upright, it shows, not the menu */
@@ -475,7 +486,7 @@ split_new (GtkWidget *win)
   adw_navigation_split_view_set_collapsed (ADW_NAVIGATION_SPLIT_VIEW (split), TRUE);
   nav_view = adw_navigation_view_new ();
   ns_ui_init (ADW_NAVIGATION_VIEW (nav_view));
-  AdwNavigationPage *pane = adw_navigation_page_new (nav_view, "Settings");
+  AdwNavigationPage *pane = adw_navigation_page_new (nav_view, _ ("Settings"));
   g_signal_connect_object (nav_view, "notify::visible-page", G_CALLBACK (pane_page_changed), pane, 0);
   g_signal_connect_object (nav_view, "pushed", G_CALLBACK (pane_pushed), split, 0);
   adw_navigation_split_view_set_sidebar (ADW_NAVIGATION_SPLIT_VIEW (split), main_page ());
@@ -514,7 +525,7 @@ activate (GtkApplication *app, gpointer data)
     return;
   }
   GtkWidget *win = adw_application_window_new (app);
-  gtk_window_set_title (GTK_WINDOW (win), "Settings");
+  gtk_window_set_title (GTK_WINDOW (win), _ ("Settings"));
   gtk_window_set_default_size (GTK_WINDOW (win), 360, 720);
   gtk_widget_add_css_class (win, "ns-window");
   /* style.css with the tokens of the Renaissance look in force, the look's classes and the dark class on the window,
@@ -587,19 +598,19 @@ static const struct {
   { "accessibility", ns_page_accessibility }, { "universal-access", ns_page_accessibility },
   { "about", ns_page_about }, { "info-overview", ns_page_about },
   { "minerva", ns_page_minerva },
-  { "brain", ns_page_minerva_brain }, { "cervello", ns_page_minerva_brain }, { "modello", ns_page_minerva_brain },
-  { "voice", ns_page_minerva_voice }, { "voce", ns_page_minerva_voice },
+  { "brain", ns_page_minerva_brain },
+  { "voice", ns_page_minerva_voice },
   { "wakeword", ns_page_minerva_voice }, { "wake-word", ns_page_minerva_voice }, { "wake", ns_page_minerva_voice },
-  { "stt", ns_page_minerva_voice }, { "voiceprint", ns_page_minerva_voice }, { "impronta-vocale", ns_page_minerva_voice },
+  { "stt", ns_page_minerva_voice }, { "voiceprint", ns_page_minerva_voice },
   { "minerva-prompt", ns_page_prompt }, { "prompt", ns_page_prompt },
-  { "budget", ns_page_minerva_budget }, { "budgets", ns_page_minerva_budget }, { "spesa", ns_page_minerva_budget },
+  { "budget", ns_page_minerva_budget }, { "budgets", ns_page_minerva_budget },
   { "smart-network", ns_page_minerva_smart_network }, { "minerva-network", ns_page_minerva_smart_network },
-  { "memory", ns_page_minerva_memory }, { "memoria", ns_page_minerva_memory },
+  { "memory", ns_page_minerva_memory },
   { "dock", ns_page_display },
   { "minerva-avatar", ns_page_minerva_avatar }, { "avatar", ns_page_minerva_avatar },
-  { "events", ns_page_events }, { "eventi", ns_page_events },
-  { "messaging", ns_page_messaging }, { "messaggi", ns_page_messaging },
-  { "federation", ns_page_federation }, { "federazione", ns_page_federation },
+  { "events", ns_page_events },
+  { "messaging", ns_page_messaging },
+  { "federation", ns_page_federation },
   { "chat", ns_page_messaging }, { "chats", ns_page_messaging },
   { "permissions", ns_page_permissions }, { "agent-permissions", ns_page_permissions },
   { "developer", ns_page_developer }, { "sviluppatore", ns_page_developer },
@@ -635,14 +646,14 @@ list_pages (void)
     json_builder_begin_object (b);
     json_builder_set_member_name (b, "id");
     json_builder_add_string_value (b, id);
-    g_autofree char *title = msg_assistant_fill (e->title);
+    g_autofree char *title = msg_assistant_fill (entry_text (e->title));
     json_builder_set_member_name (b, "title");
     json_builder_add_string_value (b, title);
     g_autofree char *subtitle = e->channels ? channels_subtitle_now () : NULL;
     g_autofree char *low = subtitle ? g_utf8_strdown (subtitle, -1) : NULL;
-    g_autofree char *keywords = g_strjoin (" ", e->keywords ? e->keywords : "", low ? low : "", NULL);
+    g_autofree char *keywords = g_strjoin (" ", e->keywords ? entry_text (e->keywords) : "", low ? low : "", NULL);
     json_builder_set_member_name (b, "subtitle");
-    json_builder_add_string_value (b, subtitle ? subtitle : e->subtitle ? e->subtitle : "");
+    json_builder_add_string_value (b, subtitle ? subtitle : e->subtitle ? entry_text (e->subtitle) : "");
     json_builder_set_member_name (b, "keywords");
     json_builder_add_string_value (b, keywords);
     json_builder_set_member_name (b, "icon");
@@ -721,6 +732,12 @@ command_line (GApplication *app, GApplicationCommandLine *cl, gpointer data)
 int
 main (int argc, char **argv)
 {
+  setlocale (LC_ALL, "");
+  bindtextdomain (GETTEXT_PACKAGE, LOCALEDIR);
+  bind_textdomain_codeset (GETTEXT_PACKAGE, "UTF-8");
+  bindtextdomain (CONF_TEXT_DOMAIN, LOCALEDIR);   /* messaging.conf's texts (sms_provider_text) */
+  bind_textdomain_codeset (CONF_TEXT_DOMAIN, "UTF-8");
+  textdomain (GETTEXT_PACKAGE);
   /* run by ssh-keygen as its SSH_ASKPASS (ns-ssh.c): print the passphrase, no app */
   if (g_getenv ("NS_SSH_ASKPASS")) {
     ns_ssh_askpass ();
@@ -735,10 +752,10 @@ main (int argc, char **argv)
   g_autoptr (AdwApplication) app = adw_application_new ("de.yesman.NeoSettings",
                                                         G_APPLICATION_HANDLES_COMMAND_LINE | G_APPLICATION_CAN_OVERRIDE_APP_ID);
   const GOptionEntry options[] = {
-    { "page", 0, 0, G_OPTION_ARG_STRING, NULL, "Open a page: home, wallpaper, wifi, hotspot, bluetooth, power…", "PAGE" },
-    { "app", 0, 0, G_OPTION_ARG_STRING, NULL, "Open an app's page (its desktop file id)", "ID" },
-    { "list-pages", 0, 0, G_OPTION_ARG_NONE, NULL, "Print the pages as JSON and exit (handled before the app)", NULL },
-    { "setup", 0, 0, G_OPTION_ARG_NONE, NULL, "The first run setup: the owner's contact, the PIN, the Wi-Fi, the address to open on the PC", NULL },
+    { "page", 0, 0, G_OPTION_ARG_STRING, NULL, N_ ("Open a page: home, wallpaper, wifi, hotspot, bluetooth, power…"), N_ ("PAGE") },
+    { "app", 0, 0, G_OPTION_ARG_STRING, NULL, N_ ("Open an app's page (its desktop file id)"), N_ ("ID") },
+    { "list-pages", 0, 0, G_OPTION_ARG_NONE, NULL, N_ ("Print the pages as JSON and exit (handled before the app)"), NULL },
+    { "setup", 0, 0, G_OPTION_ARG_NONE, NULL, N_ ("The first run setup: the owner's contact, the PIN, the Wi-Fi, the address to open on the PC"), NULL },
     { NULL }
   };
   g_application_add_main_option_entries (G_APPLICATION (app), options);

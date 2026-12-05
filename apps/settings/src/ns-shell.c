@@ -8,13 +8,15 @@
  * The on-screen keyboard is GNOME Shell's own. On a touchscreen it opens by itself (keyboard.js: touch mode and the
  * last device a touchscreen); screen-keyboard-enabled keeps it on with a hardware keyboard or a mouse in use too.
  * Its layouts, like a hardware keyboard's, are org.gnome.desktop.input-sources, named from the XKB rules file. */
+#include <glib/gi18n.h>
+
 #include "ns-pages.h"
 #include "ns-pattern.h"
 #include "ns-ui.h"
 
 /* ---- the lock type ---- */
 
-static const char *const lock_labels[] = { "Swipe", "Pattern", "PIN", NULL };
+static const char *const lock_labels[] = { N_ ("Swipe"), N_ ("Pattern"), N_ ("PIN"), NULL };
 static const char *const lock_types[] = { "swipe", "pattern", "pin" };
 
 typedef struct {
@@ -40,7 +42,7 @@ lock_show (Lock *l)
   ns_row_pick_select (l->type, i);
   gtk_widget_set_visible (l->change, i != 0);
   gtk_label_set_text (GTK_LABEL (g_object_get_data (G_OBJECT (l->change), "ns-title-label")),
-                      i == 1 ? "Change pattern" : "Change PIN");
+                      i == 1 ? _ ("Change pattern") : _ ("Change PIN"));
 }
 
 typedef struct {
@@ -121,35 +123,35 @@ ns_page_lock_screen (GtkWidget *row, gpointer data)
     return;
   }
   GtkWidget *c;
-  AdwNavigationPage *page = ns_page_new ("Lock screen", &c);
+  AdwNavigationPage *page = ns_page_new (_ ("Lock screen"), &c);
   Lock *l = g_new0 (Lock, 1);
   l->neo = neo;
   g_object_set_data_full (G_OBJECT (page), "ns-lock", l, (GDestroyNotify) lock_free);
 
   GtkWidget *g = ns_group (c, NULL);
-  l->type = ns_row_pick (g, "Screen lock type", lock_labels, lock_index (l), lock_picked, l);
-  l->change = ns_row (g, NULL, NULL, "Change PIN", "It is also your password");
+  l->type = ns_row_pick (g, _ ("Screen lock type"), lock_labels, lock_index (l), lock_picked, l);
+  l->change = ns_row (g, NULL, NULL, _ ("Change PIN"), _ ("It is also your password"));
   ns_row_on_activate (l->change, change_tapped, l);
   g_signal_connect_swapped (neo, "changed::lock-type", G_CALLBACK (lock_show), l);
   lock_show (l);
-  ns_note (c, "Swipe unlocks without a password. Pattern and PIN unlock with your password: a pattern or PIN set "
-              "here becomes your password (also for sudo, SSH and the console).");
+  ns_note (c, _ ("Swipe unlocks without a password. Pattern and PIN unlock with your password: a pattern or PIN set "
+              "here becomes your password (also for sudo, SSH and the console)."));
 
   ns_fprint_lock_group (page, c);
 
   /* Voice unlock: the switch is the shell's keyguard reading de.yesman.neo voice-unlock; off until the owner turns it
    * on, and the window, the threshold and the misses are the Minerva voice service's (voice.conf). */
-  g = ns_group (c, "Voice");
-  ns_row_switch (g, "Unlock with the voice", "A recording of your voice can fool it", neo, "voice-unlock");
-  ns_note (c, "Off by default. On, the lock screen offers \"Sblocca con la voce\" only within 4 hours of a PIN or a "
+  g = ns_group (c, _ ("Voice"));
+  ns_row_switch (g, _ ("Unlock with your voice"), _ ("A recording of your voice can fool it"), neo, "voice-unlock");
+  ns_note (c, _ ("Off by default. When on, the lock screen offers \"Unlock with voice\" only within 4 hours of a PIN or a "
               "fingerprint unlock, never after a restart, and only for your voiceprint. A recording of your voice can "
-              "fool it: turn it on only if the convenience is worth that. Every attempt is in Security > History.");
+              "fool it: turn it on only if the convenience is worth that. Every attempt is in Security > History."));
 
   ns_minerva_embed (page, c, "lock_screen");   /* the owner's window after the PIN, the voiceprint's page */
 
-  g = ns_group (c, "On the lock screen");
+  g = ns_group (c, _ ("On the lock screen"));
   GSettings *n = ns_page_settings (page, "org.gnome.desktop.notifications");
-  ns_row_switch (g, "Notifications", "Their apps' icons below the clock", n, "show-in-lock-screen");
+  ns_row_switch (g, _ ("Notifications"), _ ("Their apps' icons below the clock"), n, "show-in-lock-screen");
   ns_push (page);
 }
 
@@ -330,7 +332,7 @@ layout_add (GtkWidget *row, gpointer page)
 {
   Layouts *l = g_object_get_data (G_OBJECT (page), "ns-layouts");
   GtkWidget *c;
-  AdwNavigationPage *add = ns_page_new ("Add a layout", &c);
+  AdwNavigationPage *add = ns_page_new (_ ("Add a layout"), &c);
   GtkWidget *g = ns_group (c, NULL);
   g_autoptr (GVariant) v = g_settings_get_value (l->src, "sources");
   for (guint i = 0; i < l->all->len; i++) {
@@ -354,19 +356,19 @@ layouts_fill (AdwNavigationPage *page)
   for (guint i = 0; i < n; i++) {
     const char *t, *id;
     g_variant_get_child (v, i, "(&s&s)", &t, &id);
-    GtkWidget *r = ns_row (l->group, NULL, NULL, layout_name (l, t, id), i == 0 ? "Used first" : NULL);
+    GtkWidget *r = ns_row (l->group, NULL, NULL, layout_name (l, t, id), i == 0 ? _ ("Used first") : NULL);
     if (n > 1) {
       GtkWidget *x = gtk_button_new_from_icon_name ("user-trash-symbolic");
       gtk_widget_add_css_class (x, "flat");
       gtk_widget_add_css_class (x, "circular");
-      gtk_widget_set_tooltip_text (x, "Remove");
+      gtk_widget_set_tooltip_text (x, _ ("Remove"));
       g_object_set_data (G_OBJECT (x), "ns-index", GUINT_TO_POINTER (i));
       g_signal_connect (x, "clicked", G_CALLBACK (layout_remove), page);
       ns_row_suffix (r, x);
     }
   }
   if (l->all->len)
-    ns_row_button (l->group, "Add a layout", FALSE, layout_add, page);
+    ns_row_button (l->group, _ ("Add a layout"), FALSE, layout_add, page);
 }
 
 static void
@@ -379,7 +381,7 @@ layouts_rows (AdwNavigationPage *page, GtkWidget *c)
   l->src = src;
   l->all = xkb_layouts ();
   g_object_set_data_full (G_OBJECT (page), "ns-layouts", l, (GDestroyNotify) layouts_free);
-  l->group = ns_group (c, "Layouts");
+  l->group = ns_group (c, _ ("Layouts"));
   ns_later_init (page, layouts_fill);
   g_signal_connect_object (src, "changed::sources", G_CALLBACK (ns_later), page, G_CONNECT_SWAPPED);
   layouts_fill (page);
@@ -392,16 +394,16 @@ void
 ns_page_keyboard (GtkWidget *row, gpointer data)
 {
   GtkWidget *c;
-  AdwNavigationPage *page = ns_page_new ("Keyboard", &c);
+  AdwNavigationPage *page = ns_page_new (_ ("Keyboard"), &c);
   GSettings *a11y = ns_page_settings (page, "org.gnome.desktop.a11y.applications");
   if (ns_has_key (a11y, "screen-keyboard-enabled")) {
     GtkWidget *g = ns_group (c, NULL);
-    ns_row_switch (g, "Show on-screen keyboard", "Also while a hardware keyboard or a mouse is used", a11y,
+    ns_row_switch (g, _ ("Show on-screen keyboard"), _ ("Also while a hardware keyboard or a mouse is used"), a11y,
                    "screen-keyboard-enabled");
-    ns_note (c, "Typing on the touchscreen opens the on-screen keyboard either way.");
+    ns_note (c, _ ("Typing on the touchscreen opens the on-screen keyboard either way."));
   }
   GtkWidget *g = ns_group (c, NULL);
-  ns_row_on_activate (ns_row (g, NULL, NULL, "Touch keyboard", "Size • Look • Typing • Gestures"),
+  ns_row_on_activate (ns_row (g, NULL, NULL, _ ("Touch keyboard"), _ ("Size • Look • Typing • Gestures")),
                       ns_page_touch_keyboard, NULL);
   layouts_rows (page, c);
   ns_push (page);
@@ -424,59 +426,60 @@ void
 ns_page_touch_keyboard (GtkWidget *row, gpointer data)
 {
   static const char *const modes[] = { "compact", "full", NULL };
-  static const char *const mode_labels[] = { "Compact", "Full (Hacker's Keyboard)", NULL };
+  static const char *const mode_labels[] = { N_ ("Compact"), N_ ("Full (Hacker's Keyboard)"), NULL };
   static const char *const languages[] = { "it,en", "en,it", "it", "en", NULL };
   static const char *const language_labels[] = { "Italiano + English", "English + Italiano", "Italiano", "English",
                                                   NULL };
   static const char *const styles[] = { "dark", "light", "black", "material", NULL };
-  static const char *const style_labels[] = { "Dark", "Light", "Black", "Material", NULL };
+  static const char *const style_labels[] = { N_ ("Dark"), N_ ("Light"), N_ ("Black"), N_ ("Material"), NULL };
   static const char *const swipes[] = { "none", "close", "extension", "settings", "height-up", "height-down",
                                         "lang-prev", "lang-next", "emoji", NULL };
-  static const char *const swipe_labels[] = { "Nothing", "Close keyboard", "Function key row", "Settings", "Taller",
-                                              "Shorter", "Previous language", "Next language", "Emoji", NULL };
+  static const char *const swipe_labels[] = { N_ ("Nothing"), N_ ("Close keyboard"), N_ ("Function key row"),
+                                              N_ ("Settings"), N_ ("Taller"), N_ ("Shorter"),
+                                              N_ ("Previous language"), N_ ("Next language"), N_ ("Emoji"), NULL };
   GtkWidget *c;
-  AdwNavigationPage *page = ns_page_new ("Touch keyboard", &c);
+  AdwNavigationPage *page = ns_page_new (_ ("Touch keyboard"), &c);
   GSettings *s = ns_page_settings (page, "de.yesman.GnomePhone.Keyboard");
   if (!s) {
-    ns_note (c, "The touch keyboard is not installed");
+    ns_note (c, _ ("The touch keyboard is not installed"));
     ns_push (page);
     return;
   }
   GtkWidget *g = ns_group (c, NULL);
-  ns_row_switch (g, "Use the touch keyboard", NULL, s, "enabled");
-  g = ns_group (c, "Layout");
-  ns_row_choice (g, "Layout", s, "mode", modes, mode_labels);
-  ns_row_switch (g, "Bar over the keys", "Suggestions • Esc, Tab, Ctrl, Alt • Arrows", s, "bar");
-  int_slider (g, "Bar height (%)", s, "bar-scale", 50, 120, 5);
-  g = ns_group (c, "Size");
-  int_slider (g, "Height, portrait (%)", s, "height-portrait", 15, 75, 1);
-  int_slider (g, "Height, landscape (%)", s, "height-landscape", 15, 75, 1);
-  int_slider (g, "Number row height, full layout (%)", s, "top-row-scale", 50, 100, 5);
-  ns_row_switch (g, "Function key row", NULL, s, "extension-row");
-  int_slider (g, "Bottom padding (px)", s, "bottom-padding", 0, 48, 1);
-  g = ns_group (c, "Look");
-  ns_row_choice (g, "Style", s, "style", styles, style_labels);
-  ns_row_spin (g, "Key gap (px)", s, "key-gap", 0, 12);
-  ns_row_spin (g, "Key radius (px)", s, "key-radius", 0, 24);
-  ns_row_switch (g, "Raised keys", NULL, s, "key-borders");
-  int_slider (g, "Label size (%)", s, "label-scale", 50, 200, 5);
-  g = ns_group (c, "Typing");
-  ns_row_switch (g, "Key preview", NULL, s, "key-preview");
-  int_slider (g, "Long press (ms)", s, "long-press-ms", 100, 2000, 50);
-  int_slider (g, "Repeat delay (ms)", s, "repeat-delay-ms", 100, 1000, 50);
-  int_slider (g, "Repeat interval (ms)", s, "repeat-interval-ms", 20, 200, 10);
-  ns_row_switch (g, "Suggestions", "In the bar, while typing and after a space", s, "suggestions");
-  ns_row_choice (g, "Languages", s, "languages", languages, language_labels);
-  ns_row_switch (g, "Learn from what I type", "A long press on a suggestion forgets it", s, "learn");
-  ns_row_switch (g, "Vibrate on keypress", NULL, s, "haptics");
-  int_slider (g, "Vibration (ms)", s, "haptic-ms", 5, 100, 1);
-  ns_row_spin (g, "Touch offset (px)", s, "touch-offset", 0, 20);
-  ns_row_spin (g, "Hysteresis (px)", s, "hysteresis", 0, 30);
-  g = ns_group (c, "Gestures");
-  ns_row_choice (g, "Swipe up", s, "swipe-up", swipes, swipe_labels);
-  ns_row_choice (g, "Swipe down", s, "swipe-down", swipes, swipe_labels);
-  ns_row_choice (g, "Swipe left", s, "swipe-left", swipes, swipe_labels);
-  ns_row_choice (g, "Swipe right", s, "swipe-right", swipes, swipe_labels);
-  ns_row_switch (g, "Slide on space moves the cursor", NULL, s, "space-cursor");
+  ns_row_switch (g, _ ("Use the touch keyboard"), NULL, s, "enabled");
+  g = ns_group (c, _ ("Layout"));
+  ns_row_choice (g, _ ("Layout"), s, "mode", modes, mode_labels);
+  ns_row_switch (g, _ ("Bar over the keys"), _ ("Suggestions • Esc, Tab, Ctrl, Alt • Arrows"), s, "bar");
+  int_slider (g, _ ("Bar height (%)"), s, "bar-scale", 50, 120, 5);
+  g = ns_group (c, _ ("Size"));
+  int_slider (g, _ ("Height, portrait (%)"), s, "height-portrait", 15, 75, 1);
+  int_slider (g, _ ("Height, landscape (%)"), s, "height-landscape", 15, 75, 1);
+  int_slider (g, _ ("Number row height, full layout (%)"), s, "top-row-scale", 50, 100, 5);
+  ns_row_switch (g, _ ("Function key row"), NULL, s, "extension-row");
+  int_slider (g, _ ("Bottom padding (px)"), s, "bottom-padding", 0, 48, 1);
+  g = ns_group (c, _ ("Look"));
+  ns_row_choice (g, _ ("Style"), s, "style", styles, style_labels);
+  ns_row_spin (g, _ ("Key gap (px)"), s, "key-gap", 0, 12);
+  ns_row_spin (g, _ ("Key radius (px)"), s, "key-radius", 0, 24);
+  ns_row_switch (g, _ ("Raised keys"), NULL, s, "key-borders");
+  int_slider (g, _ ("Label size (%)"), s, "label-scale", 50, 200, 5);
+  g = ns_group (c, _ ("Typing"));
+  ns_row_switch (g, _ ("Key preview"), NULL, s, "key-preview");
+  int_slider (g, _ ("Long press (ms)"), s, "long-press-ms", 100, 2000, 50);
+  int_slider (g, _ ("Repeat delay (ms)"), s, "repeat-delay-ms", 100, 1000, 50);
+  int_slider (g, _ ("Repeat interval (ms)"), s, "repeat-interval-ms", 20, 200, 10);
+  ns_row_switch (g, _ ("Suggestions"), _ ("In the bar, while typing and after a space"), s, "suggestions");
+  ns_row_choice (g, _ ("Languages"), s, "languages", languages, language_labels);
+  ns_row_switch (g, _ ("Learn from what I type"), _ ("A long press on a suggestion forgets it"), s, "learn");
+  ns_row_switch (g, _ ("Vibrate on keypress"), NULL, s, "haptics");
+  int_slider (g, _ ("Vibration (ms)"), s, "haptic-ms", 5, 100, 1);
+  ns_row_spin (g, _ ("Touch offset (px)"), s, "touch-offset", 0, 20);
+  ns_row_spin (g, _ ("Hysteresis (px)"), s, "hysteresis", 0, 30);
+  g = ns_group (c, _ ("Gestures"));
+  ns_row_choice (g, _ ("Swipe up"), s, "swipe-up", swipes, swipe_labels);
+  ns_row_choice (g, _ ("Swipe down"), s, "swipe-down", swipes, swipe_labels);
+  ns_row_choice (g, _ ("Swipe left"), s, "swipe-left", swipes, swipe_labels);
+  ns_row_choice (g, _ ("Swipe right"), s, "swipe-right", swipes, swipe_labels);
+  ns_row_switch (g, _ ("Slide on space moves the cursor"), NULL, s, "space-cursor");
   ns_push (page);
 }

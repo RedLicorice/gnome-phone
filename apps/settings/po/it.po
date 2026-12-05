@@ -1,0 +1,4275 @@
+# Neo Settings in Italian.
+msgid ""
+msgstr ""
+"Project-Id-Version: neo-settings\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-05 02:26+0000\n"
+"PO-Revision-Date: 2026-12-05\n"
+"Language-Team: none\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: src/main.c:32 src/ns-pages.c:69
+msgid "Connections"
+msgstr "Connessioni"
+
+#: src/main.c:32
+msgid "Wi-Fi • Bluetooth • Mobile network"
+msgstr "Wi-Fi • Bluetooth • Rete mobile"
+
+#: src/main.c:33
+msgid "wlan wifi internet sim data vpn hotspot flight airplane"
+msgstr "wlan wifi internet sim dati vpn hotspot aereo modalità aereo"
+
+#: src/main.c:34 src/ns-net.c:1107
+msgid "Connected devices"
+msgstr "Dispositivi connessi"
+
+#: src/main.c:34
+msgid "Bluetooth • Pair headphones and more"
+msgstr "Bluetooth • Associa cuffie e altro"
+
+#: src/main.c:35
+msgid "pair headphones speaker watch"
+msgstr "associa cuffie altoparlante orologio"
+
+#: src/main.c:37 src/ns-sound.c:461
+msgid "Sounds and vibration"
+msgstr "Suoni e vibrazione"
+
+#: src/main.c:37
+msgid "Sound mode • Volume • Ringtone"
+msgstr "Modalità audio • Volume • Suoneria"
+
+#: src/main.c:38
+msgid "ringtone speaker microphone vibrate mute silent haptic"
+msgstr "suoneria altoparlante microfono vibrazione muto silenzioso aptico"
+
+#: src/main.c:39 src/ns-apps.c:178 src/ns-apps.c:410 src/ns-shell.c:154
+msgid "Notifications"
+msgstr "Notifiche"
+
+#: src/main.c:39
+msgid "App notifications • Do not disturb"
+msgstr "Notifiche delle app • Non disturbare"
+
+#: src/main.c:40
+msgid "dnd banner pop-up lock screen emergency alerts"
+msgstr "non disturbare banner pop-up schermata di blocco allerte emergenza"
+
+#: src/main.c:42 src/ns-pages.c:700
+msgid "Display"
+msgstr "Display"
+
+#: src/main.c:42
+msgid "Brightness • Font size • Screen timeout"
+msgstr "Luminosità • Dimensione carattere • Spegnimento schermo"
+
+#: src/main.c:43
+msgid ""
+"screen timeout dim suspend power saving rotate scale double tap wake "
+"adaptive brightness night light intensity warm amber aod always on always-on "
+"dock stay awake charging"
+msgstr "schermo spegnimento oscura sospensione risparmio energetico rotazione scala doppio tocco riattiva luminosità adattiva luce notturna intensità caldo ambra aod sempre attivo always-on dock resta acceso carica"
+
+#: src/main.c:46 src/ns-pages.c:993
+msgid "Battery"
+msgstr "Batteria"
+
+#: src/main.c:46
+msgid "Charge • Battery health"
+msgstr "Carica • Stato della batteria"
+
+#: src/main.c:47
+msgid "charge health temperature voltage capacity max charge limit"
+msgstr "carica stato salute temperatura tensione capacità limite di carica massima"
+
+#: src/main.c:50 src/ns-pages.c:1095 src/ns-pages.c:1482
+msgid "Wallpaper and style"
+msgstr "Sfondo e stile"
+
+#: src/main.c:51
+msgid "Look • Dark mode • Fonts • Wallpapers"
+msgstr "Aspetto • Modalità scura • Caratteri • Sfondi"
+
+#: src/main.c:52
+msgid ""
+"dark theme look font fonts display body mono cyberpunk renaissance marble "
+"sea forest plum accent background"
+msgstr "scuro tema aspetto carattere caratteri titoli testo mono cyberpunk rinascimento marmo mare foresta prugna accento sfondo"
+
+#: src/main.c:54 src/ns-pages.c:1452
+msgid "Home screen"
+msgstr "Schermata Home"
+
+#: src/main.c:54
+msgid "Grid • Icon size • Icon pack"
+msgstr "Griglia • Dimensione icone • Pacchetto icone"
+
+#: src/main.c:55
+msgid ""
+"launcher neo grid columns rows layout icon size pack shape app names labels "
+"drawer search"
+msgstr "launcher neo griglia colonne righe layout icone dimensione pacchetto forma nomi app etichette cassetto ricerca"
+
+#: src/main.c:58 src/ns-privacy.c:64
+msgid "Security and privacy"
+msgstr "Sicurezza e privacy"
+
+#: src/main.c:58
+msgid "Lock screen • Location • Permissions • History"
+msgstr "Schermata di blocco • Posizione • Permessi • Cronologia"
+
+#: src/main.c:59
+msgid ""
+"lock screen lockscreen pattern pin swipe password unlock fingerprint finger "
+"biometrics gps geoclue location passkey cockpit camera microphone history "
+"trash ssh keys permissions agent rules classifier allow deny"
+msgstr "schermata di blocco segno sequenza pin scorrimento password sblocco impronta digitale dito biometria gps geoclue posizione passkey cockpit fotocamera microfono cronologia cestino ssh chiavi permessi agente regole classificatore consenti nega"
+
+#: src/main.c:63 src/ns-privacy.c:457
+msgid "Accounts"
+msgstr "Account"
+
+#: src/main.c:63
+msgid "Online accounts • API keys"
+msgstr "Account online • Chiavi API"
+
+#: src/main.c:64
+msgid "google nextcloud email api key token provider endpoint llm secret"
+msgstr "google nextcloud email api chiave token provider endpoint llm segreto"
+
+#: src/main.c:65 src/ns-backup.c:260
+msgid "Backup"
+msgstr "Backup"
+
+#: src/main.c:65
+msgid "Destinations • Last backup"
+msgstr "Destinazioni • Ultimo backup"
+
+#: src/main.c:66
+msgid ""
+"backup copy restic drive onedrive nextcloud cloud destinations federation"
+msgstr "backup copia restic drive onedrive nextcloud cloud destinazioni federazione"
+
+#: src/main.c:69
+msgid "Agent"
+msgstr "Agente"
+
+#: src/main.c:69
+msgid "Model • Voice • Prompt • Budget"
+msgstr "Modello • Voce • Prompt • Budget"
+
+#. the platform's page
+#: src/main.c:70
+msgid ""
+"ai agent minerva brain llm opencode piper voice wakeword prompt budget cost"
+msgstr "ia ai agente minerva cervello llm opencode piper voce parola di attivazione wakeword prompt budget costo"
+
+#. the Minerva index's pages: one row each, hidden in the menu and shown only while a search matches it, so
+#. * "wakeword" or "budget" lands on its own page. The titles are the index's (minerva_ui.json).
+#: src/main.c:75
+msgid "Brain"
+msgstr "Cervello"
+
+#: src/main.c:75
+msgid "Model • Fallback chain • Roles"
+msgstr "Modello • Catena di riserva • Ruoli"
+
+#: src/main.c:76
+msgid "model brain fallback chain roles"
+msgstr "modello cervello riserva catena ruoli fallback"
+
+#. Voice unlock: the switch is the shell's keyguard reading de.yesman.neo voice-unlock; off until the owner turns it
+#. * on, and the window, the threshold and the misses are the Minerva voice service's (voice.conf).
+#: src/main.c:78 src/ns-shell.c:144
+msgid "Voice"
+msgstr "Voce"
+
+#: src/main.c:78
+msgid "Wake word • Reply • Recognition"
+msgstr "Parola di attivazione • Risposta • Riconoscimento"
+
+#: src/main.c:79
+msgid "voice wake wakeword reply stt recognition voiceprint engine"
+msgstr "voce parola attivazione wakeword risposta stt riconoscimento impronta vocale motore"
+
+#: src/main.c:81
+msgid "Prompt"
+msgstr "Prompt"
+
+#: src/main.c:81
+msgid "System prompt • State template"
+msgstr "System prompt • Template di stato"
+
+#: src/main.c:82
+msgid "prompt system state template"
+msgstr "prompt sistema stato template"
+
+#: src/main.c:83
+msgid "Events"
+msgstr "Eventi"
+
+#: src/main.c:83
+msgid "Apps • Channels • Levels • Alarms"
+msgstr "App • Canali • Livelli • Sveglie"
+
+#: src/main.c:84
+msgid ""
+"events app channels channel levels level notifications alarms alarm wake"
+msgstr "eventi app canali canale livelli livello notifiche sveglie sveglia"
+
+#: src/main.c:86
+msgid "Messages"
+msgstr "Messaggi"
+
+#: src/main.c:87
+msgid "messages messaging chat provider read write whitelist token"
+msgstr "messaggi messaggistica chat provider lettura scrittura whitelist token"
+
+#: src/main.c:89
+msgid "Budget"
+msgstr "Budget"
+
+#: src/main.c:89
+msgid "Spending caps • Events • Alerts"
+msgstr "Tetti di spesa • Eventi • Avvisi"
+
+#: src/main.c:90
+msgid "budget budgets spending cost costs quota caps limits events bypass"
+msgstr "budget spesa costo costi quota tetti limiti eventi bypass"
+
+#: src/main.c:92
+msgid "Smart network"
+msgstr "Rete intelligente"
+
+#: src/main.c:92
+msgid "Wi-Fi thresholds • Internet check • Recovery"
+msgstr "Soglie del Wi-Fi • Controllo di internet • Ripristino"
+
+#: src/main.c:93
+msgid ""
+"smart network wifi mobile data sim internet offline check recovery threshold "
+"weak signal connectivity"
+msgstr "rete intelligente wifi dati mobili sim internet offline controllo ripristino soglia segnale debole connettività"
+
+#: src/main.c:95 src/ns-pages.c:1580
+msgid "Memory"
+msgstr "Memoria"
+
+#: src/main.c:95
+msgid "Learning • Memories • Notebook • Trust"
+msgstr "Impara • Ricordi • Quaderno • Fiducia"
+
+#: src/main.c:96
+msgid "memory learning memories recall notebook trust strangers"
+msgstr "memoria impara ricordi richiamo quaderno fiducia sconosciuti"
+
+#: src/main.c:98 src/ns-avatar.c:623
+msgid "Avatar"
+msgstr "Avatar"
+
+#: src/main.c:98
+msgid "Size • Animation • Look • Eyes • Gestures"
+msgstr "Dimensioni • Animazione • Aspetto • Occhi • Gesti"
+
+#: src/main.c:99
+msgid ""
+"avatar face size animation look color eyes gestures touch button floating fab"
+msgstr "avatar viso faccia dimensione grandezza animazione aspetto colore occhi gesti tocco pulsante flottante fab"
+
+#: src/main.c:102 src/ns-apps.c:594
+msgid "Apps"
+msgstr "App"
+
+#: src/main.c:102
+msgid "Default apps • App settings"
+msgstr "App predefinite • Impostazioni delle app"
+
+#: src/main.c:103
+msgid "permissions storage"
+msgstr "permessi archiviazione spazio"
+
+#: src/main.c:104 src/ns-pages.c:1493
+msgid "General management"
+msgstr "Gestione generale"
+
+#: src/main.c:104
+msgid "Language and keyboard • Date and time"
+msgstr "Lingua e tastiera • Data e ora"
+
+#: src/main.c:105
+msgid "region locale clock users mouse touchpad"
+msgstr "regione lingua orologio utenti mouse touchpad"
+
+#: src/main.c:106 src/ns-privacy.c:496
+msgid "Accessibility"
+msgstr "Accessibilità"
+
+#: src/main.c:106
+msgid "Vision • Interaction"
+msgstr "Vista • Interazione"
+
+#: src/main.c:107
+msgid "zoom contrast screen reader animations"
+msgstr "zoom contrasto lettore schermo animazioni"
+
+#: src/main.c:109
+msgid "Software update"
+msgstr "Aggiornamento software"
+
+#: src/main.c:109
+msgid "Download and install"
+msgstr "Scarica e installa"
+
+#: src/main.c:110
+msgid "upgrade packages"
+msgstr "aggiornamento pacchetti"
+
+#: src/main.c:111 src/ns-pages.c:1546
+msgid "About phone"
+msgstr "Info sul telefono"
+
+#: src/main.c:111
+msgid "Status • Legal information • Phone name"
+msgstr "Stato • Informazioni legali • Nome del telefono"
+
+#: src/main.c:112
+msgid "model kernel version memory storage"
+msgstr "modello kernel versione memoria archiviazione"
+
+#: src/main.c:114
+msgid "Developer options"
+msgstr "Opzioni sviluppatore"
+
+#: src/main.c:114
+msgid "Log • Retries"
+msgstr "Registro • Tentativi"
+
+#: src/main.c:115
+msgid ""
+"developer options log journal events retention retries restarts backoff crash"
+msgstr "opzioni sviluppatore registro log journal eventi conservazione tentativi riavvii backoff crash"
+
+#: src/main.c:335 src/main.c:394 src/main.c:470 src/main.c:489 src/main.c:528
+#: src/ns-shell.c:438
+msgid "Settings"
+msgstr "Impostazioni"
+
+#: src/main.c:340
+msgid "Search settings"
+msgstr "Cerca nelle impostazioni"
+
+#: src/main.c:753
+msgid "Open a page: home, wallpaper, wifi, hotspot, bluetooth, power…"
+msgstr "Apri una pagina: home, wallpaper, wifi, hotspot, bluetooth, power…"
+
+#: src/main.c:753
+msgid "PAGE"
+msgstr "PAGINA"
+
+#: src/main.c:754
+msgid "Open an app's page (its desktop file id)"
+msgstr "Apri la pagina di un'app (il suo id del file desktop)"
+
+#: src/main.c:754
+msgid "ID"
+msgstr "ID"
+
+#: src/main.c:755
+msgid "Print the pages as JSON and exit (handled before the app)"
+msgstr "Stampa le pagine come JSON ed esci (gestito prima dell'app)"
+
+#: src/main.c:756
+msgid ""
+"The first run setup: the owner's contact, the PIN, the Wi-Fi, the address to "
+"open on the PC"
+msgstr "La configurazione iniziale: il contatto del proprietario, il PIN, il Wi-Fi, l'indirizzo da aprire sul PC"
+
+#: src/ns-account.c:77
+msgid "Not available on this phone"
+msgstr "Non disponibile su questo telefono"
+
+#: src/ns-account.c:79
+#, c-format
+msgid "Connected as %s"
+msgstr "Connesso come %s"
+
+#: src/ns-account.c:79 src/ns-bt.c:355 src/ns-bt.c:445 src/ns-net.c:281
+#: src/ns-net.c:1148 src/ns-net.c:1342
+msgid "Connected"
+msgstr "Connesso"
+
+#: src/ns-account.c:81
+msgid "Waiting for approval"
+msgstr "In attesa di approvazione"
+
+#: src/ns-account.c:83
+#, c-format
+msgid "Error: %s"
+msgstr "Errore: %s"
+
+#: src/ns-account.c:83
+msgid "Error"
+msgstr "Errore"
+
+#: src/ns-account.c:84 src/ns-setup.c:198 src/ns-setup.c:218
+msgid "Not connected"
+msgstr "Non connesso"
+
+#: src/ns-account.c:152
+#, c-format
+msgid "%s (asked for)"
+msgstr "%s (richiesti)"
+
+#. ---- Joining by hand: a hidden network, or WPA Enterprise (802.1X) ----
+#: src/ns-account.c:152 src/ns-apikeys.c:97 src/ns-net.c:545 src/ns-pages.c:162
+#: src/ns-sound.c:394 src/ns-ssh.c:404 src/ns-ssh.c:796
+msgid "None"
+msgstr "Nessuno"
+
+#: src/ns-account.c:161
+#, c-format
+msgid "%s needs the program “%s”, which is not installed on this phone."
+msgstr "%s richiede il programma “%s”, che non è installato su questo telefono."
+
+#: src/ns-account.c:162
+#, c-format
+msgid ""
+"The program %s needs is not installed on this phone, so it cannot be "
+"connected."
+msgstr "Il programma che serve a %s non è installato su questo telefono, quindi non può essere connesso."
+
+#: src/ns-account.c:170
+#, c-format
+msgid ""
+"Enter this code at the address below, on any device where you are signed in "
+"to %s, or scan the address with it."
+msgstr "Inserisci questo codice all'indirizzo qui sotto, su un dispositivo qualsiasi in cui hai effettuato l'accesso a %s, oppure scansiona l'indirizzo con esso."
+
+#: src/ns-account.c:177
+#, c-format
+msgid "The code expires in %d:%02d"
+msgstr "Il codice scade tra %d:%02d"
+
+#: src/ns-account.c:206
+#, c-format
+msgid "Could not read the account: %s"
+msgstr "Impossibile leggere l'account: %s"
+
+#: src/ns-account.c:206 src/ns-account.c:234 src/ns-apikeys.c:559
+#: src/ns-mc.c:232 src/ns-perm.c:682
+msgid "no answer"
+msgstr "nessuna risposta"
+
+#: src/ns-account.c:234
+#, c-format
+msgid "Did not work: %s"
+msgstr "Non ha funzionato: %s"
+
+#: src/ns-account.c:259
+msgid "Asking for a code…"
+msgstr "Richiesta di un codice…"
+
+#: src/ns-account.c:265
+msgid "Cancelling…"
+msgstr "Annullamento…"
+
+#: src/ns-account.c:272 src/ns-bt.c:280
+msgid "Disconnecting…"
+msgstr "Disconnessione…"
+
+#: src/ns-account.c:280
+#, c-format
+msgid "Disconnect %s?"
+msgstr "Disconnettere %s?"
+
+#: src/ns-account.c:282
+#, c-format
+msgid ""
+"This phone signs out of %s. %s's agent can no longer use the account until "
+"you connect it again."
+msgstr "Questo telefono esce da %s. L'agente di %s non potrà più usare l'account finché non lo connetti di nuovo."
+
+#: src/ns-account.c:284 src/ns-account.c:402 src/ns-bt.c:354 src/ns-net.c:446
+msgid "Disconnect"
+msgstr "Disconnetti"
+
+#: src/ns-account.c:294
+msgid "Code copied."
+msgstr "Codice copiato."
+
+#: src/ns-account.c:351 src/ns-account.c:367 src/ns-privacy.c:362
+#: src/ns-privacy.c:368
+msgid "Account"
+msgstr "Account"
+
+#: src/ns-account.c:368 src/ns-net.c:1592
+msgid "Status"
+msgstr "Stato"
+
+#: src/ns-account.c:369
+msgid "Signed in as"
+msgstr "Accesso come"
+
+#: src/ns-account.c:371 src/ns-perm.c:740 src/ns-perm.c:754 src/ns-privacy.c:83
+msgid "Permissions"
+msgstr "Permessi"
+
+#: src/ns-account.c:372
+msgid "Server"
+msgstr "Server"
+
+#. the one-time code, big, with the address and its QR code
+#: src/ns-account.c:375
+msgid "Sign in"
+msgstr "Accedi"
+
+#: src/ns-account.c:395
+msgid "Copy code"
+msgstr "Copia il codice"
+
+#: src/ns-account.c:396
+msgid "Open the address on this phone"
+msgstr "Apri l'indirizzo su questo telefono"
+
+#: src/ns-account.c:397 src/ns-fprint.c:156 src/ns-fprint.c:355
+#: src/ns-pattern.c:994 src/ns-ui.c:1339
+msgid "Cancel"
+msgstr "Annulla"
+
+#: src/ns-account.c:401 src/ns-bt.c:354 src/ns-bt.c:367 src/ns-net.c:225
+#: src/ns-net.c:815
+msgid "Connect"
+msgstr "Connetti"
+
+#: src/ns-account.c:406
+msgid "Manage access on the web…"
+msgstr "Gestisci l'accesso sul web…"
+
+#: src/ns-account.c:409
+msgid ""
+"The sign-in is kept by the account's own program on this phone, readable by "
+"you only; {assistant} never shows it. The agent asks you before it publishes "
+"or changes anything with this account."
+msgstr "L'accesso è custodito dal programma dell'account su questo telefono, leggibile solo da te; {assistant} non lo mostra mai. L'agente ti chiede conferma prima di pubblicare o modificare qualsiasi cosa con questo account."
+
+#: src/ns-apikeys.c:82
+msgid "Missing"
+msgstr "Mancante"
+
+#: src/ns-apikeys.c:82
+msgid "No key (optional)"
+msgstr "Nessuna chiave (facoltativa)"
+
+#: src/ns-apikeys.c:93
+msgid "Language models"
+msgstr "Modelli linguistici"
+
+#: src/ns-apikeys.c:93
+msgid "Speech"
+msgstr "Voce"
+
+#: src/ns-apikeys.c:94
+msgid "Dictation"
+msgstr "Dettatura"
+
+#: src/ns-apikeys.c:133 src/ns-apikeys.c:363 src/ns-charge.c:77
+#, c-format
+msgid "Not saved: %s"
+msgstr "Non salvato: %s"
+
+#: src/ns-apikeys.c:141
+#, c-format
+msgid "Saved and applied. Restarted: %s"
+msgstr "Salvato e applicato. Riavviati: %s"
+
+#: src/ns-apikeys.c:142
+msgid "Saved and applied."
+msgstr "Salvato e applicato."
+
+#: src/ns-apikeys.c:155 src/ns-apikeys.c:407 src/ns-perm.c:88 src/ns-perm.c:271
+msgid "Still applying the last change…"
+msgstr "Sto ancora applicando l'ultima modifica…"
+
+#: src/ns-apikeys.c:159 src/ns-apikeys.c:413 src/ns-perm.c:92
+msgid "Applying…"
+msgstr "Applicazione…"
+
+#: src/ns-apikeys.c:185
+msgid "None listed"
+msgstr "Nessuno in elenco"
+
+#: src/ns-apikeys.c:205
+#, c-format
+msgid "%s key"
+msgstr "Chiave %s"
+
+#: src/ns-apikeys.c:206
+msgid ""
+"Paste the key. It is stored on this phone, readable by you only, and never "
+"shown again."
+msgstr "Incolla la chiave. Resta su questo telefono, leggibile solo da te, e non viene più mostrata."
+
+#: src/ns-apikeys.c:207 src/ns-apikeys.c:474
+msgid "Save"
+msgstr "Salva"
+
+#: src/ns-apikeys.c:225
+#, c-format
+msgid "Remove the %s key?"
+msgstr "Rimuovere la chiave %s?"
+
+#: src/ns-apikeys.c:226
+msgid ""
+"The key is deleted from this phone. You can enter one again at any time."
+msgstr "La chiave viene eliminata da questo telefono. Puoi inserirne una nuova in qualsiasi momento."
+
+#: src/ns-apikeys.c:226 src/ns-net.c:1578 src/ns-privacy.c:227
+#: src/ns-shell.c:364 src/ns-ssh.c:413
+msgid "Remove"
+msgstr "Rimuovi"
+
+#: src/ns-apikeys.c:262 src/ns-fprint.c:471
+#, c-format
+msgid "Delete %s?"
+msgstr "Eliminare %s?"
+
+#: src/ns-apikeys.c:263
+msgid ""
+"The provider and its key are removed from this phone. Models that use it "
+"stop working."
+msgstr "Il fornitore e la sua chiave vengono rimossi da questo telefono. I modelli che lo usano smettono di funzionare."
+
+#: src/ns-apikeys.c:264 src/ns-fprint.c:473
+msgid "Delete"
+msgstr "Elimina"
+
+#: src/ns-apikeys.c:293 src/ns-ssh.c:399
+msgid "Key"
+msgstr "Chiave"
+
+#: src/ns-apikeys.c:294
+msgid "API key"
+msgstr "Chiave API"
+
+#: src/ns-apikeys.c:296 src/ns-ssh.c:390
+msgid "Remove key"
+msgstr "Rimuovi chiave"
+
+#: src/ns-apikeys.c:300
+msgid "Get a key…"
+msgstr "Ottieni una chiave…"
+
+#: src/ns-apikeys.c:303
+msgid "Provider"
+msgstr "Fornitore"
+
+#: src/ns-apikeys.c:304 src/ns-apikeys.c:458
+msgid "API type"
+msgstr "Tipo di API"
+
+#: src/ns-apikeys.c:305
+msgid "Endpoint"
+msgstr "Endpoint"
+
+#: src/ns-apikeys.c:306
+msgid "Used for"
+msgstr "Usato per"
+
+#: src/ns-apikeys.c:308 src/ns-apikeys.c:464
+msgid "Models"
+msgstr "Modelli"
+
+#: src/ns-apikeys.c:310 src/ns-apikeys.c:428
+msgid "Edit provider"
+msgstr "Modifica fornitore"
+
+#: src/ns-apikeys.c:311
+msgid "Delete provider"
+msgstr "Elimina fornitore"
+
+#: src/ns-apikeys.c:313
+msgid ""
+"A shipped provider: its address cannot be changed here. Only the key is "
+"yours."
+msgstr "Un fornitore preinstallato: qui non puoi cambiarne l'indirizzo. Solo la chiave è tua."
+
+#: src/ns-apikeys.c:363
+msgid "no ID"
+msgstr "nessun ID"
+
+#: src/ns-apikeys.c:383
+msgid "A name and an address are needed."
+msgstr "Servono un nome e un indirizzo."
+
+#: src/ns-apikeys.c:428 src/ns-apikeys.c:474 src/ns-apikeys.c:610
+msgid "Add provider"
+msgstr "Aggiungi fornitore"
+
+#: src/ns-apikeys.c:442 src/ns-setup.c:182 src/ns-setup.c:500 src/ns-ssh.c:404
+msgid "Name"
+msgstr "Nome"
+
+#: src/ns-apikeys.c:459
+msgid "Address"
+msgstr "Indirizzo"
+
+#: src/ns-apikeys.c:466
+msgid "API key (optional)"
+msgstr "Chiave API (facoltativa)"
+
+#: src/ns-apikeys.c:467
+msgid ""
+"The address is the API root, for example http://my-pc:8080/v1. Models are "
+"found by asking the address when the list is left empty. A provider that can "
+"chat can then be picked as {assistant}'s model. A key can be added or "
+"changed after saving."
+msgstr "L'indirizzo è la radice dell'API, per esempio http://my-pc:8080/v1. Se l'elenco resta vuoto, i modelli vengono chiesti all'indirizzo. Un fornitore che sa conversare può poi essere scelto come modello di {assistant}. Una chiave si può aggiungere o cambiare dopo il salvataggio."
+
+#: src/ns-apikeys.c:522
+#, c-format
+msgid "Could not open the camera: %s"
+msgstr "Impossibile aprire la fotocamera: %s"
+
+#: src/ns-apikeys.c:559
+#, c-format
+msgid "Could not read the providers: %s"
+msgstr "Impossibile leggere i fornitori: %s"
+
+#: src/ns-apikeys.c:590 src/ns-privacy.c:470
+msgid "API keys"
+msgstr "Chiavi API"
+
+#: src/ns-apikeys.c:600
+msgid "Import from QR code"
+msgstr "Importa da codice QR"
+
+#: src/ns-apikeys.c:601
+msgid "Scan a key from another device"
+msgstr "Scansiona una chiave da un altro dispositivo"
+
+#: src/ns-apikeys.c:604
+msgid "Providers"
+msgstr "Fornitori"
+
+#: src/ns-apikeys.c:605
+msgid ""
+"Tap a provider to set or remove its key. A key is never shown again, only "
+"its last four characters. Providers that can chat offer their models to "
+"{assistant}'s brain and fallbacks."
+msgstr "Tocca un fornitore per impostarne o rimuoverne la chiave. Una chiave non viene più mostrata, solo i suoi ultimi quattro caratteri. I fornitori che sanno conversare offrono i loro modelli al cervello di {assistant} e alle sue riserve."
+
+#: src/ns-apikeys.c:611
+msgid "Add an endpoint of your own, such as a model running on your computer."
+msgstr "Aggiungi un endpoint tuo, per esempio un modello in esecuzione sul tuo computer."
+
+#: src/ns-apps.c:82
+msgid "Allow notifications"
+msgstr "Consenti notifiche"
+
+#: src/ns-apps.c:87
+msgid "Pop-up"
+msgstr "Pop-up"
+
+#: src/ns-apps.c:87
+msgid "Show a banner at the top of the screen"
+msgstr "Mostra un banner in cima allo schermo"
+
+#: src/ns-apps.c:89 src/ns-apps.c:183
+msgid "Show on the lock screen"
+msgstr "Mostra nella schermata di blocco"
+
+#: src/ns-apps.c:89
+msgid "The app's icon below the clock"
+msgstr "L'icona dell'app sotto l'orologio"
+
+#: src/ns-apps.c:101 src/ns-perm.c:360 src/ns-perm.c:362 src/ns-perm.c:525
+msgid "Allowed"
+msgstr "Consentito"
+
+#: src/ns-apps.c:101 src/ns-bt.c:410 src/ns-net.c:274 src/ns-net.c:963
+#: src/ns-net.c:1095 src/ns-net.c:1148 src/ns-net.c:1357 src/ns-pages.c:217
+#: src/ns-parallax.c:255
+msgid "Off"
+msgstr "Disattivato"
+
+#: src/ns-apps.c:133 src/ns-apps.c:151
+msgid "Emergency alerts"
+msgstr "Allerte di emergenza"
+
+#: src/ns-apps.c:135
+msgid "Alerts from the mobile network"
+msgstr "Allerte dalla rete mobile"
+
+#: src/ns-apps.c:136
+msgid "Extreme threats"
+msgstr "Minacce estreme"
+
+#: src/ns-apps.c:136 src/ns-apps.c:137
+msgid "To life and safety"
+msgstr "Per la vita e la sicurezza"
+
+#: src/ns-apps.c:137
+msgid "Severe threats"
+msgstr "Minacce gravi"
+
+#: src/ns-apps.c:138
+msgid "Public safety"
+msgstr "Sicurezza pubblica"
+
+#: src/ns-apps.c:138
+msgid "What to do in a risky situation"
+msgstr "Cosa fare in una situazione di rischio"
+
+#: src/ns-apps.c:139
+msgid "Amber alerts"
+msgstr "Allerte Amber"
+
+#: src/ns-apps.c:139
+msgid "Child abduction emergencies"
+msgstr "Emergenze per rapimento di minori"
+
+#: src/ns-apps.c:140
+msgid "Test alerts"
+msgstr "Allerte di prova"
+
+#: src/ns-apps.c:140
+msgid "Periodic tests of the alert system"
+msgstr "Prove periodiche del sistema di allerta"
+
+#: src/ns-apps.c:141
+msgid ""
+"Presidential alerts are always shown. Alerts need a SIM and a modem that "
+"receives them."
+msgstr "Le allerte presidenziali sono sempre mostrate. Le allerte richiedono una SIM e un modem che le riceva."
+
+#: src/ns-apps.c:151
+msgid "Cell broadcast warnings"
+msgstr "Avvisi cell broadcast"
+
+#: src/ns-apps.c:181
+msgid "Do not disturb"
+msgstr "Non disturbare"
+
+#: src/ns-apps.c:181
+msgid "No pop-ups: notifications wait in the list"
+msgstr "Nessun pop-up: le notifiche aspettano nell'elenco"
+
+#: src/ns-apps.c:183 src/ns-shell.c:154
+msgid "Their apps' icons below the clock"
+msgstr "Le icone delle loro app sotto l'orologio"
+
+#. the events that reach the assistant: Minerva > Events
+#: src/ns-apps.c:190
+msgid "App notifications"
+msgstr "Notifiche delle app"
+
+#: src/ns-apps.c:247
+msgid "Version"
+msgstr "Versione"
+
+#. 126: the password was not given (pkexec's "not authorized"), nothing to report
+#: src/ns-apps.c:289 src/ns-apps.c:328 src/ns-apps.c:357
+msgid "Uninstall"
+msgstr "Disinstalla"
+
+#: src/ns-apps.c:289
+msgid "Could not uninstall, try again"
+msgstr "Impossibile disinstallare, riprova"
+
+#: src/ns-apps.c:312
+msgid "Uninstalling…"
+msgstr "Disinstallazione…"
+
+#: src/ns-apps.c:321
+#, c-format
+msgid "Uninstall %s?"
+msgstr "Disinstallare %s?"
+
+#: src/ns-apps.c:323
+#, c-format
+msgid "These packages will be removed: %s."
+msgstr "Questi pacchetti saranno rimossi: %s."
+
+#: src/ns-apps.c:324
+#, c-format
+msgid "The package %s will be removed."
+msgstr "Il pacchetto %s sarà rimosso."
+
+#: src/ns-apps.c:404
+msgid "Open"
+msgstr "Apri"
+
+#: src/ns-apps.c:421
+msgid "App ID"
+msgstr "ID app"
+
+#: src/ns-apps.c:468 src/ns-apps.c:633 src/ns-pages.c:1504
+msgid "Default apps"
+msgstr "App predefinite"
+
+#: src/ns-apps.c:469
+msgid "Browser • Email • Music • Photos"
+msgstr "Browser • Email • Musica • Foto"
+
+#: src/ns-apps.c:615
+msgid "Browser"
+msgstr "Browser"
+
+#: src/ns-apps.c:615 src/ns-setup.c:503
+msgid "Email"
+msgstr "Email"
+
+#: src/ns-apps.c:615 src/ns-privacy.c:192
+msgid "Calendar"
+msgstr "Calendario"
+
+#: src/ns-apps.c:615 src/ns-privacy.c:194
+msgid "Music"
+msgstr "Musica"
+
+#: src/ns-apps.c:616
+msgid "Video"
+msgstr "Video"
+
+#: src/ns-apps.c:616 src/ns-privacy.c:193
+msgid "Photos"
+msgstr "Foto"
+
+#: src/ns-apps.c:656
+msgid "None chosen"
+msgstr "Nessuna scelta"
+
+#: src/ns-apps.c:658
+msgid "No app installed"
+msgstr "Nessuna app installata"
+
+#: src/ns-bt.c:92
+#, c-format
+msgid "Failed: %s"
+msgstr "Non riuscito: %s"
+
+#: src/ns-bt.c:124
+msgid "the device"
+msgstr "il dispositivo"
+
+#: src/ns-bt.c:183
+#, c-format
+msgid "Pair with %s?"
+msgstr "Associare %s?"
+
+#: src/ns-bt.c:187
+#, c-format
+msgid ""
+"Make sure %s shows this code:\n"
+"\n"
+"%06u"
+msgstr "Controlla che %s mostri questo codice:\n\n%06u"
+
+#: src/ns-bt.c:188 src/ns-bt.c:190 src/ns-bt.c:193
+msgid "Pair"
+msgstr "Associa"
+
+#: src/ns-bt.c:193
+msgid "Type the PIN shown on the device (often 0000 or 1234)."
+msgstr "Digita il PIN mostrato sul dispositivo (spesso 0000 o 1234)."
+
+#: src/ns-bt.c:207
+#, c-format
+msgid ""
+"Type this code on %s:\n"
+"\n"
+"%s"
+msgstr "Digita questo codice su %s:\n\n%s"
+
+#: src/ns-bt.c:210 src/ns-ssh.c:316 src/ns-ssh.c:869
+msgid "OK"
+msgstr "OK"
+
+#: src/ns-bt.c:280 src/ns-net.c:173 src/ns-net.c:200 src/ns-net.c:211
+#: src/ns-net.c:282 src/ns-net.c:773 src/ns-net.c:1135 src/ns-net.c:1343
+msgid "Connecting…"
+msgstr "Connessione…"
+
+#: src/ns-bt.c:296
+#, c-format
+msgid "Not paired: %s"
+msgstr "Non associato: %s"
+
+#: src/ns-bt.c:306
+msgid "Pairing…"
+msgstr "Associazione…"
+
+#: src/ns-bt.c:324 src/ns-bt.c:370 src/ns-bt.c:532
+msgid "Rename"
+msgstr "Rinomina"
+
+#: src/ns-bt.c:343
+msgid "Unpair this device?"
+msgstr "Dissociare questo dispositivo?"
+
+#: src/ns-bt.c:343
+msgid "It has to be paired again to connect."
+msgstr "Per connetterlo andrà associato di nuovo."
+
+#: src/ns-bt.c:343 src/ns-bt.c:376
+msgid "Unpair"
+msgstr "Dissocia"
+
+#: src/ns-bt.c:363
+msgid "Device"
+msgstr "Dispositivo"
+
+#: src/ns-bt.c:374
+msgid "Bluetooth address"
+msgstr "Indirizzo Bluetooth"
+
+#: src/ns-bt.c:399
+msgid "No Bluetooth adapter"
+msgstr "Nessun adattatore Bluetooth"
+
+#: src/ns-bt.c:410 src/ns-net.c:274 src/ns-net.c:962 src/ns-net.c:1148
+#: src/ns-pages.c:227
+msgid "On"
+msgstr "Attivo"
+
+#: src/ns-bt.c:419
+#, c-format
+msgid "Visible as “%s” to nearby devices while this page is open."
+msgstr "Visibile come “%s” ai dispositivi vicini finché questa pagina è aperta."
+
+#: src/ns-bt.c:420
+msgid "this phone"
+msgstr "questo telefono"
+
+#: src/ns-bt.c:491 src/ns-bt.c:497 src/ns-pages.c:72
+msgid "Bluetooth"
+msgstr "Bluetooth"
+
+#: src/ns-bt.c:501
+msgid "Turn on Bluetooth to connect headphones, speakers, watches and more."
+msgstr "Attiva il Bluetooth per connettere cuffie, altoparlanti, orologi e altro."
+
+#: src/ns-bt.c:502
+msgid "Paired devices"
+msgstr "Dispositivi associati"
+
+#: src/ns-bt.c:504
+msgid "Available devices"
+msgstr "Dispositivi disponibili"
+
+#: src/ns-bt.c:532 src/ns-bt.c:553
+msgid "Phone name"
+msgstr "Nome del telefono"
+
+#: src/ns-bt.c:532
+msgid "Shown to Bluetooth devices and on the network."
+msgstr "Mostrato ai dispositivi Bluetooth e sulla rete."
+
+#: src/ns-bt.c:595 src/ns-pages.c:95
+msgid "Sharing"
+msgstr "Condivisione"
+
+#: src/ns-bt.c:599
+msgid "Visible to Bluetooth devices"
+msgstr "Visibile ai dispositivi Bluetooth"
+
+#: src/ns-bt.c:599
+msgid "Others can find the phone and pair with it"
+msgstr "Gli altri possono trovare il telefono e associarlo"
+
+#: src/ns-charge.c:30
+#, no-c-format
+msgid "Off (100 %)"
+msgstr "Disattivato (100 %)"
+
+#: src/ns-charge.c:56
+#, c-format
+msgid "about %s %%"
+msgstr "circa %s %%"
+
+#: src/ns-charge.c:123
+msgid "Max charge"
+msgstr "Carica massima"
+
+#: src/ns-charge.c:124
+msgid "Charge limit"
+msgstr "Limite di carica"
+
+#: src/ns-charge.c:128 src/ns-pages.c:787
+msgid "Charging"
+msgstr "In carica"
+
+#: src/ns-charge.c:131
+#, no-c-format
+msgid ""
+"Holds the battery near this level while plugged in; the phone reads the "
+"level from the battery voltage. 100 % switches it off."
+msgstr "Tiene la batteria vicino a questo livello quando è in carica; il telefono legge il livello dalla tensione della batteria. Con 100 % è disattivato."
+
+#: src/ns-cockpit.c:75
+#, c-format
+msgid "The passkey «%s» will no longer open the cockpit."
+msgstr "La passkey «%s» non aprirà più il cockpit."
+
+#: src/ns-cockpit.c:76
+msgid "Revoke the passkey?"
+msgstr "Revocare la passkey?"
+
+#: src/ns-cockpit.c:76 src/ns-cockpit.c:100 src/ns-perm.c:345 src/ns-perm.c:369
+msgid "Revoke"
+msgstr "Revoca"
+
+#: src/ns-cockpit.c:90
+msgid "Add them from the cockpit: the phone asks to turn them on."
+msgstr "Si aggiungono dal cockpit: il telefono chiede di attivarle."
+
+#: src/ns-cockpit.c:91
+msgid ""
+"No passkeys: the first time, the cockpit asks for the code the phone shows."
+msgstr "Nessuna passkey: la prima volta il cockpit chiede il codice che il telefono mostra."
+
+#: src/ns-cockpit.c:97
+#, c-format
+msgid "Added %s • Used %s"
+msgstr "Aggiunta il %s • Usata il %s"
+
+#: src/ns-cockpit.c:98
+#, c-format
+msgid "Added %s • Never used"
+msgstr "Aggiunta il %s • Mai usata"
+
+#: src/ns-cockpit.c:118 src/ns-privacy.c:74
+msgid "Cockpit passkeys"
+msgstr "Passkey del cockpit"
+
+#: src/ns-federation.c:702
+msgid "No federation data from minerva-config."
+msgstr "Nessun dato della federazione da minerva-config."
+
+#: src/ns-fprint.c:28
+msgid "Right thumb"
+msgstr "Pollice destro"
+
+#: src/ns-fprint.c:28
+msgid "Right index finger"
+msgstr "Indice destro"
+
+#: src/ns-fprint.c:29
+msgid "Right middle finger"
+msgstr "Medio destro"
+
+#: src/ns-fprint.c:29
+msgid "Right ring finger"
+msgstr "Anulare destro"
+
+#: src/ns-fprint.c:30
+msgid "Right little finger"
+msgstr "Mignolo destro"
+
+#: src/ns-fprint.c:30
+msgid "Left thumb"
+msgstr "Pollice sinistro"
+
+#: src/ns-fprint.c:31
+msgid "Left index finger"
+msgstr "Indice sinistro"
+
+#: src/ns-fprint.c:31
+msgid "Left middle finger"
+msgstr "Medio sinistro"
+
+#: src/ns-fprint.c:32
+msgid "Left ring finger"
+msgstr "Anulare sinistro"
+
+#: src/ns-fprint.c:32
+msgid "Left little finger"
+msgstr "Mignolo sinistro"
+
+#: src/ns-fprint.c:62
+msgid "Not allowed: the password was not given."
+msgstr "Non consentito: la password non è stata inserita."
+
+#: src/ns-fprint.c:64
+msgid "The sensor is busy with something else. Try again in a moment."
+msgstr "Il sensore è occupato. Riprova tra un momento."
+
+#: src/ns-fprint.c:66
+msgid "The fingerprint sensor isn't available."
+msgstr "Il sensore di impronte non è disponibile."
+
+#: src/ns-fprint.c:68
+msgid "The fingerprint couldn't be deleted."
+msgstr "Impossibile eliminare l'impronta."
+
+#: src/ns-fprint.c:156 src/ns-net.c:1506
+msgid "Done"
+msgstr "Fine"
+
+#: src/ns-fprint.c:156
+msgid "Try again"
+msgstr "Riprova"
+
+#: src/ns-fprint.c:195
+#, c-format
+msgid "%s is ready."
+msgstr "%s è pronto."
+
+#: src/ns-fprint.c:196
+msgid "Fingerprint added"
+msgstr "Impronta aggiunta"
+
+#: src/ns-fprint.c:201
+#, c-format
+msgid "%d of %d • Shift your finger a little each time"
+msgstr "%d di %d • Sposta un po' il dito ogni volta"
+
+#: src/ns-fprint.c:203
+msgid "Shift your finger a little each time"
+msgstr "Sposta un po' il dito ogni volta"
+
+#: src/ns-fprint.c:204
+msgid "Lift and press again"
+msgstr "Solleva e premi di nuovo"
+
+#: src/ns-fprint.c:206 src/ns-fprint.c:208 src/ns-fprint.c:210
+msgid "Press again"
+msgstr "Premi di nuovo"
+
+#: src/ns-fprint.c:206
+msgid "That touch didn't give a good scan."
+msgstr "Quel tocco non ha dato una buona scansione."
+
+#: src/ns-fprint.c:208
+msgid "Hold your finger on the sensor a little longer."
+msgstr "Tieni il dito sul sensore un po' più a lungo."
+
+#: src/ns-fprint.c:210
+msgid "Put your finger in the middle of the sensor."
+msgstr "Metti il dito al centro del sensore."
+
+#: src/ns-fprint.c:212
+msgid "Lift your finger"
+msgstr "Solleva il dito"
+
+#: src/ns-fprint.c:212
+msgid "Then press again."
+msgstr "Poi premi di nuovo."
+
+#: src/ns-fprint.c:214
+msgid "Already added"
+msgstr "Già aggiunta"
+
+#: src/ns-fprint.c:214
+msgid "This finger is already enrolled, maybe as another finger."
+msgstr "Questo dito è già registrato, forse come un altro dito."
+
+#: src/ns-fprint.c:216
+msgid "No room left"
+msgstr "Spazio esaurito"
+
+#: src/ns-fprint.c:216
+msgid "The sensor can't hold more fingerprints. Delete one first."
+msgstr "Il sensore non può contenere altre impronte. Eliminane prima una."
+
+#: src/ns-fprint.c:218
+msgid "Sensor disconnected"
+msgstr "Sensore disconnesso"
+
+#: src/ns-fprint.c:223
+msgid "No touch detected"
+msgstr "Nessun tocco rilevato"
+
+#: src/ns-fprint.c:226
+msgid "That didn't work"
+msgstr "Non ha funzionato"
+
+#: src/ns-fprint.c:226
+msgid "Start again."
+msgstr "Ricomincia."
+
+#: src/ns-fprint.c:243
+msgid "Couldn't start"
+msgstr "Impossibile iniziare"
+
+#: src/ns-fprint.c:256 src/ns-fprint.c:342
+msgid "Getting ready"
+msgstr "Preparazione"
+
+#: src/ns-fprint.c:289
+msgid "Couldn't use the sensor"
+msgstr "Impossibile usare il sensore"
+
+#: src/ns-fprint.c:347
+msgid "Allow the use of the sensor if the phone asks for your password."
+msgstr "Consenti l'uso del sensore se il telefono chiede la password."
+
+#. the dialog keeps Fp alive no longer than the page: a page that went away cancels the calls that follow
+#: src/ns-fprint.c:473
+msgid "It will no longer be recognised."
+msgstr "Non sarà più riconosciuta."
+
+#: src/ns-fprint.c:496
+msgid "Which finger?"
+msgstr "Quale dito?"
+
+#: src/ns-fprint.c:502
+msgid "Added • Adding it again replaces it"
+msgstr "Aggiunta • Aggiungerla di nuovo la sostituisce"
+
+#: src/ns-fprint.c:527
+msgid "Tap to delete"
+msgstr "Tocca per eliminare"
+
+#: src/ns-fprint.c:554
+msgid "No fingerprint sensor was found."
+msgstr "Nessun sensore di impronte trovato."
+
+#: src/ns-fprint.c:589 src/ns-fprint.c:688
+msgid "Fingerprints"
+msgstr "Impronte digitali"
+
+#: src/ns-fprint.c:594
+msgid "Your fingerprints"
+msgstr "Le tue impronte"
+
+#: src/ns-fprint.c:597
+msgid "Add a fingerprint"
+msgstr "Aggiungi un'impronta"
+
+#: src/ns-fprint.c:600
+msgid ""
+"Fingerprints are scanned and matched by the sensor's secure firmware "
+"(TrustZone) and stored encrypted. Settings only sees which fingers are "
+"enrolled."
+msgstr "Le impronte sono acquisite e confrontate dal firmware sicuro del sensore (TrustZone) e memorizzate cifrate. Impostazioni vede solo quali dita sono registrate."
+
+#: src/ns-fprint.c:637
+msgid "None added"
+msgstr "Nessuna aggiunta"
+
+#: src/ns-fprint.c:639
+#, c-format
+msgid "%u fingerprint"
+msgid_plural "%u fingerprints"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ns-fprint.c:687
+msgid "Biometrics"
+msgstr "Biometria"
+
+#: src/ns-language.c:25
+msgid "Could not list the languages"
+msgstr "Impossibile elencare le lingue"
+
+#: src/ns-mc.c:55
+msgid "minerva-config failed"
+msgstr "minerva-config non è riuscito"
+
+#: src/ns-mc.c:186
+msgid "the program ended"
+msgstr "il programma è terminato"
+
+#: src/ns-minerva.c:163
+msgid "sees images"
+msgstr "vede le immagini"
+
+#: src/ns-minerva.c:163
+msgid "free"
+msgstr "gratis"
+
+#: src/ns-minerva.c:163
+msgid "not listed"
+msgstr "non in elenco"
+
+#: src/ns-minerva.c:1890
+msgid "In use now"
+msgstr "In uso ora"
+
+#: src/ns-minerva.c:1901
+#, c-format
+msgid "Could not read the models: %s"
+msgstr "Impossibile leggere i modelli: %s"
+
+#: src/ns-minerva.c:1902
+msgid "No model is listed. Is the agent server running?"
+msgstr "Nessun modello in elenco. Il server dell'agente è attivo?"
+
+#: src/ns-minerva.c:1905
+msgid "The models the phone's agent offers. Fallbacks stay as they are."
+msgstr "I modelli offerti dall'agente del telefono. I modelli di riserva restano invariati."
+
+#: src/ns-net.c:123 src/ns-net.c:307
+msgctxt "wifi security"
+msgid "Open"
+msgstr "Aperta"
+
+#: src/ns-net.c:132 src/ns-net.c:142 src/ns-net.c:687
+msgid "Could not connect"
+msgstr "Impossibile connettersi"
+
+#: src/ns-net.c:223
+#, c-format
+msgid "Connect to %s"
+msgstr "Connetti a %s"
+
+#: src/ns-net.c:224
+msgid "Connect to the network"
+msgstr "Connetti alla rete"
+
+#: src/ns-net.c:225
+msgid "Enter the network's password."
+msgstr "Inserisci la password della rete."
+
+#: src/ns-net.c:282
+msgid "Needs a password"
+msgstr "Serve una password"
+
+#: src/ns-net.c:307 src/ns-ssh.c:713
+msgid "Saved"
+msgstr "Salvata"
+
+#: src/ns-net.c:357
+msgid "Could not forget it"
+msgstr "Impossibile dimenticarla"
+
+#: src/ns-net.c:374
+msgid "Forget this network?"
+msgstr "Dimenticare questa rete?"
+
+#: src/ns-net.c:375
+msgid "Its password is deleted and the phone no longer joins it by itself."
+msgstr "La sua password viene eliminata e il telefono non vi si connette più da solo."
+
+#: src/ns-net.c:376 src/ns-net.c:450
+msgid "Forget"
+msgstr "Dimentica"
+
+#: src/ns-net.c:384
+msgid "Could not disconnect"
+msgstr "Impossibile disconnettersi"
+
+#: src/ns-net.c:423
+msgid "Signal strength"
+msgstr "Intensità del segnale"
+
+#: src/ns-net.c:425
+msgid "Frequency"
+msgstr "Frequenza"
+
+#: src/ns-net.c:426 src/ns-net.c:795
+msgid "Security"
+msgstr "Sicurezza"
+
+#: src/ns-net.c:431
+msgid "IP address"
+msgstr "Indirizzo IP"
+
+#: src/ns-net.c:433
+msgid "Router"
+msgstr "Router"
+
+#: src/ns-net.c:435
+msgid "MAC address"
+msgstr "Indirizzo MAC"
+
+#: src/ns-net.c:440
+msgid "Auto reconnect"
+msgstr "Riconnessione automatica"
+
+#: src/ns-net.c:440
+msgid "Join this network when it is in reach"
+msgstr "Connettiti a questa rete quando è a portata"
+
+#: src/ns-net.c:499 src/ns-net.c:531
+msgid "Saved networks"
+msgstr "Reti salvate"
+
+#: src/ns-net.c:502
+msgid "No saved networks."
+msgstr "Nessuna rete salvata."
+
+#: src/ns-net.c:516 src/ns-net.c:522 src/ns-pages.c:71 src/ns-setup.c:212
+#: src/ns-setup.c:587
+msgid "Wi-Fi"
+msgstr "Wi-Fi"
+
+#: src/ns-net.c:524
+msgid "This phone has no Wi-Fi adapter."
+msgstr "Questo telefono non ha un adattatore Wi-Fi."
+
+#: src/ns-net.c:526
+msgid "Current network"
+msgstr "Rete attuale"
+
+#: src/ns-net.c:528
+msgid "Available networks"
+msgstr "Reti disponibili"
+
+#: src/ns-net.c:531
+msgid "Forget • Auto reconnect"
+msgstr "Dimentica • Riconnessione automatica"
+
+#: src/ns-net.c:533 src/ns-net.c:784
+msgid "Add network"
+msgstr "Aggiungi rete"
+
+#: src/ns-net.c:533
+msgid "A hidden network, or one not in reach"
+msgstr "Una rete nascosta o fuori portata"
+
+#: src/ns-net.c:536 src/ns-net.c:1089 src/ns-net.c:1095 src/ns-pages.c:90
+msgid "Mobile hotspot"
+msgstr "Hotspot mobile"
+
+#: src/ns-net.c:536
+msgid "Share the mobile data over Wi-Fi"
+msgstr "Condividi i dati mobili via Wi-Fi"
+
+#: src/ns-net.c:545
+msgid "WPA/WPA2 Personal"
+msgstr "WPA/WPA2 Personale"
+
+#: src/ns-net.c:545
+msgid "WPA3 Personal"
+msgstr "WPA3 Personale"
+
+#: src/ns-net.c:546
+msgid "WPA/WPA2 Enterprise"
+msgstr "WPA/WPA2 Enterprise"
+
+#: src/ns-net.c:553
+msgid "System certificates"
+msgstr "Certificati di sistema"
+
+#: src/ns-net.c:553
+msgid "Choose a file…"
+msgstr "Scegli un file…"
+
+#: src/ns-net.c:553
+msgid "Do not validate"
+msgstr "Non verificare"
+
+#: src/ns-net.c:661 src/ns-net.c:747 src/ns-net.c:806
+msgid "CA certificate"
+msgstr "Certificato CA"
+
+#: src/ns-net.c:668 src/ns-net.c:808
+msgid "Your certificate"
+msgstr "Il tuo certificato"
+
+#: src/ns-net.c:674 src/ns-net.c:810
+msgid "Private key"
+msgstr "Chiave privata"
+
+#: src/ns-net.c:706
+msgid "The network's name is missing"
+msgstr "Manca il nome della rete"
+
+#: src/ns-net.c:711
+msgid "The password has at least 8 characters"
+msgstr "La password ha almeno 8 caratteri"
+
+#: src/ns-net.c:757
+msgid "TLS needs your certificate and its private key"
+msgstr "TLS richiede il tuo certificato e la sua chiave privata"
+
+#: src/ns-net.c:765
+msgid "Certificate"
+msgstr "Certificato"
+
+#: src/ns-net.c:793 src/ns-net.c:1102
+msgid "Network name"
+msgstr "Nome della rete"
+
+#: src/ns-net.c:799
+msgid "Method"
+msgstr "Metodo"
+
+#: src/ns-net.c:800
+msgid "Inner authentication"
+msgstr "Autenticazione interna"
+
+#: src/ns-net.c:801
+msgid "Identity"
+msgstr "Identità"
+
+#: src/ns-net.c:802
+msgid "Anonymous identity"
+msgstr "Identità anonima"
+
+#: src/ns-net.c:803 src/ns-net.c:1104
+msgid "Password"
+msgstr "Password"
+
+#: src/ns-net.c:807
+msgid "Domain"
+msgstr "Dominio"
+
+#: src/ns-net.c:808 src/ns-net.c:810
+msgid "Choose a file"
+msgstr "Scegli un file"
+
+#: src/ns-net.c:812
+msgid "Private key password"
+msgstr "Password della chiave privata"
+
+#: src/ns-net.c:842
+msgid "Automatic"
+msgstr "Automatica"
+
+#: src/ns-net.c:842
+msgid "2.4 GHz"
+msgstr "2,4 GHz"
+
+#: src/ns-net.c:842
+msgid "5 GHz"
+msgstr "5 GHz"
+
+#: src/ns-net.c:963 src/ns-net.c:1009
+msgid "Starting…"
+msgstr "Avvio…"
+
+#: src/ns-net.c:1027
+msgid "Could not save it"
+msgstr "Impossibile salvare"
+
+#: src/ns-net.c:1069
+msgid "8 to 63 characters: not changed"
+msgstr "Da 8 a 63 caratteri: non modificata"
+
+#: src/ns-net.c:1097
+msgid "This phone's Wi-Fi cannot be an access point."
+msgstr "Il Wi-Fi di questo telefono non può fare da punto di accesso."
+
+#: src/ns-net.c:1105
+msgid "Band"
+msgstr "Banda"
+
+#: src/ns-net.c:1109
+msgid ""
+"Other devices use the phone's mobile data. Wi-Fi is off while the hotspot is "
+"on."
+msgstr "Gli altri dispositivi usano i dati mobili del telefono. Il Wi-Fi è spento mentre l'hotspot è attivo."
+
+#: src/ns-net.c:1148
+msgid "No modem"
+msgstr "Nessun modem"
+
+#: src/ns-net.c:1160
+msgid "In use"
+msgstr "In uso"
+
+#: src/ns-net.c:1160
+msgid "Automatic APN"
+msgstr "APN automatico"
+
+#: src/ns-net.c:1224
+msgid "SIM"
+msgstr "SIM"
+
+#: src/ns-net.c:1224
+msgid "Inserted"
+msgstr "Inserita"
+
+#: src/ns-net.c:1224
+msgid "No SIM card"
+msgstr "Nessuna SIM"
+
+#: src/ns-net.c:1226
+msgid "Network operator"
+msgstr "Operatore di rete"
+
+#: src/ns-net.c:1228
+#, c-format
+msgid "%s • %u%% signal"
+msgstr "%s • segnale %u%%"
+
+#: src/ns-net.c:1229
+msgid "Network"
+msgstr "Rete"
+
+#: src/ns-net.c:1232
+msgid "Phone number"
+msgstr "Numero di telefono"
+
+#: src/ns-net.c:1234 src/ns-net.c:1240
+msgid "Modem"
+msgstr "Modem"
+
+#: src/ns-net.c:1240
+msgid "None found"
+msgstr "Nessuno trovato"
+
+#: src/ns-net.c:1266 src/ns-pages.c:88
+msgid "Mobile network"
+msgstr "Rete mobile"
+
+#: src/ns-net.c:1272
+msgid "Mobile data"
+msgstr "Dati mobili"
+
+#: src/ns-net.c:1276
+msgid "Ask for the SIM PIN"
+msgstr "Chiedi il PIN della SIM"
+
+#: src/ns-net.c:1276
+msgid "When the phone starts"
+msgstr "All'avvio del telefono"
+
+#: src/ns-net.c:1277
+msgid "Access point names"
+msgstr "Nomi punti di accesso"
+
+#: src/ns-net.c:1279
+msgid "SIM and network"
+msgstr "SIM e rete"
+
+#: src/ns-net.c:1344 src/ns-net.c:1474
+msgid "VPN"
+msgstr "VPN"
+
+#: src/ns-net.c:1344
+msgid "Wired"
+msgstr "Cablata"
+
+#: src/ns-net.c:1357
+msgid "Automatic (configuration URL)"
+msgstr "Automatico (URL di configurazione)"
+
+#: src/ns-net.c:1357
+msgid "Manual"
+msgstr "Manuale"
+
+#: src/ns-net.c:1379 src/ns-net.c:1380
+msgid "Proxy"
+msgstr "Proxy"
+
+#: src/ns-net.c:1381
+msgid "Configuration URL"
+msgstr "URL di configurazione"
+
+#: src/ns-net.c:1384
+msgid "HTTP proxy"
+msgstr "Proxy HTTP"
+
+#: src/ns-net.c:1386
+msgid "HTTP port"
+msgstr "Porta HTTP"
+
+#: src/ns-net.c:1390
+msgid "HTTPS proxy"
+msgstr "Proxy HTTPS"
+
+#: src/ns-net.c:1392
+msgid "HTTPS port"
+msgstr "Porta HTTPS"
+
+#: src/ns-net.c:1412 src/ns-net.c:1414 src/ns-net.c:1441
+msgid "Could not import it"
+msgstr "Impossibile importarlo"
+
+#: src/ns-net.c:1416
+msgid "Imported"
+msgstr "Importato"
+
+#: src/ns-net.c:1432
+msgid "Not a WireGuard file (OpenVPN needs network-manager-openvpn)"
+msgstr "Non è un file WireGuard (OpenVPN richiede network-manager-openvpn)"
+
+#: src/ns-net.c:1445
+msgid "Importing…"
+msgstr "Importazione…"
+
+#: src/ns-net.c:1453
+msgid "VPN file"
+msgstr "File VPN"
+
+#: src/ns-net.c:1470 src/ns-pages.c:92
+msgid "Network and VPN"
+msgstr "Rete e VPN"
+
+#: src/ns-net.c:1476
+msgid "No VPN is set up yet."
+msgstr "Nessuna VPN configurata."
+
+#: src/ns-net.c:1478
+msgid "Import VPN file"
+msgstr "Importa file VPN"
+
+#: src/ns-net.c:1479
+msgid "WireGuard (.conf) • OpenVPN (.ovpn)"
+msgstr "WireGuard (.conf) • OpenVPN (.ovpn)"
+
+#: src/ns-net.c:1479
+msgid "WireGuard (.conf)"
+msgstr "WireGuard (.conf)"
+
+#: src/ns-net.c:1481
+msgid "Wired and USB"
+msgstr "Cablata e USB"
+
+#: src/ns-net.c:1502 src/ns-net.c:1534 src/ns-net.c:1545
+msgid "Did not work"
+msgstr "Non è riuscito"
+
+#: src/ns-net.c:1520
+msgid "Working…"
+msgstr "In corso…"
+
+#: src/ns-net.c:1556
+msgid "This is now the default printer"
+msgstr "Ora è la stampante predefinita"
+
+#: src/ns-net.c:1565
+msgid "Sent to the printer"
+msgstr "Inviata alla stampante"
+
+#: src/ns-net.c:1578
+msgid "Remove this printer?"
+msgstr "Rimuovere questa stampante?"
+
+#: src/ns-net.c:1594
+msgid "Set as default"
+msgstr "Imposta come predefinita"
+
+#: src/ns-net.c:1595
+msgid "Print a test page"
+msgstr "Stampa una pagina di prova"
+
+#: src/ns-net.c:1597
+msgid "Remove printer"
+msgstr "Rimuovi stampante"
+
+#: src/ns-net.c:1668
+msgid "On the network"
+msgstr "In rete"
+
+#: src/ns-net.c:1668 src/ns-net.c:1670
+msgid "Ready"
+msgstr "Pronta"
+
+#: src/ns-net.c:1669
+msgid "Printing"
+msgstr "In stampa"
+
+#: src/ns-net.c:1670
+msgid "Paused"
+msgstr "In pausa"
+
+#: src/ns-net.c:1671
+#, c-format
+msgid "Default • %s"
+msgstr "Predefinita • %s"
+
+#: src/ns-net.c:1702
+msgid "Not a printer address"
+msgstr "Non è l'indirizzo di una stampante"
+
+#: src/ns-net.c:1714
+msgid "Add a printer"
+msgstr "Aggiungi una stampante"
+
+#: src/ns-net.c:1715
+msgid ""
+"Its address, like printer.local or ipp://192.168.1.20/ipp/print. Network "
+"printers CUPS finds by itself are listed already."
+msgstr "Il suo indirizzo, come printer.local o ipp://192.168.1.20/ipp/print. Le stampanti di rete che CUPS trova da solo sono già elencate."
+
+#: src/ns-net.c:1717 src/ns-ssh.c:557
+msgid "Add"
+msgstr "Aggiungi"
+
+#: src/ns-net.c:1724 src/ns-pages.c:99
+msgid "Printers"
+msgstr "Stampanti"
+
+#: src/ns-net.c:1728
+msgid "No printers found."
+msgstr "Nessuna stampante trovata."
+
+#: src/ns-net.c:1732
+msgid "Add printer"
+msgstr "Aggiungi stampante"
+
+#: src/ns-pages.c:71
+msgid "Networks • Saved networks"
+msgstr "Reti • Reti salvate"
+
+#: src/ns-pages.c:72
+msgid "Pair • Connected devices"
+msgstr "Associa • Dispositivi connessi"
+
+#: src/ns-pages.c:73
+msgid "Flight mode"
+msgstr "Modalità aereo"
+
+#: src/ns-pages.c:74
+msgid "Turn off calls, messages and mobile data"
+msgstr "Disattiva chiamate, messaggi e dati mobili"
+
+#: src/ns-pages.c:88
+msgid "Mobile data • Access points • SIM"
+msgstr "Dati mobili • Punti di accesso • SIM"
+
+#: src/ns-pages.c:90
+msgid "Share the mobile data"
+msgstr "Condividi i dati mobili"
+
+#: src/ns-pages.c:92
+msgid "VPN • USB • Proxy"
+msgstr "VPN • USB • Proxy"
+
+#: src/ns-pages.c:95
+msgid "Phone name • Visibility"
+msgstr "Nome del telefono • Visibilità"
+
+#: src/ns-pages.c:162
+msgid "Turns on at custom time"
+msgstr "Si attiva a un orario personalizzato"
+
+#: src/ns-pages.c:162
+msgid "Turns on from sunset to sunrise"
+msgstr "Si attiva dal tramonto all'alba"
+
+#: src/ns-pages.c:220
+msgid "On from sunset to sunrise"
+msgstr "Attiva dal tramonto all'alba"
+
+#: src/ns-pages.c:224
+#, c-format
+msgid "On from %s to %s"
+msgstr "Attiva dalle %s alle %s"
+
+#: src/ns-pages.c:257
+#, c-format
+msgid "From sunset (%s) to sunrise (%s)"
+msgstr "Dal tramonto (%s) all'alba (%s)"
+
+#: src/ns-pages.c:263
+#, c-format
+msgid "The phone's location is not known yet: %s to %s until it is"
+msgstr "La posizione del telefono non è ancora nota: dalle %s alle %s finché non lo è"
+
+#: src/ns-pages.c:369 src/ns-pages.c:422
+msgid "Night light"
+msgstr "Luce notturna"
+
+#: src/ns-pages.c:371
+msgid ""
+"Night light tints your screen amber. This makes it easier to look at your "
+"screen or read in dim light, and may help you fall asleep more easily."
+msgstr "La luce notturna dà allo schermo una tinta ambrata. Così è più facile guardare lo schermo o leggere con poca luce, e può aiutarti ad addormentarti più facilmente."
+
+#: src/ns-pages.c:376
+msgid "This screen cannot change its colours."
+msgstr "Questo schermo non può cambiare i suoi colori."
+
+#: src/ns-pages.c:377
+msgid "Night light needs GNOME's settings daemon, which is not installed."
+msgstr "La luce notturna richiede il servizio impostazioni di GNOME, che non è installato."
+
+#: src/ns-pages.c:387
+msgid "Use night light"
+msgstr "Usa la luce notturna"
+
+#: src/ns-pages.c:390
+msgid "Schedule"
+msgstr "Programmazione"
+
+#: src/ns-pages.c:395
+msgid "Start time"
+msgstr "Ora di inizio"
+
+#: src/ns-pages.c:396
+msgid "End time"
+msgstr "Ora di fine"
+
+#: src/ns-pages.c:399
+msgid "Intensity"
+msgstr "Intensità"
+
+#: src/ns-pages.c:541
+msgid "Brightness"
+msgstr "Luminosità"
+
+#: src/ns-pages.c:573
+msgid "Adaptive brightness"
+msgstr "Luminosità adattiva"
+
+#: src/ns-pages.c:573
+msgid "Follows the light around you"
+msgstr "Segue la luce intorno a te"
+
+#: src/ns-pages.c:599
+msgid "Dark mode"
+msgstr "Modalità scura"
+
+#: src/ns-pages.c:599
+msgid "Dark backgrounds for apps and the system"
+msgstr "Sfondi scuri per le app e il sistema"
+
+#: src/ns-pages.c:606
+msgid "Small"
+msgstr "Piccolo"
+
+#: src/ns-pages.c:606 src/ns-privacy.c:489
+msgid "Default"
+msgstr "Predefinito"
+
+#: src/ns-pages.c:606 src/ns-privacy.c:489
+msgid "Large"
+msgstr "Grande"
+
+#: src/ns-pages.c:606 src/ns-privacy.c:489
+msgid "Larger"
+msgstr "Più grande"
+
+#: src/ns-pages.c:608
+msgid "30 seconds"
+msgstr "30 secondi"
+
+#: src/ns-pages.c:608
+msgid "1 minute"
+msgstr "1 minuto"
+
+#: src/ns-pages.c:608
+msgid "2 minutes"
+msgstr "2 minuti"
+
+#: src/ns-pages.c:608
+msgid "5 minutes"
+msgstr "5 minuti"
+
+#: src/ns-pages.c:608
+msgid "10 minutes"
+msgstr "10 minuti"
+
+#: src/ns-pages.c:609
+msgid "Never"
+msgstr "Mai"
+
+#: src/ns-pages.c:632 src/ns-privacy.c:508
+msgid "Font size"
+msgstr "Dimensione del testo"
+
+#: src/ns-pages.c:664
+msgid "Theme default"
+msgstr "Predefinito del tema"
+
+#: src/ns-pages.c:664 src/ns-pages.c:676
+msgid "Stock face"
+msgstr "Carattere di serie"
+
+#: src/ns-pages.c:728
+msgid "Screen"
+msgstr "Schermo"
+
+#: src/ns-pages.c:729
+msgid "Screen timeout"
+msgstr "Spegnimento schermo"
+
+#: src/ns-pages.c:732
+msgid "Auto rotate"
+msgstr "Rotazione automatica"
+
+#: src/ns-pages.c:732
+msgid "Turn the screen with the phone"
+msgstr "Ruota lo schermo con il telefono"
+
+#: src/ns-pages.c:737
+msgid "Always On Display"
+msgstr "Always On Display"
+
+#: src/ns-pages.c:738
+msgid "The time, the date and notifications while the screen is off"
+msgstr "L'ora, la data e le notifiche mentre lo schermo è spento"
+
+#: src/ns-pages.c:739
+msgid "Keeps the whole backlight on while the screen is off: it costs battery"
+msgstr "Tiene accesa tutta la retroilluminazione mentre lo schermo è spento: consuma batteria"
+
+#: src/ns-pages.c:744
+msgid "Double tap to wake"
+msgstr "Doppio tocco per riattivare"
+
+#: src/ns-pages.c:744
+msgid "Wake the screen with a double tap"
+msgstr "Riattiva lo schermo con un doppio tocco"
+
+#: src/ns-pages.c:757
+#, c-format
+msgid "%d h %d min"
+msgstr "%d h %d min"
+
+#: src/ns-pages.c:758
+#, c-format
+msgid "%d min"
+msgstr "%d min"
+
+#: src/ns-pages.c:787
+#, c-format
+msgid "Charging • full in %s"
+msgstr "In carica • carica completa tra %s"
+
+#: src/ns-pages.c:788
+msgid "Fully charged"
+msgstr "Carica completa"
+
+#: src/ns-pages.c:789
+#, c-format
+msgid "About %s left"
+msgstr "Circa %s rimanenti"
+
+#: src/ns-pages.c:789
+msgid "On battery"
+msgstr "A batteria"
+
+#: src/ns-pages.c:790
+msgid "No battery information"
+msgstr "Nessuna informazione sulla batteria"
+
+#: src/ns-pages.c:817
+msgid "Technology"
+msgstr "Tecnologia"
+
+#: src/ns-pages.c:817
+msgid "Health"
+msgstr "Stato"
+
+#: src/ns-pages.c:817
+msgid "Temperature"
+msgstr "Temperatura"
+
+#: src/ns-pages.c:817
+msgid "Voltage"
+msgstr "Tensione"
+
+#: src/ns-pages.c:818
+msgid "Design capacity"
+msgstr "Capacità di progetto"
+
+#: src/ns-pages.c:818
+msgid "Maximum capacity"
+msgstr "Capacità massima"
+
+#: src/ns-pages.c:971 src/ns-pages.c:1022
+msgid "Battery information"
+msgstr "Informazioni sulla batteria"
+
+#: src/ns-pages.c:980
+msgid "This phone's battery reports none of these."
+msgstr "La batteria di questo telefono non ne riporta nessuno."
+
+#: src/ns-pages.c:1022
+msgid "Health • Temperature • Capacity"
+msgstr "Stato • Temperatura • Capacità"
+
+#. the accents' names, in the order of `accents`: the tooltip of each dot
+#: src/ns-pages.c:1034
+msgid "Blue"
+msgstr "Blu"
+
+#: src/ns-pages.c:1034
+msgid "Teal"
+msgstr "Verde acqua"
+
+#: src/ns-pages.c:1034
+msgid "Green"
+msgstr "Verde"
+
+#: src/ns-pages.c:1034
+msgid "Yellow"
+msgstr "Giallo"
+
+#: src/ns-pages.c:1034
+msgid "Orange"
+msgstr "Arancione"
+
+#: src/ns-pages.c:1035
+msgid "Red"
+msgstr "Rosso"
+
+#: src/ns-pages.c:1035
+msgid "Pink"
+msgstr "Rosa"
+
+#: src/ns-pages.c:1035
+msgid "Purple"
+msgstr "Viola"
+
+#: src/ns-pages.c:1035
+msgid "Slate"
+msgstr "Ardesia"
+
+#: src/ns-pages.c:1101
+msgid "Parallax wallpaper"
+msgstr "Sfondo parallasse"
+
+#: src/ns-pages.c:1102
+msgid ""
+"Layers that move as you tilt the phone. Off picks a still picture instead."
+msgstr "Livelli che si muovono quando inclini il telefono. Disattivato sceglie invece un'immagine fissa."
+
+#: src/ns-pages.c:1112
+msgid "Picture"
+msgstr "Immagine"
+
+#: src/ns-pages.c:1113
+msgid "Wallpapers"
+msgstr "Sfondi"
+
+#: src/ns-pages.c:1118 src/ns-shell.c:461
+msgid "Style"
+msgstr "Stile"
+
+#: src/ns-pages.c:1122
+msgid "Stock"
+msgstr "Di serie"
+
+#: src/ns-pages.c:1122
+msgid "Cyberpunk Renaissance"
+msgstr "Cyberpunk Renaissance"
+
+#: src/ns-pages.c:1123 src/ns-shell.c:460
+msgid "Look"
+msgstr "Aspetto"
+
+#: src/ns-pages.c:1129
+msgid "Marble"
+msgstr "Marmo"
+
+#: src/ns-pages.c:1129
+msgid "Sea"
+msgstr "Marino"
+
+#: src/ns-pages.c:1131
+msgid "Forest"
+msgstr "Bosco"
+
+#: src/ns-pages.c:1131
+msgid "Plum"
+msgstr "Prugna"
+
+#: src/ns-pages.c:1132
+msgid "Day look"
+msgstr "Aspetto di giorno"
+
+#: src/ns-pages.c:1133
+msgid "Night look"
+msgstr "Aspetto di notte"
+
+#: src/ns-pages.c:1140
+msgid "Accent colour"
+msgstr "Colore di risalto"
+
+#. the font families and the size are one decision: they sit together here, and Font size keeps its Display row too
+#: src/ns-pages.c:1144
+msgid "Fonts"
+msgstr "Caratteri"
+
+#: src/ns-pages.c:1149
+msgid "Display font"
+msgstr "Carattere dei titoli"
+
+#: src/ns-pages.c:1150
+msgid "Body font"
+msgstr "Carattere del testo"
+
+#: src/ns-pages.c:1151
+msgid "Mono font"
+msgstr "Carattere monospazio"
+
+#: src/ns-pages.c:1163
+msgid "Pack / system"
+msgstr "Pacchetto / sistema"
+
+#: src/ns-pages.c:1163
+msgid "Circle"
+msgstr "Cerchio"
+
+#: src/ns-pages.c:1163
+msgid "Squircle"
+msgstr "Squircle"
+
+#: src/ns-pages.c:1163
+msgid "Rounded square"
+msgstr "Quadrato arrotondato"
+
+#: src/ns-pages.c:1163
+msgid "Square"
+msgstr "Quadrato"
+
+#: src/ns-pages.c:1164
+msgid "Teardrop"
+msgstr "Goccia"
+
+#: src/ns-pages.c:1164
+msgid "Cupertino"
+msgstr "Cupertino"
+
+#: src/ns-pages.c:1164
+msgid "Cylinder"
+msgstr "Cilindro"
+
+#: src/ns-pages.c:1164
+msgid "Egg"
+msgstr "Uovo"
+
+#: src/ns-pages.c:1164
+msgid "Octagon"
+msgstr "Ottagono"
+
+#: src/ns-pages.c:1164
+msgid "Hexagon"
+msgstr "Esagono"
+
+#: src/ns-pages.c:1165
+msgid "Diamond"
+msgstr "Rombo"
+
+#: src/ns-pages.c:1278
+msgid "Icon theme"
+msgstr "Tema delle icone"
+
+#: src/ns-pages.c:1289
+msgid "4 columns"
+msgstr "4 colonne"
+
+#: src/ns-pages.c:1289
+msgid "5 columns"
+msgstr "5 colonne"
+
+#: src/ns-pages.c:1338
+#, c-format
+msgid "%d column"
+msgid_plural "%d columns"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ns-pages.c:1387 src/ns-shell.c:450 src/ns-shell.c:451
+msgid "Layout"
+msgstr "Disposizione"
+
+#: src/ns-pages.c:1388
+msgid "Home screen grid"
+msgstr "Griglia della schermata Home"
+
+#: src/ns-pages.c:1390
+msgid "Home screen icon size"
+msgstr "Dimensione icone della schermata Home"
+
+#: src/ns-pages.c:1391
+msgid "App names"
+msgstr "Nomi delle app"
+
+#: src/ns-pages.c:1391
+msgid "Under the home screen's icons"
+msgstr "Sotto le icone della schermata Home"
+
+#: src/ns-pages.c:1394
+msgid "App drawer grid"
+msgstr "Griglia del cassetto app"
+
+#: src/ns-pages.c:1396
+msgid "App drawer icon size"
+msgstr "Dimensione icone del cassetto app"
+
+#: src/ns-pages.c:1397
+msgid "Search bar in the app drawer"
+msgstr "Barra di ricerca nel cassetto app"
+
+#: src/ns-pages.c:1427
+msgid "Running apps"
+msgstr "App in esecuzione"
+
+#: src/ns-pages.c:1428
+msgid ""
+"Apps that are not pinned beyond this limit close, the least recently used "
+"first. Pull an app's card down to pin it. 0: no limit."
+msgstr "Oltre questo limite le app non fissate si chiudono, a partire da quella usata meno di recente. Trascina in basso la scheda di un'app per fissarla. 0: nessun limite."
+
+#: src/ns-pages.c:1434
+msgid "Running apps not pinned"
+msgstr "App in esecuzione non fissate"
+
+#: src/ns-pages.c:1458
+msgid "None (theme icons)"
+msgstr "Nessuno (icone del tema)"
+
+#: src/ns-pages.c:1472
+msgid "Icons"
+msgstr "Icone"
+
+#: src/ns-pages.c:1473
+msgid "Icon pack"
+msgstr "Pacchetto icone"
+
+#: src/ns-pages.c:1474
+msgid "Icon shape"
+msgstr "Forma delle icone"
+
+#: src/ns-pages.c:1475
+msgid "Wrap unthemed icons"
+msgstr "Avvolgi le icone non a tema"
+
+#: src/ns-pages.c:1475
+msgid "Icons the pack does not cover get its background"
+msgstr "Le icone non coperte dal pacchetto ricevono il suo sfondo"
+
+#: src/ns-pages.c:1478
+msgid "Shape legacy icons"
+msgstr "Forma le icone legacy"
+
+#: src/ns-pages.c:1478
+msgid "Icons without pack art on a shaped background"
+msgstr "Icone senza grafica del pacchetto su uno sfondo sagomato"
+
+#: src/ns-pages.c:1482
+msgid "Parallax • Picture"
+msgstr "Parallasse • Immagine"
+
+#: src/ns-pages.c:1495
+msgid "Language and region"
+msgstr "Lingua e area geografica"
+
+#: src/ns-pages.c:1495
+msgid "Language • Formats"
+msgstr "Lingua • Formati"
+
+#: src/ns-pages.c:1497
+msgid "Date and time"
+msgstr "Data e ora"
+
+#: src/ns-pages.c:1497
+msgid "Automatic time • Time zone"
+msgstr "Ora automatica • Fuso orario"
+
+#: src/ns-pages.c:1499 src/ns-shell.c:397
+msgid "Keyboard"
+msgstr "Tastiera"
+
+#: src/ns-pages.c:1499
+msgid "On-screen keyboard • Layouts"
+msgstr "Tastiera su schermo • Layout"
+
+#: src/ns-pages.c:1500
+msgid "Mouse and touchpad"
+msgstr "Mouse e touchpad"
+
+#: src/ns-pages.c:1500
+msgid "Pointer speed • Hardware keyboard"
+msgstr "Velocità del puntatore • Tastiera fisica"
+
+#: src/ns-pages.c:1503
+msgid "Users"
+msgstr "Utenti"
+
+#: src/ns-pages.c:1503
+msgid "Your account • Password"
+msgstr "Il tuo account • Password"
+
+#: src/ns-pages.c:1504
+msgid "Browser • Email • Music"
+msgstr "Browser • Email • Musica"
+
+#: src/ns-pages.c:1575
+msgid "Operating system"
+msgstr "Sistema operativo"
+
+#: src/ns-pages.c:1576
+msgid "Kernel"
+msgstr "Kernel"
+
+#: src/ns-pages.c:1588
+#, c-format
+msgid "%s free of %s"
+msgstr "%s liberi su %s"
+
+#: src/ns-pages.c:1590
+msgid "Storage"
+msgstr "Archiviazione"
+
+#: src/ns-pages.c:1591
+#, c-format
+msgid "%u core"
+msgid_plural "%u cores"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ns-pages.c:1592
+msgid "Processor"
+msgstr "Processore"
+
+#: src/ns-pages.c:1595
+msgid "Software information"
+msgstr "Informazioni software"
+
+#: src/ns-pages.c:1595
+msgid "Phone name • Versions"
+msgstr "Nome del telefono • Versioni"
+
+#: src/ns-pattern.c:148
+msgid "Draw your current pattern."
+msgstr "Disegna il segno attuale."
+
+#: src/ns-pattern.c:149
+msgid "Enter your current password."
+msgstr "Inserisci la password attuale."
+
+#: src/ns-pattern.c:150
+msgid "Enter your current PIN."
+msgstr "Inserisci il PIN attuale."
+
+#: src/ns-pattern.c:152
+msgid "Draw your pattern or touch the fingerprint sensor."
+msgstr "Disegna il segno o tocca il sensore di impronte."
+
+#: src/ns-pattern.c:153
+msgid "Enter your password or touch the fingerprint sensor."
+msgstr "Inserisci la password o tocca il sensore di impronte."
+
+#: src/ns-pattern.c:154
+msgid "Enter your PIN or touch the fingerprint sensor."
+msgstr "Inserisci il PIN o tocca il sensore di impronte."
+
+#: src/ns-pattern.c:156
+msgid "Draw your pattern."
+msgstr "Disegna il segno."
+
+#: src/ns-pattern.c:157
+msgid "Enter your password."
+msgstr "Inserisci la password."
+
+#: src/ns-pattern.c:158
+msgid "Enter your PIN."
+msgstr "Inserisci il PIN."
+
+#: src/ns-pattern.c:179
+msgid "Use the PIN pad"
+msgstr "Usa il tastierino PIN"
+
+#: src/ns-pattern.c:179 src/ns-pattern.c:986
+msgid "Use password"
+msgstr "Usa la password"
+
+#: src/ns-pattern.c:184 src/ns-pattern.c:195
+msgid "Confirm"
+msgstr "Conferma"
+
+#: src/ns-pattern.c:184 src/ns-pattern.c:191 src/ns-pattern.c:996
+msgid "Continue"
+msgstr "Continua"
+
+#: src/ns-pattern.c:189
+msgid "Enter a new PIN of at least 4 digits. It becomes your password."
+msgstr "Inserisci un nuovo PIN di almeno 4 cifre. Diventerà la tua password."
+
+#: src/ns-pattern.c:190
+msgid ""
+"Draw your unlock pattern. It becomes your password: connect at least 4 dots."
+msgstr "Disegna il segno di sblocco. Diventerà la tua password: collega almeno 4 punti."
+
+#: src/ns-pattern.c:193
+msgid "Enter the PIN again to confirm."
+msgstr "Inserisci di nuovo il PIN per confermare."
+
+#: src/ns-pattern.c:194
+msgid "Draw the pattern again to confirm."
+msgstr "Disegna di nuovo il segno per confermare."
+
+#: src/ns-pattern.c:232
+msgid "Connect at least 4 dots. Try again."
+msgstr "Collega almeno 4 punti. Riprova."
+
+#: src/ns-pattern.c:235
+msgid "That was a different pattern. Try again."
+msgstr "Era un segno diverso. Riprova."
+
+#: src/ns-pattern.c:238
+msgid "Pattern recorded."
+msgstr "Segno registrato."
+
+#: src/ns-pattern.c:238
+msgid "Pattern confirmed."
+msgstr "Segno confermato."
+
+#: src/ns-pattern.c:349
+msgid "Fingerprint not recognised."
+msgstr "Impronta non riconosciuta."
+
+#: src/ns-pattern.c:352
+msgid "Try the finger again."
+msgstr "Riprova con il dito."
+
+#: src/ns-pattern.c:359
+msgid "Too many tries with the finger."
+msgstr "Troppi tentativi con l'impronta."
+
+#: src/ns-pattern.c:456
+msgid "Moving the keyring to the new password…"
+msgstr "Trasferimento del portachiavi alla nuova password…"
+
+#: src/ns-pattern.c:478
+msgid "The password was not changed (not authorized?). Try again."
+msgstr "La password non è stata cambiata (non autorizzato?). Riprova."
+
+#: src/ns-pattern.c:498
+msgid "AccountsService is not available: the password was not changed."
+msgstr "AccountsService non è disponibile: la password non è stata cambiata."
+
+#: src/ns-pattern.c:505
+msgid "Could not hash the password."
+msgstr "Impossibile calcolare l'hash della password."
+
+#: src/ns-pattern.c:580
+msgid "That is not your current pattern. Try again."
+msgstr "Non è il tuo segno attuale. Riprova."
+
+#: src/ns-pattern.c:581
+msgid "That is not your current password."
+msgstr "Non è la tua password attuale."
+
+#: src/ns-pattern.c:582
+msgid "That is not your current PIN."
+msgstr "Non è il tuo PIN attuale."
+
+#: src/ns-pattern.c:600
+msgid "Checking…"
+msgstr "Verifica…"
+
+#: src/ns-pattern.c:641
+msgid "That was a different PIN. Try again."
+msgstr "Il PIN era diverso. Riprova."
+
+#: src/ns-pattern.c:648
+msgid "Setting the pattern as your password…"
+msgstr "Impostazione del segno come password…"
+
+#: src/ns-pattern.c:651
+msgid "No system bus: the password was not changed."
+msgstr "Nessun bus di sistema: la password non è stata cambiata."
+
+#: src/ns-pattern.c:931
+msgid "Set PIN"
+msgstr "Imposta PIN"
+
+#: src/ns-pattern.c:931
+msgid "Set pattern"
+msgstr "Imposta segno"
+
+#: src/ns-pattern.c:952
+msgid "The unlock pattern is not installed (minerva-pattern)."
+msgstr "Il segno di sblocco non è installato (minerva-pattern)."
+
+#: src/ns-perm.c:73
+#, c-format
+msgid "Not changed: %s"
+msgstr "Non modificato: %s"
+
+#: src/ns-perm.c:76
+msgid "Saved."
+msgstr "Salvato."
+
+#: src/ns-perm.c:202
+msgid "Cannot be turned off"
+msgstr "Non può essere disattivato"
+
+#: src/ns-perm.c:213
+msgid "Never asks"
+msgstr "Non chiede mai"
+
+#: src/ns-perm.c:221 src/ns-perm.c:258
+msgid "Shell command"
+msgstr "Comando shell"
+
+#: src/ns-perm.c:222 src/ns-perm.c:258
+msgid "File edit"
+msgstr "Modifica di file"
+
+#: src/ns-perm.c:223 src/ns-perm.c:258
+msgid "File read"
+msgstr "Lettura di file"
+
+#: src/ns-perm.c:224 src/ns-perm.c:258
+msgid "Any action"
+msgstr "Qualsiasi azione"
+
+#: src/ns-perm.c:256
+msgid "Allow"
+msgstr "Consenti"
+
+#: src/ns-perm.c:256
+msgid "Deny"
+msgstr "Nega"
+
+#: src/ns-perm.c:267
+msgid "A pattern is needed: for example `git *` or /sdcard/Download/*."
+msgstr "Serve un modello: per esempio `git *` o /sdcard/Download/*."
+
+#: src/ns-perm.c:292 src/ns-perm.c:312 src/ns-perm.c:374
+msgid "Add rule"
+msgstr "Aggiungi regola"
+
+#: src/ns-perm.c:304
+msgid "Effect"
+msgstr "Effetto"
+
+#: src/ns-perm.c:305
+msgid "Tool"
+msgstr "Strumento"
+
+#: src/ns-perm.c:306
+msgid "Matching pattern"
+msgstr "Modello di corrispondenza"
+
+#: src/ns-perm.c:307
+msgid "Note (optional)"
+msgstr "Nota (facoltativa)"
+
+#: src/ns-perm.c:308
+msgid ""
+"A shell pattern covers the whole command line, a file one the path; `*` "
+"stands for anything, as in `git -C * status*` or `/sdcard/Music/*`. The note "
+"is shown with the rule, for you only."
+msgstr "Un modello shell copre l'intera riga di comando, uno di file il percorso; `*` sta per qualsiasi cosa, come in `git -C * status*` o `/sdcard/Music/*`. La nota è mostrata con la regola, solo a te."
+
+#. the dialog owns the op: a refresh may rebuild the row while the question is open
+#: src/ns-perm.c:343
+msgid ""
+"{assistant} asks again (or the classifier decides) for anything this rule "
+"covered."
+msgstr "{assistant} chiederà di nuovo (o deciderà il classificatore) per tutto ciò che questa regola copriva."
+
+#: src/ns-perm.c:345
+msgid "Revoke this rule?"
+msgstr "Revocare questa regola?"
+
+#: src/ns-perm.c:360 src/ns-perm.c:362 src/ns-perm.c:526
+msgid "Refused"
+msgstr "Rifiutato"
+
+#: src/ns-perm.c:365
+msgid "Any"
+msgstr "Qualsiasi"
+
+#: src/ns-perm.c:412
+msgid "The model list needs minerva-config, which is not installed."
+msgstr "L'elenco dei modelli richiede minerva-config, che non è installato."
+
+#: src/ns-perm.c:415
+msgid "Classifier model"
+msgstr "Modello del classificatore"
+
+#: src/ns-perm.c:423
+msgid "Not set: unclear requests ask"
+msgstr "Non impostato: le richieste poco chiare chiedono"
+
+#: src/ns-perm.c:429
+msgid "Tried when the first cannot answer"
+msgstr "Provato quando il primo non può rispondere"
+
+#: src/ns-perm.c:442
+msgid "Reminders: a whole number, 0 or more."
+msgstr "Promemoria: un numero intero, 0 o più."
+
+#: src/ns-perm.c:442
+msgid "Seconds: a number, 1 or more."
+msgstr "Secondi: un numero, 1 o più."
+
+#: src/ns-perm.c:497
+msgid "Rule"
+msgstr "Regola"
+
+#: src/ns-perm.c:498 src/ns-perm.c:807
+msgid "Classifier"
+msgstr "Classificatore"
+
+#: src/ns-perm.c:499
+msgid "You"
+msgstr "Tu"
+
+#: src/ns-perm.c:499
+msgid "System"
+msgstr "Sistema"
+
+#: src/ns-perm.c:527
+msgid "Asked"
+msgstr "Chiesto"
+
+#: src/ns-perm.c:536
+msgid "Unknown time"
+msgstr "Ora sconosciuta"
+
+#: src/ns-perm.c:540
+msgid "just now"
+msgstr "proprio ora"
+
+#: src/ns-perm.c:542
+#, c-format
+msgid "%d min ago"
+msgstr "%d min fa"
+
+#: src/ns-perm.c:544
+#, c-format
+msgid "%d h ago"
+msgstr "%d h fa"
+
+#: src/ns-perm.c:547
+msgid "yesterday"
+msgstr "ieri"
+
+#: src/ns-perm.c:549
+#, c-format
+msgid "%d day ago"
+msgid_plural "%d days ago"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ns-perm.c:597 src/ns-perm.c:602
+msgid "Decision"
+msgstr "Decisione"
+
+#: src/ns-perm.c:603
+msgid "What was asked"
+msgstr "Cosa è stato chiesto"
+
+#: src/ns-perm.c:606
+msgid "Why"
+msgstr "Perché"
+
+#: src/ns-perm.c:608
+msgid "Decided by"
+msgstr "Deciso da"
+
+#: src/ns-perm.c:610
+msgid "When"
+msgstr "Quando"
+
+#: src/ns-perm.c:613
+msgid "Took"
+msgstr "Durata"
+
+#: src/ns-perm.c:618
+msgid "Reminders sent"
+msgstr "Promemoria inviati"
+
+#: src/ns-perm.c:621
+msgid "Answer"
+msgstr "Risposta"
+
+#: src/ns-perm.c:621
+msgid "No answer: counted as a No"
+msgstr "Nessuna risposta: contata come un No"
+
+#: src/ns-perm.c:625
+msgid "Details"
+msgstr "Dettagli"
+
+#: src/ns-perm.c:649
+msgid "An action"
+msgstr "Un'azione"
+
+#: src/ns-perm.c:656
+#, c-format
+msgid "Could not read the history: %s"
+msgstr "Impossibile leggere la cronologia: %s"
+
+#: src/ns-perm.c:682
+#, c-format
+msgid "Could not read the permissions: %s"
+msgstr "Impossibile leggere i permessi: %s"
+
+#: src/ns-perm.c:723
+msgid "Could not read them"
+msgstr "Impossibile leggerli"
+
+#: src/ns-perm.c:728
+#, c-format
+msgid "%u rule"
+msgid_plural "%u rules"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ns-perm.c:730 src/ns-perm.c:783
+msgid "Auto"
+msgstr "Automatico"
+
+#: src/ns-perm.c:730 src/ns-perm.c:780
+msgid "Ask every time"
+msgstr "Chiedi ogni volta"
+
+#: src/ns-perm.c:739
+msgid "What {assistant} may do without asking"
+msgstr "Cosa può fare {assistant} senza chiedere"
+
+#: src/ns-perm.c:740
+msgid "Not installed"
+msgstr "Non installato"
+
+#: src/ns-perm.c:764
+msgid ""
+"{assistant}'s permissions are not available on this phone: minerva-perm is "
+"not installed."
+msgstr "I permessi di {assistant} non sono disponibili su questo telefono: minerva-perm non è installato."
+
+#. agents of other machines in the chats (ns-agents.c)
+#: src/ns-perm.c:779
+msgid "Mode"
+msgstr "Modalità"
+
+#: src/ns-perm.c:780
+msgid "Every action asks you before it runs"
+msgstr "Ogni azione ti chiede prima di essere eseguita"
+
+#: src/ns-perm.c:783
+msgid "A light model decides from your last message; unclear requests ask you"
+msgstr "Un modello leggero decide dal tuo ultimo messaggio; le richieste poco chiare ti chiedono"
+
+#: src/ns-perm.c:786
+msgid ""
+"Auto is the default. A rule you add is checked before the model, and the "
+"hard gates below before everything."
+msgstr "Automatico è l'impostazione predefinita. Una regola che aggiungi è controllata prima del modello, e i blocchi fissi qui sotto prima di tutto."
+
+#: src/ns-perm.c:789
+msgid "Always refused"
+msgstr "Sempre rifiutato"
+
+#: src/ns-perm.c:790
+msgid ""
+"Shipped with Minerva and checked first: no rule, mode or model can allow "
+"them."
+msgstr "Inclusi in Minerva e controllati per primi: nessuna regola, modalità o modello può consentirli."
+
+#. the platform
+#: src/ns-perm.c:792
+msgid "Allowed without asking"
+msgstr "Consentito senza chiedere"
+
+#: src/ns-perm.c:793
+msgid ""
+"The safe things: ordinary files, {assistant}'s own phone tools, read-only "
+"shell commands."
+msgstr "Le cose sicure: file ordinari, gli strumenti del telefono di {assistant}, comandi shell di sola lettura."
+
+#: src/ns-perm.c:797
+msgid "Your rules"
+msgstr "Le tue regole"
+
+#: src/ns-perm.c:798
+msgid "No rules yet. Without a rule, the mode and the classifier decide."
+msgstr "Nessuna regola. Senza una regola decidono la modalità e il classificatore."
+
+#: src/ns-perm.c:801 src/ns-privacy.c:89
+msgid "History"
+msgstr "Cronologia"
+
+#: src/ns-perm.c:802
+msgid "No decision yet. Every one {assistant} makes is recorded here."
+msgstr "Nessuna decisione. Ogni decisione di {assistant} è registrata qui."
+
+#: src/ns-perm.c:805
+msgid ""
+"Newest first, the last 30. Tap one for its sentence, its reason and the raw "
+"request."
+msgstr "Le più recenti prima, le ultime 30. Toccane una per la frase, il motivo e la richiesta originale."
+
+#: src/ns-perm.c:808
+msgid "Model"
+msgstr "Modello"
+
+#: src/ns-perm.c:810
+msgid "Fallbacks"
+msgstr "Riserve"
+
+#: src/ns-perm.c:811
+msgid ""
+"The classifier is only used in Auto. When it fails for any reason, "
+"{assistant} asks you. The fallbacks are tried in this order; change them on "
+"the Agent page."
+msgstr "Il classificatore è usato solo in Automatico. Quando fallisce per qualsiasi motivo, {assistant} ti chiede. Le riserve sono provate in quest'ordine; cambiale nella pagina Agente."
+
+#: src/ns-perm.c:816 src/ns-perm.c:817
+msgid "Reminders"
+msgstr "Promemoria"
+
+#: src/ns-perm.c:818
+msgid "Between reminders (s)"
+msgstr "Tra i promemoria (s)"
+
+#: src/ns-perm.c:819
+msgid "Last wait (s)"
+msgstr "Ultima attesa (s)"
+
+#: src/ns-perm.c:820
+msgid ""
+"A question nobody answers is asked again, not refused: this many reminders "
+"(notification, a short line in Messages, and by voice only while the screen "
+"is on), this many seconds apart; after the last one and the last wait it "
+"counts as a No."
+msgstr "Una domanda senza risposta viene ripetuta, non rifiutata: questo numero di promemoria (notifica, una breve riga in Messaggi e a voce solo con lo schermo acceso), a questa distanza in secondi; dopo l'ultimo e l'ultima attesa conta come un No."
+
+#: src/ns-privacy.c:56
+msgid "Forever"
+msgstr "Per sempre"
+
+#: src/ns-privacy.c:56 src/ns-privacy.c:58
+msgid "1 day"
+msgstr "1 giorno"
+
+#: src/ns-privacy.c:56 src/ns-privacy.c:58
+msgid "7 days"
+msgstr "7 giorni"
+
+#: src/ns-privacy.c:56 src/ns-privacy.c:58
+msgid "30 days"
+msgstr "30 giorni"
+
+#: src/ns-privacy.c:58
+msgid "14 days"
+msgstr "14 giorni"
+
+#: src/ns-privacy.c:66 src/ns-shell.c:126
+msgid "Lock screen"
+msgstr "Schermata di blocco"
+
+#: src/ns-privacy.c:66
+msgid "Screen lock type • Notifications"
+msgstr "Tipo di blocco schermo • Notifiche"
+
+#: src/ns-privacy.c:69 src/ns-privacy.c:164
+msgid "Location"
+msgstr "Posizione"
+
+#: src/ns-privacy.c:69
+msgid "Location services • App access"
+msgstr "Servizi di localizzazione • Accesso delle app"
+
+#: src/ns-privacy.c:72 src/ns-ssh.c:1199
+msgid "SSH"
+msgstr "SSH"
+
+#: src/ns-privacy.c:72
+msgid "Who can log in • My keys"
+msgstr "Chi può accedere • Le mie chiavi"
+
+#: src/ns-privacy.c:74
+msgid "Who opens the cockpit • Revoke"
+msgstr "Chi apre il cockpit • Revoca"
+
+#: src/ns-privacy.c:85
+msgid "Camera"
+msgstr "Fotocamera"
+
+#: src/ns-privacy.c:85 src/ns-privacy.c:87
+msgid "Apps that ask through the system may use it"
+msgstr "Disponibile per le app che lo chiedono tramite il sistema"
+
+#: src/ns-privacy.c:87 src/ns-sound.c:489
+msgid "Microphone"
+msgstr "Microfono"
+
+#: src/ns-privacy.c:90
+msgid "Remember recent files"
+msgstr "Ricorda i file recenti"
+
+#: src/ns-privacy.c:90
+msgid "Apps show what you opened lately"
+msgstr "Le app mostrano cosa hai aperto di recente"
+
+#: src/ns-privacy.c:91
+msgid "Keep the list for"
+msgstr "Conserva l'elenco per"
+
+#: src/ns-privacy.c:94
+msgid "Clean up"
+msgstr "Pulizia"
+
+#: src/ns-privacy.c:95
+msgid "Empty the trash"
+msgstr "Svuota il cestino"
+
+#: src/ns-privacy.c:95
+msgid "Delete old files from it automatically"
+msgstr "Elimina automaticamente i file vecchi"
+
+#: src/ns-privacy.c:96
+msgid "Delete temporary files"
+msgstr "Elimina i file temporanei"
+
+#: src/ns-privacy.c:96
+msgid "Old ones, automatically"
+msgstr "Quelli vecchi, automaticamente"
+
+#: src/ns-privacy.c:97
+msgid "Older than"
+msgstr "Più vecchi di"
+
+#: src/ns-privacy.c:106
+msgid "Country"
+msgstr "Paese"
+
+#: src/ns-privacy.c:106
+msgid "City"
+msgstr "Città"
+
+#: src/ns-privacy.c:106
+msgid "Neighbourhood"
+msgstr "Quartiere"
+
+#: src/ns-privacy.c:106
+msgid "Street"
+msgstr "Via"
+
+#: src/ns-privacy.c:107
+msgid "Exact"
+msgstr "Esatta"
+
+#: src/ns-privacy.c:169
+msgid "Use location"
+msgstr "Usa la posizione"
+
+#: src/ns-privacy.c:169
+msgid "Apps may ask where the phone is"
+msgstr "Le app possono chiedere dove si trova il telefono"
+
+#: src/ns-privacy.c:171
+msgid "Accuracy"
+msgstr "Precisione"
+
+#: src/ns-privacy.c:174
+msgid "App access"
+msgstr "Accesso delle app"
+
+#: src/ns-privacy.c:176
+msgid "No app has asked for the location yet."
+msgstr "Nessuna app ha ancora chiesto la posizione."
+
+#: src/ns-privacy.c:192
+msgid "Mail"
+msgstr "Posta"
+
+#: src/ns-privacy.c:192
+msgid "Contacts"
+msgstr "Contatti"
+
+#: src/ns-privacy.c:193
+msgid "Files"
+msgstr "File"
+
+#: src/ns-privacy.c:193
+msgid "Documents"
+msgstr "Documenti"
+
+#: src/ns-privacy.c:194
+msgid "Chat"
+msgstr "Chat"
+
+#: src/ns-privacy.c:194
+msgid "Maps"
+msgstr "Mappe"
+
+#: src/ns-privacy.c:195
+msgid "Tasks"
+msgstr "Attività"
+
+#: src/ns-privacy.c:226
+msgid "Remove this account?"
+msgstr "Rimuovere questo account?"
+
+#: src/ns-privacy.c:226
+msgid ""
+"Its mail, calendars and contacts leave the phone. The account itself stays "
+"with its provider."
+msgstr "La sua posta, i calendari e i contatti lasciano il telefono. L'account resta presso il suo fornitore."
+
+#: src/ns-privacy.c:298
+msgid "No providers"
+msgstr "Nessun fornitore"
+
+#: src/ns-privacy.c:319 src/ns-privacy.c:465
+msgid "Add account"
+msgstr "Aggiungi account"
+
+#: src/ns-privacy.c:369
+msgid "Use for"
+msgstr "Usa per"
+
+#: src/ns-privacy.c:384
+msgid "Sign in again"
+msgstr "Accedi di nuovo"
+
+#: src/ns-privacy.c:384
+msgid "Account settings"
+msgstr "Impostazioni dell'account"
+
+#: src/ns-privacy.c:386
+msgid "Remove account"
+msgstr "Rimuovi account"
+
+#: src/ns-privacy.c:414
+msgid "Needs you to sign in again"
+msgstr "Devi accedere di nuovo"
+
+#: src/ns-privacy.c:458
+msgid "Online accounts"
+msgstr "Account online"
+
+#: src/ns-privacy.c:461
+msgid ""
+"No online accounts yet. Add one to get its mail, calendars and contacts here."
+msgstr "Ancora nessun account online. Aggiungine uno per avere qui posta, calendari e contatti."
+
+#: src/ns-privacy.c:470
+msgid "Providers and their keys"
+msgstr "Fornitori e loro chiavi"
+
+#: src/ns-privacy.c:489
+msgid "Medium"
+msgstr "Medio"
+
+#: src/ns-privacy.c:490
+msgid "Largest"
+msgstr "Massimo"
+
+#. No "High contrast in bright light" (Phosh's automatic-high-contrast): nothing switches it by the light now
+#: src/ns-privacy.c:503
+msgid "Vision"
+msgstr "Vista"
+
+#: src/ns-privacy.c:505
+msgid "High contrast"
+msgstr "Contrasto elevato"
+
+#: src/ns-privacy.c:505
+msgid "Stronger colours and outlines"
+msgstr "Colori e contorni più marcati"
+
+#: src/ns-privacy.c:507
+msgid "Reduce animations"
+msgstr "Riduci le animazioni"
+
+#: src/ns-privacy.c:507
+msgid "Less movement on screen"
+msgstr "Meno movimento sullo schermo"
+
+#: src/ns-privacy.c:508
+msgid "Display settings"
+msgstr "Impostazioni dello schermo"
+
+#: src/ns-privacy.c:511
+msgid "Pointer size"
+msgstr "Dimensione del puntatore"
+
+#: src/ns-privacy.c:515
+msgid "Screen reader"
+msgstr "Lettore dello schermo"
+
+#: src/ns-privacy.c:515
+msgid "Orca reads out what is on screen"
+msgstr "Orca legge ad alta voce ciò che è sullo schermo"
+
+#: src/ns-privacy.c:517
+msgid "Interaction"
+msgstr "Interazione"
+
+#: src/ns-privacy.c:520 src/ns-shell.c:401
+msgid "Show on-screen keyboard"
+msgstr "Mostra la tastiera su schermo"
+
+#: src/ns-privacy.c:520 src/ns-shell.c:401
+msgid "Also while a hardware keyboard or a mouse is used"
+msgstr "Anche mentre si usa una tastiera fisica o un mouse"
+
+#: src/ns-privacy.c:525
+msgid "Hardware keyboard"
+msgstr "Tastiera fisica"
+
+#: src/ns-privacy.c:526
+msgid "Sticky keys"
+msgstr "Tasti permanenti"
+
+#: src/ns-privacy.c:526
+msgid "Shift, Ctrl and Alt stay pressed until the next key"
+msgstr "Maiusc, Ctrl e Alt restano premuti fino al tasto successivo"
+
+#: src/ns-privacy.c:528
+msgid "Slow keys"
+msgstr "Tasti lenti"
+
+#: src/ns-privacy.c:528
+msgid "A key counts only when held a moment"
+msgstr "Un tasto conta solo se tenuto premuto un attimo"
+
+#: src/ns-privacy.c:529
+msgid "Bounce keys"
+msgstr "Tasti rimbalzanti"
+
+#: src/ns-privacy.c:529
+msgid "A key pressed again at once counts once"
+msgstr "Un tasto premuto di nuovo subito conta una volta sola"
+
+#: src/ns-setup.c:54
+#, c-format
+msgid "Step %d of %d · %s"
+msgstr "Passo %d di %d · %s"
+
+#: src/ns-setup.c:87
+msgid "Could not change the language, try again"
+msgstr "Impossibile cambiare la lingua, riprova"
+
+#: src/ns-setup.c:92
+msgid "Restarting…"
+msgstr "Riavvio…"
+
+#: src/ns-setup.c:92
+msgid "The phone restarts in the new language, then the setup goes on."
+msgstr "Il telefono si riavvia nella nuova lingua, poi la configurazione continua."
+
+#: src/ns-setup.c:134
+msgid "Language"
+msgstr "Lingua"
+
+#: src/ns-setup.c:134
+msgid ""
+"The phone's language: the voice speaks it too. Settings can change both "
+"later."
+msgstr "La lingua del telefono: anche la voce la parla. Impostazioni può cambiarle entrambe in seguito."
+
+#: src/ns-setup.c:164
+msgid "Write her name."
+msgstr "Scrivi il suo nome."
+
+#: src/ns-setup.c:177
+msgid "What is her name?"
+msgstr "Come si chiama?"
+
+#: src/ns-setup.c:177
+msgid "Your assistant's name: you wake her by calling it."
+msgstr "Il nome della tua assistente: la svegli chiamandola così."
+
+#: src/ns-setup.c:183 src/ns-setup.c:219 src/ns-setup.c:304 src/ns-setup.c:504
+msgid "Next"
+msgstr "Avanti"
+
+#: src/ns-setup.c:212
+msgid "Connect the phone to your PC's network."
+msgstr "Collega il telefono alla rete del tuo PC."
+
+#: src/ns-setup.c:216
+msgid "Choose the network"
+msgstr "Scegli la rete"
+
+#: src/ns-setup.c:216
+msgid "The networks in range"
+msgstr "Le reti a portata"
+
+#: src/ns-setup.c:218
+msgid "Phone address"
+msgstr "Indirizzo del telefono"
+
+#: src/ns-setup.c:231
+msgid "Screen lock"
+msgstr "Blocco schermo"
+
+#: src/ns-setup.c:231
+msgid ""
+"Unlocks the phone and approves important actions. It is also the phone's "
+"password."
+msgstr "Sblocca il telefono e approva le azioni importanti. È anche la password del telefono."
+
+#: src/ns-setup.c:234 src/ns-setup.c:300 src/ns-shell.c:19
+msgid "PIN"
+msgstr "PIN"
+
+#: src/ns-setup.c:234
+msgid "Digits only"
+msgstr "Solo cifre"
+
+#: src/ns-setup.c:236 src/ns-shell.c:19
+msgid "Pattern"
+msgstr "Segno"
+
+#: src/ns-setup.c:236
+msgid "Join the dots with your finger"
+msgstr "Unisci i punti con il dito"
+
+#: src/ns-setup.c:238 src/ns-setup.c:420
+msgid "No lock"
+msgstr "Nessun blocco"
+
+#: src/ns-setup.c:238
+msgid "The phone always stays open"
+msgstr "Il telefono resta sempre aperto"
+
+#: src/ns-setup.c:282
+msgid "The two PINs are different: enter them again."
+msgstr "I due PIN sono diversi: scrivili di nuovo."
+
+#: src/ns-setup.c:295
+msgid "Choose the PIN"
+msgstr "Scegli il PIN"
+
+#: src/ns-setup.c:295
+msgid "Digits only."
+msgstr "Solo cifre."
+
+#: src/ns-setup.c:301
+msgid "Again"
+msgstr "Di nuovo"
+
+#: src/ns-setup.c:305 src/ns-setup.c:389 src/ns-setup.c:427
+msgid "Choose another lock"
+msgstr "Scegli un altro blocco"
+
+#: src/ns-setup.c:328 src/ns-setup.c:369 src/ns-setup.c:381
+msgid "Draw the pattern."
+msgstr "Disegna il segno."
+
+#: src/ns-setup.c:342
+msgid "Too short: join more dots."
+msgstr "Troppo corto: unisci più punti."
+
+#: src/ns-setup.c:348
+msgid "Draw it again."
+msgstr "Disegnalo di nuovo."
+
+#: src/ns-setup.c:353
+msgid "That was a different pattern: draw it again."
+msgstr "Era un segno diverso: disegnalo di nuovo."
+
+#: src/ns-setup.c:359 src/ns-setup.c:660
+msgid "One moment…"
+msgstr "Un momento…"
+
+#: src/ns-setup.c:376
+msgid "Choose the pattern"
+msgstr "Scegli il segno"
+
+#: src/ns-setup.c:376
+msgid "Join the dots with your finger, then do it again the same way."
+msgstr "Unisci i punti con il dito, poi rifallo uguale."
+
+#: src/ns-setup.c:388
+msgid "Start over"
+msgstr "Ricomincia"
+
+#: src/ns-setup.c:420
+msgid ""
+"The phone never locks and the keys open by themselves at startup: whoever "
+"holds it uses it and approves important actions with a tap."
+msgstr "Il telefono non si blocca mai e le chiavi si aprono da sole all'avvio: chi lo ha in mano lo usa e approva le azioni importanti con un tocco."
+
+#: src/ns-setup.c:426
+msgid "Use no lock"
+msgstr "Usa nessun blocco"
+
+#: src/ns-setup.c:437
+msgid "This phone"
+msgstr "Questo telefono"
+
+#: src/ns-setup.c:437
+msgid "Is it your first phone, or does it join the ones you already have?"
+msgstr "È il tuo primo telefono, o si unisce a quelli che hai già?"
+
+#: src/ns-setup.c:440
+msgid "New phone"
+msgstr "Telefono nuovo"
+
+#: src/ns-setup.c:440
+msgid "You set it up from here and from the PC"
+msgstr "Lo configuri da qui e dal PC"
+
+#: src/ns-setup.c:442
+msgid "Join a federation"
+msgstr "Collega a federazione"
+
+#: src/ns-setup.c:443
+msgid "Not available yet"
+msgstr "Non ancora disponibile"
+
+#: src/ns-setup.c:473
+msgid "Write at least your first name."
+msgstr "Scrivi almeno il tuo nome."
+
+#: src/ns-setup.c:494
+msgid "Who are you?"
+msgstr "Chi sei?"
+
+#: src/ns-setup.c:494
+msgid "This is your contact card: your assistant will know the phone is yours."
+msgstr "Questa è la tua scheda: la tua assistente saprà che il telefono è tuo."
+
+#: src/ns-setup.c:501
+msgid "Surname"
+msgstr "Cognome"
+
+#: src/ns-setup.c:502
+msgid "Phone"
+msgstr "Telefono"
+
+#: src/ns-setup.c:520
+msgid "The phone is not connected: go back to Wi-Fi."
+msgstr "Il telefono non è collegato: torna al Wi-Fi."
+
+#: src/ns-setup.c:535
+msgid "The PC is connected: continue the setup on the page."
+msgstr "Il PC è collegato: continua il setup nella pagina."
+
+#: src/ns-setup.c:541
+#, c-format
+msgid "Valid once only, until %s."
+msgstr "Vale una volta sola, fino alle %s."
+
+#: src/ns-setup.c:568
+msgid "Continue on the PC"
+msgstr "Continua dal PC"
+
+#: src/ns-setup.c:568
+msgid "On the PC, on the same network, open:"
+msgstr "Sul PC, nella stessa rete, apri:"
+
+#: src/ns-setup.c:578
+msgid "Then type this code on the page:"
+msgstr "E scrivi nella pagina questo codice:"
+
+#: src/ns-setup.c:585
+msgid "New code"
+msgstr "Nuovo codice"
+
+#: src/ns-setup.c:588
+msgid "Change network"
+msgstr "Cambia rete"
+
+#: src/ns-setup.c:613 src/ns-setup.c:648 src/ns-setup.c:660
+msgid "Setup"
+msgstr "Configurazione"
+
+#: src/ns-setup.c:613
+msgid "The setup service does not answer."
+msgstr "Il servizio di setup non risponde."
+
+#. ---- the lock type ----
+#: src/ns-shell.c:19
+msgid "Swipe"
+msgstr "Scorrimento"
+
+#: src/ns-shell.c:45
+msgid "Change pattern"
+msgstr "Cambia sequenza"
+
+#: src/ns-shell.c:45 src/ns-shell.c:133
+msgid "Change PIN"
+msgstr "Cambia PIN"
+
+#: src/ns-shell.c:132
+msgid "Screen lock type"
+msgstr "Tipo di blocco schermo"
+
+#: src/ns-shell.c:133
+msgid "It is also your password"
+msgstr "È anche la tua password"
+
+#: src/ns-shell.c:137
+msgid ""
+"Swipe unlocks without a password. Pattern and PIN unlock with your password: "
+"a pattern or PIN set here becomes your password (also for sudo, SSH and the "
+"console)."
+msgstr "Lo scorrimento sblocca senza password. Sequenza e PIN sbloccano con la tua password: una sequenza o un PIN impostati qui diventano la tua password (anche per sudo, SSH e la console)."
+
+#: src/ns-shell.c:145
+msgid "Unlock with your voice"
+msgstr "Sblocca con la voce"
+
+#: src/ns-shell.c:145
+msgid "A recording of your voice can fool it"
+msgstr "Una registrazione della tua voce può ingannarlo"
+
+#: src/ns-shell.c:146
+msgid ""
+"Off by default. When on, the lock screen offers \"Unlock with voice\" only "
+"within 4 hours of a PIN or a fingerprint unlock, never after a restart, and "
+"only for your voiceprint. A recording of your voice can fool it: turn it on "
+"only if the convenience is worth that. Every attempt is in Security > "
+"History."
+msgstr "Disattivato in partenza. Se attivo, la schermata di blocco offre \"Sblocca con la voce\" solo entro 4 ore da uno sblocco con PIN o impronta, mai dopo un riavvio, e solo per la tua impronta vocale. Una registrazione della tua voce può ingannarlo: attivalo solo se la comodità lo vale. Ogni tentativo è in Sicurezza > Cronologia."
+
+#. the owner's window after the PIN, the voiceprint's page
+#: src/ns-shell.c:152
+msgid "On the lock screen"
+msgstr "Sulla schermata di blocco"
+
+#: src/ns-shell.c:335 src/ns-shell.c:371
+msgid "Add a layout"
+msgstr "Aggiungi un layout"
+
+#: src/ns-shell.c:359
+msgid "Used first"
+msgstr "Usato per primo"
+
+#: src/ns-shell.c:384
+msgid "Layouts"
+msgstr "Layout"
+
+#: src/ns-shell.c:403
+msgid "Typing on the touchscreen opens the on-screen keyboard either way."
+msgstr "Scrivere sul touchscreen apre comunque la tastiera su schermo."
+
+#: src/ns-shell.c:406 src/ns-shell.c:441
+msgid "Touch keyboard"
+msgstr "Tastiera touch"
+
+#: src/ns-shell.c:406
+msgid "Size • Look • Typing • Gestures"
+msgstr "Dimensioni • Aspetto • Scrittura • Gesti"
+
+#: src/ns-shell.c:429
+msgid "Compact"
+msgstr "Compatta"
+
+#: src/ns-shell.c:429
+msgid "Full (Hacker's Keyboard)"
+msgstr "Completa (Hacker's Keyboard)"
+
+#: src/ns-shell.c:434
+msgid "Dark"
+msgstr "Scuro"
+
+#: src/ns-shell.c:434
+msgid "Light"
+msgstr "Chiaro"
+
+#: src/ns-shell.c:434
+msgid "Black"
+msgstr "Nero"
+
+#: src/ns-shell.c:434
+msgid "Material"
+msgstr "Material"
+
+#: src/ns-shell.c:437
+msgid "Nothing"
+msgstr "Niente"
+
+#: src/ns-shell.c:437
+msgid "Close keyboard"
+msgstr "Chiudi la tastiera"
+
+#: src/ns-shell.c:437 src/ns-shell.c:458
+msgid "Function key row"
+msgstr "Riga dei tasti funzione"
+
+#: src/ns-shell.c:438
+msgid "Taller"
+msgstr "Più alta"
+
+#: src/ns-shell.c:438
+msgid "Shorter"
+msgstr "Più bassa"
+
+#: src/ns-shell.c:439
+msgid "Previous language"
+msgstr "Lingua precedente"
+
+#: src/ns-shell.c:439
+msgid "Next language"
+msgstr "Lingua successiva"
+
+#: src/ns-shell.c:439
+msgid "Emoji"
+msgstr "Emoji"
+
+#: src/ns-shell.c:444
+msgid "The touch keyboard is not installed"
+msgstr "La tastiera touch non è installata"
+
+#: src/ns-shell.c:449
+msgid "Use the touch keyboard"
+msgstr "Usa la tastiera touch"
+
+#: src/ns-shell.c:452
+msgid "Bar over the keys"
+msgstr "Barra sopra i tasti"
+
+#: src/ns-shell.c:452
+msgid "Suggestions • Esc, Tab, Ctrl, Alt • Arrows"
+msgstr "Suggerimenti • Esc, Tab, Ctrl, Alt • Frecce"
+
+#: src/ns-shell.c:453
+msgid "Bar height (%)"
+msgstr "Altezza della barra (%)"
+
+#: src/ns-shell.c:454
+msgid "Size"
+msgstr "Dimensioni"
+
+#: src/ns-shell.c:455
+msgid "Height, portrait (%)"
+msgstr "Altezza, verticale (%)"
+
+#: src/ns-shell.c:456
+msgid "Height, landscape (%)"
+msgstr "Altezza, orizzontale (%)"
+
+#: src/ns-shell.c:457
+msgid "Number row height, full layout (%)"
+msgstr "Altezza della riga dei numeri, layout completo (%)"
+
+#: src/ns-shell.c:459
+msgid "Bottom padding (px)"
+msgstr "Margine inferiore (px)"
+
+#: src/ns-shell.c:462
+msgid "Key gap (px)"
+msgstr "Spazio tra i tasti (px)"
+
+#: src/ns-shell.c:463
+msgid "Key radius (px)"
+msgstr "Arrotondamento dei tasti (px)"
+
+#: src/ns-shell.c:464
+msgid "Raised keys"
+msgstr "Tasti in rilievo"
+
+#: src/ns-shell.c:465
+msgid "Label size (%)"
+msgstr "Dimensione delle etichette (%)"
+
+#: src/ns-shell.c:466
+msgid "Typing"
+msgstr "Scrittura"
+
+#: src/ns-shell.c:467
+msgid "Key preview"
+msgstr "Anteprima del tasto"
+
+#: src/ns-shell.c:468
+msgid "Long press (ms)"
+msgstr "Pressione prolungata (ms)"
+
+#: src/ns-shell.c:469
+msgid "Repeat delay (ms)"
+msgstr "Ritardo di ripetizione (ms)"
+
+#: src/ns-shell.c:470
+msgid "Repeat interval (ms)"
+msgstr "Intervallo di ripetizione (ms)"
+
+#: src/ns-shell.c:471
+msgid "Suggestions"
+msgstr "Suggerimenti"
+
+#: src/ns-shell.c:471
+msgid "In the bar, while typing and after a space"
+msgstr "Nella barra, durante la scrittura e dopo uno spazio"
+
+#: src/ns-shell.c:472
+msgid "Languages"
+msgstr "Lingue"
+
+#: src/ns-shell.c:473
+msgid "Learn from what I type"
+msgstr "Impara da ciò che scrivo"
+
+#: src/ns-shell.c:473
+msgid "A long press on a suggestion forgets it"
+msgstr "Una pressione prolungata su un suggerimento lo dimentica"
+
+#: src/ns-shell.c:474
+msgid "Vibrate on keypress"
+msgstr "Vibra alla pressione dei tasti"
+
+#: src/ns-shell.c:475
+msgid "Vibration (ms)"
+msgstr "Vibrazione (ms)"
+
+#: src/ns-shell.c:476
+msgid "Touch offset (px)"
+msgstr "Scostamento del tocco (px)"
+
+#: src/ns-shell.c:477
+msgid "Hysteresis (px)"
+msgstr "Isteresi (px)"
+
+#: src/ns-shell.c:478
+msgid "Gestures"
+msgstr "Gesti"
+
+#: src/ns-shell.c:479
+msgid "Swipe up"
+msgstr "Scorri in alto"
+
+#: src/ns-shell.c:480
+msgid "Swipe down"
+msgstr "Scorri in basso"
+
+#: src/ns-shell.c:481
+msgid "Swipe left"
+msgstr "Scorri a sinistra"
+
+#: src/ns-shell.c:482
+msgid "Swipe right"
+msgstr "Scorri a destra"
+
+#: src/ns-shell.c:483
+msgid "Slide on space moves the cursor"
+msgstr "Scorrere sulla barra spaziatrice sposta il cursore"
+
+#: src/ns-sound.c:149 src/ns-sound.c:151
+msgid "Play sound on"
+msgstr "Riproduci l'audio su"
+
+#: src/ns-sound.c:433
+msgid "Sound"
+msgstr "Suono"
+
+#: src/ns-sound.c:433
+msgid "Vibrate"
+msgstr "Solo vibrazione"
+
+#: src/ns-sound.c:433
+msgid "Mute"
+msgstr "Silenzioso"
+
+#: src/ns-sound.c:476
+msgid "Sound mode"
+msgstr "Modalità audio"
+
+#: src/ns-sound.c:482
+msgid "Volume"
+msgstr "Volume"
+
+#: src/ns-sound.c:484 src/ns-sound.c:512
+msgid "Ringtone"
+msgstr "Suoneria"
+
+#: src/ns-sound.c:485
+msgid "Media"
+msgstr "Contenuti multimediali"
+
+#: src/ns-sound.c:488
+msgid "Alarms"
+msgstr "Sveglie"
+
+#: src/ns-sound.c:496
+msgid "Vibration"
+msgstr "Vibrazione"
+
+#: src/ns-sound.c:499
+msgid "Vibration intensity"
+msgstr "Intensità della vibrazione"
+
+#: src/ns-sound.c:504
+msgid "Vibrate while ringing"
+msgstr "Vibra mentre squilla"
+
+#: src/ns-sound.c:504
+msgid "Calls vibrate as well as ring in Sound mode"
+msgstr "In modalità Suono le chiamate vibrano oltre a squillare"
+
+#: src/ns-sound.c:509
+msgid "Ringtones"
+msgstr "Suonerie"
+
+#: src/ns-sound.c:514
+msgid "Alarm sound"
+msgstr "Suono della sveglia"
+
+#: src/ns-sound.c:519
+msgid "Louder than 100%"
+msgstr "Oltre il 100%"
+
+#: src/ns-sound.c:519
+msgid "Can distort the sound"
+msgstr "Può distorcere l'audio"
+
+#: src/ns-ssh.c:146
+msgid "Ed25519 security key"
+msgstr "Chiave di sicurezza Ed25519"
+
+#: src/ns-ssh.c:146
+msgid "ECDSA security key"
+msgstr "Chiave di sicurezza ECDSA"
+
+#: src/ns-ssh.c:156
+#, c-format
+msgid "%s certificate"
+msgstr "Certificato %s"
+
+#: src/ns-ssh.c:333
+msgid "Copied"
+msgstr "Copiata"
+
+#: src/ns-ssh.c:376
+msgid "The key was not removed"
+msgstr "La chiave non è stata rimossa"
+
+#: src/ns-ssh.c:376
+msgid "It is no longer in the file."
+msgstr "Non è più nel file."
+
+#: src/ns-ssh.c:388
+#, c-format
+msgid "Remove “%s”? It will no longer log in to this phone."
+msgstr "Rimuovere “%s”? Non potrà più accedere a questo telefono."
+
+#: src/ns-ssh.c:405 src/ns-ssh.c:795 src/ns-ssh.c:955
+msgid "Type"
+msgstr "Tipo"
+
+#: src/ns-ssh.c:406 src/ns-ssh.c:797
+msgid "Fingerprint"
+msgstr "Impronta"
+
+#: src/ns-ssh.c:408
+msgid "Restrictions"
+msgstr "Restrizioni"
+
+#: src/ns-ssh.c:409
+msgid ""
+"To be sure it is the right key, compare the fingerprint with what “ssh-"
+"keygen -lf” shows for it on the device it belongs to."
+msgstr "Per essere sicuro che sia la chiave giusta, confronta l'impronta con quella che “ssh-keygen -lf” mostra sul dispositivo a cui appartiene."
+
+#: src/ns-ssh.c:412
+msgid "Copy key"
+msgstr "Copia chiave"
+
+#: src/ns-ssh.c:447
+msgid "The key was not added"
+msgstr "La chiave non è stata aggiunta"
+
+#: src/ns-ssh.c:465
+msgid "Not a valid key"
+msgstr "Chiave non valida"
+
+#: src/ns-ssh.c:465
+msgid "ssh-keygen could not read it. Check that the whole key was copied."
+msgstr "ssh-keygen non è riuscito a leggerla. Controlla di aver copiato tutta la chiave."
+
+#: src/ns-ssh.c:474
+#, c-format
+msgid "Let %s log in to this phone as you, without a password?"
+msgstr "Consentire a %s di accedere a questo telefono come te, senza password?"
+
+#: src/ns-ssh.c:475
+msgid "Add key"
+msgid_plural "Add keys"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ns-ssh.c:491
+msgid "That is a private key"
+msgstr "Questa è una chiave privata"
+
+#: src/ns-ssh.c:492
+msgid ""
+"Add the public key instead: the .pub file, or the line that starts with ssh-"
+"ed25519, ssh-rsa or ecdsa-sha2. A private key should never leave the device "
+"it was made on."
+msgstr "Aggiungi invece la chiave pubblica: il file .pub, o la riga che inizia con ssh-ed25519, ssh-rsa o ecdsa-sha2. Una chiave privata non dovrebbe mai lasciare il dispositivo su cui è stata creata."
+
+#: src/ns-ssh.c:498 src/ns-ssh.c:1157
+msgid "The allowed keys could not be read"
+msgstr "Impossibile leggere le chiavi consentite"
+
+#: src/ns-ssh.c:526
+msgid "Already allowed"
+msgstr "Già consentita"
+
+#: src/ns-ssh.c:526
+msgid "That key can already log in to this phone."
+msgstr "Questa chiave può già accedere a questo telefono."
+
+#: src/ns-ssh.c:528
+msgid "No public key found"
+msgstr "Nessuna chiave pubblica trovata"
+
+#: src/ns-ssh.c:529
+msgid ""
+"Paste the whole line: the key type (ssh-ed25519, ssh-rsa, …), the key, and "
+"its name if it has one."
+msgstr "Incolla tutta la riga: il tipo di chiave (ssh-ed25519, ssh-rsa, …), la chiave e il suo nome, se ne ha uno."
+
+#: src/ns-ssh.c:537 src/ns-ssh.c:1073
+msgid "ssh-keygen is missing"
+msgstr "ssh-keygen non è installato"
+
+#: src/ns-ssh.c:556 src/ns-ssh.c:1160
+msgid "Add a key"
+msgstr "Aggiungi una chiave"
+
+#: src/ns-ssh.c:556
+msgid ""
+"Paste the public key of the device that should log in, for example the "
+"contents of its ~/.ssh/id_ed25519.pub."
+msgstr "Incolla la chiave pubblica del dispositivo che deve accedere, per esempio il contenuto del suo ~/.ssh/id_ed25519.pub."
+
+#: src/ns-ssh.c:571
+msgid "The file could not be read"
+msgstr "Impossibile leggere il file"
+
+#: src/ns-ssh.c:579
+msgid "Public key file"
+msgstr "File della chiave pubblica"
+
+#: src/ns-ssh.c:666
+msgid "No QR code"
+msgstr "Nessun codice QR"
+
+#: src/ns-ssh.c:666
+msgid "libqrencode is not installed, or the key is too long for a QR code."
+msgstr "libqrencode non è installato, oppure la chiave è troppo lunga per un codice QR."
+
+#: src/ns-ssh.c:678
+msgid ""
+"The public key, to scan on the other device. It lets this phone log in where "
+"it is added; it reveals nothing secret."
+msgstr "La chiave pubblica, da scansionare sull'altro dispositivo. Permette a questo telefono di accedere dove viene aggiunta; non rivela nulla di segreto."
+
+#: src/ns-ssh.c:711
+msgid "The key was not saved"
+msgstr "La chiave non è stata salvata"
+
+#: src/ns-ssh.c:730
+msgid "Save the public key"
+msgstr "Salva la chiave pubblica"
+
+#: src/ns-ssh.c:757
+msgid "The key was not deleted"
+msgstr "La chiave non è stata eliminata"
+
+#: src/ns-ssh.c:776
+#, c-format
+msgid ""
+"Delete the key “%s”? This phone can then no longer log in where its public "
+"key was added. This cannot be undone."
+msgstr "Eliminare la chiave “%s”? Questo telefono non potrà più accedere dove è stata aggiunta la sua chiave pubblica. L'operazione non si può annullare."
+
+#: src/ns-ssh.c:778 src/ns-ssh.c:806
+msgid "Delete key"
+msgstr "Elimina chiave"
+
+#: src/ns-ssh.c:796 src/ns-ssh.c:957
+msgid "Name in the key"
+msgstr "Nome nella chiave"
+
+#: src/ns-ssh.c:798
+msgid "File"
+msgstr "File"
+
+#: src/ns-ssh.c:799
+msgid "Share the public key"
+msgstr "Condividi la chiave pubblica"
+
+#: src/ns-ssh.c:800
+msgid "Copy"
+msgstr "Copia"
+
+#: src/ns-ssh.c:801
+msgid "Show QR code"
+msgstr "Mostra codice QR"
+
+#: src/ns-ssh.c:802
+msgid "Save to a file"
+msgstr "Salva in un file"
+
+#: src/ns-ssh.c:803
+msgid ""
+"Add the public key to a service or another device and this phone can log in "
+"there. The private key stays on the phone."
+msgstr "Aggiungi la chiave pubblica a un servizio o a un altro dispositivo e questo telefono potrà accedervi. La chiave privata resta sul telefono."
+
+#. ---- my keys: a new one --------------------------------------------------------------------------------------
+#: src/ns-ssh.c:812
+msgid "Ed25519 (recommended)"
+msgstr "Ed25519 (consigliata)"
+
+#: src/ns-ssh.c:812
+msgid "RSA, 4096 bits"
+msgstr "RSA, 4096 bit"
+
+#: src/ns-ssh.c:857
+msgid "The passphrases are different"
+msgstr "Le passphrase sono diverse"
+
+#: src/ns-ssh.c:857
+msgid "The key gets no passphrase until you set one again."
+msgstr "La chiave resta senza passphrase finché non ne imposti di nuovo una."
+
+#: src/ns-ssh.c:869
+msgid "Passphrase again"
+msgstr "Ripeti la passphrase"
+
+#: src/ns-ssh.c:869
+msgid "Type the passphrase again to confirm it."
+msgstr "Digita di nuovo la passphrase per confermarla."
+
+#: src/ns-ssh.c:887 src/ns-ssh.c:910 src/ns-ssh.c:936
+msgid "The key was not made"
+msgstr "La chiave non è stata creata"
+
+#: src/ns-ssh.c:887
+msgid "ssh-keygen failed."
+msgstr "ssh-keygen non è riuscito."
+
+#: src/ns-ssh.c:901
+msgid "Choose another file name"
+msgstr "Scegli un altro nome file"
+
+#: src/ns-ssh.c:901
+msgid ""
+"Use letters, digits, “-”, “_” and “.”, not starting with a dot and not "
+"ending in .pub."
+msgstr "Usa lettere, cifre, “-”, “_” e “.”, senza iniziare con un punto e senza finire con .pub."
+
+#: src/ns-ssh.c:906
+msgid "That name is taken"
+msgstr "Nome già in uso"
+
+#: src/ns-ssh.c:906
+msgid "There is already a key with that file name."
+msgstr "Esiste già una chiave con questo nome file."
+
+#: src/ns-ssh.c:940
+msgid "Making the key, this takes a while…"
+msgstr "Creazione della chiave, ci vuole un po'…"
+
+#: src/ns-ssh.c:940
+msgid "Making the key…"
+msgstr "Creazione della chiave…"
+
+#: src/ns-ssh.c:948
+msgid "New key"
+msgstr "Nuova chiave"
+
+#: src/ns-ssh.c:956
+msgid "File name"
+msgstr "Nome file"
+
+#: src/ns-ssh.c:958 src/ns-ssh.c:1055
+msgid "Passphrase"
+msgstr "Passphrase"
+
+#: src/ns-ssh.c:959
+msgid ""
+"The name in the key is how other devices list it. A passphrase protects the "
+"key should the file ever be copied off the phone; without one, the key works "
+"without typing anything."
+msgstr "Il nome nella chiave è come gli altri dispositivi la elencano. Una passphrase protegge la chiave se il file venisse mai copiato fuori dal telefono; senza, la chiave funziona senza digitare nulla."
+
+#: src/ns-ssh.c:962
+msgid "Create key"
+msgstr "Crea chiave"
+
+#: src/ns-ssh.c:1007 src/ns-ssh.c:1029 src/ns-ssh.c:1040
+msgid "The key was not imported"
+msgstr "La chiave non è stata importata"
+
+#: src/ns-ssh.c:1007
+msgid "ssh-keygen gave no public key for it."
+msgstr "ssh-keygen non ha restituito una chiave pubblica."
+
+#: src/ns-ssh.c:1023
+#, c-format
+msgid "It is already here, as “%.*s”."
+msgstr "È già presente, come “%.*s”."
+
+#: src/ns-ssh.c:1024
+msgid "Already imported"
+msgstr "Già importata"
+
+#: src/ns-ssh.c:1055
+msgid "That passphrase is not the key's. Try again."
+msgstr "Questa passphrase non è quella della chiave. Riprova."
+
+#: src/ns-ssh.c:1056
+msgid "This key is protected by a passphrase. Enter it to import the key."
+msgstr "Questa chiave è protetta da una passphrase. Inseriscila per importare la chiave."
+
+#: src/ns-ssh.c:1057
+msgid "Import"
+msgstr "Importa"
+
+#: src/ns-ssh.c:1060
+msgid "Not a private key"
+msgstr "Non è una chiave privata"
+
+#: src/ns-ssh.c:1060
+msgid "ssh-keygen could not read it. Pick the private key file (without .pub)."
+msgstr "ssh-keygen non è riuscito a leggerla. Scegli il file della chiave privata (senza .pub)."
+
+#: src/ns-ssh.c:1102
+msgid "Private key file"
+msgstr "File della chiave privata"
+
+#: src/ns-ssh.c:1141
+msgid "On: devices with an allowed key can log in"
+msgstr "Attivo: i dispositivi con una chiave consentita possono accedere"
+
+#: src/ns-ssh.c:1142
+msgid "Off: nothing can log in over SSH"
+msgstr "Disattivato: nessuno può accedere tramite SSH"
+
+#: src/ns-ssh.c:1150
+msgid "Key without a name"
+msgstr "Chiave senza nome"
+
+#: src/ns-ssh.c:1159
+msgid "No keys yet"
+msgstr "Ancora nessuna chiave"
+
+#: src/ns-ssh.c:1159
+msgid "Only your password logs in"
+msgstr "Si accede solo con la tua password"
+
+#: src/ns-ssh.c:1161
+msgid "Add a key from a file"
+msgstr "Aggiungi una chiave da un file"
+
+#: src/ns-ssh.c:1191
+msgid "Create a key"
+msgstr "Crea una chiave"
+
+#: src/ns-ssh.c:1192
+msgid "Import a key"
+msgstr "Importa una chiave"
+
+#: src/ns-ssh.c:1207
+msgid "SSH server"
+msgstr "Server SSH"
+
+#: src/ns-ssh.c:1208
+msgid "Allowed to log in to this phone"
+msgstr "Possono accedere a questo telefono"
+
+#: src/ns-ssh.c:1209
+msgid ""
+"Each of these keys logs in as you without a password. Adding or removing one "
+"asks for your PIN or a fingerprint."
+msgstr "Ognuna di queste chiavi accede come te senza password. Per aggiungerne o rimuoverne una servono il PIN o un'impronta."
+
+#: src/ns-ssh.c:1211
+msgid "My keys"
+msgstr "Le mie chiavi"
+
+#: src/ns-ssh.c:1212
+msgid ""
+"Keys this phone uses to log in elsewhere. Share a public key by copying it "
+"or as a QR code; the private key never leaves the phone."
+msgstr "Chiavi che questo telefono usa per accedere altrove. Condividi una chiave pubblica copiandola o come codice QR; la chiave privata non lascia mai il telefono."
+
+#: src/ns-ui.c:563
+msgid "The quick brown fox 0123"
+msgstr "Ma la volpe col suo balzo 0123"
+
+#: src/ns-ui.c:1037 src/ns-ui.c:1082
+msgid "Not set"
+msgstr "Non impostato"

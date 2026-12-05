@@ -2,6 +2,7 @@
 #include "np-editor.h"
 #include "np-ui.h"
 
+#include <glib/gi18n.h>
 #include <neo.h>
 #include <string.h>
 
@@ -570,7 +571,7 @@ index_fill (NpEditor *self)
             }
           while (*title == ' ')
             title++;
-          row = np_row (*title ? title : "(senza titolo)", NULL, "np-index-row");
+          row = np_row (*title ? title : _ ("(untitled)"), NULL, "np-index-row");
           gtk_widget_set_margin_start (row, 12 + (level - 1) * 16);
           IndexHit *hit = g_new0 (IndexHit, 1);
 
@@ -936,7 +937,7 @@ write_it (NpEditor *self, const char *text, const char *fresh)
   else
     {
       self->saving = FALSE;
-      np_msg_set (self->error, "nessuna destinazione", TRUE);
+      np_msg_set (self->error, _ ("No destination"), TRUE);
       save_finished (self, FALSE);
       g_free (step->text);
       g_free (step);

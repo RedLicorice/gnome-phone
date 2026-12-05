@@ -4,7 +4,7 @@
 //     screen's (keyguard.js checkPin): an unlock, or a confirmation the caller wants the PIN for.
 //   - AskFinger: a finger on the side sensor, checked by gp-auth --fingerprint exactly as the lock screen does: the
 //     confirmation a PIN is too slow for.
-//   - AskYes: a question the caller words itself ("Posso … ?"), answered Sì or No. It carries no secret and checks
+//   - AskYes: a question the caller words itself ("Can I … ?"), answered Yes or No. It carries no secret and checks
 //     none: the answer is the caller's whole result.
 // The lock screen's own state is never touched: its throttle, its bouncer and its auto-confirm stay as they are, and
 // the sheets are only read from it. A sheet is never shown over the lock screen, nor while its bouncer is up: with the
@@ -62,7 +62,7 @@ const FADE_MS = 200;
 // room kept at each side of the question's sheet, dp
 const SIDE_MARGIN = 32;
 
-// The sheet of the two verbs that take no PIN: the caller's words, centred, and Sì / No when it is a question. (The
+// The sheet of the two verbs that take no PIN: the caller's words, centred, and Yes / No when it is a question. (The
 // PIN's sheet is bouncer.js PinView, which brings its own pad.) It answers ownsPoint() for a tap off the sheet.
 const AskView = GObject.registerClass(
 class AskView extends St.BoxLayout {
@@ -170,8 +170,8 @@ export class PinAsk {
         return new Promise(resolve => this._openFinger(resolve, reason, seconds));
     }
 
-    // @sentence: the caller's question, a "Posso … ?" one; @seconds: the deadline. Resolves true for Sì, false for No,
-    // the deadline, a cancel, a tap off the sheet, the phone locking, or a sheet already open: why is '' for Sì, else
+    // @sentence: the caller's question, a "Can I … ?" one; @seconds: the deadline. Resolves true for Yes, false for No,
+    // the deadline, a cancel, a tap off the sheet, the phone locking, or a sheet already open: why is '' for Yes, else
     // 'no'|'busy'|'locked'|'no-pin-lock'|'locked-out'|'no-keyguard'|'timeout'|'cancelled'. No secret is asked or
     // checked: the answer is all there is.
     askYes(sentence, seconds) {
@@ -223,7 +223,7 @@ export class PinAsk {
         const sheet = {resolve, reason: sentence || '', timeoutId: 0, grab: null, proc: null};
         const answer = ok => this._finish(sheet, ok, ok ? '' : 'no');
 
-        sheet.view = new AskView(sheet.reason, this._askWidth(), [{label: 'Sì', ok: true}, {label: 'No', ok: false}],
+        sheet.view = new AskView(sheet.reason, this._askWidth(), [{label: 'Yes', ok: true}, {label: 'No', ok: false}],
             answer);
         this._show(sheet, seconds);
     }

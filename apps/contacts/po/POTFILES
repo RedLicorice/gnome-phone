@@ -1,0 +1,15 @@
+data/de.yesman.Contacts.desktop.in
+src/ct-contact.c
+src/ct-dialogs.c
+src/ct-editor.c
+src/ct-main.c
+src/ct-minerva-pages.c
+src/ct-people.c
+src/ct-picker.c
+src/ct-quick.c
+src/ct-settings.c
+src/ct-store.c
+src/ct-ui.c
+src/ct-window.c
+../dialer/src/phone-number.c
+../settings/src/ns-mc.c
