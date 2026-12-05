@@ -26,6 +26,7 @@ static AdwNavigationView *nav;
 static char *owner_id;      /* [setup] owner_contact, from `minerva-setup state` */
 static char *setup_path;    /* [setup] setup_path */
 static char *assistant_name; /* her name in assistant.conf: the name step's first value */
+static GtkWindow *setup_win; /* the setup's window, set in ns_setup_open */
 
 static void show_language (void);
 static void show_name (void);
@@ -37,6 +38,7 @@ static void show_none (GtkWidget *row, gpointer data);
 static void show_choice (void);
 static void show_contact (GtkWidget *row, gpointer data);
 static void show_address (void);
+static void state_known (JsonObject *root, const char *err, gpointer data);
 
 /* the step's page replaces every page before it */
 static void
@@ -202,7 +204,10 @@ wifi_fill (AdwNavigationPage *page)
 static void
 wifi_next (GtkWidget *row, gpointer data)
 {
-  show_lock ();
+  /* the service says which step is next: a resumed setup whose lock is already set goes past the lock step (the
+   * Wi-Fi page also shows on a resume that starts before the network is up) */
+  const char *args[] = { "state", NULL };
+  ns_mc_run_bin (G_OBJECT (setup_win), "minerva-setup", args, NULL, state_known, setup_win);
 }
 
 static void
@@ -631,13 +636,15 @@ state_known (JsonObject *root, const char *err, gpointer data)
       show_language ();
     else
       show_name ();
-  } else if (ns_net_primary_ipv4 () == NULL) {
-    show_wifi ();
-  } else if (!json_object_get_boolean_member_with_default (root, "pin", FALSE)) {
-    show_lock ();
-  } else {
+  } else if (json_object_get_boolean_member_with_default (root, "pin", FALSE)) {
+    /* the lock is set: the Wi-Fi step came before it (and the network is not known yet when a resumed setup
+     * starts: ns-net's client is made on demand) */
     const char *args[] = { "get", owner_id, NULL };
     ns_mc_run_bin (G_OBJECT (win), "minerva-contacts", args, NULL, contact_known, NULL);
+  } else if (ns_net_primary_ipv4 () == NULL) {
+    show_wifi ();
+  } else {
+    show_lock ();
   }
 }
 
@@ -645,6 +652,7 @@ void
 ns_setup_open (GtkApplication *app)
 {
   GtkWidget *win = adw_application_window_new (app);
+  setup_win = GTK_WINDOW (win);
   gtk_window_set_title (GTK_WINDOW (win), _ ("Setup"));
   gtk_window_set_default_size (GTK_WINDOW (win), 360, 720);
   gtk_widget_add_css_class (win, "ns-window");
