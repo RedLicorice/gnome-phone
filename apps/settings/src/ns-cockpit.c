@@ -13,8 +13,8 @@
 #define PROG "minerva-cockpit-auth"
 
 /* the switches, by the service's names (its Access JSON) */
-typedef enum { SW_ON, SW_LOCALHOST, SW_LAN, SW_TAILSCALE, SW_BROADWAY, SW_ADMIN, SW_COUNT } Switch;
-static const char *const sw_names[SW_COUNT] = { "on", "localhost", "lan", "tailscale", "broadway", "admin" };
+typedef enum { SW_ON, SW_LOCALHOST, SW_LAN, SW_TAILSCALE, SW_BROADWAY, SW_ADMIN, SW_ADMIN_APPROVAL, SW_COUNT } Switch;
+static const char *const sw_names[SW_COUNT] = { "on", "localhost", "lan", "tailscale", "broadway", "admin", "admin_approval" };
 
 typedef struct {
   AdwNavigationPage *page;
@@ -120,6 +120,11 @@ status_read (JsonObject *root, const char *err, gpointer data)
                                              : _ ("Needs an HTTPS certificate the browsers trust: not available yet"));
   ns_row_set_subtitle (ck->rows[SW_ON], gtk_switch_get_active (GTK_SWITCH (ns_row_get_switch (ck->rows[SW_ON])))
                                             ? _ ("On") : _ ("Off: nothing of the cockpit listens"));
+  gboolean admin = gtk_switch_get_active (GTK_SWITCH (ns_row_get_switch (ck->rows[SW_ADMIN])));
+  gboolean ask = gtk_switch_get_active (GTK_SWITCH (ns_row_get_switch (ck->rows[SW_ADMIN_APPROVAL])));
+  gtk_widget_set_sensitive (ck->rows[SW_ADMIN_APPROVAL], admin);
+  ns_row_set_subtitle (ck->rows[SW_ADMIN], ask ? _ ("Root, approved on the phone each time")
+                                               : _ ("Root, without asking the phone"));
 
   JsonArray *addrs = ns_json_arr (root, "addresses");
   g_autoptr (GString) shown = g_string_new (NULL);
@@ -288,8 +293,9 @@ ns_page_cockpit (GtkWidget *row, gpointer data)
   g = ns_group (c, _ ("In the cockpit"));
   toggle (ck, g, SW_BROADWAY, "preferences-system-symbolic", "grey", _ ("Settings in the browser"),
           _ ("This app, in the cockpit's page"));
-  toggle (ck, g, SW_ADMIN, "security-high-symbolic", "red", _ ("Administrative access"),
-          _ ("Root, approved on the phone each time"));
+  toggle (ck, g, SW_ADMIN, "security-high-symbolic", "red", _ ("Administrative access"), NULL);
+  toggle (ck, g, SW_ADMIN_APPROVAL, "auth-fingerprint-symbolic", "red", _ ("Ask the phone each time"),
+          _ ("Off: root at once, without the finger or the PIN"));
 
   ck->passkeys = ns_group (c, _ ("Passkeys"));
   ns_note (c, _ ("Add them from the cockpit: the phone asks to turn them on. Each address has its own."));
