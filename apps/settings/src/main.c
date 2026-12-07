@@ -610,7 +610,7 @@ static const struct {
   { "minerva-avatar", ns_page_minerva_avatar }, { "avatar", ns_page_minerva_avatar },
   { "events", ns_page_events },
   { "messaging", ns_page_messaging },
-  { "federation", ns_page_federation },
+  { "federation", ns_page_federation }, { "federation-add", ns_page_federation_add },
   { "chat", ns_page_messaging }, { "chats", ns_page_messaging },
   { "permissions", ns_page_permissions }, { "agent-permissions", ns_page_permissions },
   { "developer", ns_page_developer }, { "sviluppatore", ns_page_developer },
