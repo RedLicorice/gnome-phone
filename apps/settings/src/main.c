@@ -585,7 +585,7 @@ static const struct {
   { "keyboard", ns_page_keyboard }, { "osk", ns_page_keyboard }, { "touch-keyboard", ns_page_touch_keyboard },
   { "mouse", ns_page_mouse },
   { "security", ns_page_privacy }, { "privacy", ns_page_privacy },
-  { "location", ns_page_location },
+  { "location", ns_page_location }, { "cockpit", ns_page_cockpit },
   { "accounts", ns_page_accounts }, { "online-accounts", ns_page_accounts }, { "backup", ns_page_backup },
   { "account", ns_page_account },
   { "applications", ns_page_apps }, { "apps", ns_page_apps }, { "overview", ns_page_apps },

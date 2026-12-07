@@ -53,7 +53,7 @@ void ns_page_accessibility (GtkWidget *row, gpointer data);
 
 /* ns-ssh.c: who may log in over SSH (authorized_keys), the user's own key pairs */
 void ns_page_ssh (GtkWidget *row, gpointer data);
-void ns_page_cockpit_passkeys (GtkWidget *row, gpointer data);
+void ns_page_cockpit (GtkWidget *row, gpointer data);
 /* ssh-keygen's SSH_ASKPASS: this binary, run with NS_SSH_ASKPASS set, prints the passphrase it was given */
 void ns_ssh_askpass (void);
 
