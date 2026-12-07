@@ -296,5 +296,6 @@ ns_page_cockpit (GtkWidget *row, gpointer data)
   ck->sessions = ns_group (c, _ ("Open sessions"));
   ck->note = ns_note (c, "");
   ns_later_init (page, fill);
+  fill (page);
   ns_push (page);
 }
