@@ -112,7 +112,7 @@ make_row (CityPicker *self, City *city)
 {
   Row *row = g_new0 (Row, 1);
   GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *name = gtk_label_new (city->data->name);
+  GtkWidget *name = gtk_label_new (city->name);
   GtkWidget *tick = gtk_image_new_from_icon_name ("clock-check-symbolic");
 
   row->city = city;
@@ -168,7 +168,7 @@ make_row (CityPicker *self, City *city)
   row->widget = g_object_ref_sink (neo_pressable_new (box));
   gtk_widget_set_size_request (row->widget, -1, ROW_HEIGHT);
   neo_pressable_set_ripple (NEO_PRESSABLE (row->widget), NEO_RIPPLE_BOUNDED, 0);
-  gtk_accessible_update_property (GTK_ACCESSIBLE (row->widget), GTK_ACCESSIBLE_PROPERTY_LABEL, city->data->name,
+  gtk_accessible_update_property (GTK_ACCESSIBLE (row->widget), GTK_ACCESSIBLE_PROPERTY_LABEL, city->name,
                                   -1);
   g_object_set_data (G_OBJECT (row->widget), "city-row", row);
   g_signal_connect (row->widget, "clicked", G_CALLBACK (on_row), self);
@@ -206,7 +206,7 @@ show_index (Row *row, CitySort sort, gboolean shown)
       return;
     }
   if (sort == CITY_SORT_NAME)
-    text = g_strdup (row->city->data->index);
+    text = g_strdup (row->city->index);
   else
     text = clock_zone_gmt_label (row->city->tz, g_get_real_time () / G_USEC_PER_SEC);
   gtk_label_set_text (GTK_LABEL (row->index), text);

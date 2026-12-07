@@ -5,6 +5,10 @@
  * the few old names in the list ("Asia/Calcutta") are followed to their new ones through tzdata's links, as ICU does
  * on Android. The user's choice is the "selected-cities" setting, a list of ids.
  *
+ * The English names are msgids: shown in the system language, with DeskClock's own translations (po/, filled by
+ * tools/cities-po.sh from its res/values-<lang>), and filed under the shown name's first letter as DeskClock's
+ * translations are.
+ *
  * Two orders, as the cities picker sorts: by name (the index letter, then the name, in the locale's collation) or
  * by the time (the UTC offset now, then the name). The Clock tab always shows the chosen cities by time. */
 #pragma once
@@ -16,14 +20,16 @@ G_BEGIN_DECLS
 typedef struct
 {
   const char *id;               /* "C61" */
-  const char *index;            /* the picker's section letter, "B" */
-  const char *name;             /* "Berlin" */
+  const char *index;            /* the picker's section letter, "B" (of the English name) */
+  const char *name;             /* "Berlin": the English name, a msgid */
   const char *zone;             /* "Europe/Berlin" */
 } CityData;
 
 typedef struct
 {
   const CityData *data;
+  const char *name;             /* the name shown: the English one in the system language ("Berlino") */
+  char *index;                  /* the picker's section letter of that name, "B" */
   GTimeZone *tz;
   int number;                   /* a number in the index, or -1 (CityDAO's NUMERIC_INDEX_REGEX) */
   char *search_key;             /* the name upper-cased without " -.'" (City.removeSpecialCharacters) */
@@ -48,6 +54,9 @@ int         cities_compare (gconstpointer a, gconstpointer b, gpointer data);
 /* only the section part of that order: the index letters, or the offsets (Name/UtcOffsetIndexComparator) */
 int         cities_compare_index (const City *a, const City *b, CitySort sort);
 
+/* the section letter of a city named @name: its first letter, upper case, without accents ("Ürümqi": "U") */
+char       *cities_index_of (const char *name);
+
 /* whether @city's name starts with @query, both upper-cased and without " -.'" ("StL" finds "St. Lucia") */
 gboolean    cities_matches (const City *city, const char *query);
 /* @query as cities_matches wants it */
@@ -60,7 +69,7 @@ int         clock_zone_offset (GTimeZone *tz, gint64 time);
 /* "GMT +1:00": the zone's standard offset, without DST (Utils.getGMTHourOffset) */
 char       *clock_zone_gmt_label (GTimeZone *tz, gint64 time);
 
-/* The "Home time zone" setting's 85 choices, each a zone and an English place name ("Amsterdam, Berlin"), in
+/* The "Home time zone" setting's 85 choices, each a zone and an English place name ("Amsterdam, Berlin", a msgid), in
  * DeskClock's order (timezone_values, timezone_labels) */
 typedef struct
 {

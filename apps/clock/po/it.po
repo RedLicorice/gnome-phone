@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: neo-clock\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 03:24+0000\n"
+"POT-Creation-Date: 2026-12-07 11:07+0000\n"
 "PO-Revision-Date: 2026-12-05 03:24+0000\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -163,15 +163,15 @@ msgid_plural "%d days"
 msgstr[0] "%d giorno"
 msgstr[1] "%d giorni"
 
-#: src/clock-format.c:82 src/clock-page.c:141 src/timer-setup.c:143
+#: src/clock-format.c:82 src/timer-setup.c:143
 #, c-format
 msgid "%d hour"
 msgid_plural "%d hours"
 msgstr[0] "%d ora"
 msgstr[1] "%d ore"
 
-#: src/clock-format.c:83 src/clock-page.c:139 src/settings-page.c:672
-#: src/settings-page.c:677 src/timer-setup.c:144
+#: src/clock-format.c:83 src/settings-page.c:672 src/settings-page.c:677
+#: src/timer-setup.c:144
 #, c-format
 msgid "%d minute"
 msgid_plural "%d minutes"
@@ -206,20 +206,6 @@ msgstr "Predefinito (%s)"
 #: src/clock-format.c:228 src/ringtone-picker.c:402
 msgid "Timer Expired"
 msgstr "Timer scaduto"
-
-#: src/clock-page.c:131
-#, c-format
-msgid "%d hr"
-msgid_plural "%d hr"
-msgstr[0] "%d h"
-msgstr[1] "%d h"
-
-#: src/clock-page.c:132 src/ringing-window.c:357
-#, c-format
-msgid "%d min"
-msgid_plural "%d min"
-msgstr[0] "%d min"
-msgstr[1] "%d min"
 
 #: src/clock-page.c:134
 #, c-format
@@ -284,6 +270,13 @@ msgstr "Scorri a sinistra per posticipare"
 #: src/ringing-window.c:286 src/ringing-window.c:705
 msgid "Swipe right to dismiss"
 msgstr "Scorri a destra per ignorare"
+
+#: src/ringing-window.c:357
+#, c-format
+msgid "%d min"
+msgid_plural "%d min"
+msgstr[0] "%d min"
+msgstr[1] "%d min"
 
 #: src/ringing-window.c:362
 msgid "Snoozed"
@@ -373,8 +366,7 @@ msgid "Automatic home clock"
 msgstr "Orologio di casa automatico"
 
 #: src/settings-page.c:654
-msgid ""
-"While traveling in an area where the time is different, add a clock for home"
+msgid "While traveling in an area where the time is different, add a clock for home"
 msgstr "Quando viaggi in una zona con un orario diverso, aggiungi un orologio per casa"
 
 #: src/settings-page.c:656
@@ -675,3 +667,1533 @@ msgstr "Sveglie e ora"
 #: data/de.yesman.Clock.desktop.in:9
 msgid "alarm;time;"
 msgstr "alarm;time;sveglia;ora;orologio;"
+
+#: src/cities-data.h:4
+msgid "Abidjan"
+msgstr ""
+
+#: src/cities-data.h:5
+msgid "Accra"
+msgstr ""
+
+#: src/cities-data.h:6
+msgid "Addis Ababa"
+msgstr "Addis Abeba"
+
+#: src/cities-data.h:7
+msgid "Algiers"
+msgstr "Algeri"
+
+#: src/cities-data.h:8
+msgid "Blantyre"
+msgstr ""
+
+#: src/cities-data.h:9
+msgid "Brazzaville"
+msgstr ""
+
+#: src/cities-data.h:10 src/cities-data.h:387
+msgid "Cairo"
+msgstr ""
+
+#: src/cities-data.h:11 src/cities-data.h:376
+msgid "Casablanca"
+msgstr ""
+
+#: src/cities-data.h:12
+msgid "Conakry"
+msgstr ""
+
+#: src/cities-data.h:13
+msgid "Dakar"
+msgstr ""
+
+#: src/cities-data.h:14
+msgid "Dar es Salaam"
+msgstr ""
+
+#: src/cities-data.h:15
+msgid "Djibouti"
+msgstr "Gibuti"
+
+#: src/cities-data.h:16
+msgid "Freetown"
+msgstr ""
+
+#: src/cities-data.h:17
+msgid "Gaborone"
+msgstr ""
+
+#: src/cities-data.h:18 src/cities-data.h:391
+msgid "Harare"
+msgstr ""
+
+#: src/cities-data.h:19
+msgid "Johannesburg"
+msgstr ""
+
+#: src/cities-data.h:20
+msgid "Kampala"
+msgstr ""
+
+#: src/cities-data.h:21
+msgid "Khartoum"
+msgstr "Khartum"
+
+#: src/cities-data.h:22
+msgid "Kigali"
+msgstr ""
+
+#: src/cities-data.h:23
+msgid "Kinshasa"
+msgstr ""
+
+#: src/cities-data.h:24
+msgid "Lagos"
+msgstr ""
+
+#: src/cities-data.h:25
+msgid "Maseru"
+msgstr ""
+
+#: src/cities-data.h:26
+msgid "Mogadishu"
+msgstr ""
+
+#: src/cities-data.h:27 src/cities-data.h:395
+msgid "Nairobi"
+msgstr ""
+
+#: src/cities-data.h:28
+msgid "São Tomé"
+msgstr ""
+
+#: src/cities-data.h:29
+msgid "Timbuktu"
+msgstr ""
+
+#: src/cities-data.h:30
+msgid "Tripoli"
+msgstr ""
+
+#: src/cities-data.h:31
+msgid "Tunis"
+msgstr "Tunisi"
+
+#: src/cities-data.h:32
+msgid "Anchorage"
+msgstr ""
+
+#: src/cities-data.h:33
+msgid "Aruba"
+msgstr ""
+
+#: src/cities-data.h:34
+msgid "Asunción"
+msgstr ""
+
+#: src/cities-data.h:35
+msgid "Barbados"
+msgstr ""
+
+#: src/cities-data.h:36
+msgid "Belize"
+msgstr ""
+
+#: src/cities-data.h:37
+msgid "Bogotá"
+msgstr ""
+
+#: src/cities-data.h:38 src/cities-data.h:370
+msgid "Buenos Aires"
+msgstr ""
+
+#: src/cities-data.h:39
+msgid "Cancun"
+msgstr ""
+
+#: src/cities-data.h:40
+msgid "Caracas"
+msgstr ""
+
+#: src/cities-data.h:41
+msgid "Cayman"
+msgstr ""
+
+#: src/cities-data.h:42
+msgid "Chicago"
+msgstr ""
+
+#: src/cities-data.h:43
+msgid "Curaçao"
+msgstr ""
+
+#: src/cities-data.h:44
+msgid "Dawson Creek"
+msgstr ""
+
+#: src/cities-data.h:45
+msgid "Denver"
+msgstr ""
+
+#: src/cities-data.h:46
+msgid "Detroit"
+msgstr ""
+
+#: src/cities-data.h:47
+msgid "Dominica"
+msgstr ""
+
+#: src/cities-data.h:48
+msgid "Edmonton"
+msgstr ""
+
+#: src/cities-data.h:49
+msgid "El Salvador"
+msgstr ""
+
+#: src/cities-data.h:50
+msgid "Fortaleza"
+msgstr ""
+
+#: src/cities-data.h:51
+msgid "Grand Turk"
+msgstr ""
+
+#: src/cities-data.h:52
+msgid "Grenada"
+msgstr ""
+
+#: src/cities-data.h:53
+msgid "Guatemala City"
+msgstr "Città del Guatemala"
+
+#: src/cities-data.h:54
+msgid "Guyana"
+msgstr ""
+
+#: src/cities-data.h:55
+msgid "Halifax"
+msgstr ""
+
+#: src/cities-data.h:56
+msgid "Havana"
+msgstr ""
+
+#: src/cities-data.h:57
+msgid "Indianapolis"
+msgstr ""
+
+#: src/cities-data.h:58
+msgid "Knox"
+msgstr ""
+
+#: src/cities-data.h:59
+msgid "Marengo"
+msgstr ""
+
+#: src/cities-data.h:60
+msgid "Petersburg"
+msgstr ""
+
+#: src/cities-data.h:61
+msgid "Tell City"
+msgstr ""
+
+#: src/cities-data.h:62
+msgid "Vevay"
+msgstr ""
+
+#: src/cities-data.h:63
+msgid "Vincennes"
+msgstr ""
+
+#: src/cities-data.h:64
+msgid "Winamac"
+msgstr ""
+
+#: src/cities-data.h:65
+msgid "Kingston"
+msgstr ""
+
+#: src/cities-data.h:66
+msgid "Nuestra Señora de La Paz"
+msgstr ""
+
+#: src/cities-data.h:67
+msgid "Lima"
+msgstr ""
+
+#: src/cities-data.h:68
+msgid "Los Angeles"
+msgstr ""
+
+#: src/cities-data.h:69
+msgid "Louisville"
+msgstr ""
+
+#: src/cities-data.h:70
+msgid "Managua"
+msgstr ""
+
+#: src/cities-data.h:71
+msgid "Martinique"
+msgstr ""
+
+#: src/cities-data.h:72
+msgid "Mendoza"
+msgstr ""
+
+#: src/cities-data.h:73
+msgid "Metlakatla"
+msgstr ""
+
+#: src/cities-data.h:74 src/cities-data.h:359
+msgid "Mexico City"
+msgstr "Città del Messico"
+
+#: src/cities-data.h:75
+msgid "Monterrey"
+msgstr ""
+
+#: src/cities-data.h:76 src/cities-data.h:372
+msgid "Montevideo"
+msgstr ""
+
+#: src/cities-data.h:77
+msgid "Montreal"
+msgstr ""
+
+#: src/cities-data.h:78
+msgid "Nassau"
+msgstr ""
+
+#: src/cities-data.h:79
+msgid "New York"
+msgstr ""
+
+#: src/cities-data.h:80
+msgid "Beulah"
+msgstr ""
+
+#: src/cities-data.h:81
+msgid "Center"
+msgstr ""
+
+#: src/cities-data.h:82
+msgid "New Salem"
+msgstr ""
+
+#: src/cities-data.h:83
+msgid "Panama"
+msgstr ""
+
+#: src/cities-data.h:84
+msgid "Phoenix"
+msgstr ""
+
+#: src/cities-data.h:85
+msgid "Port of Spain"
+msgstr ""
+
+#: src/cities-data.h:86
+msgid "Port-au-Prince"
+msgstr ""
+
+#: src/cities-data.h:87
+msgid "Puerto Rico"
+msgstr "Porto Rico"
+
+#: src/cities-data.h:88
+msgid "Santo Domingo"
+msgstr ""
+
+#: src/cities-data.h:89
+msgid "São Paulo"
+msgstr "San Paolo"
+
+#: src/cities-data.h:90
+msgid "St. Johns"
+msgstr ""
+
+#: src/cities-data.h:91
+msgid "St. Kitts"
+msgstr ""
+
+#: src/cities-data.h:92
+msgid "St. Lucia"
+msgstr ""
+
+#: src/cities-data.h:93
+msgid "St. Thomas"
+msgstr ""
+
+#: src/cities-data.h:94 src/cities-data.h:353
+msgid "Tijuana"
+msgstr ""
+
+#: src/cities-data.h:95
+msgid "Toronto"
+msgstr ""
+
+#: src/cities-data.h:96
+msgid "Vancouver"
+msgstr ""
+
+#: src/cities-data.h:97
+msgid "Winnipeg"
+msgstr ""
+
+#: src/cities-data.h:98
+msgid "South Pole"
+msgstr "Polo sud"
+
+#: src/cities-data.h:99
+msgid "Longyearbyen"
+msgstr ""
+
+#: src/cities-data.h:100
+msgid "Almaty"
+msgstr ""
+
+#: src/cities-data.h:101
+msgid "Amman"
+msgstr ""
+
+#: src/cities-data.h:102
+msgid "Anadyr"
+msgstr ""
+
+#: src/cities-data.h:103
+msgid "Aqtau"
+msgstr ""
+
+#: src/cities-data.h:104 src/cities-data.h:392
+msgid "Baghdad"
+msgstr ""
+
+#: src/cities-data.h:105
+msgid "Bahrain"
+msgstr ""
+
+#: src/cities-data.h:106 src/cities-data.h:397
+msgid "Baku"
+msgstr ""
+
+#: src/cities-data.h:107 src/cities-data.h:411
+msgid "Bangkok"
+msgstr ""
+
+#: src/cities-data.h:108
+msgid "Beirut"
+msgstr ""
+
+#: src/cities-data.h:109 src/cities-data.h:405
+msgid "Kolkata"
+msgstr ""
+
+#: src/cities-data.h:110
+msgid "Damascus"
+msgstr "Damasco"
+
+#: src/cities-data.h:111
+msgid "Dhaka"
+msgstr "Dacca"
+
+#: src/cities-data.h:112 src/cities-data.h:400
+msgid "Dubai"
+msgstr ""
+
+#: src/cities-data.h:113
+msgid "Gaza"
+msgstr ""
+
+#: src/cities-data.h:114
+msgid "Hebron"
+msgstr ""
+
+#: src/cities-data.h:115
+msgid "Ho Chi Minh"
+msgstr ""
+
+#: src/cities-data.h:116 src/cities-data.h:413
+msgid "Hong Kong"
+msgstr ""
+
+#: src/cities-data.h:117 src/cities-data.h:432
+msgid "Jakarta"
+msgstr "Giacarta"
+
+#: src/cities-data.h:118 src/cities-data.h:389
+msgid "Jerusalem"
+msgstr "Gerusalemme"
+
+#: src/cities-data.h:119 src/cities-data.h:401
+msgid "Kabul"
+msgstr ""
+
+#: src/cities-data.h:120
+msgid "Karachi"
+msgstr ""
+
+#: src/cities-data.h:121 src/cities-data.h:407
+msgid "Kathmandu"
+msgstr ""
+
+#: src/cities-data.h:122 src/cities-data.h:415
+msgid "Kuala Lumpur"
+msgstr ""
+
+#: src/cities-data.h:123 src/cities-data.h:394
+msgid "Kuwait"
+msgstr ""
+
+#: src/cities-data.h:124
+msgid "Macau"
+msgstr ""
+
+#: src/cities-data.h:125
+msgid "Manila"
+msgstr ""
+
+#: src/cities-data.h:126
+msgid "Muscat"
+msgstr ""
+
+#: src/cities-data.h:127
+msgid "Phnom Penh"
+msgstr ""
+
+#: src/cities-data.h:128
+msgid "Pyongyang"
+msgstr ""
+
+#: src/cities-data.h:129
+msgid "Rangoon"
+msgstr ""
+
+#: src/cities-data.h:130
+msgid "Riyadh"
+msgstr ""
+
+#: src/cities-data.h:131 src/cities-data.h:418
+msgid "Seoul"
+msgstr "Seul"
+
+#: src/cities-data.h:132
+msgid "Shanghai"
+msgstr ""
+
+#: src/cities-data.h:133
+msgid "Singapore"
+msgstr ""
+
+#: src/cities-data.h:134 src/cities-data.h:417
+msgid "Taipei"
+msgstr ""
+
+#: src/cities-data.h:135 src/cities-data.h:396
+msgid "Tehran"
+msgstr "Teheran"
+
+#: src/cities-data.h:136
+msgid "Tel Aviv"
+msgstr ""
+
+#: src/cities-data.h:137
+msgid "Tokyo"
+msgstr ""
+
+#: src/cities-data.h:138
+msgid "Ulaanbaatar"
+msgstr ""
+
+#: src/cities-data.h:139
+msgid "Bermuda"
+msgstr ""
+
+#: src/cities-data.h:140
+msgid "Canary"
+msgstr "Canaria"
+
+#: src/cities-data.h:141
+msgid "Cape Verde"
+msgstr "Capo Verde"
+
+#: src/cities-data.h:142
+msgid "Reykjavik"
+msgstr ""
+
+#: src/cities-data.h:143
+msgid "Stanley"
+msgstr ""
+
+#: src/cities-data.h:144 src/cities-data.h:421
+msgid "Adelaide"
+msgstr ""
+
+#: src/cities-data.h:145 src/cities-data.h:423
+msgid "Brisbane"
+msgstr ""
+
+#: src/cities-data.h:146
+msgid "Canberra"
+msgstr ""
+
+#: src/cities-data.h:147 src/cities-data.h:422
+msgid "Darwin"
+msgstr ""
+
+#: src/cities-data.h:148
+msgid "Melbourne"
+msgstr ""
+
+#: src/cities-data.h:149
+msgid "New South Wales"
+msgstr "Nuovo Galles del Sud"
+
+#: src/cities-data.h:150 src/cities-data.h:416
+msgid "Perth"
+msgstr ""
+
+#: src/cities-data.h:151
+msgid "Queensland"
+msgstr ""
+
+#: src/cities-data.h:152
+msgid "Sydney"
+msgstr ""
+
+#: src/cities-data.h:153
+msgid "Victoria"
+msgstr ""
+
+#: src/cities-data.h:154 src/cities-data.h:368
+msgid "Newfoundland"
+msgstr "Terranova"
+
+#: src/cities-data.h:155 src/cities-data.h:360
+msgid "Saskatchewan"
+msgstr ""
+
+#: src/cities-data.h:156
+msgid "Easter Island"
+msgstr "Isola di Pasqua"
+
+#: src/cities-data.h:157
+msgid "Amsterdam"
+msgstr ""
+
+#: src/cities-data.h:158
+msgid "Andorra"
+msgstr ""
+
+#: src/cities-data.h:159
+msgid "Athens"
+msgstr "Atene"
+
+#: src/cities-data.h:160
+msgid "Belfast"
+msgstr ""
+
+#: src/cities-data.h:161 src/cities-data.h:379
+msgid "Belgrade"
+msgstr "Belgrado"
+
+#: src/cities-data.h:162
+msgid "Berlin"
+msgstr "Berlino"
+
+#: src/cities-data.h:163
+msgid "Bratislava"
+msgstr ""
+
+#: src/cities-data.h:164 src/cities-data.h:380
+msgid "Brussels"
+msgstr "Bruxelles"
+
+#: src/cities-data.h:165
+msgid "Bucharest"
+msgstr "Bucarest"
+
+#: src/cities-data.h:166
+msgid "Budapest"
+msgstr ""
+
+#: src/cities-data.h:167
+msgid "Chisinau"
+msgstr ""
+
+#: src/cities-data.h:168
+msgid "Copenhagen"
+msgstr ""
+
+#: src/cities-data.h:169
+msgid "Dublin"
+msgstr "Dublino"
+
+#: src/cities-data.h:170
+msgid "Gibraltar"
+msgstr "Gibilterra"
+
+#: src/cities-data.h:171 src/cities-data.h:388
+msgid "Helsinki"
+msgstr ""
+
+#: src/cities-data.h:172
+msgid "Isle of Man"
+msgstr "Isola di Man"
+
+#: src/cities-data.h:173
+msgid "Istanbul"
+msgstr ""
+
+#: src/cities-data.h:174
+msgid "Kiev"
+msgstr ""
+
+#: src/cities-data.h:175
+msgid "Lisbon"
+msgstr "Lisbona"
+
+#: src/cities-data.h:176
+msgid "London"
+msgstr "Londra"
+
+#: src/cities-data.h:177
+msgid "Luxembourg"
+msgstr "Lussemburgo"
+
+#: src/cities-data.h:178
+msgid "Madrid"
+msgstr ""
+
+#: src/cities-data.h:179
+msgid "Malta"
+msgstr ""
+
+#: src/cities-data.h:180 src/cities-data.h:390
+msgid "Minsk"
+msgstr ""
+
+#: src/cities-data.h:181
+msgid "Monaco"
+msgstr ""
+
+#: src/cities-data.h:182 src/cities-data.h:393
+msgid "Moscow"
+msgstr "Mosca"
+
+#: src/cities-data.h:183
+msgid "Oslo"
+msgstr ""
+
+#: src/cities-data.h:184
+msgid "Paris"
+msgstr "Parigi"
+
+#: src/cities-data.h:185
+msgid "Prague"
+msgstr "Praga"
+
+#: src/cities-data.h:186
+msgid "Riga"
+msgstr ""
+
+#: src/cities-data.h:187
+msgid "Rome"
+msgstr "Roma"
+
+#: src/cities-data.h:188
+msgid "San Marino"
+msgstr ""
+
+#: src/cities-data.h:189 src/cities-data.h:381
+msgid "Sarajevo"
+msgstr ""
+
+#: src/cities-data.h:190
+msgid "Simferopol"
+msgstr "Sinferopoli"
+
+#: src/cities-data.h:191
+msgid "Skopje"
+msgstr ""
+
+#: src/cities-data.h:192
+msgid "Sofia"
+msgstr ""
+
+#: src/cities-data.h:193
+msgid "Stockholm"
+msgstr "Stoccolma"
+
+#: src/cities-data.h:194
+msgid "Tallinn"
+msgstr ""
+
+#: src/cities-data.h:195
+msgid "Vatican"
+msgstr "Vaticano"
+
+#: src/cities-data.h:196
+msgid "Vienna"
+msgstr ""
+
+#: src/cities-data.h:197
+msgid "Vilnius"
+msgstr ""
+
+#: src/cities-data.h:198
+msgid "Warsaw"
+msgstr "Varsavia"
+
+#: src/cities-data.h:199
+msgid "Zagreb"
+msgstr "Zagabria"
+
+#: src/cities-data.h:200
+msgid "Zurich"
+msgstr "Zurigo"
+
+#: src/cities-data.h:201
+msgid "Antananarivo"
+msgstr ""
+
+#: src/cities-data.h:202
+msgid "Maldives"
+msgstr "Maldive"
+
+#: src/cities-data.h:203
+msgid "Mauritius"
+msgstr ""
+
+#: src/cities-data.h:204 src/cities-data.h:429
+msgid "Auckland"
+msgstr ""
+
+#: src/cities-data.h:205 src/cities-data.h:430
+msgid "Fiji"
+msgstr "Figi"
+
+#: src/cities-data.h:206 src/cities-data.h:427
+msgid "Guam"
+msgstr ""
+
+#: src/cities-data.h:207
+msgid "Honolulu"
+msgstr ""
+
+#: src/cities-data.h:208
+msgid "Kiritimati"
+msgstr ""
+
+#: src/cities-data.h:209
+msgid "Noumea"
+msgstr ""
+
+#: src/cities-data.h:210
+msgid "Antigua"
+msgstr ""
+
+#: src/cities-data.h:211
+msgid "Austin"
+msgstr ""
+
+#: src/cities-data.h:212
+msgid "Boston"
+msgstr ""
+
+#: src/cities-data.h:213
+msgid "Calgary"
+msgstr ""
+
+#: src/cities-data.h:214
+msgid "Columbus"
+msgstr "Colombo"
+
+#: src/cities-data.h:215
+msgid "Dallas"
+msgstr ""
+
+#: src/cities-data.h:216
+msgid "Knoxville"
+msgstr ""
+
+#: src/cities-data.h:217
+msgid "Memphis"
+msgstr ""
+
+#: src/cities-data.h:218
+msgid "Miami"
+msgstr ""
+
+#: src/cities-data.h:219
+msgid "Minneapolis"
+msgstr ""
+
+#: src/cities-data.h:220
+msgid "Ottawa"
+msgstr ""
+
+#: src/cities-data.h:221
+msgid "Philadelphia"
+msgstr ""
+
+#: src/cities-data.h:222
+msgid "Portland"
+msgstr ""
+
+#: src/cities-data.h:223
+msgid "San Diego"
+msgstr ""
+
+#: src/cities-data.h:224
+msgid "San Francisco"
+msgstr ""
+
+#: src/cities-data.h:225
+msgid "Salt Lake City"
+msgstr ""
+
+#: src/cities-data.h:226
+msgid "San Jose"
+msgstr ""
+
+#: src/cities-data.h:227
+msgid "San Salvador"
+msgstr ""
+
+#: src/cities-data.h:228
+msgid "Seattle"
+msgstr ""
+
+#: src/cities-data.h:229
+msgid "St. Louis"
+msgstr ""
+
+#: src/cities-data.h:230
+msgid "Washington D.C."
+msgstr ""
+
+#: src/cities-data.h:231
+msgid "Houston"
+msgstr ""
+
+#: src/cities-data.h:232
+msgid "San Antonio"
+msgstr ""
+
+#: src/cities-data.h:233
+msgid "Jacksonville"
+msgstr ""
+
+#: src/cities-data.h:234
+msgid "Baltimore"
+msgstr "Baltimora"
+
+#: src/cities-data.h:235
+msgid "Nashville"
+msgstr ""
+
+#: src/cities-data.h:236
+msgid "Milwaukee"
+msgstr ""
+
+#: src/cities-data.h:237
+msgid "Oklahoma City"
+msgstr ""
+
+#: src/cities-data.h:238
+msgid "Las Vegas"
+msgstr ""
+
+#: src/cities-data.h:239
+msgid "Albuquerque"
+msgstr ""
+
+#: src/cities-data.h:240
+msgid "Tucson"
+msgstr ""
+
+#: src/cities-data.h:241
+msgid "Sacramento"
+msgstr ""
+
+#: src/cities-data.h:242
+msgid "Atlanta"
+msgstr ""
+
+#: src/cities-data.h:243
+msgid "Cleveland"
+msgstr ""
+
+#: src/cities-data.h:244
+msgid "New Orleans"
+msgstr ""
+
+#: src/cities-data.h:245
+msgid "Tampa"
+msgstr ""
+
+#: src/cities-data.h:246
+msgid "Pittsburgh"
+msgstr ""
+
+#: src/cities-data.h:247
+msgid "Cincinnati"
+msgstr ""
+
+#: src/cities-data.h:248
+msgid "Mountain View"
+msgstr ""
+
+#: src/cities-data.h:249
+msgid "Reno"
+msgstr ""
+
+#: src/cities-data.h:250
+msgid "Black Rock City"
+msgstr ""
+
+#: src/cities-data.h:251
+msgid "Doha"
+msgstr ""
+
+#: src/cities-data.h:252 src/cities-data.h:412
+msgid "Beijing"
+msgstr "Pechino"
+
+#: src/cities-data.h:253
+msgid "Mumbai"
+msgstr ""
+
+#: src/cities-data.h:254
+msgid "Delhi"
+msgstr ""
+
+#: src/cities-data.h:255
+msgid "Osaka"
+msgstr ""
+
+#: src/cities-data.h:256
+msgid "Lahore"
+msgstr ""
+
+#: src/cities-data.h:257
+msgid "Sana'a"
+msgstr ""
+
+#: src/cities-data.h:258
+msgid "Barcelona"
+msgstr "Barcellona"
+
+#: src/cities-data.h:259
+msgid "Munich"
+msgstr "Monaco di Baviera"
+
+#: src/cities-data.h:260
+msgid "Milan"
+msgstr "Milano"
+
+#: src/cities-data.h:261
+msgid "Frankfurt"
+msgstr "Francoforte"
+
+#: src/cities-data.h:262
+msgid "Hanoi"
+msgstr ""
+
+#: src/cities-data.h:263
+msgid "Ankara"
+msgstr ""
+
+#: src/cities-data.h:264
+msgid "Bangalore"
+msgstr ""
+
+#: src/cities-data.h:265
+msgid "Brasília"
+msgstr "Brasilia"
+
+#: src/cities-data.h:266
+msgid "Cape Town"
+msgstr ""
+
+#: src/cities-data.h:267
+msgid "Islamabad"
+msgstr ""
+
+#: src/cities-data.h:268
+msgid "Rio de Janeiro"
+msgstr ""
+
+#: src/cities-data.h:269
+msgid "Ann Arbor"
+msgstr ""
+
+#: src/cities-data.h:270
+msgid "Boulder"
+msgstr ""
+
+#: src/cities-data.h:271
+msgid "Cambridge"
+msgstr ""
+
+#: src/cities-data.h:272
+msgid "Kirkland"
+msgstr ""
+
+#: src/cities-data.h:273
+msgid "Madison"
+msgstr ""
+
+#: src/cities-data.h:274
+msgid "Guangzhou"
+msgstr "Canton"
+
+#: src/cities-data.h:275
+msgid "Hyderabad"
+msgstr ""
+
+#: src/cities-data.h:276
+msgid "Reston"
+msgstr ""
+
+#: src/cities-data.h:277
+msgid "Belo Horizonte"
+msgstr ""
+
+#: src/cities-data.h:278 src/cities-data.h:367
+msgid "Santiago"
+msgstr ""
+
+#: src/cities-data.h:279
+msgid "Monrovia"
+msgstr ""
+
+#: src/cities-data.h:280
+msgid "Colombo"
+msgstr ""
+
+#: src/cities-data.h:281 src/cities-data.h:355
+msgid "Chihuahua"
+msgstr ""
+
+#: src/cities-data.h:282
+msgid "Salvador"
+msgstr ""
+
+#: src/cities-data.h:283
+msgid "Gurgaon"
+msgstr ""
+
+#: src/cities-data.h:284
+msgid "Manchester"
+msgstr ""
+
+#: src/cities-data.h:285
+msgid "St. Petersburg"
+msgstr "San Pietroburgo"
+
+#: src/cities-data.h:286
+msgid "Kraków"
+msgstr "Cracovia"
+
+#: src/cities-data.h:287
+msgid "Wroclaw"
+msgstr ""
+
+#: src/cities-data.h:288
+msgid "Hamburg"
+msgstr "Amburgo"
+
+#: src/cities-data.h:289
+msgid "Oulu"
+msgstr ""
+
+#: src/cities-data.h:290
+msgid "Haifa"
+msgstr ""
+
+#: src/cities-data.h:291
+msgid "San Juan"
+msgstr ""
+
+#: src/cities-data.h:292
+msgid "Tegucigalpa"
+msgstr ""
+
+#: src/cities-data.h:293
+msgid "Paramaribo"
+msgstr ""
+
+#: src/cities-data.h:294
+msgid "Quito"
+msgstr ""
+
+#: src/cities-data.h:295
+msgid "Ljubljana"
+msgstr "Lubiana"
+
+#: src/cities-data.h:296
+msgid "Ashgabat"
+msgstr ""
+
+#: src/cities-data.h:297
+msgid "Asmara"
+msgstr ""
+
+#: src/cities-data.h:298
+msgid "Bandar Seri Begawan"
+msgstr ""
+
+#: src/cities-data.h:299
+msgid "Bangui"
+msgstr ""
+
+#: src/cities-data.h:300
+msgid "Banjul"
+msgstr ""
+
+#: src/cities-data.h:301
+msgid "Bishkek"
+msgstr ""
+
+#: src/cities-data.h:302
+msgid "Bissau"
+msgstr ""
+
+#: src/cities-data.h:303
+msgid "Bujumbura"
+msgstr ""
+
+#: src/cities-data.h:304
+msgid "Dili"
+msgstr ""
+
+#: src/cities-data.h:305
+msgid "Dushanbe"
+msgstr ""
+
+#: src/cities-data.h:306
+msgid "Funafuti"
+msgstr ""
+
+#: src/cities-data.h:307
+msgid "Honiara"
+msgstr ""
+
+#: src/cities-data.h:308
+msgid "Juba"
+msgstr ""
+
+#: src/cities-data.h:309
+msgid "Kingstown"
+msgstr ""
+
+#: src/cities-data.h:310
+msgid "Libreville"
+msgstr ""
+
+#: src/cities-data.h:311
+msgid "Lomé"
+msgstr ""
+
+#: src/cities-data.h:312
+msgid "Luanda"
+msgstr ""
+
+#: src/cities-data.h:313
+msgid "Lusaka"
+msgstr ""
+
+#: src/cities-data.h:314
+msgid "Majuro"
+msgstr ""
+
+#: src/cities-data.h:315
+msgid "Malabo"
+msgstr ""
+
+#: src/cities-data.h:316
+msgid "Maputo"
+msgstr ""
+
+#: src/cities-data.h:317
+msgid "Mbabane"
+msgstr ""
+
+#: src/cities-data.h:318
+msgid "Moroni"
+msgstr ""
+
+#: src/cities-data.h:319
+msgid "N'Djamena"
+msgstr ""
+
+#: src/cities-data.h:320
+msgid "Ngerulmud"
+msgstr ""
+
+#: src/cities-data.h:321
+msgid "Niamey"
+msgstr ""
+
+#: src/cities-data.h:322
+msgid "Nicosia"
+msgstr ""
+
+#: src/cities-data.h:323
+msgid "Nouakchott"
+msgstr ""
+
+#: src/cities-data.h:324
+msgid "Nuku'alofa"
+msgstr ""
+
+#: src/cities-data.h:325
+msgid "Ouagadougou"
+msgstr ""
+
+#: src/cities-data.h:326
+msgid "Palikir"
+msgstr ""
+
+#: src/cities-data.h:327
+msgid "Philipsburg"
+msgstr ""
+
+#: src/cities-data.h:328
+msgid "Podgorica"
+msgstr ""
+
+#: src/cities-data.h:329
+msgid "Port Moresby"
+msgstr ""
+
+#: src/cities-data.h:330
+msgid "Port Vila"
+msgstr ""
+
+#: src/cities-data.h:331
+msgid "Porto-Novo"
+msgstr ""
+
+#: src/cities-data.h:332
+msgid "Priština"
+msgstr ""
+
+#: src/cities-data.h:333
+msgid "Roseau"
+msgstr ""
+
+#: src/cities-data.h:334
+msgid "Tashkent"
+msgstr ""
+
+#: src/cities-data.h:335 src/cities-data.h:398
+msgid "Tbilisi"
+msgstr ""
+
+#: src/cities-data.h:336
+msgid "Thimphu"
+msgstr ""
+
+#: src/cities-data.h:337
+msgid "Tirana"
+msgstr ""
+
+#: src/cities-data.h:338
+msgid "Vaduz"
+msgstr ""
+
+#: src/cities-data.h:339
+msgid "Vientiane"
+msgstr ""
+
+#: src/cities-data.h:340 src/cities-data.h:382
+msgid "Windhoek"
+msgstr ""
+
+#: src/cities-data.h:341
+msgid "Yaoundé"
+msgstr ""
+
+#: src/cities-data.h:342
+msgid "Yaren District"
+msgstr "Yaren, distretto"
+
+#: src/cities-data.h:343 src/cities-data.h:399
+msgid "Yerevan"
+msgstr "Erevan"
+
+#: src/cities-data.h:348
+msgid "Marshall Islands"
+msgstr "Isole Marshall"
+
+#: src/cities-data.h:349
+msgid "Midway Island"
+msgstr "Isola di Midway"
+
+#: src/cities-data.h:350
+msgid "Hawaii"
+msgstr ""
+
+#: src/cities-data.h:351
+msgid "Alaska"
+msgstr ""
+
+#: src/cities-data.h:352
+msgid "Pacific Time"
+msgstr ""
+
+#: src/cities-data.h:354
+msgid "Arizona"
+msgstr ""
+
+#: src/cities-data.h:356
+msgid "Mountain Time"
+msgstr ""
+
+#: src/cities-data.h:357
+msgid "Central America"
+msgstr "America centrale"
+
+#: src/cities-data.h:358
+msgid "Central Time"
+msgstr "Fuso orario centrale - USA"
+
+#: src/cities-data.h:361
+msgid "Bogota"
+msgstr "Bogotá"
+
+#: src/cities-data.h:362
+msgid "Eastern Time"
+msgstr "Fuso orario orientale"
+
+#: src/cities-data.h:363
+msgid "Venezuela"
+msgstr ""
+
+#: src/cities-data.h:364
+msgid "Atlantic Time (Barbados)"
+msgstr ""
+
+#: src/cities-data.h:365
+msgid "Atlantic Time (Canada)"
+msgstr ""
+
+#: src/cities-data.h:366
+msgid "Manaus"
+msgstr ""
+
+#: src/cities-data.h:369
+msgid "Brasilia"
+msgstr ""
+
+#: src/cities-data.h:371
+msgid "Greenland"
+msgstr "Groenlandia"
+
+#: src/cities-data.h:373
+msgid "Mid-Atlantic"
+msgstr ""
+
+#: src/cities-data.h:374
+msgid "Azores"
+msgstr "Azzorre"
+
+#: src/cities-data.h:375
+msgid "Cape Verde Islands"
+msgstr "Isole di Capo Verde"
+
+#: src/cities-data.h:377
+msgid "London, Dublin"
+msgstr "Londra, Dublino"
+
+#: src/cities-data.h:378
+msgid "Amsterdam, Berlin"
+msgstr "Amsterdam, Berlino"
+
+#: src/cities-data.h:383
+msgid "W. Africa Time"
+msgstr ""
+
+#: src/cities-data.h:384
+msgid "Amman, Jordan"
+msgstr "Amman, Giordania"
+
+#: src/cities-data.h:385
+msgid "Athens, Istanbul"
+msgstr "Atene, Istanbul"
+
+#: src/cities-data.h:386
+msgid "Beirut, Lebanon"
+msgstr "Beirut, Libano"
+
+#: src/cities-data.h:402
+msgid "Islamabad, Karachi"
+msgstr ""
+
+#: src/cities-data.h:403
+msgid "Ural'sk"
+msgstr ""
+
+#: src/cities-data.h:404
+msgid "Yekaterinburg"
+msgstr ""
+
+#: src/cities-data.h:406
+msgid "Sri Lanka"
+msgstr ""
+
+#: src/cities-data.h:408
+msgid "Astana"
+msgstr ""
+
+#: src/cities-data.h:409
+msgid "Yangon"
+msgstr ""
+
+#: src/cities-data.h:410
+msgid "Krasnoyarsk"
+msgstr ""
+
+#: src/cities-data.h:414
+msgid "Irkutsk"
+msgstr ""
+
+#: src/cities-data.h:419
+msgid "Tokyo, Osaka"
+msgstr ""
+
+#: src/cities-data.h:420
+msgid "Yakutsk"
+msgstr ""
+
+#: src/cities-data.h:424
+msgid "Hobart"
+msgstr ""
+
+#: src/cities-data.h:425
+msgid "Sydney, Canberra"
+msgstr ""
+
+#: src/cities-data.h:426
+msgid "Vladivostok"
+msgstr ""
+
+#: src/cities-data.h:428
+msgid "Magadan"
+msgstr ""
+
+#: src/cities-data.h:431
+msgid "Tonga"
+msgstr ""
+
+#, c-format
+#~ msgid "%d hr"
+#~ msgid_plural "%d hr"
+#~ msgstr[0] "%d h"
+#~ msgstr[1] "%d h"
