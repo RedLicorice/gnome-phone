@@ -56,9 +56,11 @@ static const Entry entries[] = {
     "de.yesman.neo" },
   { NULL },
   { "security-high-symbolic", "purple", N_ ("Security and privacy"), N_ ("Lock screen • Location • Permissions • History"),
-    N_ ("lock screen lockscreen pattern pin swipe password unlock fingerprint finger biometrics gps geoclue location passkey cockpit "
+    N_ ("lock screen lockscreen pattern pin swipe password unlock fingerprint finger biometrics gps geoclue location "
        "camera microphone history trash ssh keys permissions agent rules classifier allow deny"),
     ns_page_privacy },
+  { "web-browser-symbolic", "blue", N_ ("Web Cockpit"), N_ ("Access • Passkeys • Open sessions"),
+    N_ ("cockpit web browser passkey passkeys access sessions remote tailscale lan administrative admin"), ns_page_cockpit },
   { NULL },
   { "avatar-default-symbolic", "blue", N_ ("Accounts"), N_ ("Online accounts • API keys"),
     N_ ("google nextcloud email api key token provider endpoint llm secret"), ns_page_accounts },

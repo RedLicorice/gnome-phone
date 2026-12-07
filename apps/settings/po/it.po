@@ -126,9 +126,15 @@ msgstr "Schermata di blocco • Posizione • Permessi • Cronologia"
 #: src/main.c:59
 msgid ""
 "lock screen lockscreen pattern pin swipe password unlock fingerprint finger "
-"biometrics gps geoclue location passkey cockpit camera microphone history "
-"trash ssh keys permissions agent rules classifier allow deny"
-msgstr "schermata di blocco segno sequenza pin scorrimento password sblocco impronta digitale dito biometria gps geoclue posizione passkey cockpit fotocamera microfono cronologia cestino ssh chiavi permessi agente regole classificatore consenti nega"
+"biometrics gps geoclue location camera microphone history trash ssh keys "
+"permissions agent rules classifier allow deny"
+msgstr "schermata di blocco segno sequenza pin scorrimento password sblocco impronta digitale dito biometria gps geoclue posizione fotocamera microfono cronologia cestino ssh chiavi permessi agente regole classificatore consenti nega"
+
+#: src/main.c:63
+msgid ""
+"cockpit web browser passkey passkeys access sessions remote tailscale lan "
+"administrative admin"
+msgstr "cockpit web browser passkey accesso accessi sessioni remoto tailscale lan amministrativo amministratore"
 
 #: src/main.c:63 src/ns-privacy.c:457
 msgid "Accounts"
