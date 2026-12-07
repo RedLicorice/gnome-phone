@@ -28,6 +28,7 @@ typedef struct {
   GHashTable *values;     /* numeric limit key -> its row */
   JsonObject *st;         /* the last status */
   gboolean    built;
+  gboolean    open_add;   /* opened from a notification: the "add" page follows the first status */
 } Fd;
 
 /* a numeric limit's row: what its callback needs (freed with the row) */
@@ -708,6 +709,10 @@ fd_status (JsonObject *root, const char *err, gpointer data)
   if (!fd->built)
     build (fd);
   fill (fd);
+  if (fd->open_add) {
+    fd->open_add = FALSE;
+    add_open (NULL, fd);
+  }
 }
 
 static void
@@ -717,12 +722,11 @@ fd_refresh (Fd *fd)
   ns_mc_run (G_OBJECT (fd->page), args, NULL, fd_status, fd);
 }
 
-void
-ns_page_federation (GtkWidget *row, gpointer data)
+static void
+federation_open (gboolean add)
 {
-  (void) row;
-  (void) data;
   Fd *fd = g_new0 (Fd, 1);
+  fd->open_add = add;
   fd->switches = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, NULL);
   fd->values = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, NULL);
   fd->page = ns_page_new ("", &fd->content);
@@ -731,4 +735,21 @@ ns_page_federation (GtkWidget *row, gpointer data)
   gtk_widget_set_visible (fd->msg, FALSE);
   ns_push (fd->page);
   fd_refresh (fd);
+}
+
+void
+ns_page_federation (GtkWidget *row, gpointer data)
+{
+  (void) row;
+  (void) data;
+  federation_open (FALSE);
+}
+
+/* the federation page with its "add" page over it: a member's notification of a phone nearby that asks to join */
+void
+ns_page_federation_add (GtkWidget *row, gpointer data)
+{
+  (void) row;
+  (void) data;
+  federation_open (TRUE);
 }

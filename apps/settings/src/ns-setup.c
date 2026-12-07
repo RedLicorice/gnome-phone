@@ -7,7 +7,8 @@
  * leaves are made: they carry her id), the Wi-Fi is Settings' own page, `minerva-setup pin` or `minerva-setup pattern` sets the account's secret, or `minerva-setup none` chooses no lock (the
  * service refuses a second one; a pattern is libminerva-pattern's digits, drawn on its pad) and the lock screen's
  * de.yesman.neo lock-type follows, `minerva-contacts create` makes the owner's card with the id `minerva-setup
- * state` names. Joining a federation is not there yet: its choice says so. Minerva's design:
+ * state` names. Joining a federation (`minerva-setup join`): the phone asks over Bluetooth LE and publishes its door on the
+ * LAN; a phone of the federation lets it in and its web cockpit gives the PC this phone's page. Minerva's design:
  * docs/superpowers/specs/2026-11-28-first-run-setup-design.md. */
 #include "ns-setup.h"
 #include "ns-language.h"
@@ -27,6 +28,7 @@ static char *owner_id;      /* [setup] owner_contact, from `minerva-setup state`
 static char *setup_path;    /* [setup] setup_path */
 static char *assistant_name; /* her name in assistant.conf: the name step's first value */
 static GtkWindow *setup_win; /* the setup's window, set in ns_setup_open */
+static gboolean joining;     /* the owner chose "Join a federation" (`minerva-setup state` joining, on a resume) */
 
 static void show_language (void);
 static void show_name (void);
@@ -38,6 +40,8 @@ static void show_none (GtkWidget *row, gpointer data);
 static void show_choice (void);
 static void show_contact (GtkWidget *row, gpointer data);
 static void show_address (void);
+static void choose_join (GtkWidget *row, gpointer data);
+static void join_start (GtkWidget *content);
 static void state_known (JsonObject *root, const char *err, gpointer data);
 
 /* the step's page replaces every page before it */
@@ -444,10 +448,17 @@ show_choice (void)
   GtkWidget *g = ns_group (content, NULL);
   ns_row_on_activate (ns_row (g, "phone-symbolic", "blue", _ ("New phone"), _ ("You set it up from here and from the PC")),
                       show_contact, NULL);
-  GtkWidget *join = ns_row (g, "network-workgroup-symbolic", "blue", _ ("Join a federation"),
-                            _ ("Not available yet"));
-  gtk_widget_set_sensitive (join, FALSE);
+  ns_row_on_activate (ns_row (g, "network-workgroup-symbolic", "blue", _ ("Join a federation"),
+                              _ ("Your other phone lets it in, the rest from the PC")),
+                      choose_join, NULL);
   replace (page);
+}
+
+static void
+choose_join (GtkWidget *row, gpointer data)
+{
+  joining = TRUE;
+  show_contact (row, data);
 }
 
 /* ---- 6. The owner's contact ---- */
@@ -465,7 +476,10 @@ contact_made (JsonObject *root, const char *err, gpointer data)
     say (c->content, err);
     return;
   }
-  show_address ();
+  if (joining)
+    join_start (c->content);
+  else
+    show_address ();
 }
 
 static void
@@ -514,7 +528,17 @@ show_contact (GtkWidget *row, gpointer data)
 
 typedef struct {
   GtkWidget *content, *url, *code, *until, *again;
+  GtkWidget *key;   /* joining: the key fingerprint on the air */
+  guint      poll;  /* joining: the state read again until the key is on the air */
 } Address;
+
+static void
+address_free (Address *a)
+{
+  if (a->poll)
+    g_source_remove (a->poll);
+  g_free (a);
+}
 
 static void
 address_fill (AdwNavigationPage *page)
@@ -572,7 +596,7 @@ show_address (void)
   GtkWidget *content;
   AdwNavigationPage *page = step_page (_ ("Continue on the PC"), 7, _ ("On the PC, on the same network, open:"), &content);
   Address *a = g_new0 (Address, 1);
-  g_object_set_data_full (G_OBJECT (page), "ns-setup", a, g_free);
+  g_object_set_data_full (G_OBJECT (page), "ns-setup", a, (GDestroyNotify) address_free);
   a->content = content;
   a->url = gtk_label_new (NULL);
   gtk_label_set_selectable (GTK_LABEL (a->url), TRUE);
@@ -598,6 +622,100 @@ show_address (void)
   ns_mc_watch_bin (G_OBJECT (content), "minerva-setup", watch, code_seen, a);
 }
 
+/* ---- 7, joining a federation: this phone asks over Bluetooth LE (its key on the air, the code as the frame's nonce)
+ * and publishes its door on the LAN (`minerva-setup join`); a phone of the federation lets it in (its owner taps the
+ * notification), and its web cockpit gives the PC the link to this phone's page, the code already in it. The address
+ * and the code stay on screen: the PC can still open the page by hand. ---- */
+
+static void state_polled (JsonObject *root, const char *err, gpointer data);
+
+static gboolean
+join_poll (gpointer data)
+{
+  Address *a = data;
+  a->poll = 0;
+  const char *args[] = { "state", NULL };
+  ns_mc_run_bin (G_OBJECT (a->content), "minerva-setup", args, NULL, state_polled, a);
+  return G_SOURCE_REMOVE;
+}
+
+/* the key on the air shows once pair-offer said it; until then the state is read again */
+static void
+state_polled (JsonObject *root, const char *err, gpointer data)
+{
+  Address *a = data;
+  const char *key = root ? ns_json_str (root, "join_key") : "";
+  if (key && *key) {
+    g_autofree char *line = g_strdup_printf (_ ("On the air with the key %s"), key);
+    gtk_label_set_text (GTK_LABEL (a->key), line);
+    return;
+  }
+  if (err)
+    say (a->content, err);
+  gint64 every = root ? json_object_get_int_member_with_default (root, "join_poll_s", 0) : 0;
+  if (every > 0)
+    a->poll = g_timeout_add_seconds ((guint) every, join_poll, a);
+}
+
+static void
+show_join (void)
+{
+  GtkWidget *content;
+  AdwNavigationPage *page = step_page (_ ("Join the federation"), 7, _ ("This phone asks your other phone to let it in."),
+                                       &content);
+  Address *a = g_new0 (Address, 1);
+  g_object_set_data_full (G_OBJECT (page), "ns-setup", a, (GDestroyNotify) address_free);
+  a->content = content;
+  GtkWidget *steps = ns_group (content, NULL);
+  gtk_widget_set_focusable (ns_row (steps, "bluetooth-symbolic", "blue", _ ("1. On your other phone"),
+                                    _ ("Tap the notification “A phone wants to join” and let it in.")), FALSE);
+  gtk_widget_set_focusable (ns_row (steps, "computer-symbolic", "blue", _ ("2. On the PC"),
+                                    _ ("Open your other phone's web cockpit: the Minerva page, Phones asking to join, “Continue its setup”.")),
+                            FALSE);
+  a->key = ns_note (content, _ ("Going on the air…"));
+  ns_note (content, _ ("The code the page opens with:"));
+  a->code = gtk_label_new ("…");
+  gtk_label_set_selectable (GTK_LABEL (a->code), TRUE);
+  gtk_widget_add_css_class (a->code, "title-1");
+  gtk_widget_add_css_class (a->code, "ns-setup-code");
+  GtkWidget *g = ns_group (content, NULL);
+  ns_row_widget (g, NULL, a->code);
+  a->again = ns_row_button (g, _ ("New code"), FALSE, code_new, a);
+  a->until = ns_note (content, "");
+  ns_note (content, _ ("Or open this page on the PC by hand:"));
+  a->url = gtk_label_new (NULL);
+  gtk_label_set_selectable (GTK_LABEL (a->url), TRUE);
+  gtk_label_set_wrap (GTK_LABEL (a->url), TRUE);
+  gtk_widget_add_css_class (a->url, "ns-setup-url");
+  ns_row_widget (ns_group (content, NULL), NULL, a->url);
+  ns_row_on_activate (ns_row (ns_group (content, NULL), "network-wireless-symbolic", "blue", _ ("Wi-Fi"),
+                              _ ("Change network")), ns_page_wifi, NULL);
+  ns_later_init (page, address_fill);
+  ns_net_follow (page);
+  replace (page);
+  const char *watch[] = { "code", "--watch", NULL };
+  ns_mc_watch_bin (G_OBJECT (content), "minerva-setup", watch, code_seen, a);
+  join_poll (a);
+}
+
+static void
+join_started (JsonObject *root, const char *err, gpointer data)
+{
+  if (err) {
+    say (data, err);
+    return;
+  }
+  show_join ();
+}
+
+/* the join on (again, on a resume: the service keeps one), then its page */
+static void
+join_start (GtkWidget *content)
+{
+  const char *args[] = { "join", NULL };
+  ns_mc_run_bin (G_OBJECT (content), "minerva-setup", args, NULL, join_started, content);
+}
+
 /* ---- Where to start: the first step not done yet ---- */
 
 static void
@@ -605,6 +723,11 @@ contact_known (JsonObject *root, const char *err, gpointer data)
 {
   if (err)        /* no owner's card yet: the choice comes before it */
     show_choice ();
+  else if (joining) {
+    GtkWidget *content;
+    replace (step_page (_ ("Setup"), 0, _ ("One moment…"), &content));
+    join_start (content);
+  }
   else
     show_address ();
 }
@@ -630,6 +753,7 @@ state_known (JsonObject *root, const char *err, gpointer data)
   setup_path = g_strdup (ns_json_str (root, "path"));
   g_free (assistant_name);
   assistant_name = g_strdup (ns_json_str (root, "assistant_name"));
+  joining = json_object_get_boolean_member_with_default (root, "joining", FALSE);
   if (!json_object_get_boolean_member_with_default (root, "named", FALSE)) {
     g_autoptr (GSettings) s = ns_settings ("de.yesman.NeoSettings");
     if (s && !g_settings_get_boolean (s, "setup-language-chosen"))

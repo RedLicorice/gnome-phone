@@ -102,6 +102,8 @@ void ns_page_developer (GtkWidget *row, gpointer data);
 /* ns-federation.c: Minerva > Federazione (this phone in the federation, its offers and limits, the Minervas and the
  * devices with their inventories), through `minerva-config federation` */
 void ns_page_federation (GtkWidget *row, gpointer data);
+/* the same, its "add" page (the phones nearby that ask to join) open over it */
+void ns_page_federation_add (GtkWidget *row, gpointer data);
 
 /* ns-provider.c: Minerva > Messaggi (the messaging providers of Messages) and Accounts' channel tokens */
 void     ns_page_messaging (GtkWidget *row, gpointer data);
