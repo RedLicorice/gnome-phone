@@ -4313,3 +4313,95 @@ msgstr "Ma la volpe col suo balzo 0123"
 #: src/ns-ui.c:1037 src/ns-ui.c:1082
 msgid "Not set"
 msgstr "Non impostato"
+
+msgid "%s • Added %s • Never used"
+msgstr "%s • Aggiunta il %s • Mai usata"
+
+msgid "%s • Added %s • Used %s"
+msgstr "%s • Aggiunta il %s • Usata il %s"
+
+msgid "%s • Passkey %s • Since %s • Last %s"
+msgstr "%s • Passkey %s • Dal %s • Ultima il %s"
+
+msgid "Access from"
+msgstr "Accesso da"
+
+msgid "Access • Passkeys • Open sessions"
+msgstr "Accesso • Passkey • Sessioni aperte"
+
+msgid ""
+"Add them from the cockpit: the phone asks to turn them on. Each address has "
+"its own."
+msgstr "Aggiungile dal cockpit: il telefono chiede di attivarle. Ogni indirizzo ha le sue."
+
+msgid "Addresses"
+msgstr "Indirizzi"
+
+msgid "Administrative access"
+msgstr "Accesso amministrativo"
+
+msgid "Approve it on the phone…"
+msgstr "Approva sul telefono…"
+
+msgid "Close"
+msgstr "Chiudi"
+
+msgid "Home Wi-Fi and the Internet"
+msgstr "Wi-Fi di casa e Internet"
+
+msgid "In the cockpit"
+msgstr "Nel cockpit"
+
+msgid "Its own browser, at localhost"
+msgstr "Il suo browser, su localhost"
+
+msgid "LAN/WAN"
+msgstr "LAN/WAN"
+
+msgid "Last access"
+msgstr "Ultimo accesso"
+
+msgid "Needs an HTTPS certificate the browsers trust: not available yet"
+msgstr "Serve un certificato HTTPS di cui i browser si fidano: non ancora disponibile"
+
+msgid "No open sessions"
+msgstr "Nessuna sessione aperta"
+
+msgid "No passkeys"
+msgstr "Nessuna passkey"
+
+msgid "Not reachable"
+msgstr "Non raggiungibile"
+
+msgid "Off: nothing of the cockpit listens"
+msgstr "Spento: nessuna parte del cockpit è in ascolto"
+
+msgid "Open sessions"
+msgstr "Sessioni aperte"
+
+msgid "Passkeys"
+msgstr "Passkey"
+
+msgid "Root, approved on the phone each time"
+msgstr "Root, approvato ogni volta sul telefono"
+
+msgid "Settings in the browser"
+msgstr "Impostazioni nel browser"
+
+msgid "Tailscale"
+msgstr "Tailscale"
+
+msgid "The first time, the cockpit asks for the code the phone shows"
+msgstr "La prima volta il cockpit chiede il codice mostrato dal telefono"
+
+msgid "This app, in the cockpit's page"
+msgstr "Questa app, nella pagina del cockpit"
+
+msgid "Unknown browser"
+msgstr "Browser sconosciuto"
+
+msgid "Web Cockpit"
+msgstr "Web Cockpit"
+
+msgid "Your tailnet, in HTTPS"
+msgstr "La tua tailnet, in HTTPS"
