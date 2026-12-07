@@ -449,7 +449,7 @@ show_choice (void)
   ns_row_on_activate (ns_row (g, "phone-symbolic", "blue", _ ("New phone"), _ ("You set it up from here and from the PC")),
                       show_contact, NULL);
   ns_row_on_activate (ns_row (g, "network-workgroup-symbolic", "blue", _ ("Join a federation"),
-                              _ ("Your other phone lets it in, the rest from the PC")),
+                              _ ("Your other phone lets it in")),
                       choose_join, NULL);
   replace (page);
 }
@@ -561,10 +561,15 @@ code_seen (JsonObject *root, const char *err, gpointer data)
   }
   if (json_object_get_boolean_member_with_default (root, "paired", FALSE)) {
     gtk_label_set_text (GTK_LABEL (a->code), "✓");
-    gtk_label_set_text (GTK_LABEL (a->until), _ ("The PC is connected: continue the setup on the page."));
+    gtk_label_set_text (GTK_LABEL (a->until), joining ? _ ("Your other phone is setting this one up…")
+                                                      : _ ("The PC is connected: continue the setup on the page."));
     return;
   }
   gtk_label_set_text (GTK_LABEL (a->code), ns_json_str (root, "code"));
+  if (joining) {        /* no code to type: the frame carries it */
+    gtk_label_set_text (GTK_LABEL (a->until), "");
+    return;
+  }
   g_autoptr (GDateTime) end = g_date_time_new_from_unix_local (json_object_get_int_member_with_default (root, "expires", 0));
   g_autofree char *hm = end ? g_date_time_format (end, "%H:%M") : NULL;
   g_autofree char *until = g_strdup_printf (_ ("Valid once only, until %s."), hm ? hm : "?");
@@ -668,30 +673,16 @@ show_join (void)
   a->content = content;
   GtkWidget *steps = ns_group (content, NULL);
   gtk_widget_set_focusable (ns_row (steps, "bluetooth-symbolic", "blue", _ ("1. On your other phone"),
-                                    _ ("Tap the notification “A phone wants to join” and let it in.")), FALSE);
-  gtk_widget_set_focusable (ns_row (steps, "computer-symbolic", "blue", _ ("2. On the PC"),
-                                    _ ("Open your other phone's web cockpit: the Minerva page, Phones asking to join, “Continue its setup”.")),
-                            FALSE);
+                                    _ ("Tap the notification “A phone wants to join”, then “Admit”.")), FALSE);
+  gtk_widget_set_focusable (ns_row (steps, "emblem-ok-symbolic", "blue", _ ("2. Here, nothing"),
+                                    _ ("Your other phone sets this one up: the setup closes by itself.")), FALSE);
   a->key = ns_note (content, _ ("Going on the air…"));
-  ns_note (content, _ ("The code the page opens with:"));
+  /* the code travels in the frame (the other phone uses it): kept for the watch, not shown */
   a->code = gtk_label_new ("…");
-  gtk_label_set_selectable (GTK_LABEL (a->code), TRUE);
-  gtk_widget_add_css_class (a->code, "title-1");
-  gtk_widget_add_css_class (a->code, "ns-setup-code");
-  GtkWidget *g = ns_group (content, NULL);
-  ns_row_widget (g, NULL, a->code);
-  a->again = ns_row_button (g, _ ("New code"), FALSE, code_new, a);
   a->until = ns_note (content, "");
-  ns_note (content, _ ("Or open this page on the PC by hand:"));
-  a->url = gtk_label_new (NULL);
-  gtk_label_set_selectable (GTK_LABEL (a->url), TRUE);
-  gtk_label_set_wrap (GTK_LABEL (a->url), TRUE);
-  gtk_widget_add_css_class (a->url, "ns-setup-url");
-  ns_row_widget (ns_group (content, NULL), NULL, a->url);
   ns_row_on_activate (ns_row (ns_group (content, NULL), "network-wireless-symbolic", "blue", _ ("Wi-Fi"),
                               _ ("Change network")), ns_page_wifi, NULL);
-  ns_later_init (page, address_fill);
-  ns_net_follow (page);
+  g_object_set_data_full (G_OBJECT (page), "ns-setup-code", g_object_ref_sink (a->code), g_object_unref);
   replace (page);
   const char *watch[] = { "code", "--watch", NULL };
   ns_mc_watch_bin (G_OBJECT (content), "minerva-setup", watch, code_seen, a);

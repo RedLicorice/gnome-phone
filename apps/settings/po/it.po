@@ -3498,8 +3498,8 @@ msgid "Join a federation"
 msgstr "Collega a federazione"
 
 #: src/ns-setup.c
-msgid "Your other phone lets it in, the rest from the PC"
-msgstr "Lo fa entrare l'altro tuo telefono, il resto dal PC"
+msgid "Your other phone lets it in"
+msgstr "Lo fa entrare l'altro tuo telefono"
 
 #: src/ns-setup.c
 msgid "On the air with the key %s"
@@ -3518,28 +3518,24 @@ msgid "1. On your other phone"
 msgstr "1. Sull'altro telefono"
 
 #: src/ns-setup.c
-msgid "Tap the notification “A phone wants to join” and let it in."
-msgstr "Tocca la notifica «Un telefono vuole entrare» e fallo entrare."
+msgid "Tap the notification “A phone wants to join”, then “Admit”."
+msgstr "Tocca la notifica «Un telefono vuole entrare», poi «Ammetti»."
 
 #: src/ns-setup.c
-msgid "2. On the PC"
-msgstr "2. Sul PC"
+msgid "2. Here, nothing"
+msgstr "2. Qui, niente"
 
 #: src/ns-setup.c
-msgid "Open your other phone's web cockpit: the Minerva page, Phones asking to join, “Continue its setup”."
-msgstr "Apri il cockpit web dell'altro telefono: pagina Minerva, Telefoni che chiedono di entrare, «Continua la sua configurazione»."
+msgid "Your other phone sets this one up: the setup closes by itself."
+msgstr "L'altro tuo telefono configura questo: la configurazione si chiude da sola."
 
 #: src/ns-setup.c
 msgid "Going on the air…"
 msgstr "Avvio della trasmissione…"
 
 #: src/ns-setup.c
-msgid "The code the page opens with:"
-msgstr "Il codice con cui si apre la pagina:"
-
-#: src/ns-setup.c
-msgid "Or open this page on the PC by hand:"
-msgstr "Oppure apri a mano questa pagina sul PC:"
+msgid "Your other phone is setting this one up…"
+msgstr "L'altro tuo telefono sta configurando questo…"
 
 #: src/ns-setup.c:473
 msgid "Write at least your first name."
