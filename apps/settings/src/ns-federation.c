@@ -578,6 +578,56 @@ leave_ask (GtkWidget *row, gpointer data)
   ns_confirm (row, str_of (l, "heading"), str_of (l, "body"), str_of (l, "confirm"), TRUE, leave_answered, fd);
 }
 
+/* The CA's backup (the phone that made the federation holds its keys): `minerva-setup backup`, the passphrase on its
+ * standard input; the phone asks the finger or the PIN, then the sealed file lands in Downloads. */
+typedef struct {
+  GtkWidget *content, *pass, *again, *save, *note;
+} CaBackup;
+
+static void
+ca_backup_saved (JsonObject *root, const char *err, gpointer data)
+{
+  CaBackup *b = data;
+  gtk_widget_set_sensitive (b->save, TRUE);
+  g_autofree char *where = err ? NULL : g_strdup_printf (_ ("Saved in %s. Keep it somewhere safe, away from the phone."),
+                                                         ns_json_str (root, "path"));
+  gtk_label_set_text (GTK_LABEL (b->note), err ? err : where);
+}
+
+static void
+ca_backup_save (GtkWidget *row, gpointer data)
+{
+  CaBackup *b = data;
+  const char *pass = ns_row_value_get (b->pass), *again = ns_row_value_get (b->again);
+  if (g_strcmp0 (pass, again) != 0) {
+    gtk_label_set_text (GTK_LABEL (b->note), _ ("The two passphrases differ."));
+    return;
+  }
+  g_autofree char *line = g_strdup_printf ("%s\n", pass ? pass : "");
+  const char *args[] = { "backup", NULL };
+  gtk_widget_set_sensitive (b->save, FALSE);
+  gtk_label_set_text (GTK_LABEL (b->note), _ ("Approve on the phone…"));
+  ns_mc_run_bin (G_OBJECT (b->content), "minerva-setup", args, line, ca_backup_saved, b);
+}
+
+static void
+ca_backup_open (GtkWidget *row, gpointer data)
+{
+  GtkWidget *content;
+  AdwNavigationPage *page = ns_page_new (_ ("Back up the keys"), &content);
+  CaBackup *b = g_new0 (CaBackup, 1);
+  g_object_set_data_full (G_OBJECT (page), "ns-fd-backup", b, g_free);
+  b->content = content;
+  ns_note (content, _ ("The phone that made your federation holds its keys. A copy, sealed with a passphrase you choose "
+                       "(at least 12 characters), lets you recover the federation if that phone is lost."));
+  GtkWidget *g = ns_group (content, NULL);
+  b->pass = ns_row_value (g, _ ("Passphrase"), NULL, TRUE, NULL, NULL);
+  b->again = ns_row_value (g, _ ("Again"), NULL, TRUE, NULL, NULL);
+  b->save = ns_row_button (ns_group (content, NULL), _ ("Save the backup"), FALSE, ca_backup_save, b);
+  b->note = ns_note (content, "");
+  ns_push (page);
+}
+
 static void
 build (Fd *fd)
 {
@@ -624,6 +674,8 @@ build (Fd *fd)
   JsonObject *add = ui (fd, "add"), *leave = ui (fd, "leave");
   GtkWidget *ar = ns_row (mg, "list-add-symbolic", "blue", str_of (add, "title"), str_of (add, "subtitle"));
   ns_row_on_activate (ar, add_open, fd);
+  ns_row_on_activate (ns_row (mg, "document-save-symbolic", "orange", _ ("Back up the keys"),
+                              _ ("A sealed copy of your federation's keys, in Downloads")), ca_backup_open, fd);
   if (json_object_get_boolean_member_with_default (fd->st, "in_federation", FALSE))
     ns_row_button (mg, str_of (leave, "title"), TRUE, leave_ask, fd);
   fd->built = TRUE;

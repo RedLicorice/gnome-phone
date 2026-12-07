@@ -1,7 +1,9 @@
 /* The first run setup on the phone (`neo-settings --setup`, Minerva's minerva-setup-app user unit): the system
  * language (owner, 2026-12-04), the assistant's name, the Wi-Fi, the screen lock (a PIN, a pattern, or none), whether
- * the phone is a new one or joins a federation, the owner's contact, then the address to open on the PC and the code
- * to type there (owner, 2026-11-30). Portrait, one step a page, each page replacing the one before (no way back into a
+ * the phone is a new one or joins a federation, the owner's contact, then (owner, 2026-12-07: no PC) the phone makes
+ * its own federation and its CA (`minerva-setup found`), offers the CA's backup (`minerva-setup backup`) and Tailscale's
+ * login as a QR code (`minerva-setup tailscale`), and ends the setup (`minerva-setup finish`). A phone signed from the
+ * PC's page before (the address and the code to type there, owner 2026-11-30) ends there. Portrait, one step a page, each page replacing the one before (no way back into a
  * step that is done). The steps' work is Minerva's programs': `minerva-language set` (ns-language.c) makes the system
  * language, and the phone restarts in it before the next step; `minerva-setup name` names the assistant (before her
  * leaves are made: they carry her id), the Wi-Fi is Settings' own page, `minerva-setup pin` or `minerva-setup pattern` sets the account's secret, or `minerva-setup none` chooses no lock (the
@@ -43,6 +45,11 @@ static void show_address (void);
 static void choose_join (GtkWidget *row, gpointer data);
 static void join_start (GtkWidget *content);
 static void state_known (JsonObject *root, const char *err, gpointer data);
+static void show_found (void);
+static void show_backup (void);
+static void show_remote (void);
+static gboolean signed_here; /* `minerva-setup state` signed: the phone holds its identities (a resume goes past them) */
+static gboolean holds_ca;    /* `minerva-setup state` has_ca: the phone made its federation's CA (its backup is offered) */
 
 /* the step's page replaces every page before it */
 static void
@@ -446,7 +453,7 @@ show_choice (void)
   AdwNavigationPage *page = step_page (_ ("This phone"), 5, _ ("Is it your first phone, or does it join the ones you already have?"),
                                        &content);
   GtkWidget *g = ns_group (content, NULL);
-  ns_row_on_activate (ns_row (g, "phone-symbolic", "blue", _ ("New phone"), _ ("You set it up from here and from the PC")),
+  ns_row_on_activate (ns_row (g, "phone-symbolic", "blue", _ ("New phone"), _ ("It makes your federation: no PC needed")),
                       show_contact, NULL);
   ns_row_on_activate (ns_row (g, "network-workgroup-symbolic", "blue", _ ("Join a federation"),
                               _ ("Your other phone lets it in")),
@@ -479,7 +486,7 @@ contact_made (JsonObject *root, const char *err, gpointer data)
     say (c->content, err);
     return;
   }
-  show_address ();
+  show_found ();
 }
 
 static void
@@ -707,6 +714,234 @@ join_start (GtkWidget *content)
   ns_mc_run_bin (G_OBJECT (content), "minerva-setup", args, NULL, join_started, content);
 }
 
+/* ---- 7. A new phone makes its federation: the CA made here, its identities signed and loaded, its federation
+ * started (`minerva-setup found`, one line a step); owner 2026-12-07: "minted right on the phone, I don't want to
+ * bother" ---- */
+
+typedef struct {
+  GtkWidget *content, *now, *again;
+  gboolean   over;   /* the last line came: the program's end is no news */
+} Found;
+
+static void found_start (Found *f);
+
+static void
+found_line (JsonObject *root, const char *err, gpointer data)
+{
+  Found *f = data;
+  if (f->over)
+    return;
+  const char *why = err ? err : (root ? ns_json_str (root, "error") : NULL);
+  if (why && *why) {
+    f->over = TRUE;
+    gtk_label_set_text (GTK_LABEL (f->now), _ ("It did not work."));
+    say (f->content, why);
+    gtk_widget_set_visible (f->again, TRUE);
+    return;
+  }
+  if (json_object_get_boolean_member_with_default (root, "done", FALSE) &&
+      !json_object_has_member (root, "step")) {
+    f->over = TRUE;
+    signed_here = holds_ca = TRUE;
+    show_backup ();
+    return;
+  }
+  const char *step = ns_json_str (root, "step");
+  gint64 done = json_object_get_int_member_with_default (root, "done", 0);
+  gint64 of = json_object_get_int_member_with_default (root, "of", 0);
+  g_autofree char *text = NULL;
+  if (!g_strcmp0 (step, "ca"))
+    text = g_strdup (_ ("Making your federation's certificate authority…"));
+  else if (!g_strcmp0 (step, "load"))
+    text = g_strdup_printf (_ ("Loading the identities: %d of %d"), (int) done, (int) of);
+  else if (!g_strcmp0 (step, "card"))
+    text = g_strdup (_ ("Signing your contact card…"));
+  else if (!g_strcmp0 (step, "restart"))
+    text = g_strdup_printf (_ ("Restarting the services: %d of %d"), (int) done, (int) of);
+  else if (!g_strcmp0 (step, "federation"))
+    text = g_strdup (_ ("Starting the federation…"));
+  if (text)
+    gtk_label_set_text (GTK_LABEL (f->now), text);
+}
+
+static void
+found_again (GtkWidget *row, gpointer data)
+{
+  found_start (data);
+}
+
+static void
+found_start (Found *f)
+{
+  f->over = FALSE;
+  gtk_widget_set_visible (f->again, FALSE);
+  say (f->content, "");
+  gtk_label_set_text (GTK_LABEL (f->now), _ ("Starting…"));
+  const char *args[] = { "found", NULL };
+  ns_mc_watch_bin (G_OBJECT (f->content), "minerva-setup", args, found_line, f);
+}
+
+static void
+show_found (void)
+{
+  GtkWidget *content;
+  AdwNavigationPage *page = step_page (_ ("Your federation"), 7, _ ("The phone makes your federation and its keys, "
+                                       "by itself. It takes a minute."), &content);
+  Found *f = g_new0 (Found, 1);
+  g_object_set_data_full (G_OBJECT (page), "ns-setup", f, g_free);
+  f->content = content;
+  f->now = ns_note (content, "");
+  f->again = ns_row_button (ns_group (content, NULL), _ ("Try again"), FALSE, found_again, f);
+  replace (page);
+  found_start (f);
+}
+
+/* ---- 8. The CA's backup: the owner's choice (a file sealed with his passphrase, in Downloads) ---- */
+
+typedef struct {
+  GtkWidget *content, *pass, *again, *save, *skip, *saved, *next;
+} Backup;
+
+static void
+backup_saved (JsonObject *root, const char *err, gpointer data)
+{
+  Backup *b = data;
+  gtk_widget_set_sensitive (b->save, TRUE);
+  if (err) {
+    say (b->content, err);
+    return;
+  }
+  g_autofree char *where = g_strdup_printf (_ ("Saved in %s. Keep it somewhere safe, away from the phone."),
+                                            ns_json_str (root, "path"));
+  gtk_label_set_text (GTK_LABEL (b->saved), where);
+  gtk_widget_set_visible (b->save, FALSE);
+  gtk_widget_set_visible (b->skip, FALSE);
+  gtk_widget_set_visible (b->next, TRUE);
+}
+
+static void
+backup_save (GtkWidget *row, gpointer data)
+{
+  Backup *b = data;
+  const char *pass = ns_row_value_get (b->pass), *again = ns_row_value_get (b->again);
+  if (g_strcmp0 (pass, again) != 0) {
+    say (b->content, _ ("The two passphrases differ."));
+    return;
+  }
+  g_autofree char *line = g_strdup_printf ("%s\n", pass ? pass : "");
+  const char *args[] = { "backup", NULL };
+  gtk_widget_set_sensitive (b->save, FALSE);
+  ns_mc_run_bin (G_OBJECT (b->content), "minerva-setup", args, line, backup_saved, b);
+}
+
+static void
+backup_skip (GtkWidget *row, gpointer data)
+{
+  show_remote ();
+}
+
+static void
+show_backup (void)
+{
+  GtkWidget *content;
+  AdwNavigationPage *page = step_page (_ ("Back up the keys"), 8, _ ("Optional. Only this phone holds your federation's "
+                                       "keys: a copy lets you recover it if the phone is lost. The copy is sealed with a "
+                                       "passphrase you choose, at least 12 characters."), &content);
+  Backup *b = g_new0 (Backup, 1);
+  g_object_set_data_full (G_OBJECT (page), "ns-setup", b, g_free);
+  b->content = content;
+  GtkWidget *g = ns_group (content, NULL);
+  b->pass = ns_row_value (g, _ ("Passphrase"), NULL, TRUE, NULL, NULL);
+  b->again = ns_row_value (g, _ ("Again"), NULL, TRUE, NULL, NULL);
+  GtkWidget *acts = ns_group (content, NULL);
+  b->save = ns_row_button (acts, _ ("Save the backup"), FALSE, backup_save, b);
+  b->skip = ns_row_button (acts, _ ("Skip"), FALSE, backup_skip, b);
+  b->next = ns_row_button (acts, _ ("Next"), FALSE, backup_skip, b);
+  gtk_widget_set_visible (b->next, FALSE);
+  b->saved = ns_note (content, "");
+  replace (page);
+}
+
+/* ---- 9. Remote access: Tailscale's login link as a QR code to open on any device of the owner's (optional) ---- */
+
+typedef struct {
+  GtkWidget *content, *box;
+} Remote;
+
+static void
+finished (JsonObject *root, const char *err, gpointer data)
+{
+  if (err)
+    say (data, err);   /* the service closes this app when the setup ends */
+}
+
+static void
+setup_finish (GtkWidget *content)
+{
+  const char *args[] = { "finish", NULL };
+  ns_mc_run_bin (G_OBJECT (content), "minerva-setup", args, NULL, finished, content);
+}
+
+static void
+remote_done (GtkWidget *row, gpointer data)
+{
+  setup_finish (((Remote *) data)->content);
+}
+
+static void
+remote_joined (JsonObject *root, const char *err, gpointer data)
+{
+  Remote *r = data;
+  if (err) {
+    say (r->content, err);
+    return;
+  }
+  setup_finish (r->content);
+}
+
+static void
+remote_link (JsonObject *root, const char *err, gpointer data)
+{
+  Remote *r = data;
+  if (err) {
+    say (r->content, err);
+    return;
+  }
+  const char *url = ns_json_str (root, "auth_url");
+  if (!url || !*url) {           /* logged in already */
+    setup_finish (r->content);
+    return;
+  }
+  GtkWidget *qr = ns_qr_new (url);
+  if (qr)
+    gtk_box_append (GTK_BOX (r->box), qr);
+  GtkWidget *link = gtk_label_new (url);
+  gtk_label_set_selectable (GTK_LABEL (link), TRUE);
+  gtk_label_set_wrap (GTK_LABEL (link), TRUE);
+  gtk_label_set_wrap_mode (GTK_LABEL (link), PANGO_WRAP_CHAR);
+  gtk_box_append (GTK_BOX (r->box), link);
+  const char *args[] = { "tailscale-wait", NULL };
+  ns_mc_run_bin (G_OBJECT (r->content), "minerva-setup", args, NULL, remote_joined, r);
+}
+
+static void
+show_remote (void)
+{
+  GtkWidget *content;
+  AdwNavigationPage *page = step_page (_ ("Remote access"), 9, _ ("Optional. Scan the code with a device logged in to your "
+                                       "Tailscale account to reach this phone's web cockpit from anywhere."), &content);
+  Remote *r = g_new0 (Remote, 1);
+  g_object_set_data_full (G_OBJECT (page), "ns-setup", r, g_free);
+  r->content = content;
+  r->box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 12);
+  gtk_widget_set_halign (r->box, GTK_ALIGN_CENTER);
+  ns_row_widget (ns_group (content, NULL), NULL, r->box);
+  ns_row_button (ns_group (content, NULL), _ ("Done"), FALSE, remote_done, r);
+  replace (page);
+  const char *args[] = { "tailscale", NULL };
+  ns_mc_run_bin (G_OBJECT (content), "minerva-setup", args, NULL, remote_link, r);
+}
+
 /* ---- Where to start: the first step not done yet ---- */
 
 static void
@@ -714,8 +949,12 @@ contact_known (JsonObject *root, const char *err, gpointer data)
 {
   if (err)        /* no owner's card yet: the choice comes before it */
     show_choice ();
-  else
+  else if (signed_here && holds_ca)
+    show_backup ();
+  else if (signed_here)   /* signed from the PC's page: it ends there */
     show_address ();
+  else
+    show_found ();
 }
 
 static void
@@ -740,6 +979,8 @@ state_known (JsonObject *root, const char *err, gpointer data)
   g_free (assistant_name);
   assistant_name = g_strdup (ns_json_str (root, "assistant_name"));
   joining = json_object_get_boolean_member_with_default (root, "joining", FALSE);
+  signed_here = json_object_get_boolean_member_with_default (root, "signed", FALSE);
+  holds_ca = json_object_get_boolean_member_with_default (root, "has_ca", FALSE);
   if (!json_object_get_boolean_member_with_default (root, "named", FALSE)) {
     g_autoptr (GSettings) s = ns_settings ("de.yesman.NeoSettings");
     if (s && !g_settings_get_boolean (s, "setup-language-chosen"))
