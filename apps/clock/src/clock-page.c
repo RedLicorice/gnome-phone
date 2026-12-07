@@ -255,7 +255,7 @@ show_cards (ClockPage *self)
     {
       City *city = cities->pdata[i];
 
-      g_ptr_array_add (self->cards, make_card (self, city->data->name, city->tz));
+      g_ptr_array_add (self->cards, make_card (self, city->name, city->tz));
     }
   for (guint i = 0; i < self->cards->len; i++)
     {

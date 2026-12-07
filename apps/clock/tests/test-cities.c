@@ -21,6 +21,16 @@ find_by_name (const char *name)
   return NULL;
 }
 
+/* a translated name files the city under its own first letter, accents off ("Il Cairo" under I) */
+static void
+test_index_of (void)
+{
+  g_autofree char *cairo = cities_index_of ("Il Cairo"), *urumqi = cities_index_of ("Ürümqi");
+
+  g_assert_cmpstr (cairo, ==, "I");
+  g_assert_cmpstr (urumqi, ==, "U");
+}
+
 static void
 test_list (void)
 {
@@ -115,6 +125,7 @@ main (int argc, char *argv[])
 {
   g_test_init (&argc, &argv, NULL);
   g_test_add_func ("/cities/list", test_list);
+  g_test_add_func ("/cities/index-of", test_index_of);
   g_test_add_func ("/cities/zones", test_zones);
   g_test_add_func ("/cities/search", test_search);
   g_test_add_func ("/cities/order", test_order);

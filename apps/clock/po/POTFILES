@@ -21,3 +21,5 @@ src/timer-service.c
 src/timer-setup.c
 data/de.yesman.Clock.Ringing.desktop.in
 data/de.yesman.Clock.desktop.in
+src/cities.c
+src/cities-data.h

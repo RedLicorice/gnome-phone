@@ -4,6 +4,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <glib/gi18n.h>
+
 #include "cities-data.h"
 
 /* --- time zones */
@@ -101,6 +103,18 @@ search_key (const char *text)
 }
 
 char *
+cities_index_of (const char *name)
+{
+  /* DeskClock's translations file every city under its name's first letter: the base letter, upper case */
+  g_autofree char *nfd = g_utf8_normalize (name, -1, G_NORMALIZE_NFD);
+  gunichar first = nfd ? g_utf8_get_char (nfd) : 0;
+  char letter[7] = { 0 };
+
+  g_unichar_to_utf8 (g_unichar_toupper (first), letter);
+  return g_strdup (letter);
+}
+
+char *
 cities_search_key (const char *query)
 {
   return search_key (query);
@@ -134,9 +148,11 @@ cities_get_all (void)
         }
       city = g_new0 (City, 1);
       city->data = data;
+      city->name = _(data->name);
+      city->index = cities_index_of (city->name);
       city->tz = tz;
       city->number = g_ascii_isdigit (data->index[0]) ? atoi (data->index) : -1;
-      city->search_key = search_key (data->name);
+      city->search_key = search_key (city->name);
       g_ptr_array_add (all, city);
     }
   return all;
@@ -176,7 +192,7 @@ cities_compare_index (const City *a, const City *b, CitySort sort)
   /* NameIndexComparator: a number in the index first, then the index letters in the locale's collation */
   if (a->number != b->number)
     return a->number < b->number ? -1 : 1;
-  return g_utf8_collate (a->data->index, b->data->index);
+  return g_utf8_collate (a->index, b->index);
 }
 
 int
@@ -191,7 +207,7 @@ cities_compare (gconstpointer pa, gconstpointer pb, gpointer data)
     /* UtcOffsetComparator: then by name, which is NameComparator */
     result = cities_compare_index (a, b, CITY_SORT_NAME);
   if (result == 0)
-    result = g_utf8_collate (a->data->name, b->data->name);
+    result = g_utf8_collate (a->name, b->name);
   return result;
 }
 
