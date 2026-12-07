@@ -4416,3 +4416,74 @@ msgstr "Web Cockpit"
 
 msgid "Your tailnet, in HTTPS"
 msgstr "La tua tailnet, in HTTPS"
+
+msgid "It makes your federation: no PC needed"
+msgstr "Crea la tua federazione: niente PC"
+
+msgid "It did not work."
+msgstr "Non ha funzionato."
+
+msgid "Making your federation's certificate authority…"
+msgstr "Creo l'autorità di certificazione della tua federazione…"
+
+#, c-format
+msgid "Loading the identities: %d of %d"
+msgstr "Carico le identità: %d di %d"
+
+msgid "Signing your contact card…"
+msgstr "Firmo il tuo biglietto da visita…"
+
+#, c-format
+msgid "Restarting the services: %d of %d"
+msgstr "Riavvio i servizi: %d di %d"
+
+msgid "Starting the federation…"
+msgstr "Avvio la federazione…"
+
+msgid "Your federation"
+msgstr "La tua federazione"
+
+msgid "The phone makes your federation and its keys, by itself. It takes a minute."
+msgstr "Il telefono crea da solo la tua federazione e le sue chiavi. Ci vuole un minuto."
+
+#, c-format
+msgid "Saved in %s. Keep it somewhere safe, away from the phone."
+msgstr "Salvato in %s. Conservalo in un posto sicuro, lontano dal telefono."
+
+msgid "The two passphrases differ."
+msgstr "Le due passphrase sono diverse."
+
+msgid "Back up the keys"
+msgstr "Backup delle chiavi"
+
+msgid ""
+"Optional. Only this phone holds your federation's keys: a copy lets you "
+"recover it if the phone is lost. The copy is sealed with a passphrase you "
+"choose, at least 12 characters."
+msgstr "Facoltativo. Solo questo telefono ha le chiavi della tua federazione: una copia permette di recuperarla se perdi il telefono. La copia è sigillata con una passphrase che scegli tu, di almeno 12 caratteri."
+
+msgid "Save the backup"
+msgstr "Salva il backup"
+
+msgid "Skip"
+msgstr "Salta"
+
+msgid "Remote access"
+msgstr "Accesso remoto"
+
+msgid ""
+"Optional. Scan the code with a device logged in to your Tailscale account to "
+"reach this phone's web cockpit from anywhere."
+msgstr "Facoltativo. Inquadra il codice con un dispositivo collegato al tuo account Tailscale per raggiungere il cockpit web di questo telefono da ovunque."
+
+msgid "Approve on the phone…"
+msgstr "Approva sul telefono…"
+
+msgid ""
+"The phone that made your federation holds its keys. A copy, sealed with a "
+"passphrase you choose (at least 12 characters), lets you recover the "
+"federation if that phone is lost."
+msgstr "Il telefono che ha creato la tua federazione ne custodisce le chiavi. Una copia, sigillata con una passphrase che scegli tu (almeno 12 caratteri), permette di recuperare la federazione se perdi quel telefono."
+
+msgid "A sealed copy of your federation's keys, in Downloads"
+msgstr "Una copia sigillata delle chiavi della tua federazione, in Download"
