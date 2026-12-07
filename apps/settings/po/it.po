@@ -4387,6 +4387,15 @@ msgstr "Passkey"
 msgid "Root, approved on the phone each time"
 msgstr "Root, approvato ogni volta sul telefono"
 
+msgid "Root, without asking the phone"
+msgstr "Root, senza chiedere al telefono"
+
+msgid "Ask the phone each time"
+msgstr "Chiedi ogni volta al telefono"
+
+msgid "Off: root at once, without the finger or the PIN"
+msgstr "Disattivato: root subito, senza impronta né PIN"
+
 msgid "Settings in the browser"
 msgstr "Impostazioni nel browser"
 
