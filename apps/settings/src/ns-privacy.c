@@ -71,8 +71,6 @@ ns_page_privacy (GtkWidget *row, gpointer data)
   }
   r = ns_row (g, "network-server-symbolic", "violet", _ ("SSH"), _ ("Who can log in • My keys"));
   ns_row_on_activate (r, ns_page_ssh, NULL);
-  r = ns_row (g, "web-browser-symbolic", "blue", _ ("Web Cockpit"), _ ("Access • Passkeys • Open sessions"));
-  ns_row_on_activate (r, ns_page_cockpit, NULL);
   ns_perm_add_row (g);   /* ns-perm.c: what Minerva's agent may do without asking */
 
   GSettings *p = ns_page_settings (page, "org.gnome.desktop.privacy");

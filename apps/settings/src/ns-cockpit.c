@@ -1,4 +1,4 @@
-/* Security and privacy › Web Cockpit: the phone's web control (Minerva's minerva-cockpit-auth, owner 2026-12-04).
+/* Settings › Web Cockpit (a top-level entry): the phone's web control (Minerva's minerva-cockpit-auth, owner 2026-12-04).
  * On top its state: the master switch, the addresses it is reachable at, the last access. Then where it may be opened
  * from (the phone's own browser, LAN/WAN, Tailscale), Settings in the browser (Broadway), the administrative access,
  * the passkeys that open it and the open sessions. `minerva-cockpit-auth status | switch NAME on|off | list |
