@@ -454,11 +454,14 @@ show_choice (void)
   replace (page);
 }
 
+/* a joining phone asks no contact card: the owner's card comes from the federation's address book */
 static void
 choose_join (GtkWidget *row, gpointer data)
 {
+  GtkWidget *content;
   joining = TRUE;
-  show_contact (row, data);
+  replace (step_page (_ ("Setup"), 0, _ ("One moment…"), &content));
+  join_start (content);
 }
 
 /* ---- 6. The owner's contact ---- */
@@ -476,10 +479,7 @@ contact_made (JsonObject *root, const char *err, gpointer data)
     say (c->content, err);
     return;
   }
-  if (joining)
-    join_start (c->content);
-  else
-    show_address ();
+  show_address ();
 }
 
 static void
@@ -723,11 +723,6 @@ contact_known (JsonObject *root, const char *err, gpointer data)
 {
   if (err)        /* no owner's card yet: the choice comes before it */
     show_choice ();
-  else if (joining) {
-    GtkWidget *content;
-    replace (step_page (_ ("Setup"), 0, _ ("One moment…"), &content));
-    join_start (content);
-  }
   else
     show_address ();
 }
@@ -762,7 +757,11 @@ state_known (JsonObject *root, const char *err, gpointer data)
       show_name ();
   } else if (json_object_get_boolean_member_with_default (root, "pin", FALSE)) {
     /* the lock is set: the Wi-Fi step came before it (and the network is not known yet when a resumed setup
-     * starts: ns-net's client is made on demand) */
+     * starts: ns-net's client is made on demand); a joining phone goes on with its join (it asks no card) */
+    if (joining) {
+      choose_join (NULL, NULL);
+      return;
+    }
     const char *args[] = { "get", owner_id, NULL };
     ns_mc_run_bin (G_OBJECT (win), "minerva-contacts", args, NULL, contact_known, NULL);
   } else if (ns_net_primary_ipv4 () == NULL) {
