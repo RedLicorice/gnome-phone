@@ -20,8 +20,6 @@
  *   import-chat     (ss)      the editor for a new contact filled in from a messaging provider's chat with one
  *                             person (provider id, chat id): its name, number, id there and picture, as
  *                             `minerva-config messaging contact` gives them (Settings' "Aggiungi contatto")
- *   minerva-settings          the people's Minerva settings: trust, when strangers are forgotten (Settings opens
- *                             it from Minerva › Memoria › Fiducia; the desktop file's action of the same name)
  *
  * Calls and texts go out the other way, as tel: and sms: URIs to the apps that take them (ct-ui.c). */
 #include "ct-dialogs.h"
@@ -183,16 +181,6 @@ on_edit_contact (GSimpleAction *action, GVariant *parameter, gpointer app)
   when_ready (window, edit_contact, g_variant_get_string (parameter, NULL));
 }
 
-/* the Minerva settings of the people (trust, when strangers are forgotten): Settings › Minerva › Memoria opens them */
-static void
-on_minerva_settings (GSimpleAction *action, GVariant *parameter, gpointer app)
-{
-  GtkWidget *window = contacts_window (app);
-
-  gtk_window_present (GTK_WINDOW (window));
-  ct_window_push (window, ct_minerva_settings_new (window));
-}
-
 /* the fields another app sends: a name, a number, an email address (Intents.Insert.NAME, PHONE, EMAIL) */
 static EContact *
 prefill_from (GVariant *fields)
@@ -345,7 +333,6 @@ main (int argc, char **argv)
     { .name = "insert-or-edit", .activate = on_insert_or_edit, .parameter_type = "a{sv}" },
     { .name = "pick-contact", .activate = on_pick_contact, .parameter_type = "(sss)" },
     { .name = "import-chat", .activate = on_import_chat, .parameter_type = "(ss)" },
-    { .name = "minerva-settings", .activate = on_minerva_settings },
   };
 
   setlocale (LC_ALL, "");

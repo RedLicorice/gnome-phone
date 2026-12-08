@@ -12,10 +12,6 @@
 
 #include <json-glib/json-glib.h>
 
-/* the Contacts app and its action that opens the people's Minerva settings (its desktop file's Actions) */
-#define CONTACTS_DESKTOP "de.yesman.Contacts.desktop"
-#define CONTACTS_TRUST_ACTION "minerva-settings"
-
 #define str_of ns_json_str
 #define obj_of ns_json_obj
 #define arr_of ns_json_arr
@@ -1455,28 +1451,12 @@ open_self_notebook (GtkWidget *row, gpointer data)
   ns_prompt_open ("self-notebook", NULL);
 }
 
-/* the people's rules (trust, when strangers are forgotten) are the Contacts app's own page: its action opens it */
-static void
-open_contacts_trust (GtkWidget *row, gpointer data)
-{
-  (void) row;
-  (void) data;
-  g_autoptr (GDesktopAppInfo) info = g_desktop_app_info_new (CONTACTS_DESKTOP);
-  if (info)
-    g_desktop_app_info_launch_action (info, CONTACTS_TRUST_ACTION, NULL);
-}
-
 /* an opener of another app's page: shown only while that app is there (a row that does nothing is worse than none) */
 static gboolean
 opener_available (const char *id)
 {
   if (!g_strcmp0 (id, "self_notebook"))
     return ns_prompt_installed ();
-  if (!g_strcmp0 (id, "contacts_trust")) {
-    g_autoptr (GDesktopAppInfo) info = g_desktop_app_info_new (CONTACTS_DESKTOP);
-    const char *const *actions = info ? g_desktop_app_info_list_actions (info) : NULL;
-    return actions && g_strv_contains (actions, CONTACTS_TRUST_ACTION);
-  }
   return TRUE;
 }
 
@@ -1495,7 +1475,6 @@ static const struct {
   { "smart_network", ns_page_minerva_smart_network },
   { "avatar", ns_page_minerva_avatar },
   { "self_notebook", open_self_notebook },
-  { "contacts_trust", open_contacts_trust },
 };
 
 static NsActivate
@@ -1761,8 +1740,7 @@ ns_page_minerva_budget (GtkWidget *row, gpointer data)
   mn_page_open (MN_BUDGET);
 }
 
-/* Minerva > Memory (`--page memory`): what she learns, her recall, her notebook (Neo Prompt), the people's trust
- * (Contacts) */
+/* Minerva > Memory (`--page memory`): what she learns, her recall, her notebook (Neo Prompt) */
 void
 ns_page_minerva_memory (GtkWidget *row, gpointer data)
 {

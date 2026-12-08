@@ -1,4 +1,4 @@
-/* Contacts' one door to Minerva's people archive (ct-mnv.h). */
+/* Contacts' one door to Minerva (ct-mnv.h). */
 #include "ct-mnv.h"
 #include "ct-mnv-core.h"
 
@@ -53,12 +53,6 @@ ct_mnv_double (const char *key)
   JsonObject *part = contacts_part ();
 
   return part ? json_object_get_double_member_with_default (part, key, 0) : 0;
-}
-
-const char *
-ct_mnv_map (const char *map, const char *key)
-{
-  return ns_json_str (ui ? ns_json_obj (ui, map) : NULL, key);
 }
 
 JsonArray *
@@ -265,15 +259,15 @@ ct_mnv_by_contact (GObject *owner, const char *uid, CtMnvDone done, gpointer dat
 }
 
 void
-ct_mnv_notebook (GObject *owner, const char *pid, CtMnvDone done, gpointer data)
+ct_mnv_notebook (GObject *owner, const char *uid, CtMnvDone done, gpointer data)
 {
-  people (owner, NULL, done, data, "notebook", pid, "get", NULL);
+  people (owner, NULL, done, data, "notebook", uid, "get", NULL);
 }
 
 void
-ct_mnv_notebook_clear (GObject *owner, const char *pid, CtMnvDone done, gpointer data)
+ct_mnv_notebook_clear (GObject *owner, const char *uid, CtMnvDone done, gpointer data)
 {
-  people (owner, NULL, done, data, "notebook", pid, "clear", NULL);
+  people (owner, NULL, done, data, "notebook", uid, "clear", NULL);
 }
 
 void
@@ -283,108 +277,36 @@ ct_mnv_voice_status (GObject *owner, CtMnvDone done, gpointer data)
 }
 
 void
-ct_mnv_voice_enroll (GObject *owner, const char *pid, const char *consent, CtMnvDone done, gpointer data)
+ct_mnv_voice_enroll (GObject *owner, const char *uid, const char *consent, CtMnvDone done, gpointer data)
 {
-  people (owner, (const char *const[]) { "--consent", consent, NULL }, done, data, "voice-enroll", pid, NULL);
+  people (owner, (const char *const[]) { "--consent", consent, NULL }, done, data, "voice-enroll", uid, NULL);
 }
 
 void
-ct_mnv_voice_forget (GObject *owner, const char *pid, CtMnvDone done, gpointer data)
+ct_mnv_voice_forget (GObject *owner, const char *uid, CtMnvDone done, gpointer data)
 {
-  people (owner, NULL, done, data, "voice-forget", pid, NULL);
+  people (owner, NULL, done, data, "voice-forget", uid, NULL);
 }
 
 void
-ct_mnv_voice_learn (GObject *owner, const char *pid, gboolean on, const char *consent, CtMnvDone done, gpointer data)
+ct_mnv_voice_learn (GObject *owner, const char *uid, gboolean on, const char *consent, CtMnvDone done, gpointer data)
 {
   if (on)
-    people (owner, (const char *const[]) { "--consent", consent, NULL }, done, data, "voice-learn", pid, "on", NULL);
+    people (owner, (const char *const[]) { "--consent", consent, NULL }, done, data, "voice-learn", uid, "on", NULL);
   else
-    people (owner, NULL, done, data, "voice-learn", pid, "off", NULL);
+    people (owner, NULL, done, data, "voice-learn", uid, "off", NULL);
 }
 
 void
-ct_mnv_clips_forget (GObject *owner, const char *pid, CtMnvDone done, gpointer data)
+ct_mnv_clips_forget (GObject *owner, const char *uid, CtMnvDone done, gpointer data)
 {
-  people (owner, NULL, done, data, "voice-clips", pid, "clear", NULL);
+  people (owner, NULL, done, data, "voice-clips", uid, "clear", NULL);
 }
 
 void
-ct_mnv_set_kind (GObject *owner, const char *pid, const char *kind, CtMnvDone done, gpointer data)
+ct_mnv_forget (GObject *owner, const char *uid, CtMnvDone done, gpointer data)
 {
-  people (owner, NULL, done, data, "kind", pid, kind, NULL);
-}
-
-void
-ct_mnv_create (GObject *owner, const char *name, CtMnvDone done, gpointer data)
-{
-  people (owner, NULL, done, data, "create", name, NULL);
-}
-
-void
-ct_mnv_link (GObject *owner, const char *pid, const char *contact_uid, CtMnvDone done, gpointer data)
-{
-  people (owner, NULL, done, data, "link", pid, contact_uid, NULL);
-}
-
-void
-ct_mnv_unlink (GObject *owner, const char *pid, CtMnvDone done, gpointer data)
-{
-  people (owner, NULL, done, data, "unlink", pid, NULL);
-}
-
-void
-ct_mnv_sync_name (GObject *owner, const char *pid, const char *person_name, const char *name, CtMnvDone done,
-                  gpointer data)
-{
-  if (!pid || !ct_mnv_name_stale (person_name, name))
-    {
-      if (done)
-        done (NULL, NULL, data);
-      return;
-    }
-  people (owner, NULL, done, data, "rename", pid, name, NULL);
-}
-
-void
-ct_mnv_merge (GObject *owner, const char *pid, const char *into, CtMnvDone done, gpointer data)
-{
-  people (owner, NULL, done, data, "merge", pid, into, NULL);
-}
-
-void
-ct_mnv_forget (GObject *owner, const char *pid, CtMnvDone done, gpointer data)
-{
-  people (owner, NULL, done, data, "delete", pid, NULL);
-}
-
-void
-ct_mnv_known (GObject *owner, CtMnvDone done, gpointer data)
-{
-  people (owner, NULL, done, data, "known", NULL);
-}
-
-void
-ct_mnv_rule_set (GObject *owner, const char *key, const char *value, CtMnvDone done, gpointer data)
-{
-  g_autofree char *pair = g_strconcat (key, "=", value, NULL);
-
-  people (owner, NULL, done, data, "rules-set", pair, NULL);
-}
-
-void
-ct_mnv_set_owner (GObject *owner, const char *pid, const char *contact_uid, CtMnvDone done, gpointer data)
-{
-  if (contact_uid && *contact_uid)
-    people (owner, NULL, done, data, "owner", pid, contact_uid, NULL);
-  else
-    people (owner, NULL, done, data, "owner", pid, NULL);
-}
-
-void
-ct_mnv_rename (GObject *owner, const char *pid, const char *name, CtMnvDone done, gpointer data)
-{
-  people (owner, NULL, done, data, "rename", pid, name, NULL);
+  people (owner, NULL, done, data, "delete", uid, NULL);
 }
 
 /* ---- the memory service: through minerva-config, which asks the platform's approval (ct-mnv.h) ---- */
@@ -413,155 +335,6 @@ void
 ct_mnv_contact_commit (GObject *owner, const char *intent, CtMnvDone done, gpointer data)
 {
   people (owner, NULL, done, data, "contact-commit", intent, NULL);
-}
-
-/* ---- the people archive follows the contact ---- */
-
-typedef struct {
-  GObject *owner;
-  GPtrArray *commands;          /* NULL-terminated argument vectors after "people", run one after the other */
-  guint next;
-  CtMnvDone done;
-  gpointer data;
-  char *from, *to;
-  JsonObject *known;
-} Cascade;
-
-static void cascade_run (Cascade *cascade);
-
-static void
-cascade_free (Cascade *cascade)
-{
-  g_clear_pointer (&cascade->commands, g_ptr_array_unref);
-  g_clear_pointer (&cascade->known, json_object_unref);
-  g_free (cascade->from);
-  g_free (cascade->to);
-  g_free (cascade);
-}
-
-static void
-cascade_stepped (JsonObject *root, const char *err, gpointer data)
-{
-  Cascade *cascade = data;
-
-  if (err)
-    {
-      cascade->done (NULL, err, cascade->data);
-      cascade_free (cascade);
-      return;
-    }
-  cascade_run (cascade);
-}
-
-static void
-cascade_run (Cascade *cascade)
-{
-  gchar **argv;
-
-  if (cascade->next >= cascade->commands->len)
-    {
-      cascade->done (NULL, NULL, cascade->data);
-      cascade_free (cascade);
-      return;
-    }
-  /* each command: its action, then its arguments */
-  argv = cascade->commands->pdata[cascade->next++];
-  run (cascade->owner, NULL, cascade_stepped, cascade, "people", argv[0], NULL, (const char *const *) argv + 1);
-}
-
-static void
-add_command (Cascade *cascade, const char *first, ...)
-{
-  g_autoptr (GPtrArray) argv = g_ptr_array_new ();
-  va_list ap;
-
-  va_start (ap, first);
-  for (const char *arg = first; arg; arg = va_arg (ap, const char *))
-    g_ptr_array_add (argv, g_strdup (arg));
-  va_end (ap);
-  g_ptr_array_add (argv, NULL);
-  g_ptr_array_add (cascade->commands, g_strdupv ((gchar **) argv->pdata));
-  for (guint i = 0; i + 1 < argv->len; i++)
-    g_free (argv->pdata[i]);
-}
-
-/* the animals and objects of @from, owned by @to now ("" for nobody) */
-static void
-repoint_owned (Cascade *cascade, const char *to)
-{
-  g_autoptr (GPtrArray) owned = ct_mnv_owned_by (cascade->known, cascade->from);
-
-  for (guint i = 0; i < owned->len; i++)
-    {
-      const char *pid = ns_json_str (owned->pdata[i], "id");
-
-      if (to && *to)
-        add_command (cascade, "owner", pid, to, NULL);
-      else
-        add_command (cascade, "owner", pid, NULL);
-    }
-}
-
-static Cascade *
-cascade_new (GObject *owner, const char *from, const char *to, JsonObject *known, CtMnvDone done, gpointer data)
-{
-  Cascade *cascade = g_new0 (Cascade, 1);
-
-  cascade->owner = owner;
-  cascade->commands = g_ptr_array_new_with_free_func ((GDestroyNotify) g_strfreev);
-  cascade->done = done;
-  cascade->data = data;
-  cascade->from = g_strdup (from);
-  cascade->to = g_strdup (to);
-  cascade->known = known ? json_object_ref (known) : NULL;
-  return cascade;
-}
-
-/* the person of a contact in the answer of `people known`, NULL when she has none */
-static JsonObject *
-person_of_contact (JsonObject *known, const char *uid)
-{
-  JsonArray *people = ns_json_arr (known, "people");
-
-  for (guint i = 0; uid && *uid && people && i < json_array_get_length (people); i++)
-    {
-      JsonObject *person = json_array_get_object_element (people, i);
-
-      if (person && !g_strcmp0 (ns_json_str (person, "contact_uid"), uid))
-        return person;
-    }
-  return NULL;
-}
-
-void
-ct_mnv_archive_contact_deleted (GObject *owner, const char *uid, JsonObject *known, CtMnvDone done, gpointer data)
-{
-  Cascade *cascade = cascade_new (owner, uid, NULL, known, done, data);
-  JsonObject *person = person_of_contact (known, uid);
-
-  repoint_owned (cascade, NULL);
-  if (person)
-    add_command (cascade, "delete", ns_json_str (person, "id"), NULL);
-  cascade_run (cascade);
-}
-
-void
-ct_mnv_archive_contact_merged (GObject *owner, const char *from, const char *to, JsonObject *known, CtMnvDone done,
-                               gpointer data)
-{
-  Cascade *cascade = cascade_new (owner, from, to, known, done, data);
-  JsonObject *gone = person_of_contact (known, from), *stays = person_of_contact (known, to);
-
-  repoint_owned (cascade, to);
-  if (gone && stays)
-    {
-      /* two entries linked to two contacts cannot be merged: the one that goes is let go of its contact first */
-      add_command (cascade, "unlink", ns_json_str (gone, "id"), NULL);
-      add_command (cascade, "merge", ns_json_str (gone, "id"), ns_json_str (stays, "id"), NULL);
-    }
-  else if (gone)
-    add_command (cascade, "link", ns_json_str (gone, "id"), to, NULL);
-  cascade_run (cascade);
 }
 
 /* ---- the messaging providers: chats that become contacts ---- */

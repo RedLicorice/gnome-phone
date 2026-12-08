@@ -54,7 +54,6 @@ typedef struct {
   char    *agents_file;
   char    *opencode_json;
   char    *skills_dir;
-  char    *people_root;
   char    *event_templates;
   char    *input_tags;
   char    *state_path;       /* the mode each kind was last seen in */

@@ -31,10 +31,6 @@ msgstr "Tutte le persone che conosci in un unico elenco"
 msgid "Contacts;People;Address;Book;vCard;Friends;"
 msgstr "Contatti;Persone;Rubrica;Indirizzi;vCard;Amici;"
 
-#: data/de.yesman.Contacts.desktop.in:20
-msgid "Minerva settings"
-msgstr "Impostazioni di Minerva"
-
 #. the Device account's spinner (FallbackAccountType.addDataKindPhone, §4.10.1)
 #: src/ct-contact.c:659 src/ct-contact.c:689
 msgid "Mobile"
