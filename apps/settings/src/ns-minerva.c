@@ -35,7 +35,7 @@ struct Mn {
   GtkWidget *chain, *stt, *notes;       /* rebuilt on every refresh (no pickers inside) */
   GtkWidget *stt_timeout;               /* the cloud recognizers' time limit row */
   GtkWidget *voice_id, *voice_cap, *budget_g, *spent; /* rows updated in place */
-  GtkWidget *events, *bypass;           /* the events daemon's day: tokens used, and today's bypass switch */
+  GtkWidget *events, *bypass;           /* the events' day (the harness's daily cap of them), and the harness's Bypass */
   GtkWidget *sg_box;                    /* the data-driven groups (setting_groups of the status) go in here */
   GtkWidget *status_model, *status_spend; /* the index's status card: the model in use, this month's spend */
   GtkWidget *vp_info;                   /* the voiceprint's state row (a group's "voiceprint" data) */
@@ -369,8 +369,8 @@ field_row (Mn *m, GtkWidget *group, const char *title, const char *key)
   return row;
 }
 
-/* Today's events bypass: the daemon owns it (its state file), the page only asks `minerva-config events-bypass`,
- * which talks to it over D-Bus. Setting it back relocks the day. */
+/* The harness's Bypass of its caps for the month (the daily ones, the events', too): the page only asks
+ * `minerva-config budget-bypass`, which asks the owner's approval on the gate sheet. Setting it back relocks. */
 static void
 bypass_done (Mn *m, JsonObject *root, const char *err, gpointer data)
 {
@@ -390,7 +390,7 @@ bypass_toggled (GtkWidget *sw, GParamSpec *pspec, gpointer data)
     return;
   m->busy = TRUE;
   say (m, mn_label (m, NULL, "applying"), FALSE);
-  const char *const args[] = { "events-bypass", gtk_switch_get_active (GTK_SWITCH (sw)) ? "on" : "off",
+  const char *const args[] = { "budget-bypass", gtk_switch_get_active (GTK_SWITCH (sw)) ? "on" : "off",
                               "--json", NULL };
   mn_run (m, args, bypass_done, NULL);
 }
@@ -1344,15 +1344,17 @@ update_fields (Mn *m)
     fill_value (m->caps->pdata[i], setting (m, g_object_get_data (m->caps->pdata[i], "mn-key")));
   JsonObject *ev = obj_of (m->st, "events");
   if (ev && m->events) {
-    int used = (int) json_object_get_int_member (ev, "used");
-    int budget = (int) json_object_get_int_member (ev, "budget");
+    double used = json_object_get_double_member_with_default (ev, "used_eur", 0);
+    double budget = json_object_get_double_member_with_default (ev, "cap_eur", 0);
     int online = (int) json_object_get_int_member (ev, "online_daily");
     int online_used = (int) json_object_get_int_member (ev, "online_used");
-    g_autofree char *s_used = g_strdup_printf ("%d", used), *s_budget = g_strdup_printf ("%d", budget);
+    g_autofree char *s_used = g_strdup_printf ("%.2f", used), *s_budget = g_strdup_printf ("%.2f", budget);
     g_autofree char *s_online = g_strdup_printf ("%d", online), *s_online_used = g_strdup_printf ("%d", online_used);
     gboolean bypassed = json_object_get_boolean_member (ev, "bypass");
     gboolean running = json_object_get_boolean_member (ev, "running");
-    g_autofree char *t = mn_fill (mn_label (m, "budget", "events_line"), "{used}", s_used, "{budget}", s_budget,
+    gboolean read = json_object_get_boolean_member_with_default (ev, "read", FALSE);
+    g_autofree char *t = mn_fill (mn_label (m, "budget", read ? "events_line" : "events_unread"),
+                                  "{used}", s_used, "{budget}", s_budget,
                                   "{bypassed}", bypassed ? mn_label (m, "budget", "bypassed") : "",
                                   "{online_used}", s_online_used, "{online}", s_online,
                                   "{service}", mn_label (m, "budget", running ? "running" : "not_running"), NULL);
