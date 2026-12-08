@@ -2,7 +2,6 @@
 #include "ct-removal.h"
 #include "ct-contact.h"
 #include "ct-dialogs.h"
-#include "ct-mnv-core.h"
 #include "ct-mnv.h"
 #include "ct-picker.h"
 #include "ct-store.h"
@@ -37,7 +36,7 @@ toast (GtkWidget *window, const char *text)
     ct_window_toast (window, text);
 }
 
-/* a failure of a step: what the service or the archive said, in the data's words */
+/* a failure of a step: what the service said, in the data's words */
 static void
 fail (GtkWidget *window, const char *key, const char *why)
 {
@@ -53,6 +52,13 @@ intent_of (JsonObject *root)
   const char *id = ns_json_str (root, "intent");
 
   return *id ? g_strdup (id) : NULL;
+}
+
+/* whether a `people by-contact` answer is the owner's contact (its role line's role) */
+static gboolean
+is_owner (JsonObject *root)
+{
+  return !g_strcmp0 (ns_json_str (ns_json_obj (root, "role"), "role"), "owner");
 }
 
 /* the owner's name typed, for the owner's contact: the second, stronger confirmation */
@@ -75,8 +81,7 @@ typedef struct {
   GtkWidget *window;
   GPtrArray *uids;              /* strings */
   guint next, deleted;
-  JsonObject *known;
-  const char *owner_uid;        /* borrowed from known */
+  guint probe;                  /* the contact whose role is being asked, before the dialog */
   gboolean memory;
   char *intent;                 /* the approved intent of the contact being deleted, committed after the book */
   Typed typed;
@@ -104,13 +109,30 @@ del_finish (Del *del)
     del->done (del->deleted, del->data);
   g_object_unref (del->window);
   g_ptr_array_unref (del->uids);
-  g_clear_pointer (&del->known, json_object_unref);
   g_free (del->intent);
   g_free (del->typed.name);
   g_free (del);
 }
 
 static void del_next (Del *del);
+
+/* the contact's voiceprint and face samples forgotten (or it failed: the contact is gone all the same) */
+static void
+del_forgotten (JsonObject *root, const char *err, gpointer data)
+{
+  Del *del = data;
+
+  if (err)
+    fail (del->window, "archive_failed", err);
+  del->deleted++;
+  del_next (del);
+}
+
+static void
+del_forget (Del *del)
+{
+  ct_mnv_forget (G_OBJECT (del->window), del->uids->pdata[del->next - 1], del_forgotten, del);
+}
 
 /* the memory service told (or it failed: the contact is gone from the book all the same, the intent expires) */
 static void
@@ -121,8 +143,7 @@ del_committed (JsonObject *root, const char *err, gpointer data)
   if (err)
     fail (del->window, "memory_failed", err);
   g_clear_pointer (&del->intent, g_free);
-  del->deleted++;
-  del_next (del);
+  del_forget (del);
 }
 
 static void
@@ -141,31 +162,16 @@ del_stored (const char *uid, const GError *error, gpointer data)
       ct_mnv_contact_commit (G_OBJECT (del->window), del->intent, del_committed, del);
       return;
     }
-  del->deleted++;
-  del_next (del);
+  del_forget (del);
 }
 
 static void
-del_archived (JsonObject *root, const char *err, gpointer data)
+del_store (Del *del)
 {
-  Del *del = data;
   g_autoptr (GPtrArray) uids = g_ptr_array_new_with_free_func (g_free);
 
-  if (err)
-    {
-      fail (del->window, "archive_failed", err);
-      del_finish (del);
-      return;
-    }
   g_ptr_array_add (uids, g_strdup (del->uids->pdata[del->next - 1]));
   ct_store_delete (ct_window_get_store (del->window), uids, del_stored, del);
-}
-
-static void
-del_archive (Del *del)
-{
-  ct_mnv_archive_contact_deleted (G_OBJECT (del->window), del->uids->pdata[del->next - 1], del->known, del_archived,
-                                  del);
 }
 
 /* the owner's answer on the platform's sheet: only a yes goes on */
@@ -182,7 +188,7 @@ del_approved (JsonObject *root, const char *err, gpointer data)
       return;
     }
   ct_window_toast_hold (del->window, ct_mnv_text ("busy_contact_delete"));
-  del_archive (del);
+  del_store (del);
 }
 
 static void
@@ -198,7 +204,7 @@ del_next (Del *del)
   uid = del->uids->pdata[del->next++];
   if (!del->memory)
     {
-      del_archive (del);
+      del_store (del);
       return;
     }
   ct_mnv_contact_approve_delete (G_OBJECT (del->window), uid, del_approved, del);
@@ -227,7 +233,7 @@ del_confirmed (int response, gpointer data)
       del_finish (del);
       return;
     }
-  if (*del->owner_uid && del->typed.name)
+  if (del->typed.name)
     {
       g_autofree char *title = ct_mnv_textf ("owner_heading", (const char *const[]) { "name", del->typed.name, NULL });
 
@@ -239,28 +245,15 @@ del_confirmed (int response, gpointer data)
 }
 
 static void
-del_known (JsonObject *root, const char *err, gpointer data)
+del_ask (Del *del)
 {
-  Del *del = data;
   g_autofree char *count = g_strdup_printf ("%u", del->uids->len);
   g_autofree char *heading = NULL, *body = NULL;
   g_autoptr (GString) text = g_string_new (NULL);
   g_autofree char *first = NULL;
 
-  if (err)
-    {
-      fail (del->window, "archive_failed", err);
-      del_finish (del);
-      return;
-    }
-  del->known = json_object_ref (root);
-  del->owner_uid = ct_mnv_owner_contact (root);
   del->memory = ct_mnv_memory_configured ();
   first = name_of (del->window, del->uids->pdata[0]);
-  /* the owner's contact among the ones going: her name is to be typed */
-  for (guint i = 0; *del->owner_uid && i < del->uids->len; i++)
-    if (!g_strcmp0 (del->uids->pdata[i], del->owner_uid))
-      del->typed.name = name_of (del->window, del->owner_uid);
   heading = del->uids->len == 1
     ? ct_mnv_textf ("delete_contact_heading", (const char *const[]) { "name", first, NULL })
     : ct_mnv_textf ("delete_contacts_heading", (const char *const[]) { "n", count, NULL });
@@ -269,6 +262,37 @@ del_known (JsonObject *root, const char *err, gpointer data)
     g_string_append_printf (text, "\n\n%s", ct_mnv_text ("memory_off"));
   body = g_strdup (text->str);
   ct_confirm_dialog (del->window, heading, body, ct_mnv_text ("delete_contact_ok"), del_confirmed, del);
+}
+
+static void del_probe (Del *del);
+
+/* the owner's contact among the ones going: her name is to be typed */
+static void
+del_probed (JsonObject *root, const char *err, gpointer data)
+{
+  Del *del = data;
+  const char *uid = del->uids->pdata[del->probe++];
+
+  if (err)
+    {
+      fail (del->window, "archive_failed", err);
+      del_finish (del);
+      return;
+    }
+  if (is_owner (root) && !del->typed.name)
+    del->typed.name = name_of (del->window, uid);
+  del_probe (del);
+}
+
+static void
+del_probe (Del *del)
+{
+  if (del->probe >= del->uids->len)
+    {
+      del_ask (del);
+      return;
+    }
+  ct_mnv_by_contact (G_OBJECT (del->window), del->uids->pdata[del->probe], del_probed, del);
 }
 
 void
@@ -282,7 +306,12 @@ ct_removal_delete (GtkWidget *window, GPtrArray *uids, CtRemovalDone done, gpoin
     g_ptr_array_add (del->uids, g_strdup (uids->pdata[i]));
   del->done = done;
   del->data = data;
-  ct_mnv_known (G_OBJECT (window), del_known, del);
+  if (!del->uids->len)
+    {
+      del_finish (del);
+      return;
+    }
+  del_probe (del);
 }
 
 /* ---- merging ---- */
@@ -291,8 +320,8 @@ typedef struct {
   GtkWidget *window;
   char *to, *from;              /* the contact that stays, the one that goes */
   char *to_name, *from_name;
-  JsonObject *known;
   gboolean memory;
+  gboolean failed;              /* a step after the book's merge failed and said so: no "merged" toast */
   char *intent;                 /* the approved intent, committed once the book merged */
   Typed typed;
   CtMergeDone done;
@@ -311,8 +340,20 @@ mrg_finish (Mrg *mrg, gboolean merged)
   g_free (mrg->from_name);
   g_free (mrg->intent);
   g_free (mrg->typed.name);
-  g_clear_pointer (&mrg->known, json_object_unref);
   g_free (mrg);
+}
+
+/* the voiceprint and face samples of the contact that went are forgotten */
+static void
+mrg_forgotten (JsonObject *root, const char *err, gpointer data)
+{
+  Mrg *mrg = data;
+
+  if (err)
+    fail (mrg->window, "archive_failed", err);
+  else if (!mrg->failed)
+    toast (mrg->window, ct_mnv_text ("contact_merged_done"));
+  mrg_finish (mrg, TRUE);
 }
 
 static void
@@ -321,10 +362,11 @@ mrg_committed (JsonObject *root, const char *err, gpointer data)
   Mrg *mrg = data;
 
   if (err)
-    fail (mrg->window, "memory_failed", err);
-  else
-    toast (mrg->window, ct_mnv_text ("contact_merged_done"));
-  mrg_finish (mrg, TRUE);
+    {
+      fail (mrg->window, "memory_failed", err);
+      mrg->failed = TRUE;
+    }
+  ct_mnv_forget (G_OBJECT (mrg->window), mrg->from, mrg_forgotten, mrg);
 }
 
 static void
@@ -347,25 +389,10 @@ mrg_removed (const char *uid, const GError *error, gpointer data)
 }
 
 static void
-mrg_archived (JsonObject *root, const char *err, gpointer data)
-{
-  Mrg *mrg = data;
-  g_autoptr (GPtrArray) uids = g_ptr_array_new_with_free_func (g_free);
-
-  if (err)
-    {
-      fail (mrg->window, "archive_failed", err);
-      mrg_finish (mrg, FALSE);
-      return;
-    }
-  g_ptr_array_add (uids, g_strdup (mrg->from));
-  ct_store_delete (ct_window_get_store (mrg->window), uids, mrg_removed, mrg);
-}
-
-static void
 mrg_written (const char *uid, const GError *error, gpointer data)
 {
   Mrg *mrg = data;
+  g_autoptr (GPtrArray) uids = g_ptr_array_new_with_free_func (g_free);
 
   if (error)
     {
@@ -373,7 +400,8 @@ mrg_written (const char *uid, const GError *error, gpointer data)
       mrg_finish (mrg, FALSE);
       return;
     }
-  ct_mnv_archive_contact_merged (G_OBJECT (mrg->window), mrg->from, mrg->to, mrg->known, mrg_archived, mrg);
+  g_ptr_array_add (uids, g_strdup (mrg->from));
+  ct_store_delete (ct_window_get_store (mrg->window), uids, mrg_removed, mrg);
 }
 
 /* approved (or no memory service to tell): the merged card is written into the contact that stays */
@@ -490,8 +518,9 @@ merge_text (Mrg *mrg, guint conflicts)
   return g_string_free (g_steal_pointer (&text), FALSE);
 }
 
+/* `people by-contact` of the contact that goes: its role says whether it is the owner's */
 static void
-mrg_known (JsonObject *root, const char *err, gpointer data)
+mrg_probed (JsonObject *root, const char *err, gpointer data)
 {
   Mrg *mrg = data;
   CtStore *store = ct_window_get_store (mrg->window);
@@ -506,9 +535,8 @@ mrg_known (JsonObject *root, const char *err, gpointer data)
       mrg_finish (mrg, FALSE);
       return;
     }
-  mrg->known = json_object_ref (root);
   mrg->memory = ct_mnv_memory_configured ();
-  if (!g_strcmp0 (mrg->from, ct_mnv_owner_contact (root)))
+  if (is_owner (root))
     mrg->typed.name = g_strdup (mrg->from_name);
   /* the rule is run on a copy first, to say where the two differ before anything is written */
   scratch = e_contact_duplicate (to->contact);
@@ -531,7 +559,7 @@ mrg_picked (GPtrArray *uids, gpointer data)
     }
   mrg->from = g_strdup (uids->pdata[0]);
   mrg->from_name = name_of (mrg->window, mrg->from);
-  ct_mnv_known (G_OBJECT (mrg->window), mrg_known, mrg);
+  ct_mnv_by_contact (G_OBJECT (mrg->window), mrg->from, mrg_probed, mrg);
 }
 
 void

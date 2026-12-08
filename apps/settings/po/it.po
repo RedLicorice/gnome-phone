@@ -267,12 +267,12 @@ msgid "Memory"
 msgstr "Memoria"
 
 #: src/main.c:95
-msgid "Learning • Memories • Notebook • Trust"
-msgstr "Impara • Ricordi • Quaderno • Fiducia"
+msgid "Learning • Memories • Notebook"
+msgstr "Impara • Ricordi • Quaderno"
 
 #: src/main.c:96
-msgid "memory learning memories recall notebook trust strangers"
-msgstr "memoria impara ricordi richiamo quaderno fiducia sconosciuti"
+msgid "memory learning memories recall notebook"
+msgstr "memoria impara ricordi richiamo quaderno"
 
 #: src/main.c:98 src/ns-avatar.c:623
 msgid "Avatar"

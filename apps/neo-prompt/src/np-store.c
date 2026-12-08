@@ -511,7 +511,6 @@ np_store_new (const char *conf_path)
   self->conf.agents_file = np_path_expand (jstr (paths, "agents_file"));
   self->conf.opencode_json = np_path_expand (jstr (paths, "opencode_json"));
   self->conf.skills_dir = np_path_expand (jstr (paths, "skills_dir"));
-  self->conf.people_root = np_path_expand (jstr (paths, "people_root"));
   self->conf.event_templates = np_path_expand (jstr (paths, "event_templates"));
   self->conf.input_tags = np_path_expand (jstr (paths, "input_tags"));
   self->conf.state_path = np_path_expand (jstr (paths, "state"));
@@ -589,7 +588,6 @@ np_store_free (NpStore *self)
   g_free (self->conf.agents_file);
   g_free (self->conf.opencode_json);
   g_free (self->conf.skills_dir);
-  g_free (self->conf.people_root);
   g_free (self->conf.event_templates);
   g_free (self->conf.state_path);
   if (self->conf.modes)
