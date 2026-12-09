@@ -48,6 +48,17 @@ answer_parse (GSubprocess *p, const char *out, const char *err, const GError *e,
       json_parser_load_from_data (parser, out, -1, NULL);
     return NULL;
   }
+  /* a --json answer says why on stdout: its "message", else its "error" (stderr may hold only a warning) */
+  g_autoptr (JsonParser) failed = json_parser_new ();
+  JsonNode *n = out && *out && json_parser_load_from_data (failed, out, -1, NULL) ? json_parser_get_root (failed) : NULL;
+  if (n && JSON_NODE_HOLDS_OBJECT (n)) {
+    JsonObject *o = json_node_get_object (n);
+    const char *why = json_object_get_string_member_with_default (o, "message", NULL);
+    if (!why || !*why)
+      why = json_object_get_string_member_with_default (o, "error", NULL);
+    if (why && *why)
+      return g_strdup (why);
+  }
   if (err && *err) {
     g_autofree char *copy = g_strdup (err);
     return g_strdup (g_strstrip (copy));
