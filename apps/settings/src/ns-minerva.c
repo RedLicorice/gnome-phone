@@ -1558,6 +1558,9 @@ brain_build (Mn *m)
   JsonObject *p = mn_ui_page (m, "brain"), *s = obj_of (p, "sections"), *n = obj_of (p, "notes");
   page_title (m, "brain");
   m->brain_g = ns_group (m->content, ui_title (s, "model"));
+  m->sg_box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);   /* settings_ui.json's groups of this page (the phone's model) */
+  gtk_box_append (GTK_BOX (m->content), m->sg_box);
+  build_groups (m, "brain", FALSE);
   m->notes = gtk_box_new (GTK_ORIENTATION_VERTICAL, 4);
   gtk_box_append (GTK_BOX (m->content), m->notes);
   m->chain = ns_group (m->content, ui_title (s, "chain"));
