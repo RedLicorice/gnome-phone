@@ -714,7 +714,9 @@ notes_fill (Mn *m)
   for (guint i = 0; notes && i < json_array_get_length (notes); i++)
     note (m, json_array_get_string_element (notes, i));
   JsonObject *oc = obj_of (m->st, "opencode");
-  if (oc && json_object_has_member (oc, "reachable") && !json_object_get_boolean_member (oc, "reachable"))
+  JsonArray *models = arr_of (m->st, "models");   /* the phone's own models are listed without opencode */
+  if (oc && json_object_has_member (oc, "reachable") && !json_object_get_boolean_member (oc, "reachable") &&
+      !(models && json_array_get_length (models)))
     note (m, mn_label (m, "brain", "unreachable"));
 }
 
