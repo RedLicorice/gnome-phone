@@ -161,3 +161,14 @@ window.ns-ren dialog separator { background-color: alpha(@ns_silver, 0.25); }
 /* Minerva > Federazione: a device's capability chips under its row (not tappable: the row opens its inventory) */
 .ns-chip { border-radius: 999px; padding: 3px 10px; font-size: 13px; font-weight: 500;
   background-color: alpha(currentColor, 0.08); color: alpha(currentColor, 0.80); }
+/* Federation, the admission card (ns-federation.c): a spinner and the joining phone's steps while it runs, then a big
+ * check that pops in (or an error that shakes): the owner sees every Admit end */
+.ns-fd-card { padding: 28px 18px; }
+.ns-fd-card .ns-fd-title { font-size: 1.5em; font-weight: 800; }
+.ns-fd-card progressbar trough, .ns-fd-card progressbar progress { min-height: 8px; border-radius: 4px; }
+.ns-fd-done .ns-fd-icon { color: @success_color; animation: ns-fd-pop 650ms cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+.ns-fd-done .ns-fd-title { color: @success_color; animation: ns-fd-rise 500ms ease-out 200ms both; }
+.ns-fd-failed .ns-fd-icon { color: @error_color; animation: ns-fd-shake 450ms ease-in-out both; }
+@keyframes ns-fd-pop { from { transform: scale(0.2) rotate(-30deg); opacity: 0; } to { transform: scale(1) rotate(0deg); opacity: 1; } }
+@keyframes ns-fd-rise { from { transform: translateY(12px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+@keyframes ns-fd-shake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-10px); } 40%, 80% { transform: translateX(10px); } }

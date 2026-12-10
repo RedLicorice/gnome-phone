@@ -392,6 +392,11 @@ typedef struct {
   AdwNavigationPage *page;
   GtkWidget         *group, *msg;
   guint              timer;
+  /* the admission card: from the owner's Admit to its end (minerva-config's candidates answer, "admission") */
+  GtkWidget         *card, *card_icon, *card_spin, *card_title, *card_body, *card_bar;
+  gint64             opened;       /* unix seconds: an admission that ended before the page opened is not shown */
+  gint64             celebrated;   /* the "at" of the success already celebrated */
+  char              *admitting;    /* the fingerprint the owner just admitted, before the daemon reports it */
 } Add;
 
 static void add_refresh (Add *a);
@@ -401,7 +406,128 @@ add_free (Add *a)
 {
   if (a->timer)
     g_source_remove (a->timer);
+  g_free (a->admitting);
   g_free (a);
+}
+
+typedef enum { CARD_BUSY, CARD_DONE, CARD_FAILED } CardKind;
+
+/* the card in one of its looks: busy (a spinner, a bar when @fraction >= 0), done (a big check that pops) or failed */
+static void
+card_show (Add *a, CardKind kind, const char *title, const char *body, double fraction)
+{
+  static const char *const looks[] = { "ns-fd-busy", "ns-fd-done", "ns-fd-failed" };
+  for (guint i = 0; i < G_N_ELEMENTS (looks); i++)
+    gtk_widget_remove_css_class (a->card, looks[i]);
+  gtk_widget_add_css_class (a->card, looks[kind]);
+  gtk_widget_set_visible (a->card_spin, kind == CARD_BUSY);
+  gtk_spinner_set_spinning (GTK_SPINNER (a->card_spin), kind == CARD_BUSY);
+  gtk_widget_set_visible (a->card_icon, kind != CARD_BUSY);
+  gtk_image_set_from_icon_name (GTK_IMAGE (a->card_icon), kind == CARD_DONE ? "emblem-ok-symbolic" : "dialog-error-symbolic");
+  gtk_label_set_text (GTK_LABEL (a->card_title), title ? title : "");
+  gtk_label_set_text (GTK_LABEL (a->card_body), body ? body : "");
+  gtk_widget_set_visible (a->card_body, body && *body);
+  gtk_widget_set_visible (a->card_bar, kind == CARD_BUSY && fraction >= 0);
+  if (fraction >= 0)
+    gtk_progress_bar_set_fraction (GTK_PROGRESS_BAR (a->card_bar), CLAMP (fraction, 0, 1));
+  gtk_widget_set_visible (a->card, TRUE);
+}
+
+/* the phone's own feedback for an event of feedbackd's theme (sound and vibration as the owner's profile allows) */
+static void
+card_feedback (const char *event)
+{
+  if (!event || !*event)
+    return;
+  g_autoptr (GDBusConnection) bus = g_bus_get_sync (G_BUS_TYPE_SESSION, NULL, NULL);
+  if (!bus)
+    return;
+  g_dbus_connection_call (bus, "org.sigxcpu.Feedback", "/org/sigxcpu/Feedback", "org.sigxcpu.Feedback",
+                          "TriggerFeedback",
+                          g_variant_new ("(ss@a{sv}i)", "de.yesman.NeoSettings", event,
+                                         g_variant_new_array (G_VARIANT_TYPE ("{sv}"), NULL, 0), -1),
+                          NULL, G_DBUS_CALL_FLAGS_NONE, -1, NULL, NULL, NULL);
+}
+
+/* the joining phone's step in words: [add] steps' text of the step, its {name}, {done} and {of} filled in */
+static char *
+step_text (JsonObject *t, JsonObject *adm)
+{
+  const char *tpl = str_of (obj_of (t, "steps"), str_of (adm, "step"));
+  if (!*tpl)
+    return g_strdup ("");
+  g_autofree char *done = g_strdup_printf ("%" G_GINT64_FORMAT, json_object_get_int_member_with_default (adm, "done", 0));
+  g_autofree char *of = g_strdup_printf ("%" G_GINT64_FORMAT, json_object_get_int_member_with_default (adm, "of", 0));
+  g_autofree char *a = subst (tpl, "name", str_of (adm, "name"));
+  g_autofree char *b = subst (a, "done", done);
+  return subst (b, "of", of);
+}
+
+/* the admission as the daemon reports it (NULL: none yet) */
+static void
+card_render (Add *a, JsonObject *adm)
+{
+  JsonObject *t = ui (a->fd, "add");
+  const char *state = adm ? str_of (adm, "state") : "";
+  gint64 at = adm ? json_object_get_int_member_with_default (adm, "at", 0) : 0;
+  gboolean ended = g_str_equal (state, "admitted") || g_str_equal (state, "failed");
+  if (!adm || (ended && at < a->opened && !a->admitting)) {
+    if (!a->admitting)   /* an Admit the daemon has not reported yet keeps its card */
+      gtk_widget_set_visible (a->card, FALSE);
+    return;
+  }
+  const char *fp = str_of (adm, "fingerprint");
+  if (g_str_equal (state, "approving")) {
+    g_autofree char *body = subst (str_of (t, "approving_body"), "fingerprint", fp);
+    card_show (a, CARD_BUSY, str_of (t, "approving_title"), body, -1);
+  } else if (g_str_equal (state, "enrolling")) {
+    gint64 of = json_object_get_int_member_with_default (adm, "of", 0);
+    double fraction = of > 0 ? (double) json_object_get_int_member_with_default (adm, "done", 0) / (double) of : -1;
+    g_autofree char *body = step_text (t, adm);
+    card_show (a, CARD_BUSY, str_of (t, "enrolling_title"), body, fraction);
+  } else if (g_str_equal (state, "admitted")) {
+    const char *node = str_of (adm, "node");
+    g_autofree char *title = subst (str_of (t, "admitted_title"), "node", *node ? node : fp);
+    card_show (a, CARD_DONE, title, str_of (t, "admitted_body"), -1);
+    if (a->celebrated != at) {
+      a->celebrated = at;
+      card_feedback (str_of (t, "feedback_event"));
+    }
+    g_clear_pointer (&a->admitting, g_free);
+  } else if (g_str_equal (state, "failed")) {
+    g_autofree char *body = g_strdup_printf ("%s\n%s", str_of (adm, "error"), str_of (t, "failed_retry"));
+    card_show (a, CARD_FAILED, str_of (t, "failed_title"), body, -1);
+    g_clear_pointer (&a->admitting, g_free);
+  }
+}
+
+/* the card, above the list of phones nearby; hidden until the owner admits one */
+static void
+card_build (Add *a, GtkWidget *content)
+{
+  a->card = gtk_box_new (GTK_ORIENTATION_VERTICAL, 12);
+  gtk_widget_add_css_class (a->card, "ns-card");
+  gtk_widget_add_css_class (a->card, "ns-fd-card");
+  a->card_spin = gtk_spinner_new ();
+  gtk_widget_set_size_request (a->card_spin, 64, 64);
+  a->card_icon = gtk_image_new ();
+  gtk_image_set_pixel_size (GTK_IMAGE (a->card_icon), 96);
+  gtk_widget_add_css_class (a->card_icon, "ns-fd-icon");
+  a->card_title = gtk_label_new (NULL);
+  gtk_widget_add_css_class (a->card_title, "ns-fd-title");
+  gtk_label_set_wrap (GTK_LABEL (a->card_title), TRUE);
+  gtk_label_set_justify (GTK_LABEL (a->card_title), GTK_JUSTIFY_CENTER);
+  a->card_body = gtk_label_new (NULL);
+  gtk_label_set_wrap (GTK_LABEL (a->card_body), TRUE);
+  gtk_label_set_justify (GTK_LABEL (a->card_body), GTK_JUSTIFY_CENTER);
+  a->card_bar = gtk_progress_bar_new ();
+  gtk_box_append (GTK_BOX (a->card), a->card_spin);
+  gtk_box_append (GTK_BOX (a->card), a->card_icon);
+  gtk_box_append (GTK_BOX (a->card), a->card_title);
+  gtk_box_append (GTK_BOX (a->card), a->card_body);
+  gtk_box_append (GTK_BOX (a->card), a->card_bar);
+  gtk_widget_set_visible (a->card, FALSE);
+  gtk_box_append (GTK_BOX (content), a->card);
 }
 
 static void
@@ -416,21 +542,30 @@ admit_done (JsonObject *root, const char *err, gpointer data)
 {
   Add *a = data;
   JsonObject *t = ui (a->fd, "add");
-  if (root && json_object_get_boolean_member_with_default (root, "ok", FALSE))
-    add_say (a, str_of (t, "started"));
-  else {
-    g_autofree char *m = g_strdup_printf ("%s: %s", label (a->fd, "error"), err ? err : str_of (root, "error"));
-    add_say (a, m);
+  if (root && json_object_get_boolean_member_with_default (root, "ok", FALSE)) {
+    add_refresh (a);   /* the card follows the admission from now on */
+    return;
   }
+  g_clear_pointer (&a->admitting, g_free);
+  g_autofree char *body = g_strdup_printf ("%s\n%s", err ? err : str_of (root, "error"), str_of (t, "failed_retry"));
+  card_show (a, CARD_FAILED, str_of (t, "failed_title"), body, -1);
+  add_refresh (a);
 }
 
 static void
 admit_clicked (GtkButton *b, gpointer data)
 {
   Add *a = data;
+  JsonObject *t = ui (a->fd, "add");
   const char *fp = g_object_get_data (G_OBJECT (b), "ns-fd-fp");
   const char *const args[] = { "federation", "admit", fp, "--json", NULL };
   gtk_widget_set_sensitive (GTK_WIDGET (b), FALSE);
+  /* at once, before any answer: the owner sees the tap took */
+  g_free (a->admitting);
+  a->admitting = g_strdup (fp);
+  add_say (a, NULL);
+  g_autofree char *body = subst (str_of (t, "approving_body"), "fingerprint", fp);
+  card_show (a, CARD_BUSY, str_of (t, "approving_title"), body, -1);
   ns_mc_run (G_OBJECT (a->page), args, NULL, admit_done, a);
 }
 
@@ -456,6 +591,12 @@ candidates_done (JsonObject *root, const char *err, gpointer data)
     if (every > 0)
       a->timer = g_timeout_add_seconds ((guint) every, add_tick, a);
   }
+  JsonObject *adm = obj_of (root, "admission");
+  card_render (a, adm && json_object_get_size (adm) ? adm : NULL);
+  const char *st = adm ? str_of (adm, "state") : "";
+  /* the phone being admitted keeps no Admit button: a second tap would only be refused */
+  const char *busy = g_str_equal (st, "approving") || g_str_equal (st, "enrolling") ? str_of (adm, "fingerprint")
+                     : a->admitting;
   ns_group_clear (a->group);
   JsonArray *cs = arr_of (root, "candidates");
   guint n = cs ? json_array_get_length (cs) : 0;
@@ -475,7 +616,7 @@ candidates_done (JsonObject *root, const char *err, gpointer data)
     g_autofree char *sub = done ? g_strdup_printf ("%s • %s", dist, str_of (t, "admitted")) : g_strdup (dist);
     GtkWidget *r = ns_row (a->group, "phone-symbolic", done ? "green" : "blue", title, sub);
     gtk_widget_set_focusable (r, FALSE);
-    if (!done) {
+    if (!done && !(busy && g_str_equal (busy, str_of (c, "fingerprint")))) {
       GtkWidget *b = gtk_button_new_with_label (str_of (t, "admit"));
       gtk_widget_set_valign (b, GTK_ALIGN_CENTER);
       gtk_widget_add_css_class (b, "suggested-action");
@@ -530,6 +671,8 @@ add_open (GtkWidget *row, gpointer data)
   a->msg = ns_note (content, "");
   gtk_widget_set_visible (a->msg, FALSE);
   if (json_object_get_boolean_member_with_default (fd->st, "in_federation", FALSE)) {
+    a->opened = g_get_real_time () / G_USEC_PER_SEC;
+    card_build (a, content);
     a->group = ns_group (content, str_of (t, "heading"));
     GtkWidget *r = ns_row (a->group, NULL, NULL, str_of (t, "scanning"), NULL);
     gtk_widget_set_focusable (r, FALSE);
