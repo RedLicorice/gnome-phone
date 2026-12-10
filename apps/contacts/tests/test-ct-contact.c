@@ -255,7 +255,7 @@ test_items_round_trip (void)
       ct_contact_set_items (contact, kind, items);
       /* through the vCard text and back, as the address book stores it */
       {
-        g_autofree char *text = e_vcard_to_string (E_VCARD (contact), EVC_FORMAT_VCARD_30);
+        g_autofree char *text = e_vcard_convert_to_string (E_VCARD (contact), E_VCARD_VERSION_30);
         g_autoptr(EContact) reread = e_contact_new_from_vcard (text);
 
         back = ct_contact_get_items (reread, kind);
@@ -345,7 +345,7 @@ test_channels (void)
   g_assert_cmpstr (echo_id, ==, "+39333");
   g_assert_cmpstr (chan_id, ==, "777");
   ct_contact_set_channel (contact, "chan", "X-CHAN", &im_form, " 888 ");
-  text = e_vcard_to_string (E_VCARD (contact), EVC_FORMAT_VCARD_30);
+  text = e_vcard_convert_to_string (E_VCARD (contact), E_VCARD_VERSION_30);
   g_assert_nonnull (strstr (text, "X-CHAN:888\r\n"));
   g_assert_null (strstr (text, "chan:"));
   g_assert_null (strstr (text, "777"));
@@ -382,7 +382,7 @@ test_merge (void)
 
   /* where both have one, the surviving contact's stays, and the conflict is said */
   g_assert_cmpuint (conflicts, ==, CT_MERGE_NAME | CT_MERGE_ORGANIZATION | CT_MERGE_BIRTHDAY);
-  text = e_vcard_to_string (E_VCARD (into), EVC_FORMAT_VCARD_30);
+  text = e_vcard_convert_to_string (E_VCARD (into), E_VCARD_VERSION_30);
   g_assert_nonnull (strstr (text, "FN:Andrea Rossi"));
   g_assert_nonnull (strstr (text, "1990-03-15"));
   g_assert_nonnull (strstr (text, "ORG:Acme"));
@@ -408,7 +408,7 @@ test_merge (void)
   /* once more changes nothing */
   g_assert_cmpuint (ct_contact_merge (into, from), ==, CT_MERGE_NAME | CT_MERGE_ORGANIZATION | CT_MERGE_BIRTHDAY);
   {
-    g_autofree char *again = e_vcard_to_string (E_VCARD (into), EVC_FORMAT_VCARD_30);
+    g_autofree char *again = e_vcard_convert_to_string (E_VCARD (into), E_VCARD_VERSION_30);
 
     g_assert_cmpstr (again, ==, text);
   }
@@ -519,7 +519,7 @@ test_link_channel (void)
     "X-CHAN:25730854\r\nX-MINERVA-ROLE-FAMILY:2026-11-01\r\nX-MINERVA-OWNER-SIG:MEUCIQDx7Yz\r\n"
     "NOTE:una nota\r\nEND:VCARD\r\n");
   g_autofree char *original = ct_contact_get_channel (contact, "echo", "X-ECHO", &im_form);
-  g_autofree char *before = e_vcard_to_string (E_VCARD (contact), EVC_FORMAT_VCARD_30);
+  g_autofree char *before = e_vcard_convert_to_string (E_VCARD (contact), E_VCARD_VERSION_30);
   g_autofree char *after = NULL, *linked = NULL, *again = NULL;
   g_autoptr(GString) without = NULL;
 
@@ -527,13 +527,13 @@ test_link_channel (void)
   g_assert_true (ct_contact_apply_channel (contact, "echo", "X-ECHO", &im_form, original, " +393331234567 "));
   linked = ct_contact_get_channel (contact, "echo", "X-ECHO", &im_form);
   g_assert_cmpstr (linked, ==, "+393331234567");
-  after = e_vcard_to_string (E_VCARD (contact), EVC_FORMAT_VCARD_30);
+  after = e_vcard_convert_to_string (E_VCARD (contact), E_VCARD_VERSION_30);
   /* the card is the one it was, with the id's line and nothing else */
   without = g_string_new (after);
   g_assert_cmpuint (g_string_replace (without, "X-ECHO:+393331234567\r\n", "", 0), ==, 1);
   g_assert_cmpstr (without->str, ==, before);
   g_assert_false (ct_contact_apply_channel (contact, "echo", "X-ECHO", &im_form, linked, "+393331234567"));
-  again = e_vcard_to_string (E_VCARD (contact), EVC_FORMAT_VCARD_30);
+  again = e_vcard_convert_to_string (E_VCARD (contact), E_VCARD_VERSION_30);
   g_assert_cmpstr (again, ==, after);
 }
 
