@@ -279,13 +279,28 @@ secret_set (const char *kind, GtkWidget *content, const char *err)
 
 typedef struct {
   GtkWidget *content, *pin, *again, *next;
+  int        length;   /* the PIN's digits, kept for the lock screen (never the PIN) */
 } Pin;
+
+/* The lock screen submits a PIN at its length without OK once it knows it (it learns it from two unlocks of the same
+ * length): the PIN just set tells it now, so the first unlock needs no OK either */
+static void
+pin_length_known (int length)
+{
+  g_autoptr (GSettings) lock = ns_settings ("mobi.phosh.shell.lockscreen");
+  if (!lock || !ns_has_key (lock, "auto-unlock-length") || !ns_has_key (lock, "auto-unlock-last-length"))
+    return;
+  g_settings_set_int (lock, "auto-unlock-length", length);
+  g_settings_set_int (lock, "auto-unlock-last-length", length);
+}
 
 static void
 pin_set (JsonObject *root, const char *err, gpointer data)
 {
   Pin *p = data;
   gtk_widget_set_sensitive (p->next, TRUE);
+  if (!err)
+    pin_length_known (p->length);
   secret_set ("pin", p->content, err);
 }
 
@@ -298,6 +313,7 @@ pin_next (GtkWidget *row, gpointer data)
     say (p->content, _ ("The two PINs are different: enter them again."));
     return;
   }
+  p->length = (int) strlen (pin);
   g_autofree char *line = g_strconcat (pin, "\n", NULL);
   const char *args[] = { "pin", NULL };
   gtk_widget_set_sensitive (p->next, FALSE);
