@@ -7,10 +7,11 @@ project('gnome-shell-extension-gnome-phone', version: '0.1.0', meson_version: '>
 uuid = 'gnome-phone@yesman.de'
 extdir = get_option('datadir') / 'gnome-shell' / 'extensions' / uuid
 bindir = get_option('prefix') / get_option('bindir')
+libexecdir = get_option('prefix') / get_option('libexecdir')
 
 install_subdir('.', install_dir: extdir, strip_directory: true,
   exclude_directories: ['tools', 'tests', '__pycache__'],
-  exclude_files: ['meson.build', 'home.js', 'appmem.py'])
+  exclude_files: ['meson.build', 'home.js', 'recents.js'])
 
 # the touch keyboard's word suggestions on the shipped dictionaries (plain gjs, no shell needed)
 gjs = find_program('gjs', required: false)
@@ -27,8 +28,9 @@ if gjs.found()
   test('fit', gjs, args: ['-m', files('tests/fit.test.js')])
 endif
 
-# appmem.py runs as a program of its own (recents.js)
-install_data('appmem.py', install_dir: extdir, install_mode: 'rwxr-xr-x')
+# recents.js measures the apps with gnome-phone-daemons' gp-appmem, by its path (a hand-installed one in /usr/local)
+configure_file(input: 'recents.js', output: 'recents.js', install_dir: extdir,
+  command: ['sed', '-e', 's|/usr/local/libexec/gp-appmem|' + libexecdir + '/gp-appmem|', '@INPUT@'], capture: true)
 
 # the touch keyboard's settings (Neo Settings has a page for them)
 install_data('schemas/de.yesman.GnomePhone.Keyboard.gschema.xml',

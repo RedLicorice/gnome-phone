@@ -23,6 +23,8 @@ Build-Depends: debhelper-compat (= 13),
                libharfbuzz-dev,
                libfontconfig-dev,
                libjson-glib-dev,
+               libmm-glib-dev,
+               mobile-broadband-provider-info,
                libpam0g-dev,
                libgoa-backend-1.0-dev,
                libnm-dev,
@@ -94,7 +96,6 @@ Depends: gnome-shell (>= 51~),
          gnome-shell (<< 52~),
          neo-launcher (>= ${source:Version}),
          gnome-phone-daemons (>= ${source:Version}),
-         python3,
          gir1.2-gnomebluetooth-3.0,
          gir1.2-gnomedesktop-4.0,
          gir1.2-gudev-1.0,
@@ -146,13 +147,13 @@ Description: GNOME Phone system helpers
   * input-boost raises the GPU's (and optionally the CPUs') clock floor while
     the touchscreen is touched. It is not enabled by default: its floor must
     be tuned for the device.
+  * gp-appmem measures the memory of the apps in recents for the shell, in a
+    process of its own.
 
 Package: sim-apn
-Architecture: all
+Architecture: any
 Section: net
-Depends: python3,
-         python3-gi,
-         gir1.2-nm-1.0,
+Depends: ${shlibs:Depends},
          mobile-broadband-provider-info,
          ${misc:Depends},
 Recommends: modemmanager,
@@ -371,10 +372,7 @@ Description: web browser for GNOME Phone
 
 Package: neo-settings
 Architecture: any
-Depends: python3,
-         python3-gi,
-         gir1.2-glib-2.0,
-         ${shlibs:Depends},
+Depends: ${shlibs:Depends},
          ${misc:Depends},
 Recommends: accountsservice,
             network-manager,

@@ -1,9 +1,13 @@
-.TH SIM-APN 8 "2026-11-10" "gnome-phone 0.1.0" "GNOME Phone"
+.TH SIM-APN 8 "2026-12-10" "gnome-phone 0.1.0" "GNOME Phone"
 .SH NAME
 sim-apn \- mobile data profile for every new SIM
 .SH SYNOPSIS
 .B sim-apn
 .SH DESCRIPTION
 Watches ModemManager for SIMs that no NetworkManager connection applies to and adds one for each: named after the operator, with the APN from mobile-broadband-provider-info, pinned to that SIM (gsm.sim-id), autoconnecting, with roaming off. A connection made by hand, and a SIM that already has one, are left alone. It runs as sim-apn.service.
+.PP
+It waits for the modem to register, so that the network's name is known. The APN is, in this order: a correction built into sim-apn for a network whose listed APN is refused; that of a provider named as the SIM names its operator (a virtual operator is listed under its own network code only); without a name on the SIM, that of a provider named as the network names itself; the one most providers under the SIM's network code use; else "internet".
+.SH FILES
+The provider database is mobile-broadband-provider-info's serviceproviders.xml, where its pkg-config file says it is when sim-apn is built.
 .SH SEE ALSO
 ModemManager(8), NetworkManager(8)

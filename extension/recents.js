@@ -393,6 +393,8 @@ class TaskMenu {
 const RAM_COLOURS = {used: [0xef, 0x53, 0x50], cache: [0xff, 0xb7, 0x4d], free: [0x66, 0xbb, 0x6a]};
 const RAM = {barH: 30, gap: 18, legendGap: 42, lineGap: 6, badgePadX: 24, badgePadY: 3, badgeBorder: 3};
 const APPMEM_TIMEOUT_S = 3;
+// gnome-phone-daemons' helper; a hand-installed one lives in /usr/local, the packaged one's path is set at install
+const APPMEM = '/usr/local/libexec/gp-appmem';
 
 // the GJS launcher's formatBytes: binary units, whole megabytes, gigabytes to one place
 function formatBytes(n) {
@@ -411,21 +413,19 @@ function meminfo() {
     return out;
 }
 
-// what appmem.py measures a window by: its process, or an Android app's package (Waydroid's window belongs to its
+// what gp-appmem measures a window by: its process, or an Android app's package (Waydroid's window belongs to its
 // bridge process, the same for every app)
 function memoryKey(win, app) {
     const id = app?.get_id() ?? '';
     return id.startsWith('waydroid.') ? id.replace(/\.desktop$/, '') : `${win.get_pid()}`;
 }
 
-// Runs appmem.py for @keys in a process of its own, under a timeout (see its header); @done gets {key: bytes};
+// Runs gp-appmem for @keys in a process of its own, under a timeout (see its header); @done gets {key: bytes};
 // @failed, when given, is called instead when there is no answer (the helper did not start, or died)
 export function measureApps(keys, done, failed = () => {}) {
-    const helper = GLib.build_filenamev([GLib.path_get_dirname(import.meta.url.replace('file://', '')),
-        'appmem.py']);
     let proc;
     try {
-        proc = Gio.Subprocess.new(['timeout', '-s', 'KILL', `${APPMEM_TIMEOUT_S}`, 'python3', helper, ...keys],
+        proc = Gio.Subprocess.new(['timeout', '-s', 'KILL', `${APPMEM_TIMEOUT_S}`, APPMEM, ...keys],
             Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE);
     } catch (e) {
         logError(e, 'gnome-phone: appmem');

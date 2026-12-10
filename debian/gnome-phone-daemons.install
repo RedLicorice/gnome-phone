@@ -8,3 +8,4 @@ usr/share/dbus-1/system.d/de.yesman.Wakeup.conf
 etc/pam.d/gnome-phone-fingerprint
 etc/pam.d/gnome-phone-voice
 usr/libexec/gp-voice-check
+usr/libexec/gp-appmem

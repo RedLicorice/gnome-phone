@@ -1,8 +1,8 @@
 #!/usr/bin/make -f
-# gnome-phone is several meson projects: the top level (libspongy, neo-launcher, input-boost, gp-auth, neo-wakeup),
-# libneo, the extension, the session files and one per app. libneo and the apps find libspongy and libneo through
-# the -uninstalled.pc files meson writes into each build directory, so the projects are configured and built one
-# after the other, in this order.
+# gnome-phone is several meson projects: the top level (libspongy, neo-launcher, input-boost, gp-auth, neo-wakeup,
+# gp-appmem), libneo, the extension, the session files and one per app. libneo and the apps find libspongy and
+# libneo through the -uninstalled.pc files meson writes into each build directory, so the projects are configured and
+# built one after the other, in this order.
 
 export DEB_BUILD_MAINT_OPTIONS = hardening=+all
 

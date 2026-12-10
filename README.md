@@ -20,7 +20,7 @@ brought up on a POCO X3 NFC.
 | `gnome-phone` | Metapackage: the extension, the session and the apps |
 | `gnome-shell-extension-gnome-phone` | The GNOME Shell extension: gestures, recents, status bar, shade, lock screen, AOD, rotation |
 | `gnome-phone-session` | The "GNOME Phone" session (GDM, or a systemd unit with no display manager) |
-| `gnome-phone-daemons` | System helpers: the lock screen's PIN check (PAM), waking from suspend for alarms and reminders, a GPU clock boost while touched |
+| `gnome-phone-daemons` | System helpers: the lock screen's PIN check (PAM), waking from suspend for alarms and reminders, a GPU clock boost while touched, the memory of the apps in recents |
 | `neo-launcher` | Neo, the home screen: pages, dock, app drawer, widgets, icon packs and shapes, parallax wallpaper (a Wayland client drawn with Vulkan) |
 | `neo-dialer`, `neo-messaging`, `neo-contacts` | LineageOS's Dialer and Messaging rebuilt in GTK 4 (calls and SMS through ModemManager, ringing with the app closed); contacts on evolution-data-server |
 | `neo-clock`, `neo-calendar`, `neo-calculator`, `neo-compass` | Alarms, timers and world clock; calendar; calculator; compass |

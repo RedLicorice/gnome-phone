@@ -51,7 +51,9 @@ executable('neo-settings',
 install_data('data/de.yesman.NeoSettings.desktop', install_dir: get_option('datadir') / 'applications')
 install_data('data/de.yesman.NeoSettings.svg', install_dir: get_option('datadir') / 'icons' / 'hicolor' / 'scalable' / 'apps')
 install_data('data/de.yesman.NeoSettings.gschema.xml', install_dir: get_option('datadir') / 'glib-2.0' / 'schemas')
-install_data('data/neo-keyring-rekey', install_dir: get_option('libexecdir'), install_mode: 'rwxr-xr-x')
+# the keyring helper the pattern dialog runs as a program of its own (see its header)
+executable('neo-keyring-rekey', 'src/neo-keyring-rekey.c', dependencies: dependency('gio-2.0'), install: true,
+           install_dir: get_option('libexecdir'))
 # D-Bus activation (DBusActivatable=true): whatever opens a page through GApplication's "launch-panel" action,
 # GNOME's way of opening a Settings panel, starts the app when it is not running
 service = configuration_data()
