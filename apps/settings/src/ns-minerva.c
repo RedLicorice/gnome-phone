@@ -173,6 +173,17 @@ tag_append (GString *s, gboolean on, const char *tag)
     g_string_append_printf (s, " • %s", tag);
 }
 
+/* whether the catalog lists a model of this provider (a group with "needs_provider": the phone's own model) */
+static gboolean
+provider_listed (Mn *m, const char *provider)
+{
+  JsonArray *a = arr_of (m->st, "models");
+  for (guint i = 0; a && i < json_array_get_length (a); i++)
+    if (!g_strcmp0 (str_of (json_array_get_object_element (a, i), "provider"), provider))
+      return TRUE;
+  return FALSE;
+}
+
 /* the catalog entry of a model id, or NULL */
 static JsonObject *
 model_of (Mn *m, const char *id)
@@ -1203,6 +1214,9 @@ build_groups (Mn *m, const char *page, gboolean after)
     JsonObject *g = json_array_get_object_element (gs, i);
     const char *gp = str_of (g, "page");
     if (g_strcmp0 (*gp ? gp : "voice", page) || (*str_of (g, "place") != '\0') != after)
+      continue;
+    const char *needs = str_of (g, "needs_provider");   /* a phone without that provider has nothing to set there */
+    if (*needs && !provider_listed (m, needs))
       continue;
     JsonObject *nm = obj_of (g, "names");   /* her names: a card of their own, first under the group's title */
     if (nm && !m->nm) {
