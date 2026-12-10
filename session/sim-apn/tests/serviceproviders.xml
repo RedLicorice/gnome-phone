@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE serviceproviders SYSTEM "serviceproviders.2.dtd">
+<!-- a few providers in mobile-broadband-provider-info's format, for test-apn-pick -->
+<serviceproviders format="2.0">
+<country code="de">
+  <provider>
+    <name>o2</name>
+    <gsm>
+      <network-id mcc="262" mnc="03"/>
+      <apn value="internet.mms">
+        <usage type="mms"/>
+        <name>o2 MMS</name>
+      </apn>
+      <apn value="internet.o2">
+        <usage type="internet"/>
+        <name>o2 Internet</name>
+      </apn>
+    </gsm>
+  </provider>
+  <provider>
+    <name>Blau</name>
+    <gsm>
+      <network-id mcc="262" mnc="03"/>
+      <apn value="internet"/>
+    </gsm>
+  </provider>
+  <provider>
+    <name>Aldi Talk</name>
+    <gsm>
+      <network-id mcc="262" mnc="03"/>
+      <apn value="internet"/>
+    </gsm>
+  </provider>
+  <provider>
+    <name xml:lang="de">Lyca Mobile</name>
+    <gsm>
+      <network-id mcc="262" mnc="30"/>
+      <apn value="data.lycamobile.de">
+        <usage type="internet"/>
+        <username>lmde</username>
+        <password>plus &amp; more</password>
+      </apn>
+    </gsm>
+  </provider>
+  <provider>
+    <name>Vodafone</name>
+    <gsm>
+      <network-id mcc="262" mnc="02"/>
+      <network-id mcc="262" mnc="23"/>
+      <apn value="web.vodafone.de"/>
+    </gsm>
+  </provider>
+</country>
+</serviceproviders>

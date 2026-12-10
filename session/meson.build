@@ -1,10 +1,12 @@
 # The session's system files, installed by a package (debian/: gnome-phone-session, gnome-phone-daemons, sim-apn)
 # Its own project, like libneo and the apps; the programs the units start come from the
-# top-level project (input-boost, neo-wakeup, gp-auth) or from here (neo-dock, sim-apn).
+# top-level project (input-boost, neo-wakeup, gp-auth) or from here (neo-dock, and sim-apn, built in sim-apn/).
 #
 # Left out on purpose: environment.d/60-spongy.conf (one phone's density) and org.gnome.Shell@.service.d/50-mobile.conf
 # (a shell built into /opt by hand).
-project('gnome-phone-session', version: '0.1.0', meson_version: '>= 1.0')
+project('gnome-phone-session', 'c', version: '0.1.0', meson_version: '>= 1.0',
+        default_options: ['warning_level=2', 'c_std=gnu11', 'buildtype=release'])
+add_project_arguments('-Wno-unused-parameter', language: 'c')
 
 prefix = get_option('prefix')
 sbindir = prefix / get_option('sbindir')
@@ -21,7 +23,8 @@ foreach unit : ['gnome-phone.service', 'gnome-desktop.service', 'neo-dock.servic
   configure_file(input: unit, output: unit, command: local_paths, capture: true, install_dir: systemd_system)
 endforeach
 
-install_data('neo-dock', 'sim-apn', install_dir: sbindir, install_mode: 'rwxr-xr-x')
+install_data('neo-dock', install_dir: sbindir, install_mode: 'rwxr-xr-x')
+subdir('sim-apn')
 # the dock switcher's udev rule is opt-in: on a plug or an unplug neo-dock starts a session, which would take over a
 # desktop that did not ask for it. Linked into /etc/udev/rules.d by whoever wants it
 install_data('71-neo-dock.rules', install_dir: datadir / 'gnome-phone-session')

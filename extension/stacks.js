@@ -8,7 +8,7 @@
 //
 // Four things around that, each small:
 //  - a memory cap per stack: Open refuses over it, and every WATCH_S seconds, while an agent has windows, the stack
-//    is measured (appmem.py, in a process of its own) and its newest window closed while it is over. The kernel
+//    is measured (gp-appmem, in a process of its own) and its newest window closed while it is over. The kernel
 //    cannot cap a stack: D-Bus activated apps all live in dbus.service's cgroup;
 //  - the lock: recents shows no agent tabs and an agent sees only its own stack while the phone is locked, and an
 //    agent's window does not go over the lock screen without its grant (whenlocked.js asks mayShowWhenLocked);
