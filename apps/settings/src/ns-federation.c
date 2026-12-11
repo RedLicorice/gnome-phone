@@ -1,10 +1,11 @@
-/* Minerva > Federazione: this phone in the Minerva federation (what it is, what it offers, its limits, its mode), the
- * Minervas and devices of the federation with each device's inventory, adding a Minerva and leaving.
+/* Minerva > Federazione: the devices of the federation (a star on the master the owner chose; no star: all peers),
+ * what this phone offers and its limits, adding a phone and leaving.
  * Everything comes from `minerva-config federation status --json` (Minerva's config/minerva_config/federation.py): the
  * texts (federation_ui.json, in the phone's language), this node, its choices, the nodes with their tags and
- * inventories. A change of this phone's choices is `minerva-config federation set SECTION.KEY VALUE`, which asks the
- * node's root service (org.minerva.Inventory1); the owner may be asked on the device first, so the answer can take a
- * while. Other devices are shown read-only: only a device itself changes its offers and limits. Adding a phone is
+ * inventories. This phone's changes (offers, limits, the master: the starred device) wait until Save, which is
+ * `minerva-config federation save JSON`: the node's root service (org.minerva.Inventory1.SetMany) asks the owner once
+ * for all of them. Errors are popups, successes toasts: never a label in the page.
+ * Other devices are shown read-only: only a device itself changes its offers and limits. Adding a phone is
  * Bluetooth LE: `federation candidates` lists the phones nearby that ask to join, `federation admit FINGERPRINT`
  * starts the owner's approval here; a phone not in the federation asks with `federation join`. */
 #include "ns-pages.h"
@@ -21,9 +22,11 @@
 
 typedef struct {
   AdwNavigationPage *page;
-  GtkWidget  *content, *msg;
-  GtkWidget  *this_g, *offers_g, *limits_g, *minervas_g, *nodes_g;
-  GtkWidget  *mode_row;
+  GtkWidget  *content;
+  GtkWidget  *offers_g, *limits_g, *nodes_g;
+  GtkWidget  *bar, *save, *discard;   /* the Save bar: shown while changes wait */
+  GHashTable *pending;    /* "section.key" -> the new value, until Save (one approval for all of them) */
+  gboolean    saving;
   GHashTable *switches;   /* offer or boolean limit "section.key" -> GtkSwitch */
   GHashTable *values;     /* numeric limit key -> its row */
   JsonObject *st;         /* the last status */
@@ -44,12 +47,6 @@ value_ctx_free (ValueCtx *v)
   g_free (v);
 }
 
-/* one change of a switch or a value: lives until its answer */
-typedef struct {
-  Fd   *fd;
-  char *section, *key;
-} Change;
-
 static void fd_refresh (Fd *fd);
 
 static void
@@ -57,6 +54,7 @@ fd_free (Fd *fd)
 {
   g_hash_table_unref (fd->switches);
   g_hash_table_unref (fd->values);
+  g_hash_table_unref (fd->pending);
   if (fd->st)
     json_object_unref (fd->st);
   g_free (fd);
@@ -81,13 +79,6 @@ subst (const char *tpl, const char *name, const char *value)
   g_autofree char *mark = g_strdup_printf ("{%s}", name);
   g_auto (GStrv) parts = g_strsplit (tpl, mark, -1);
   return g_strjoinv (value, parts);
-}
-
-static void
-say (Fd *fd, const char *text)
-{
-  gtk_label_set_text (GTK_LABEL (fd->msg), text ? text : "");
-  gtk_widget_set_visible (fd->msg, text && *text);
 }
 
 static gboolean
@@ -116,36 +107,115 @@ is_bool (JsonObject *o, const char *name)
   return n && JSON_NODE_TYPE (n) == JSON_NODE_VALUE && json_node_get_value_type (n) == G_TYPE_BOOLEAN;
 }
 
-/* ---- this phone's choices ---- */
+/* ---- this phone's choices: they wait in fd->pending until Save, which asks the owner once for all of them ---- */
 
-static void
-change_done (JsonObject *root, const char *err, gpointer data)
+static void fill (Fd *fd);
+static void card_feedback (const char *event);
+
+/* what the node holds now for "section.key", as the text a change would send ("true", "30", the chosen master) */
+static char *
+held_value (Fd *fd, const char *sk)
 {
-  Change *c = data;
-  Fd *fd = c->fd;
-  if (err || !root || !json_object_get_boolean_member_with_default (root, "ok", FALSE)) {
-    g_autofree char *t = g_strdup_printf ("%s: %s", label (fd, "error"), err ? err : str_of (root, "error"));
-    say (fd, t);
-  } else {
-    say (fd, label (fd, "saved"));
-  }
-  g_free (c->section);
-  g_free (c->key);
-  g_free (c);
-  fd_refresh (fd);   /* the switch shows what the node holds now, whatever the answer */
+  if (!g_strcmp0 (sk, "self.master"))
+    return g_strdup (str_of (obj_of (fd->st, "self"), "pick"));
+  g_auto (GStrv) p = g_strsplit (sk, ".", 2);
+  JsonObject *o = obj_of (fd->st, p[0]);
+  double n;
+  if (is_bool (o, p[1]))
+    return g_strdup (bool_member (o, p[1], FALSE) ? "true" : "false");
+  if (number_member (o, p[1], &n))
+    return g_strdup_printf ("%g", n);
+  return g_strdup (str_of (o, p[1]));
+}
+
+/* the value the page shows: the waiting change, else what the node holds */
+static char *
+shown_value (Fd *fd, const char *sk)
+{
+  const char *v = g_hash_table_lookup (fd->pending, sk);
+  return v ? g_strdup (v) : held_value (fd, sk);
 }
 
 static void
-change (Fd *fd, const char *section, const char *key, const char *value)
+bar_update (Fd *fd)
 {
-  Change *c = g_new0 (Change, 1);
-  c->fd = fd;
-  c->section = g_strdup (section);
-  c->key = g_strdup (key);
-  g_autofree char *sk = g_strdup_printf ("%s.%s", section, key);
-  const char *const args[] = { "federation", "set", sk, value, "--json", NULL };
-  say (fd, label (fd, "waiting_approval"));
-  ns_mc_run (G_OBJECT (fd->page), args, NULL, change_done, c);
+  guint n = g_hash_table_size (fd->pending);
+  g_autofree char *num = g_strdup_printf ("%u", n);
+  g_autofree char *text = subst (label (fd, "save_n"), "n", num);
+  gtk_button_set_label (GTK_BUTTON (fd->save), fd->saving ? label (fd, "waiting_approval") : text);
+  gtk_widget_set_sensitive (fd->save, !fd->saving);
+  gtk_widget_set_sensitive (fd->discard, !fd->saving);
+  gtk_action_bar_set_revealed (GTK_ACTION_BAR (fd->bar), n > 0 || fd->saving);
+}
+
+/* one change waits; back to what the node holds, it no longer does */
+static void
+pending_set (Fd *fd, const char *sk, const char *value)
+{
+  g_autofree char *held = held_value (fd, sk);
+  if (!g_strcmp0 (held, value))
+    g_hash_table_remove (fd->pending, sk);
+  else
+    g_hash_table_insert (fd->pending, g_strdup (sk), g_strdup (value));
+  bar_update (fd);
+}
+
+static void
+save_done (JsonObject *root, const char *err, gpointer data)
+{
+  Fd *fd = data;
+  fd->saving = FALSE;
+  if (root && json_object_get_boolean_member_with_default (root, "ok", FALSE)) {
+    g_hash_table_remove_all (fd->pending);
+    ns_toast (label (fd, "saved"));
+    card_feedback (label (fd, "saved_event"));
+  } else if (root && json_object_get_boolean_member_with_default (root, "refused", FALSE)) {
+    ns_toast (label (fd, "not_saved"));   /* the owner said no himself: the changes stay, ready for another Save */
+  } else {
+    ns_error (fd->content, label (fd, "save_failed"), err ? err : str_of (root, "error"));
+  }
+  bar_update (fd);
+  fd_refresh (fd);
+}
+
+static void
+save_clicked (GtkButton *b, gpointer data)
+{
+  (void) b;
+  Fd *fd = data;
+  g_autoptr (JsonBuilder) jb = json_builder_new ();
+  json_builder_begin_array (jb);
+  GHashTableIter it;
+  gpointer k, v;
+  g_hash_table_iter_init (&it, fd->pending);
+  while (g_hash_table_iter_next (&it, &k, &v)) {
+    g_auto (GStrv) p = g_strsplit (k, ".", 2);
+    json_builder_begin_object (jb);
+    json_builder_set_member_name (jb, "section");
+    json_builder_add_string_value (jb, p[0]);
+    json_builder_set_member_name (jb, "key");
+    json_builder_add_string_value (jb, p[1]);
+    json_builder_set_member_name (jb, "value");
+    json_builder_add_string_value (jb, v);
+    json_builder_end_object (jb);
+  }
+  json_builder_end_array (jb);
+  g_autoptr (JsonNode) root = json_builder_get_root (jb);
+  g_autofree char *changes = json_to_string (root, FALSE);
+  const char *const args[] = { "federation", "save", changes, "--json", NULL };
+  fd->saving = TRUE;
+  bar_update (fd);
+  ns_mc_run (G_OBJECT (fd->page), args, NULL, save_done, fd);
+}
+
+static void
+discard_clicked (GtkButton *b, gpointer data)
+{
+  (void) b;
+  Fd *fd = data;
+  g_hash_table_remove_all (fd->pending);
+  bar_update (fd);
+  fill (fd);
 }
 
 static void
@@ -155,9 +225,7 @@ switch_moved (GObject *sw, GParamSpec *ps, gpointer data)
   Fd *fd = data;
   if (ns_switch_syncing (GTK_WIDGET (sw)))
     return;
-  const char *sk = g_object_get_data (sw, "ns-fd-key");
-  g_auto (GStrv) p = g_strsplit (sk, ".", 2);
-  change (fd, p[0], p[1], gtk_switch_get_active (GTK_SWITCH (sw)) ? "true" : "false");
+  pending_set (fd, g_object_get_data (sw, "ns-fd-key"), gtk_switch_get_active (GTK_SWITCH (sw)) ? "true" : "false");
 }
 
 static void
@@ -174,21 +242,24 @@ value_entered (const char *text, gpointer data)
   while (end && *end == ' ')
     end++;
   if (end == text || (end && *end && g_strcmp0 (end, unit))) {
-    say (fd, label (fd, "error"));
+    ns_error (fd->content, label (fd, "not_a_number"), text);
+    fill (fd);
     return;
   }
   g_autofree char *num = g_strdup_printf ("%g", n);
-  change (fd, "limits", vc->key, num);
+  g_autofree char *sk = g_strdup_printf ("limits.%s", vc->key);
+  pending_set (fd, sk, num);
 }
 
+/* the star of a device: it becomes the master; the starred one again: no master, all peers */
 static void
-mode_picked (GtkWidget *row, guint index, gpointer data)
+star_clicked (GtkButton *b, gpointer data)
 {
-  (void) row;
   Fd *fd = data;
-  static const char *const modes[] = { "follower", "peer" };
-  if (index < G_N_ELEMENTS (modes) && g_strcmp0 (modes[index], str_of (obj_of (fd->st, "self"), "mode")))
-    change (fd, "self", "mode", modes[index]);
+  const char *name = g_object_get_data (G_OBJECT (b), "ns-fd-node");
+  g_autofree char *now = shown_value (fd, "self.master");
+  pending_set (fd, "self.master", g_strcmp0 (now, name) ? name : "");
+  fill (fd);
 }
 
 static GtkWidget *
@@ -369,8 +440,9 @@ chips (Fd *fd, JsonObject *node)
 static char *
 node_subtitle (Fd *fd, JsonObject *node)
 {
-  JsonObject *tags = obj_of (node, "tags"), *modes = ui (fd, "modes");
-  g_autoptr (GString) s = g_string_new (label (fd, bool_member (node, "alive", FALSE) ? "alive" : "offline"));
+  JsonObject *tags = obj_of (node, "tags");
+  g_autoptr (GString) s = g_string_new (*str_of (tags, "name") ? str_of (tags, "name") : "");
+  g_string_append_printf (s, "%s%s", s->len ? " • " : "", label (fd, bool_member (node, "alive", FALSE) ? "alive" : "offline"));
   double v;
   if (number_member (tags, "bat", &v))
     g_string_append_printf (s, " • %.0f %%%s%s", v, bool_member (tags, "chg", FALSE) ? " " : "",
@@ -379,8 +451,6 @@ node_subtitle (Fd *fd, JsonObject *node)
     g_string_append_printf (s, " • %s %.2g", label (fd, "load"), v);
   if (*str_of (tags, "link"))
     g_string_append_printf (s, " • %s %s", label (fd, "link"), str_of (tags, "link"));
-  if (*str_of (node, "mode"))
-    g_string_append_printf (s, " • %s", str_of (modes, str_of (node, "mode")));
   return g_strdup (s->str);
 }
 
@@ -390,7 +460,8 @@ node_subtitle (Fd *fd, JsonObject *node)
 typedef struct {
   Fd                *fd;
   AdwNavigationPage *page;
-  GtkWidget         *group, *msg;
+  GtkWidget         *group;
+  gboolean           told;         /* the list could not be read: told once, until it can again */
   guint              timer;
   /* the admission card: from the owner's Admit to its end (minerva-config's candidates answer, "admission") */
   GtkWidget         *card, *card_icon, *card_spin, *card_title, *card_body, *card_bar;
@@ -495,8 +566,12 @@ card_render (Add *a, JsonObject *adm)
     }
     g_clear_pointer (&a->admitting, g_free);
   } else if (g_str_equal (state, "failed")) {
-    g_autofree char *body = g_strdup_printf ("%s\n%s", str_of (adm, "error"), str_of (t, "failed_retry"));
-    card_show (a, CARD_FAILED, str_of (t, "failed_title"), body, -1);
+    gtk_widget_set_visible (a->card, FALSE);
+    if (a->celebrated != at) {   /* told once, as a popup */
+      a->celebrated = at;
+      g_autofree char *body = g_strdup_printf ("%s\n%s", str_of (adm, "error"), str_of (t, "failed_retry"));
+      ns_error (a->group, str_of (t, "failed_title"), body);
+    }
     g_clear_pointer (&a->admitting, g_free);
   }
 }
@@ -531,13 +606,6 @@ card_build (Add *a, GtkWidget *content)
 }
 
 static void
-add_say (Add *a, const char *text)
-{
-  gtk_label_set_text (GTK_LABEL (a->msg), text);
-  gtk_widget_set_visible (a->msg, text && *text);
-}
-
-static void
 admit_done (JsonObject *root, const char *err, gpointer data)
 {
   Add *a = data;
@@ -547,8 +615,11 @@ admit_done (JsonObject *root, const char *err, gpointer data)
     return;
   }
   g_clear_pointer (&a->admitting, g_free);
-  g_autofree char *body = g_strdup_printf ("%s\n%s", err ? err : str_of (root, "error"), str_of (t, "failed_retry"));
-  card_show (a, CARD_FAILED, str_of (t, "failed_title"), body, -1);
+  gtk_widget_set_visible (a->card, FALSE);
+  if (!json_object_get_boolean_member_with_default (root, "refused", FALSE)) {
+    g_autofree char *body = g_strdup_printf ("%s\n%s", err ? err : str_of (root, "error"), str_of (t, "failed_retry"));
+    ns_error (a->group, str_of (t, "failed_title"), body);
+  }
   add_refresh (a);
 }
 
@@ -563,7 +634,6 @@ admit_clicked (GtkButton *b, gpointer data)
   /* at once, before any answer: the owner sees the tap took */
   g_free (a->admitting);
   a->admitting = g_strdup (fp);
-  add_say (a, NULL);
   g_autofree char *body = subst (str_of (t, "approving_body"), "fingerprint", fp);
   card_show (a, CARD_BUSY, str_of (t, "approving_title"), body, -1);
   ns_mc_run (G_OBJECT (a->page), args, NULL, admit_done, a);
@@ -582,10 +652,12 @@ candidates_done (JsonObject *root, const char *err, gpointer data)
   Add *a = data;
   JsonObject *t = ui (a->fd, "add");
   if (!root || !json_object_get_boolean_member_with_default (root, "ok", FALSE)) {
-    g_autofree char *m = g_strdup_printf ("%s: %s", label (a->fd, "error"), err ? err : str_of (root, "error"));
-    add_say (a, m);
+    if (!a->told)
+      ns_error (a->group, str_of (t, "list_failed"), err ? err : str_of (root, "error"));
+    a->told = TRUE;
     return;
   }
+  a->told = FALSE;
   if (!a->timer) {   /* the refresh period is data of minerva-config ([federation] scan_interval_s) */
     gint64 every = json_object_get_int_member_with_default (root, "scan_interval_s", 0);
     if (every > 0)
@@ -639,11 +711,9 @@ join_done (JsonObject *root, const char *err, gpointer data)
 {
   Add *a = data;
   if (root && json_object_get_boolean_member_with_default (root, "ok", FALSE))
-    add_say (a, str_of (ui (a->fd, "add"), "join_started"));
-  else {
-    g_autofree char *m = g_strdup_printf ("%s: %s", label (a->fd, "error"), err ? err : str_of (root, "error"));
-    add_say (a, m);
-  }
+    ns_toast (str_of (ui (a->fd, "add"), "join_started"));
+  else if (!(root && json_object_get_boolean_member_with_default (root, "refused", FALSE)))
+    ns_error (a->page ? GTK_WIDGET (a->page) : NULL, str_of (ui (a->fd, "add"), "join_failed"), err ? err : str_of (root, "error"));
 }
 
 static void
@@ -668,8 +738,6 @@ add_open (GtkWidget *row, gpointer data)
   GtkWidget *content;
   a->page = ns_page_new (str_of (t, "title"), &content);
   g_object_set_data_full (G_OBJECT (a->page), "ns-fd-add", a, (GDestroyNotify) add_free);
-  a->msg = ns_note (content, "");
-  gtk_widget_set_visible (a->msg, FALSE);
   if (json_object_get_boolean_member_with_default (fd->st, "in_federation", FALSE)) {
     a->opened = g_get_real_time () / G_USEC_PER_SEC;
     card_build (a, content);
@@ -694,13 +762,11 @@ leave_done (JsonObject *root, const char *err, gpointer data)
   Fd *fd = data;
   JsonObject *l = ui (fd, "leave");
   if (root && json_object_get_boolean_member_with_default (root, "ok", FALSE))
-    say (fd, str_of (l, "started"));
+    ns_toast (str_of (l, "started"));
   else if (root && json_object_get_boolean_member_with_default (root, "not_in_federation", FALSE))
-    say (fd, str_of (l, "not_in_federation"));
-  else {
-    g_autofree char *t = g_strdup_printf ("%s: %s", label (fd, "error"), err ? err : str_of (root, "error"));
-    say (fd, t);
-  }
+    ns_toast (str_of (l, "not_in_federation"));
+  else
+    ns_error (fd->content, str_of (l, "failed"), err ? err : str_of (root, "error"));
 }
 
 static void
@@ -732,9 +798,15 @@ ca_backup_saved (JsonObject *root, const char *err, gpointer data)
 {
   CaBackup *b = data;
   gtk_widget_set_sensitive (b->save, TRUE);
-  g_autofree char *where = err ? NULL : g_strdup_printf (_ ("Saved in %s. Keep it somewhere safe, away from the phone."),
-                                                         ns_json_str (root, "path"));
-  gtk_label_set_text (GTK_LABEL (b->note), err ? err : where);
+  if (err) {
+    gtk_label_set_text (GTK_LABEL (b->note), "");
+    ns_error (b->content, _ ("The backup was not saved"), err);
+    return;
+  }
+  g_autofree char *where = g_strdup_printf (_ ("Saved in %s. Keep it somewhere safe, away from the phone."),
+                                            ns_json_str (root, "path"));
+  gtk_label_set_text (GTK_LABEL (b->note), where);
+  ns_toast (_ ("Backup saved"));
 }
 
 static void
@@ -743,7 +815,7 @@ ca_backup_save (GtkWidget *row, gpointer data)
   CaBackup *b = data;
   const char *pass = ns_row_value_get (b->pass), *again = ns_row_value_get (b->again);
   if (g_strcmp0 (pass, again) != 0) {
-    gtk_label_set_text (GTK_LABEL (b->note), _ ("The two passphrases differ."));
+    ns_error (b->content, _ ("The two passphrases differ"), NULL);
     return;
   }
   g_autofree char *line = g_strdup_printf ("%s\n", pass ? pass : "");
@@ -774,13 +846,14 @@ ca_backup_open (GtkWidget *row, gpointer data)
 static void
 build (Fd *fd)
 {
-  JsonObject *sec = ui (fd, "sections"), *notes = ui (fd, "notes"), *modes = ui (fd, "modes");
+  JsonObject *sec = ui (fd, "sections"), *notes = ui (fd, "notes");
   ns_page_set_title (fd->page, str_of (obj_of (fd->st, "ui"), "title"));
-  fd->this_g = ns_group (fd->content, str_of (sec, "this"));
   if (!json_object_get_boolean_member_with_default (fd->st, "in_federation", FALSE))
     ns_note (fd->content, str_of (notes, "not_in_federation"));
-  (void) modes;   /* the rows of this card are made by fill () */
-  ns_note (fd->content, str_of (notes, "mode"));
+
+  /* the devices first: one row each, the star on the master */
+  fd->nodes_g = ns_group (fd->content, str_of (sec, "nodes"));
+  ns_note (fd->content, str_of (notes, "nodes"));
 
   fd->offers_g = ns_group (fd->content, str_of (sec, "offers"));
   JsonObject *offers = ui (fd, "offers"), *limits = ui (fd, "limits");
@@ -810,8 +883,6 @@ build (Fd *fd)
   GtkWidget *cg = ns_group (fd->content, str_of (sec, "cooperation"));
   GtkWidget *cr = ns_row (cg, NULL, NULL, str_of (notes, "cooperation"), NULL);
   gtk_widget_set_focusable (cr, FALSE);
-  fd->minervas_g = ns_group (fd->content, str_of (sec, "minervas"));
-  fd->nodes_g = ns_group (fd->content, str_of (sec, "nodes"));
 
   GtkWidget *mg = ns_group (fd->content, str_of (sec, "manage"));
   JsonObject *add = ui (fd, "add"), *leave = ui (fd, "leave");
@@ -821,59 +892,32 @@ build (Fd *fd)
                               _ ("A sealed copy of your federation's keys, in Downloads")), ca_backup_open, fd);
   if (json_object_get_boolean_member_with_default (fd->st, "in_federation", FALSE))
     ns_row_button (mg, str_of (leave, "title"), TRUE, leave_ask, fd);
+  gtk_button_set_label (GTK_BUTTON (fd->discard), label (fd, "discard"));
   fd->built = TRUE;
 }
 
 static void
 fill (Fd *fd)
 {
-  JsonObject *self = obj_of (fd->st, "self"), *roles = ui (fd, "roles");
-  /* this phone: name, Minerva, role (rebuilt: few rows) */
-  ns_group_clear (fd->this_g);
-  const char *labels[] = { str_of (ui (fd, "modes"), "follower"), str_of (ui (fd, "modes"), "peer"), NULL };
-  fd->mode_row = ns_row_pick (fd->this_g, label (fd, "mode"), labels, !g_strcmp0 (str_of (self, "mode"), "peer"),
-                              mode_picked, fd);
-  ns_row_info (fd->this_g, label (fd, "name"), *str_of (self, "name") ? str_of (self, "name") : label (fd, "unnamed"));
-  ns_row_info (fd->this_g, label (fd, "minerva"), str_of (self, "minerva"));
-  if (*str_of (self, "role"))
-    ns_row_info (fd->this_g, label (fd, "role"), str_of (roles, str_of (self, "role")));
-  if (*str_of (self, "master"))
-    ns_row_info (fd->this_g, label (fd, "master"), str_of (self, "master"));
-
-  /* the switches and values follow what the node holds */
+  /* the switches and values show the waiting change, else what the node holds */
   GHashTableIter it;
   gpointer k, v;
   g_hash_table_iter_init (&it, fd->switches);
   while (g_hash_table_iter_next (&it, &k, &v)) {
-    g_auto (GStrv) p = g_strsplit (k, ".", 2);
-    ns_switch_quiet (v, bool_member (obj_of (fd->st, p[0]), p[1], FALSE));
+    g_autofree char *val = shown_value (fd, k);
+    ns_switch_quiet (v, !g_strcmp0 (val, "true"));
   }
   g_hash_table_iter_init (&it, fd->values);
   while (g_hash_table_iter_next (&it, &k, &v)) {
-    double n;
     const char *unit = str_of (obj_of (ui (fd, "limits"), k), "unit");
-    g_autofree char *t = number_member (obj_of (fd->st, "limits"), k, &n)
-                           ? g_strdup_printf ("%g%s%s", n, *unit ? " " : "", unit) : g_strdup ("");
+    g_autofree char *sk = g_strdup_printf ("limits.%s", (char *) k);
+    g_autofree char *val = shown_value (fd, sk);
+    g_autofree char *t = *val ? g_strdup_printf ("%s%s%s", val, *unit ? " " : "", unit) : g_strdup ("");
     ns_row_value_set (v, t);
   }
 
-  /* the Minervas */
-  ns_group_clear (fd->minervas_g);
-  JsonArray *ms = arr_of (fd->st, "minervas");
-  for (guint i = 0; ms && i < json_array_get_length (ms); i++) {
-    JsonObject *m = json_array_get_object_element (ms, i);
-    guint n = json_array_get_length (arr_of (m, "nodes"));
-    g_autofree char *num = g_strdup_printf ("%u", n);
-    g_autofree char *count = n == 1 ? g_strdup (label (fd, "nodes_one")) : subst (label (fd, "nodes_many"), "n", num);
-    g_autofree char *sub = *str_of (m, "master") ? g_strdup_printf ("%s • %s %s", count, label (fd, "master"), str_of (m, "master"))
-                                                 : g_strdup (count);
-    ns_row_info (fd->minervas_g, *str_of (m, "name") ? str_of (m, "name") : label (fd, "none"), sub);
-  }
-  /* the Minervas mean something only inside the federation */
-  ns_group_set_visible (fd->minervas_g, ms && json_array_get_length (ms) &&
-                        json_object_get_boolean_member_with_default (fd->st, "in_federation", FALSE));
-
-  /* the devices: a row each (a tap opens its inventory), its chips under it */
+  /* the devices: a row each (a tap opens its inventory), the star on the master, its chips under it */
+  g_autofree char *master = shown_value (fd, "self.master");
   ns_group_clear (fd->nodes_g);
   JsonArray *ns = arr_of (fd->st, "nodes");
   for (guint i = 0; ns && i < json_array_get_length (ns); i++) {
@@ -886,6 +930,20 @@ fill (Fd *fd)
     g_object_set_data (G_OBJECT (r), "ns-fd", fd);
     g_object_set_data_full (G_OBJECT (r), "ns-fd-node", json_object_ref (n), (GDestroyNotify) json_object_unref);
     ns_row_on_activate (r, detail_open, NULL);
+    if (*str_of (n, "name")) {
+      gboolean starred = !g_strcmp0 (master, str_of (n, "name"));
+      GtkWidget *star = gtk_button_new_from_icon_name (starred ? "starred-symbolic" : "non-starred-symbolic");
+      gtk_widget_set_valign (star, GTK_ALIGN_CENTER);
+      gtk_widget_add_css_class (star, "flat");
+      gtk_widget_add_css_class (star, "circular");
+      gtk_widget_add_css_class (star, "ns-fd-star");
+      if (starred)
+        gtk_widget_add_css_class (star, "ns-fd-starred");
+      gtk_widget_set_tooltip_text (star, label (fd, starred ? "no_master" : "make_master"));
+      g_object_set_data_full (G_OBJECT (star), "ns-fd-node", g_strdup (str_of (n, "name")), g_free);
+      g_signal_connect (star, "clicked", G_CALLBACK (star_clicked), fd);
+      ns_row_suffix (r, star);
+    }
     ns_row_widget (fd->nodes_g, NULL, chips (fd, n));
   }
 }
@@ -895,7 +953,7 @@ fd_status (JsonObject *root, const char *err, gpointer data)
 {
   Fd *fd = data;
   if (err || !root || !*str_of (obj_of (root, "ui"), "title")) {
-    say (fd, err ? err : _ ("No federation data from minerva-config."));
+    ns_error (fd->content, _ ("Could not read the federation"), err);
     return;
   }
   if (fd->st)
@@ -903,6 +961,16 @@ fd_status (JsonObject *root, const char *err, gpointer data)
   fd->st = json_object_ref (root);
   if (!fd->built)
     build (fd);
+  /* a change the node now holds no longer waits */
+  GHashTableIter it;
+  gpointer k, v;
+  g_hash_table_iter_init (&it, fd->pending);
+  while (g_hash_table_iter_next (&it, &k, &v)) {
+    g_autofree char *held = held_value (fd, k);
+    if (!g_strcmp0 (held, v))
+      g_hash_table_iter_remove (&it);
+  }
+  bar_update (fd);
   fill (fd);
   if (fd->open_add) {
     fd->open_add = FALSE;
@@ -917,6 +985,29 @@ fd_refresh (Fd *fd)
   ns_mc_run (G_OBJECT (fd->page), args, NULL, fd_status, fd);
 }
 
+/* the Save bar at the bottom of the page: Discard and Save (the count of waiting changes), shown while any waits */
+static void
+bar_build (Fd *fd)
+{
+  fd->bar = gtk_action_bar_new ();
+  gtk_widget_add_css_class (fd->bar, "ns-fd-bar");
+  fd->discard = gtk_button_new_with_label ("");
+  gtk_widget_add_css_class (fd->discard, "pill");
+  g_signal_connect (fd->discard, "clicked", G_CALLBACK (discard_clicked), fd);
+  fd->save = gtk_button_new_with_label ("");
+  gtk_widget_add_css_class (fd->save, "pill");
+  gtk_widget_add_css_class (fd->save, "suggested-action");
+  g_signal_connect (fd->save, "clicked", G_CALLBACK (save_clicked), fd);
+  gtk_action_bar_pack_start (GTK_ACTION_BAR (fd->bar), fd->discard);
+  gtk_action_bar_pack_end (GTK_ACTION_BAR (fd->bar), fd->save);
+  gtk_action_bar_set_revealed (GTK_ACTION_BAR (fd->bar), FALSE);
+  GtkWidget *tv = adw_navigation_page_get_child (fd->page);
+  if (tv && ADW_IS_TOOLBAR_VIEW (tv))
+    adw_toolbar_view_add_bottom_bar (ADW_TOOLBAR_VIEW (tv), fd->bar);
+  else
+    gtk_box_append (GTK_BOX (fd->content), fd->bar);
+}
+
 static void
 federation_open (gboolean add)
 {
@@ -924,10 +1015,10 @@ federation_open (gboolean add)
   fd->open_add = add;
   fd->switches = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, NULL);
   fd->values = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, NULL);
+  fd->pending = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, g_free);
   fd->page = ns_page_new ("", &fd->content);
   g_object_set_data_full (G_OBJECT (fd->page), "ns-fd", fd, (GDestroyNotify) fd_free);
-  fd->msg = ns_note (fd->content, "");
-  gtk_widget_set_visible (fd->msg, FALSE);
+  bar_build (fd);
   ns_push (fd->page);
   fd_refresh (fd);
 }
