@@ -1375,6 +1375,36 @@ ns_confirm (GtkWidget *parent, const char *heading, const char *body, const char
   return d;
 }
 
+static AdwToastOverlay *toasts;
+
+void
+ns_ui_set_toasts (AdwToastOverlay *overlay)
+{
+  toasts = overlay;
+}
+
+void
+ns_error (GtkWidget *parent, const char *heading, const char *body)
+{
+  AdwDialog *d = adw_alert_dialog_new (heading, body && *body ? body : NULL);
+  adw_alert_dialog_add_response (ADW_ALERT_DIALOG (d), "ok", _ ("OK"));
+  adw_alert_dialog_set_default_response (ADW_ALERT_DIALOG (d), "ok");
+  adw_alert_dialog_set_close_response (ADW_ALERT_DIALOG (d), "ok");
+  if (!parent && nav)
+    parent = GTK_WIDGET (nav);
+  adw_dialog_present (d, parent);
+}
+
+void
+ns_toast (const char *text)
+{
+  if (!toasts || !text || !*text)
+    return;
+  AdwToast *t = adw_toast_new (text);
+  adw_toast_set_timeout (t, 3);
+  adw_toast_overlay_add_toast (toasts, t);
+}
+
 /* ---- the rest ---- */
 
 void

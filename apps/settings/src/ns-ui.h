@@ -125,6 +125,13 @@ typedef void (*NsAnswered) (gboolean yes, gpointer data);
 AdwDialog *ns_confirm (GtkWidget *parent, const char *heading, const char *body, const char *yes,
                        gboolean destructive, NsAnswered done, gpointer data);
 
+/* how the app tells what happened: never a label inside the page. ns_error: a popup over `parent`'s window (body may
+ * be NULL); ns_toast: a short message over the window that goes by itself (a success, "saved") */
+void       ns_error (GtkWidget *parent, const char *heading, const char *body);
+void       ns_toast (const char *text);
+/* the window's toast overlay (main.c sets it once) */
+void       ns_ui_set_toasts (AdwToastOverlay *overlay);
+
 /* a page whose lists follow a service: ns_later (page) fills it again 250 ms after the last call */
 typedef void (*NsFill) (AdwNavigationPage *page);
 void       ns_later_init (AdwNavigationPage *page, NsFill fill);
