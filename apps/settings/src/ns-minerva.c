@@ -43,8 +43,6 @@ struct Mn {
   GPtrArray *vp_actions;                /* the voiceprint buttons: "mn-when" says in which state each shows */
   GtkWidget *ph_info;                   /* the owner's secret phrase: its row (a group's "phrase" data) */
   char      *ph_help, *ph_remote;       /* its subtitle: the help, or the remote recogniser's warning ({engines}) */
-  GtkWidget *nm_g;                      /* her names: the main one and the nicknames, rebuilt on every refresh */
-  JsonObject *nm;                       /* their texts and the save command (a group's "names" data) */
   guint      poll_id;                   /* refreshes while an enrollment runs */
   guint      poll_s;
   GPtrArray *srows;                     /* their rows: "mn-key", "mn-kind" (and "mn-ids" for a picker) */
@@ -52,7 +50,7 @@ struct Mn {
   char      *cap_key;                   /* the budget in money: what the spent line is compared with */
   JsonObject *st;                       /* the last status */
   GStrv      chain_ids;                 /* the configured fallbacks, in order */
-  GStrv      stt_ids;                   /* the speech recognizers before Vosk, in order (Vosk is always last) */
+  GStrv      stt_ids;                   /* the speech recognizers, in order (voice.stt_chain) */
   JsonObject *stt_probe;                /* the recognizers' slow checks (stt-status), once they come */
   gboolean   picks_built;               /* the pickers are built once: a refresh must not free what a picker page points to */
   gboolean   entries_built;             /* the index's rows are built once, from minerva_ui.json */
@@ -277,6 +275,7 @@ typedef struct {
   Mn    *m;
   char  *key;
   GStrv  ids;
+  gboolean preview;   /* a sound picker ("preview": "tune"): a pick plays the sound too */
 } Choice;
 
 static void
@@ -287,12 +286,26 @@ choice_free (Choice *c)
   g_free (c);
 }
 
+/* a sound that does not play says nothing: the pick is saved all the same */
+static void
+preview_done (Mn *m, JsonObject *root, const char *err, gpointer data)
+{
+}
+
 static void
 choice_picked (GtkWidget *row, guint index, gpointer data)
 {
   Choice *c = data;
-  if (index < g_strv_length (c->ids))
-    mn_set (c->m, c->key, c->ids[index]);
+  if (index >= g_strv_length (c->ids))
+    return;
+  const char *id = c->ids[index];
+  if (c->preview && *id && g_strcmp0 (id, "-")) {
+    const char *const args[] = { "sound", "preview", id, "--json", NULL };
+    mn_run (c->m, args, preview_done, NULL);
+    if (!g_strcmp0 (id, setting (c->m, c->key)))
+      return;   /* tapped again to hear it: nothing to save */
+  }
+  mn_set (c->m, c->key, id);
 }
 
 /* A picker for `key`: the catalog (only the models that see images when `vision`), with "Same as main" first when
@@ -366,14 +379,19 @@ field_free (Field *f)
   g_free (f);
 }
 
+/* a typed setting; `kind` "int" or "float" (the row's kind in the data) gives the keyboard's number pad */
 static GtkWidget *
-field_row (Mn *m, GtkWidget *group, const char *title, const char *key)
+field_row (Mn *m, GtkWidget *group, const char *title, const char *key, const char *kind)
 {
   Field *f = g_new0 (Field, 1);
   f->m = m;
   f->key = g_strdup (key);
   GtkWidget *row = ns_row_value (group, title, "", FALSE, field_entered, f);
   g_object_set_data_full (G_OBJECT (row), "mn-field", f, (GDestroyNotify) field_free);
+  if (!g_strcmp0 (kind, "int"))
+    ns_row_value_set_purpose (row, GTK_INPUT_PURPOSE_DIGITS);
+  else if (!g_strcmp0 (kind, "float"))
+    ns_row_value_set_purpose (row, GTK_INPUT_PURPOSE_NUMBER);
   return row;
 }
 
@@ -560,10 +578,10 @@ chain_fill (Mn *m)
   (void) add;
 }
 
-/* ---- speech recognition: the engines tried in order, Vosk (on the phone) always last ---- */
+/* ---- speech recognition: the engines tried in order, every one movable ---- */
 
-/* the recognizers a chain can name besides the fixed one come from minerva-config (status: stt_engines): the
- * installed recognizers */
+/* the recognizers a chain can name come from minerva-config (status: stt_engines): the installed recognizers; one
+ * with "removable": false (Vosk, on the phone) stays in the chain */
 static JsonObject *
 stt_engine (Mn *m, const char *id)
 {
@@ -583,8 +601,7 @@ selectable (JsonObject *o)
   return json_object_get_boolean_member_with_default (o, "selectable", TRUE);
 }
 
-/* the recognizers the chain could still take: selectable and not in it yet (the fixed last one is never listed:
- * minerva-config leaves it out of stt_engines) */
+/* the recognizers the chain could still take: selectable and not in it yet */
 static guint
 stt_addable_count (Mn *m)
 {
@@ -663,8 +680,7 @@ stt_fill (Mn *m)
 {
   ns_group_clear (m->stt);
   g_strfreev (m->stt_ids);
-  JsonObject *fixed = obj_of (m->st, "stt_fixed");   /* the local one, always last */
-  m->stt_ids = split_ids (setting (m, "voice.stt_chain"), str_of (fixed, "id"));
+  m->stt_ids = split_ids (setting (m, "voice.stt_chain"), NULL);
   guint n = g_strv_length (m->stt_ids);
   const char *up = mn_label (m, NULL, "earlier"), *down = mn_label (m, NULL, "later");
   const char *rm = mn_label (m, NULL, "remove");
@@ -679,11 +695,12 @@ stt_fill (Mn *m)
     GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
     gtk_box_append (GTK_BOX (box), icon_button ("go-up-symbolic", up, G_CALLBACK (chain_move), op, -1, i > 0));
     gtk_box_append (GTK_BOX (box), icon_button ("go-down-symbolic", down, G_CALLBACK (chain_move), op, 1, i + 1 < n));
-    gtk_box_append (GTK_BOX (box), icon_button ("list-remove-symbolic", rm, G_CALLBACK (chain_remove), op, 0, TRUE));
+    /* an engine the chain always keeps (Vosk, "removable": false) has no remove button */
+    JsonObject *eng = stt_engine (m, m->stt_ids[i]);
+    if (!eng || json_object_get_boolean_member_with_default (eng, "removable", TRUE))
+      gtk_box_append (GTK_BOX (box), icon_button ("list-remove-symbolic", rm, G_CALLBACK (chain_remove), op, 0, TRUE));
     ns_row_suffix (row, box);
   }
-  g_autofree char *last = mn_fill (mn_label (m, "voice", "last_resort"), "{hint}", str_of (fixed, "hint"), NULL);
-  ns_row (m->stt, NULL, NULL, str_of (fixed, "name"), last);
   if (stt_addable_count (m))
     ns_row_button (m->stt, mn_label (m, "voice", "add_recognizer"), FALSE, stt_add, m);
 }
@@ -1011,198 +1028,156 @@ build_app_row (GtkWidget *grp, JsonObject *ap)
   ns_row_on_activate (row, launch_app_row, NULL);
 }
 
-/* ---- her names (Parola di attivazione): the main name, read only (the assistant's identity), and the owner's
- * nicknames, each with the phrases it lets him say. The list and the phrases come with the status ("names":
- * `minerva-config names`), the texts and the save command with the group ("names" of settings_ui.json). A change saves
- * the whole list of nicknames: the data's args, then every nickname in order; minerva-config checks it (empty, twice,
- * a command word, another assistant's name) and its refusal is shown as it says it. ---- */
+/* ---- a setting that is a list ("list": its items; "flags": the chosen ids of its choices), stored as the items
+ * joined by ", " ---- */
 
+/* "a, b c,d" -> {"a", "b c", "d"}: an item keeps its inner spaces, an empty one goes */
+static GStrv
+split_list (const char *text)
+{
+  g_auto (GStrv) raw = g_strsplit (text ? text : "", ",", -1);
+  GPtrArray *out = g_ptr_array_new ();
+  for (guint i = 0; raw[i]; i++) {
+    char *t = g_strstrip (raw[i]);
+    if (*t)
+      g_ptr_array_add (out, g_strdup (t));
+  }
+  g_ptr_array_add (out, NULL);
+  return (GStrv) g_ptr_array_free (out, FALSE);
+}
+
+static void
+list_save (Mn *m, const char *key, GPtrArray *items)
+{
+  g_ptr_array_add (items, NULL);
+  g_autofree char *joined = g_strjoinv (", ", (GStrv) items->pdata);
+  mn_set (m, key, joined);
+}
+
+/* a "list" row: its own card, one row per item with a remove button, then the add row */
 typedef struct {
-  Mn    *m;
-  guint  index;    /* the nickname's place in the list; the list's length: a new one */
-  char  *entry;    /* the nickname as it is now ("" for a new one) */
-} NmOp;
+  Mn   *m;
+  char *key, *value;               /* the value the rows show (NULL: not filled yet) */
+  char *add, *heading, *body, *ok; /* the add row and its dialog: the row's "add" data */
+} MnList;
 
 static void
-nm_op_free (NmOp *op)
+mn_list_free (MnList *l)
 {
-  g_free (op->entry);
-  g_free (op);
+  g_free (l->key);
+  g_free (l->value);
+  g_free (l->add);
+  g_free (l->heading);
+  g_free (l->body);
+  g_free (l->ok);
+  g_free (l);
 }
 
-static NmOp *
-nm_op_new (Mn *m, guint index, const char *entry)
-{
-  NmOp *op = g_new0 (NmOp, 1);
-  op->m = m;
-  op->index = index;
-  op->entry = g_strdup (entry);
-  return op;
-}
-
-/* the data's text `key` of `o` with `{what}` replaced by `value` */
-static char *
-nm_text (JsonObject *o, const char *key, const char *what, const char *value)
-{
-  g_autoptr (GString) t = g_string_new (str_of (o, key));
-  g_string_replace (t, what, value, 0);
-  return g_string_free (g_steal_pointer (&t), FALSE);
-}
-
-/* "Wake: «hey mimi» • In conversation: «mimi»": the phrases of an entry, each list in its own words */
 static void
-nm_forms_append (GString *s, JsonObject *ui, JsonArray *forms, const char *label)
+list_remove (GtkButton *b, gpointer data)
 {
-  if (!forms || !json_array_get_length (forms))
+  MnList *l = data;
+  int at = GPOINTER_TO_INT (g_object_get_data (G_OBJECT (b), "mn-by"));
+  g_auto (GStrv) items = split_list (setting (l->m, l->key));
+  g_autoptr (GPtrArray) keep = g_ptr_array_new ();
+  for (int i = 0; items[i]; i++)
+    if (i != at)
+      g_ptr_array_add (keep, items[i]);
+  list_save (l->m, l->key, keep);
+}
+
+static void
+list_entered (const char *text, gpointer data)
+{
+  MnList *l = data;
+  if (!text)
     return;
-  g_autoptr (GString) list = g_string_new (NULL);
-  for (guint i = 0; i < json_array_get_length (forms); i++) {
-    g_autofree char *f = nm_text (ui, "form", "{form}", json_array_get_string_element (forms, i));
-    g_string_append_printf (list, "%s%s", i ? str_of (ui, "forms_sep") : "", f);
-  }
-  g_autofree char *part = nm_text (ui, label, "{forms}", list->str);
-  g_string_append_printf (s, "%s%s", s->len ? str_of (ui, "parts_sep") : "", part);
-}
-
-static char *
-nm_forms (JsonObject *ui, JsonObject *entry)
-{
-  GString *s = g_string_new (NULL);
-  nm_forms_append (s, ui, arr_of (entry, "wake"), "wake");
-  nm_forms_append (s, ui, arr_of (entry, "attention"), "attention");
-  return g_string_free (s, FALSE);
-}
-
-static void
-nm_done (Mn *m, JsonObject *root, const char *err, gpointer data)
-{
-  m->busy = FALSE;
-  say (m, "");
-  if (err)
-    ns_fail (GTK_WIDGET (m->page), _ ("The names were not saved"), err);
-  else
-    ns_toast (str_of (m->nm, "saved"));
-  mn_refresh (m);
-}
-
-/* save the nicknames of the status with the one at `index` set to `value` (NULL: dropped; index past the end: added) */
-static void
-nm_save (Mn *m, guint index, const char *value)
-{
-  if (m->busy) {
-    ns_toast (mn_label (m, NULL, "busy"));
+  g_autoptr (GString) t = g_string_new (text);
+  g_string_replace (t, ",", "", 0);   /* a comma would split the item */
+  g_strstrip (t->str);
+  if (!*t->str)
     return;
-  }
-  JsonArray *nicks = arr_of (obj_of (m->st, "names"), "nicknames"), *args = arr_of (m->nm, "args");
-  guint n = nicks ? json_array_get_length (nicks) : 0;
-  g_autoptr (GPtrArray) v = g_ptr_array_new ();
-  for (guint k = 0; args && k < json_array_get_length (args); k++)
-    g_ptr_array_add (v, (gpointer) json_array_get_string_element (args, k));
-  for (guint i = 0; i < n; i++) {
-    const char *e = str_of (json_array_get_object_element (nicks, i), "entry");
-    if (i != index)
-      g_ptr_array_add (v, (gpointer) e);
-    else if (value)
-      g_ptr_array_add (v, (gpointer) value);
-  }
-  if (index >= n && value)
-    g_ptr_array_add (v, (gpointer) value);
-  g_ptr_array_add (v, NULL);
-  m->busy = TRUE;
-  say (m, str_of (m->nm, "saving"));
-  mn_run (m, (const char *const *) v->pdata, nm_done, NULL);
+  g_auto (GStrv) items = split_list (setting (l->m, l->key));
+  g_autoptr (GPtrArray) all = g_ptr_array_new ();
+  for (guint i = 0; items[i]; i++)
+    g_ptr_array_add (all, items[i]);
+  g_ptr_array_add (all, t->str);
+  list_save (l->m, l->key, all);
 }
 
 static void
-nm_entered (const char *text, gpointer data)
+list_add (GtkWidget *row, gpointer data)
 {
-  NmOp *op = data;
-  if (text && g_strcmp0 (text, op->entry))
-    nm_save (op->m, op->index, text);   /* an empty one goes too: minerva-config says why it is refused */
-  nm_op_free (op);
+  MnList *l = data;
+  ns_ask (row, l->heading, *l->body ? l->body : NULL, NULL, FALSE, l->ok, list_entered, l);
 }
 
 static void
-nm_answered (gboolean yes, gpointer data)
+list_fill (GtkWidget *grp, const char *value)
 {
-  NmOp *op = data;
-  if (yes)
-    nm_save (op->m, op->index, NULL);
-  nm_op_free (op);
-}
-
-/* the dialogs get their own copy of the row's op: a refresh may rebuild the rows while one is open */
-static void
-nm_rename (GtkButton *b, gpointer data)
-{
-  NmOp *op = data;
-  JsonObject *t = obj_of (op->m->nm, "rename");
-  ns_ask (GTK_WIDGET (b), str_of (t, "heading"), str_of (t, "body"), op->entry, FALSE, str_of (t, "ok"), nm_entered,
-          nm_op_new (op->m, op->index, op->entry));
-}
-
-static void
-nm_remove (GtkButton *b, gpointer data)
-{
-  NmOp *op = data;
-  JsonObject *t = obj_of (op->m->nm, "remove");
-  g_autofree char *heading = nm_text (t, "heading", "{name}", op->entry);
-  ns_confirm (GTK_WIDGET (b), heading, str_of (t, "body"), str_of (t, "ok"), TRUE, nm_answered,
-              nm_op_new (op->m, op->index, op->entry));
-}
-
-static void
-nm_add (GtkWidget *row, gpointer data)
-{
-  NmOp *op = data;
-  JsonObject *t = obj_of (op->m->nm, "add");
-  ns_ask (row, str_of (t, "heading"), str_of (t, "body"), NULL, FALSE, str_of (t, "ok"), nm_entered,
-          nm_op_new (op->m, op->index, ""));
-}
-
-static void
-fill_names (Mn *m)
-{
-  JsonObject *st = obj_of (m->st, "names");
-  if (!m->nm_g || !st)
+  MnList *l = g_object_get_data (G_OBJECT (grp), "mn-list");
+  if (!l || !g_strcmp0 (l->value, value))
     return;
-  ns_group_clear (m->nm_g);
-  JsonArray *own = arr_of (st, "own"), *nicks = arr_of (st, "nicknames");
-  /* the main name: one row, its own entries' phrases together */
-  g_autoptr (GString) sub = g_string_new (str_of (m->nm, "main"));
-  for (guint i = 0; own && i < json_array_get_length (own); i++) {
-    g_autofree char *f = nm_forms (m->nm, json_array_get_object_element (own, i));
-    g_string_append_printf (sub, "%s%s", str_of (m->nm, "parts_sep"), f);
+  g_free (l->value);
+  l->value = g_strdup (value);
+  ns_group_clear (grp);
+  g_auto (GStrv) items = split_list (value);
+  const char *rm = mn_label (l->m, NULL, "remove");
+  for (guint i = 0; items[i]; i++) {
+    GtkWidget *row = ns_row (grp, NULL, NULL, items[i], NULL);
+    ns_row_suffix (row, icon_button ("list-remove-symbolic", rm, G_CALLBACK (list_remove), l, (int) i, TRUE));
   }
-  ns_row (m->nm_g, NULL, NULL, str_of (st, "name"), sub->str);
-  guint n = nicks ? json_array_get_length (nicks) : 0;
-  for (guint i = 0; i < n; i++) {
-    JsonObject *e = json_array_get_object_element (nicks, i);
-    g_autofree char *f = nm_forms (m->nm, e);
-    GtkWidget *row = ns_row (m->nm_g, NULL, NULL, str_of (e, "entry"), f);
-    NmOp *op = nm_op_new (m, i, str_of (e, "entry"));
-    g_object_set_data_full (G_OBJECT (row), "mn-nm-op", op, (GDestroyNotify) nm_op_free);
-    GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-    gtk_box_append (GTK_BOX (box), icon_button ("document-edit-symbolic", str_of (obj_of (m->nm, "rename"), "tip"),
-                                                G_CALLBACK (nm_rename), op, 0, TRUE));
-    gtk_box_append (GTK_BOX (box), icon_button ("list-remove-symbolic", str_of (obj_of (m->nm, "remove"), "tip"),
-                                                G_CALLBACK (nm_remove), op, 0, TRUE));
-    ns_row_suffix (row, box);
-  }
-  gint64 max = json_object_get_int_member_with_default (st, "max_nicknames", 0);
-  if ((gint64) n < max) {
-    NmOp *op = nm_op_new (m, n, "");
-    GtkWidget *add = ns_row_button (m->nm_g, str_of (obj_of (m->nm, "add"), "label"), FALSE, nm_add, op);
-    g_object_set_data_full (G_OBJECT (add), "mn-nm-op", op, (GDestroyNotify) nm_op_free);
-  } else {
-    g_autofree char *count = g_strdup_printf ("%" G_GINT64_FORMAT, max);
-    g_autofree char *full = nm_text (m->nm, "full", "{count}", count);
-    ns_row (m->nm_g, NULL, NULL, full, NULL);
-  }
+  ns_row_button (grp, l->add, FALSE, list_add, l);
+}
+
+static GtkWidget *
+list_build (Mn *m, JsonObject *r)
+{
+  const char *label = str_of (r, "label");
+  JsonObject *add = obj_of (r, "add");
+  MnList *l = g_new0 (MnList, 1);
+  l->m = m;
+  l->key = g_strdup (str_of (r, "key"));
+  l->add = g_strdup (*str_of (add, "label") ? str_of (add, "label") : mn_label (m, "voice", "add"));
+  l->heading = g_strdup (*str_of (add, "heading") ? str_of (add, "heading") : label);
+  l->body = g_strdup (str_of (add, "body"));
+  l->ok = g_strdup (*str_of (add, "ok") ? str_of (add, "ok") : l->add);
+  GtkWidget *grp = ns_group (m->sg_box, *label ? label : NULL);
+  g_object_set_data_full (G_OBJECT (grp), "mn-list", l, (GDestroyNotify) mn_list_free);
+  return grp;
+}
+
+/* a "flags" choice switched: the chosen set saved without it, or with it at the end */
+static void
+flag_toggled (GtkWidget *sw, GParamSpec *pspec, gpointer data)
+{
+  Mn *m = data;
+  if (ns_switch_syncing (sw) || m->busy)
+    return;
+  const char *key = g_object_get_data (G_OBJECT (sw), "mn-key"), *id = g_object_get_data (G_OBJECT (sw), "mn-flag");
+  g_auto (GStrv) items = split_list (setting (m, key));
+  g_autoptr (GPtrArray) set = g_ptr_array_new ();
+  for (guint i = 0; items[i]; i++)
+    if (g_strcmp0 (items[i], id))
+      g_ptr_array_add (set, items[i]);
+  if (gtk_switch_get_active (GTK_SWITCH (sw)))
+    g_ptr_array_add (set, (char *) id);
+  list_save (m, key, set);
+}
+
+static void
+srow_add (Mn *m, GtkWidget *row, JsonObject *r, const char *kind)
+{
+  g_object_set_data_full (G_OBJECT (row), "mn-key", g_strdup (str_of (r, "key")), g_free);
+  g_object_set_data_full (G_OBJECT (row), "mn-kind", g_strdup (kind), g_free);
+  g_object_set_data (G_OBJECT (row), "mn-needs-vp", GINT_TO_POINTER (!g_strcmp0 (str_of (r, "needs"), "voiceprint")));
+  g_ptr_array_add (m->srows, row);
 }
 
 /* the groups of one page: a group of settings_ui.json names its page, the Voice page when it names none; `after`
- * takes the ones placed after the page's own cards ("place": "after_engines": the Voice page's Comandi, Avanzate) */
+ * takes the ones placed after the page's own cards ("place": "after_engines": the Voice page's Comandi, Avanzate).
+ * A group's voiceprint and phrase come first, then its rows; a list or a set of flags is a card of its own, titled
+ * with its label, and the rows after it go on in a new card. */
 static void
 build_groups (Mn *m, const char *page, gboolean after)
 {
@@ -1215,18 +1190,43 @@ build_groups (Mn *m, const char *page, gboolean after)
     const char *needs = str_of (g, "needs_provider");   /* a phone without that provider has nothing to set there */
     if (*needs && !provider_listed (m, needs))
       continue;
-    JsonObject *nm = obj_of (g, "names");   /* her names: a card of their own, first under the group's title */
-    if (nm && !m->nm) {
-      m->nm = json_object_ref (nm);
-      m->nm_g = ns_group (m->sg_box, str_of (g, "title"));
-    }
-    GtkWidget *grp = ns_group (m->sg_box, nm ? NULL : str_of (g, "title"));
+    GtkWidget *grp = ns_group (m->sg_box, str_of (g, "title"));
+    gboolean split = FALSE;   /* a list or flags card cut the group: a card left with no row is hidden */
+    JsonObject *vp = obj_of (g, "voiceprint");
+    if (vp)
+      build_voiceprint (m, grp, vp);
+    JsonObject *ph = obj_of (g, "phrase");
+    if (ph)
+      build_phrase (m, grp, ph);
     JsonArray *rows = arr_of (g, "rows");
     for (guint j = 0; rows && j < json_array_get_length (rows); j++) {
       JsonObject *r = json_array_get_object_element (rows, j);
       const char *key = str_of (r, "key"), *kind = str_of (r, "kind"), *label = str_of (r, "label");
       const char *help = str_of (r, "help");
       GtkWidget *row;
+      if (!g_strcmp0 (kind, "list") || !g_strcmp0 (kind, "flags")) {
+        if (!gtk_widget_get_first_child (grp))
+          ns_group_set_visible (grp, FALSE);   /* nothing above it: the list card comes first */
+        split = TRUE;
+        if (!g_strcmp0 (kind, "list")) {
+          srow_add (m, list_build (m, r), r, kind);
+        } else {
+          GtkWidget *fg = ns_group (m->sg_box, *label ? label : NULL);
+          JsonArray *ch = arr_of (r, "choices");
+          for (guint k = 0; ch && k < json_array_get_length (ch); k++) {
+            JsonObject *o = json_array_get_object_element (ch, k);
+            row = ns_row_switch (fg, str_of (o, "label"), NULL, NULL, NULL);
+            GtkWidget *sw = ns_row_get_switch (row);
+            g_object_set_data_full (G_OBJECT (sw), "mn-key", g_strdup (key), g_free);
+            g_object_set_data_full (G_OBJECT (sw), "mn-flag", g_strdup (str_of (o, "id")), g_free);
+            g_object_set_data_full (G_OBJECT (row), "mn-flag", g_strdup (str_of (o, "id")), g_free);
+            g_signal_connect (sw, "notify::active", G_CALLBACK (flag_toggled), m);
+            srow_add (m, row, r, kind);
+          }
+        }
+        grp = ns_group (m->sg_box, NULL);   /* the rows after it */
+        continue;
+      }
       if (!g_strcmp0 (kind, "bool")) {
         row = ns_row_switch (grp, label, *help ? help : NULL, NULL, NULL);
         GtkWidget *sw = ns_row_get_switch (row);
@@ -1250,30 +1250,24 @@ build_groups (Mn *m, const char *page, gboolean after)
         c->m = m;
         c->key = g_strdup (key);
         c->ids = g_strdupv ((char **) ids->pdata);
+        c->preview = !g_strcmp0 (str_of (r, "preview"), "tune");
         row = ns_row_pick (grp, label, (const char *const *) labels->pdata, 0, choice_picked, c);
         ns_row_pick_set_reasons (row, (const char *const *) reasons->pdata);
         g_object_set_data_full (G_OBJECT (row), "mn-choice", c, (GDestroyNotify) choice_free);
         if (*help)
           ns_row_set_subtitle (row, help);
       } else {
-        row = field_row (m, grp, label, key);
+        row = field_row (m, grp, label, key, kind);
         if (*help)
           ns_row_set_subtitle (row, help);
       }
-      g_object_set_data_full (G_OBJECT (row), "mn-key", g_strdup (key), g_free);
-      g_object_set_data_full (G_OBJECT (row), "mn-kind", g_strdup (kind), g_free);
-      g_object_set_data (G_OBJECT (row), "mn-needs-vp", GINT_TO_POINTER (!g_strcmp0 (str_of (r, "needs"), "voiceprint")));
-      g_ptr_array_add (m->srows, row);
+      srow_add (m, row, r, kind);
     }
-    JsonObject *vp = obj_of (g, "voiceprint");
-    if (vp)
-      build_voiceprint (m, grp, vp);
-    JsonObject *ph = obj_of (g, "phrase");
-    if (ph)
-      build_phrase (m, grp, ph);
     JsonObject *ap = obj_of (g, "app");   /* a row that opens an app of the group's subject (Neo Voice) */
     if (ap)
       build_app_row (grp, ap);
+    if (split && !gtk_widget_get_first_child (grp))
+      ns_group_set_visible (grp, FALSE);   /* nothing after the last list card */
     const char *nt = str_of (g, "note");
     if (*nt)
       ns_note (m->sg_box, nt);
@@ -1294,6 +1288,12 @@ fill_groups (Mn *m)
       for (guint k = 0; c && c->ids[k]; k++)
         if (!g_strcmp0 (c->ids[k], v))
           ns_row_pick_select (row, k);
+    } else if (!g_strcmp0 (kind, "list")) {
+      list_fill (row, v);
+    } else if (!g_strcmp0 (kind, "flags")) {
+      g_auto (GStrv) items = split_list (v);
+      ns_switch_quiet (ns_row_get_switch (row), g_strv_contains ((const char *const *) items,
+                                                                 g_object_get_data (G_OBJECT (row), "mn-flag")));
     } else {
       fill_value (row, v);
     }
@@ -1412,7 +1412,6 @@ status_done (Mn *m, JsonObject *root, const char *err, gpointer data)
   fill_groups (m);
   fill_voiceprint (m);
   fill_phrase (m);
-  fill_names (m);
 }
 
 static void
@@ -1446,8 +1445,6 @@ mn_free (Mn *m)
   g_free (m->ph_help);
   g_free (m->ph_remote);
   g_free (m->gpage);
-  if (m->nm)
-    json_object_unref (m->nm);
   g_free (m);
 }
 
@@ -1593,7 +1590,7 @@ voice_build (Mn *m)
   m->voice_g = ns_group (m->content, ui_title (s, "engine"));   /* the engines */
   m->stt = ns_group (m->content, ui_title (s, "stt"));
   GtkWidget *sg = ns_group (m->content, NULL);
-  m->stt_timeout = field_row (m, sg, mn_label (m, "voice", "stt_timeout"), "voice.stt_timeout_s");
+  m->stt_timeout = field_row (m, sg, mn_label (m, "voice", "stt_timeout"), "voice.stt_timeout_s", "float");
   note_if (n, "stt", m->content);
   m->sg_box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);   /* the commands, the advanced groups */
   gtk_box_append (GTK_BOX (m->content), m->sg_box);
@@ -1814,15 +1811,16 @@ build_rows (Mn *m)
     g_ptr_array_add (labels, NULL);
     ns_row_pick (m->voice_g, mn_label (m, "voice", "engine"), (const char *const *) labels->pdata, sel,
                  engine_picked, m);
-    m->voice_id = field_row (m, m->voice_g, mn_label (m, "voice", "cloud_voice"), "voice.voice");
-    m->voice_cap = field_row (m, m->voice_g, mn_label (m, "voice", "daily_chars"), "voice.daily_chars");
+    m->voice_id = field_row (m, m->voice_g, mn_label (m, "voice", "cloud_voice"), "voice.voice", NULL);
+    m->voice_cap = field_row (m, m->voice_g, mn_label (m, "voice", "daily_chars"), "voice.daily_chars", "int");
   }
   if (m->budget_g) {
     m->caps = g_ptr_array_new ();
     JsonArray *br = arr_of (m->st, "budget_rows");
     for (guint i = 0; br && i < json_array_get_length (br); i++) {
       JsonObject *o = json_array_get_object_element (br, i);
-      GtkWidget *r = field_row (m, m->budget_g, str_of (o, "label"), str_of (o, "key"));
+      const char *kind = str_of (o, "kind");   /* a number: "int" or "float", "float" when the data says none */
+      GtkWidget *r = field_row (m, m->budget_g, str_of (o, "label"), str_of (o, "key"), *kind ? kind : "float");
       g_object_set_data_full (G_OBJECT (r), "mn-key", g_strdup (str_of (o, "key")), g_free);
       g_ptr_array_add (m->caps, r);
       if (!m->cap_key && json_object_get_boolean_member (o, "money"))
