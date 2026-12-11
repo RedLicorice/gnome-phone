@@ -240,7 +240,7 @@ goa_ready (GObject *src, GAsyncResult *res, gpointer row)
   if (goa && then)
     then (row);
   else if (!goa)
-    ns_row_set_subtitle (row, err->message);
+    ns_error (row, _ ("Could not reach the online accounts"), err->message);
   g_object_unref (row);
 }
 
@@ -269,7 +269,7 @@ added (GObject *src, GAsyncResult *res, gpointer row)
         ns_later (list);
     }
   } else if (!g_error_matches (err, GOA_ERROR, GOA_ERROR_DIALOG_DISMISSED)) {
-    ns_row_set_subtitle (row, err->message);
+    ns_error (row, _ ("The account was not added"), err->message);
   }
   g_object_unref (row);
 }
@@ -292,8 +292,10 @@ providers_got (GObject *src, GAsyncResult *res, gpointer group)
 {
   GList *all = NULL;
   g_autoptr (GError) err = NULL;
-  if (!goa_provider_get_all_finish (&all, res, &err))
-    ns_row (group, NULL, NULL, _ ("No providers"), err->message);
+  if (!goa_provider_get_all_finish (&all, res, &err)) {
+    ns_row (group, NULL, NULL, _ ("No providers"), NULL);
+    ns_error (group, _ ("Could not list the account providers"), err->message);
+  }
   for (GList *l = all; l; l = l->next) {
     GoaProvider *p = l->data;
     g_autofree char *name = goa_provider_get_provider_name (p, NULL);
@@ -327,7 +329,7 @@ shown (GObject *src, GAsyncResult *res, gpointer row)
   g_autoptr (GError) err = NULL;
   if (!goa_provider_show_account_finish (GOA_PROVIDER (src), res, &err) &&
       !g_error_matches (err, GOA_ERROR, GOA_ERROR_DIALOG_DISMISSED))
-    ns_row_set_subtitle (row, err->message);
+    ns_error (row, _ ("Could not open the account"), err->message);
   g_object_unref (row);
 }
 

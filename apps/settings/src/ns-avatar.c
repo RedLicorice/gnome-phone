@@ -138,10 +138,10 @@ av_call (Av *a, const char *method, GVariant *args, AvReply done)
 }
 
 static void
-say (Av *a, const char *err)
+say (Av *a, const char *heading, const char *err)
 {
   if (err && *err)
-    ns_note (a->content, err);
+    ns_error (GTK_WIDGET (a->page), heading, err);
 }
 
 /* ---- showing a value ---- */
@@ -183,7 +183,7 @@ static void
 set_done (Av *a, JsonNode *reply, const char *err)
 {
   if (err) {
-    say (a, err);
+    say (a, _ ("The avatar did not take the change"), err);
     av_load (a);   /* what the kiosk really holds */
     return;
   }
@@ -511,7 +511,7 @@ setting_row (Av *a, JsonObject *s)
 static void
 reset_done (Av *a, JsonNode *reply, const char *err)
 {
-  say (a, err);
+  say (a, _ ("The avatar was not reset"), err);
   av_load (a);
 }
 
@@ -545,7 +545,7 @@ static void
 described (Av *a, JsonNode *reply, const char *err)
 {
   if (err) {
-    say (a, err);
+    say (a, _ ("Could not read the avatar's settings"), err);
     return;
   }
   JsonObject *root = json_node_get_object (reply);

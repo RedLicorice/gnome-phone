@@ -16,7 +16,7 @@ typedef struct Detail Detail;
 
 struct Ak {
   AdwNavigationPage *page;
-  GtkWidget  *msg;          /* the last result: saved, restarted, or the error */
+  GtkWidget  *msg;          /* what is being applied (a result is a toast, an error a popup) */
   GtkWidget  *list;         /* the providers card, rebuilt on every refresh */
   JsonObject *data;         /* the last `providers list --json` */
   Detail     *detail;       /* the provider page that is open, to refresh in place */
@@ -36,14 +36,10 @@ struct Detail {
 static void ak_refresh (Ak *ak);
 
 static void
-say (Ak *ak, const char *text, gboolean error)
+say (Ak *ak, const char *text)
 {
   gtk_label_set_text (GTK_LABEL (ak->msg), text);
   gtk_widget_set_visible (ak->msg, text && *text);
-  if (error)
-    gtk_widget_add_css_class (ak->msg, "ns-danger");
-  else
-    gtk_widget_remove_css_class (ak->msg, "ns-danger");
 }
 
 /* ---- the data ---- */
@@ -129,9 +125,9 @@ op_done (JsonObject *root, const char *err, gpointer data)
   Op *op = data;
   Ak *ak = op->ak;
   ak->busy = FALSE;
+  say (ak, "");
   if (err) {
-    g_autofree char *t = g_strdup_printf (_ ("Not saved: %s"), err);
-    say (ak, t, TRUE);
+    ns_fail (GTK_WIDGET (ak->page), _ ("Not saved"), err);
   } else {
     JsonObject *applied = ns_json_obj (root, "apply") ? ns_json_obj (root, "apply") : root;
     JsonArray *restarted = ns_json_arr (applied, "restarted");
@@ -140,7 +136,7 @@ op_done (JsonObject *root, const char *err, gpointer data)
       g_string_append_printf (names, "%s%s", i ? ", " : "", json_array_get_string_element (restarted, i));
     g_autofree char *s = names->len ? g_strdup_printf (_ ("Saved and applied. Restarted: %s"), names->str)
                                     : g_strdup (_ ("Saved and applied."));
-    say (ak, s, FALSE);
+    ns_toast (s);
     if (op->pop && op->from)
       gtk_widget_activate_action (op->from, "navigation.pop", NULL);
   }
@@ -152,11 +148,11 @@ static void
 op_run (Ak *ak, const char *const *args, const char *stdin_text, gboolean pop, GtkWidget *from)
 {
   if (ak->busy) {
-    say (ak, _ ("Still applying the last change…"), FALSE);
+    ns_toast (_ ("Still applying the last change…"));
     return;
   }
   ak->busy = TRUE;
-  say (ak, _ ("Applying…"), FALSE);
+  say (ak, _ ("Applying…"));
   Op *op = g_new0 (Op, 1);
   op->ak = ak;
   op->pop = pop;
@@ -321,7 +317,7 @@ provider_open (GtkWidget *row, gpointer data)
 typedef struct {
   Ak         *ak;
   char       *edit_id;     /* NULL: a new one */
-  GtkWidget  *name, *where, *models, *key, *msg;
+  GtkWidget  *name, *where, *models, *key;
   GPtrArray  *kinds;       /* ids of the API types that can be added */
   guint       kind;
   AdwNavigationPage *page;
@@ -341,13 +337,6 @@ kind_picked (GtkWidget *row, guint index, gpointer data)
   ((Form *) data)->kind = index;
 }
 
-static void
-form_error (Form *f, const char *text)
-{
-  gtk_label_set_text (GTK_LABEL (f->msg), text);
-  gtk_widget_set_visible (f->msg, TRUE);
-}
-
 typedef struct {
   Form *f;
   char *key;
@@ -360,9 +349,8 @@ added (JsonObject *root, const char *err, gpointer data)
   Ak *ak = t->f->ak;
   ak->busy = FALSE;
   if (err || !*ns_json_str (root, "id")) {
-    g_autofree char *m = g_strdup_printf (_ ("Not saved: %s"), err ? err : _ ("no ID"));
-    say (ak, m, TRUE);
-    form_error (t->f, m);
+    say (ak, "");
+    ns_fail (GTK_WIDGET (t->f->page), _ ("Not saved"), err ? err : _ ("no ID"));
   } else {
     const char *const args[] = { "key", "set", ns_json_str (root, "id"), "--apply", "--json", NULL };
     op_run (ak, args, t->key, TRUE, GTK_WIDGET (t->f->page));
@@ -380,7 +368,7 @@ form_submit (GtkWidget *row, gpointer data)
   const char *name = ns_row_value_get (f->name), *where = ns_row_value_get (f->where),
              *models = ns_row_value_get (f->models), *key = ns_row_value_get (f->key);
   if (!*name || !*where) {
-    form_error (f, _ ("A name and an address are needed."));
+    ns_error (row, _ ("A name and an address are needed."), NULL);
     return;
   }
   const char *kind = f->kinds->pdata[f->kind];
@@ -401,16 +389,15 @@ form_submit (GtkWidget *row, gpointer data)
   g_ptr_array_add (a, (char *) "--apply");
   g_ptr_array_add (a, (char *) "--json");
   g_ptr_array_add (a, NULL);
-  gtk_widget_set_visible (f->msg, FALSE);
   Ak *ak = f->ak;
   if (ak->busy) {
-    form_error (f, _ ("Still applying the last change…"));
+    ns_toast (_ ("Still applying the last change…"));
     return;
   }
   if (*key && !f->edit_id) {
     /* the key needs the provider's id: add first, then set the key from its answer */
     ak->busy = TRUE;
-    say (ak, _ ("Applying…"), FALSE);
+    say (ak, _ ("Applying…"));
     Two *t = g_new0 (Two, 1);
     t->f = f;
     t->key = g_strdup (key);
@@ -432,11 +419,6 @@ provider_form (Ak *ak, const char *edit_id)
   f->kinds = g_ptr_array_new_with_free_func (g_free);
   f->page = page;
   g_object_set_data_full (G_OBJECT (page), "ak-form", f, (GDestroyNotify) form_free);
-
-  f->msg = ns_note (c, "");
-  gtk_widget_set_visible (f->msg, FALSE);
-  gtk_widget_add_css_class (f->msg, "ns-danger");
-  gtk_widget_set_margin_top (f->msg, 0);
 
   GtkWidget *g = ns_group (c, NULL);
   f->name = ns_row_value (g, _ ("Name"), p ? ns_json_str (p, "name") : "", FALSE, NULL, NULL);
@@ -519,11 +501,9 @@ import_clicked (GtkWidget *row, gpointer data)
   g_autoptr (GError) err = NULL;
   GSubprocess *p = g_subprocess_new (G_SUBPROCESS_FLAGS_NONE, &err, "neo-camera", "--scan", NULL);
   if (!p) {
-    g_autofree char *t = g_strdup_printf (_ ("Could not open the camera: %s"), err->message);
-    say (ak, t, TRUE);
+    ns_error (row, _ ("Could not open the camera"), err->message);
     return;
   }
-  say (ak, "", FALSE);
   ak->scanning = TRUE;
   GtkRoot *root = gtk_widget_get_root (row);
   if (!ak->watching && GTK_IS_WINDOW (root)) {
@@ -556,8 +536,7 @@ list_done (JsonObject *root, const char *err, gpointer data)
 {
   Ak *ak = data;
   if (err || !root) {
-    g_autofree char *t = g_strdup_printf (_ ("Could not read the providers: %s"), err ? err : _ ("no answer"));
-    say (ak, t, TRUE);
+    ns_error (GTK_WIDGET (ak->page), _ ("Could not read the providers"), err ? err : _ ("no answer"));
     return;
   }
   if (ak->data)

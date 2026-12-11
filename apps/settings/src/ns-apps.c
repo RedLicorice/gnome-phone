@@ -221,7 +221,7 @@ open_app (GtkWidget *row, gpointer app)
   g_autoptr (GAppLaunchContext) ctx = G_APP_LAUNCH_CONTEXT (
     gdk_display_get_app_launch_context (gtk_widget_get_display (row)));
   if (!g_app_info_launch (app, NULL, ctx, &err))
-    ns_row_set_subtitle (row, err->message);
+    ns_error (row, _ ("The app did not open"), err->message);
 }
 
 /* its package and version: dpkg-query, in the background */
@@ -286,8 +286,10 @@ uninstall_done (GObject *src, GAsyncResult *res, gpointer data)
   } else {
     int st = g_subprocess_get_if_exited (G_SUBPROCESS (src)) ? g_subprocess_get_exit_status (G_SUBPROCESS (src)) : -1;
     /* 126: the password was not given (pkexec's "not authorized"), nothing to report */
-    gtk_button_set_label (GTK_BUTTON (u->button), st == 126 ? _ ("Uninstall") : _ ("Could not uninstall, try again"));
+    gtk_button_set_label (GTK_BUTTON (u->button), _ ("Uninstall"));
     gtk_widget_set_sensitive (u->button, TRUE);
+    if (st != 126)
+      ns_error (u->button, _ ("Could not uninstall the app"), err->message);
   }
   uninstall_free (u);
 }
@@ -305,7 +307,7 @@ uninstall_answered (gboolean yes, gpointer data)
                                                 &err, "pkexec", "env", "DEBIAN_FRONTEND=noninteractive",
                                                 "apt-get", "-y", "remove", u->pkg, NULL);
   if (!p) {
-    gtk_button_set_label (GTK_BUTTON (u->button), err->message);
+    ns_error (u->button, _ ("Could not uninstall the app"), err->message);
     uninstall_free (u);
     return;
   }

@@ -7,9 +7,11 @@
 #include "ns-voice-enroll.h"
 #include "ns-avatar-preview.h"
 #include "ns-mc.h"
+#include "ns-ui.h"
 #include "msg-assistant.h"
 
 #include <adwaita.h>
+#include <glib/gi18n.h>
 
 /* minerva-voice's and the kiosk's D-Bus API: the protocols' names */
 #define VOICE_NAME  "org.minerva.Voice1"
@@ -146,10 +148,9 @@ started (JsonObject *root, const char *err, gpointer data)
     ve_unref (v);
     return;
   }
-  if (err) {
-    g_free (v->reason);
-    v->reason = g_strdup (err);
-    set_state (v, "failed");
+  if (err) {   /* why in a popup; the dialog offers Start again */
+    set_state (v, "ready");
+    ns_fail (v->title, _ ("The recording did not start"), err);
     ve_unref (v);
     return;
   }

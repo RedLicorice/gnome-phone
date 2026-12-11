@@ -32,6 +32,7 @@ GtkWidget *ns_row (GtkWidget *group, const char *icon, const char *color, const 
 void       ns_row_on_activate (GtkWidget *row, NsActivate cb, gpointer data);
 void       ns_row_suffix (GtkWidget *row, GtkWidget *suffix);
 void       ns_row_set_subtitle (GtkWidget *row, const char *subtitle);
+const char *ns_row_get_subtitle (GtkWidget *row);
 GtkWidget *ns_row_switch (GtkWidget *group, const char *title, const char *subtitle, GSettings *s, const char *key);
 /* a row of its own widget (a slider, a grid) under an optional title */
 GtkWidget *ns_row_widget (GtkWidget *group, const char *title, GtkWidget *child);
@@ -129,6 +130,10 @@ AdwDialog *ns_confirm (GtkWidget *parent, const char *heading, const char *body,
  * be NULL); ns_toast: a short message over the window that goes by itself (a success, "saved") */
 void       ns_error (GtkWidget *parent, const char *heading, const char *body);
 void       ns_toast (const char *text);
+/* an action that failed: ns_error with `err` as the body, or only a toast when `err` says the owner refused it
+ * (did not approve, refused, cancelled): he said no himself */
+void       ns_fail (GtkWidget *parent, const char *heading, const char *err);
+gboolean   ns_refused (const char *err);
 /* the window's toast overlay (main.c sets it once) */
 void       ns_ui_set_toasts (AdwToastOverlay *overlay);
 

@@ -69,17 +69,17 @@ step_page (const char *title, int step, const char *what, GtkWidget **content)
   return page;
 }
 
-/* the line under the cards that says what went wrong, made once per page */
+/* what went wrong: a popup over the page; say: a sentence of ours, failed: a program's own words */
 static void
-say (GtkWidget *content, const char *text)
+say (GtkWidget *at, const char *text)
 {
-  GtkWidget *note = g_object_get_data (G_OBJECT (content), "ns-setup-error");
-  if (!note) {
-    note = ns_note (content, "");
-    gtk_widget_add_css_class (note, "error");
-    g_object_set_data (G_OBJECT (content), "ns-setup-error", note);
-  }
-  gtk_label_set_text (GTK_LABEL (note), text);
+  ns_error (at, text, NULL);
+}
+
+static void
+failed (GtkWidget *at, const char *err)
+{
+  ns_error (at, _ ("That did not work"), err);
 }
 
 /* ---- 1. The system language: first, so the restart it asks for comes before anything else is set ---- */
@@ -162,7 +162,7 @@ name_set (JsonObject *root, const char *err, gpointer data)
   Name *n = data;
   gtk_widget_set_sensitive (n->next, TRUE);
   if (err) {
-    say (n->content, err);
+    failed (n->content, err);
     return;
   }
   show_wifi ();
@@ -268,7 +268,7 @@ static void
 secret_set (const char *kind, GtkWidget *content, const char *err)
 {
   if (err) {
-    say (content, err);
+    failed (content, err);
     return;
   }
   g_autoptr (GSettings) neo = ns_settings ("de.yesman.neo");
@@ -371,7 +371,7 @@ pattern_finished (Pattern *p)
   const char *digits = ns_pattern_pad_get_digits (pad);
   if (!ns_pattern_pad_complete (pad)) {
     ns_pattern_pad_set_error (pad, TRUE);
-    gtk_label_set_text (GTK_LABEL (p->message), _ ("Too short: join more dots."));
+    say (p->content, _ ("Too short: join more dots."));
     return;
   }
   if (!p->first) {
@@ -382,7 +382,7 @@ pattern_finished (Pattern *p)
   }
   if (g_strcmp0 (digits, p->first) != 0) {
     ns_pattern_pad_set_error (pad, TRUE);
-    gtk_label_set_text (GTK_LABEL (p->message), _ ("That was a different pattern: draw it again."));
+    say (p->content, _ ("That was a different pattern: draw it again."));
     return;
   }
   g_autofree char *line = g_strconcat (digits, "\n", NULL);
@@ -499,7 +499,7 @@ contact_made (JsonObject *root, const char *err, gpointer data)
   Contact *c = data;
   gtk_widget_set_sensitive (c->next, TRUE);
   if (err) {
-    say (c->content, err);
+    failed (c->content, err);
     return;
   }
   show_found ();
@@ -579,7 +579,7 @@ code_seen (JsonObject *root, const char *err, gpointer data)
 {
   Address *a = data;
   if (err) {            /* the service ended the watch: the setup is over, or it restarted */
-    say (a->content, err);
+    failed (a->content, err);
     return;
   }
   if (json_object_get_boolean_member_with_default (root, "paired", FALSE)) {
@@ -606,7 +606,7 @@ code_made (JsonObject *root, const char *err, gpointer data)
   Address *a = data;
   gtk_widget_set_sensitive (a->again, TRUE);
   if (err)
-    say (a->content, err);
+    failed (a->content, err);
 }
 
 static void
@@ -679,7 +679,7 @@ state_polled (JsonObject *root, const char *err, gpointer data)
     return;
   }
   if (err)
-    say (a->content, err);
+    failed (a->content, err);
   gint64 every = root ? json_object_get_int_member_with_default (root, "join_poll_s", 0) : 0;
   if (every > 0)
     a->poll = g_timeout_add_seconds ((guint) every, join_poll, a);
@@ -716,7 +716,7 @@ static void
 join_started (JsonObject *root, const char *err, gpointer data)
 {
   if (err) {
-    say (data, err);
+    failed (data, err);
     return;
   }
   show_join ();
@@ -750,8 +750,8 @@ found_line (JsonObject *root, const char *err, gpointer data)
   const char *why = err ? err : (root ? ns_json_str (root, "error") : NULL);
   if (why && *why) {
     f->over = TRUE;
-    gtk_label_set_text (GTK_LABEL (f->now), _ ("It did not work."));
-    say (f->content, why);
+    gtk_label_set_text (GTK_LABEL (f->now), "");
+    failed (f->content, why);
     gtk_widget_set_visible (f->again, TRUE);
     return;
   }
@@ -791,7 +791,6 @@ found_start (Found *f)
 {
   f->over = FALSE;
   gtk_widget_set_visible (f->again, FALSE);
-  say (f->content, "");
   gtk_label_set_text (GTK_LABEL (f->now), _ ("Starting…"));
   const char *args[] = { "found", NULL };
   ns_mc_watch_bin (G_OBJECT (f->content), "minerva-setup", args, found_line, f);
@@ -824,7 +823,7 @@ backup_saved (JsonObject *root, const char *err, gpointer data)
   Backup *b = data;
   gtk_widget_set_sensitive (b->save, TRUE);
   if (err) {
-    say (b->content, err);
+    failed (b->content, err);
     return;
   }
   g_autofree char *where = g_strdup_printf (_ ("Saved in %s. Keep it somewhere safe, away from the phone."),
@@ -888,7 +887,7 @@ static void
 finished (JsonObject *root, const char *err, gpointer data)
 {
   if (err)
-    say (data, err);   /* the service closes this app when the setup ends */
+    failed (data, err);   /* the service closes this app when the setup ends */
 }
 
 static void
@@ -909,7 +908,7 @@ remote_joined (JsonObject *root, const char *err, gpointer data)
 {
   Remote *r = data;
   if (err) {
-    say (r->content, err);
+    failed (r->content, err);
     return;
   }
   setup_finish (r->content);
@@ -920,7 +919,7 @@ remote_link (JsonObject *root, const char *err, gpointer data)
 {
   Remote *r = data;
   if (err) {
-    say (r->content, err);
+    failed (r->content, err);
     return;
   }
   const char *url = ns_json_str (root, "auth_url");
@@ -980,8 +979,8 @@ state_known (JsonObject *root, const char *err, gpointer data)
   if (err) {
     GtkWidget *content;
     AdwNavigationPage *page = step_page (_ ("Setup"), 0, _ ("The setup service does not answer."), &content);
-    say (content, err);
     replace (page);
+    failed (content, err);
     return;
   }
   if (json_object_get_boolean_member_with_default (root, "done", FALSE)) {

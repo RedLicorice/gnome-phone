@@ -20,6 +20,7 @@
 
 #include "ns-pattern.h"
 #include "ns-pattern-pad.h"
+#include "ns-ui.h"
 
 #include <adwaita.h>
 #include <glib/gi18n.h>
@@ -199,6 +200,14 @@ set_stage (PatternDialog *pd, Stage stage)
 }
 
 
+/* what went wrong: a popup over the dialog; the line keeps saying what to do */
+static void
+pd_error (PatternDialog *pd, const char *heading)
+{
+  ns_error (pd->message, heading, NULL);
+}
+
+
 /* the pattern pad, when the pattern library is there (else a note in its place) */
 static NsPatternPad *
 pattern_pad (PatternDialog *pd)
@@ -229,10 +238,10 @@ on_pattern_finished (PatternDialog *pd)
     gtk_widget_set_sensitive (pd->next, TRUE);
   } else if (!ns_pattern_pad_complete (pad)) {
     ns_pattern_pad_set_error (pad, TRUE);
-    gtk_label_set_text (GTK_LABEL (pd->message), _ ("Connect at least 4 dots. Try again."));
+    pd_error (pd, _ ("Connect at least 4 dots. Try again."));
   } else if (pd->stage == STAGE_CONFIRM && g_strcmp0 (pd->seq, pd->first) != 0) {
     ns_pattern_pad_set_error (pad, TRUE);
-    gtk_label_set_text (GTK_LABEL (pd->message), _ ("That was a different pattern. Try again."));
+    pd_error (pd, _ ("That was a different pattern. Try again."));
   } else {
     gtk_label_set_text (GTK_LABEL (pd->message),
                         pd->stage == STAGE_DRAW ? _ ("Pattern recorded.") : _ ("Pattern confirmed."));
@@ -475,7 +484,8 @@ on_password_set (GObject *source, GAsyncResult *res, gpointer data)
 
   if (!ret) {
     g_warning ("Setting the password failed: %s", error->message);
-    gtk_label_set_text (GTK_LABEL (pd->message), _ ("The password was not changed (not authorized?). Try again."));
+    gtk_label_set_text (GTK_LABEL (pd->message), "");
+    ns_error (pd->message, _ ("The password was not changed"), error->message);
     gtk_widget_set_sensitive (pd->next, TRUE);
     gtk_widget_set_sensitive (pd->cancel, TRUE);
     return;
@@ -495,14 +505,16 @@ on_user_found (GObject *source, GAsyncResult *res, gpointer data)
 
   if (!ret) {
     g_warning ("AccountsService has no user: %s", error->message);
-    gtk_label_set_text (GTK_LABEL (pd->message), _ ("AccountsService is not available: the password was not changed."));
+    gtk_label_set_text (GTK_LABEL (pd->message), "");
+    pd_error (pd, _ ("AccountsService is not available: the password was not changed."));
     gtk_widget_set_sensitive (pd->cancel, TRUE);
     return;
   }
   g_variant_get (ret, "(&o)", &path);
   hashed = hash_password (pd->first);
   if (!hashed) {
-    gtk_label_set_text (GTK_LABEL (pd->message), _ ("Could not hash the password."));
+    gtk_label_set_text (GTK_LABEL (pd->message), "");
+    pd_error (pd, _ ("Could not hash the password."));
     gtk_widget_set_sensitive (pd->cancel, TRUE);
     return;
   }
@@ -577,9 +589,11 @@ on_checked (GObject *source, GAsyncResult *res, gpointer data)
   memset (pd->current, 0, sizeof pd->current);
   if (NS_IS_PATTERN_PAD (pd->area))
     ns_pattern_pad_set_error (NS_PATTERN_PAD (pd->area), TRUE);
-  gtk_label_set_text (GTK_LABEL (pd->message), pd->current_is_pattern ? _ ("That is not your current pattern. Try again.")
-                                               : pd->text_mode         ? _ ("That is not your current password.")
-                                                                       : _ ("That is not your current PIN."));
+  g_autofree char *prompt = current_prompt (pd, NULL);
+  gtk_label_set_text (GTK_LABEL (pd->message), prompt);
+  pd_error (pd, pd->current_is_pattern ? _ ("That is not your current pattern. Try again.")
+              : pd->text_mode         ? _ ("That is not your current password.")
+                                      : _ ("That is not your current PIN."));
   clear_typed (pd);
   gtk_widget_queue_draw (pd->area);
   pd_unref (pd);
@@ -638,7 +652,7 @@ on_next (PatternDialog *pd)
     return;
   }
   if (pd->pin && g_strcmp0 (pd->first, typed_text (pd))) {
-    gtk_label_set_text (GTK_LABEL (pd->message), _ ("That was a different PIN. Try again."));
+    pd_error (pd, _ ("That was a different PIN. Try again."));
     clear_typed (pd);
     gtk_widget_set_sensitive (pd->next, FALSE);
     return;
@@ -648,7 +662,8 @@ on_next (PatternDialog *pd)
   gtk_label_set_text (GTK_LABEL (pd->message), _ ("Setting the pattern as your password…"));
   bus = g_bus_get_sync (G_BUS_TYPE_SYSTEM, NULL, NULL);
   if (!bus) {
-    gtk_label_set_text (GTK_LABEL (pd->message), _ ("No system bus: the password was not changed."));
+    gtk_label_set_text (GTK_LABEL (pd->message), "");
+    pd_error (pd, _ ("No system bus: the password was not changed."));
     gtk_widget_set_sensitive (pd->cancel, TRUE);
     return;
   }

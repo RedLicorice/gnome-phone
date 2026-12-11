@@ -6,6 +6,7 @@
 #include "ns-mc.h"
 #include "ns-ui.h"
 
+#include <glib/gi18n.h>
 #include <json-glib/json-glib.h>
 
 #define str_of ns_json_str
@@ -31,7 +32,6 @@ typedef struct Ev Ev;
 typedef struct {
   Ev    *ev;
   char  *app_id, *channel_id;
-  GtkWidget *msg;
 } Pick;
 
 /* the consent of a pending app: Allow / Deny; the answer comes back from the daemon */
@@ -39,7 +39,6 @@ typedef struct {
   Ev    *ev;
   char  *app_id;
   gboolean allow;
-  GtkWidget *msg;
 } Decide;
 
 /* one app of the list: its row (the App is ev->apps', which frees it) */
@@ -51,7 +50,7 @@ typedef struct {
 struct Ev {
   GObject    *owner;
   AdwNavigationPage *page;
-  GtkWidget  *content, *msg, *apps_g, *sched_g;
+  GtkWidget  *content, *apps_g, *sched_g;
   GPtrArray  *levels;    /* Level* */
   GPtrArray  *apps;      /* App* */
   GPtrArray  *rows;      /* AppRow* */
@@ -146,15 +145,14 @@ ok_of (JsonObject *root)
   return root && json_object_get_boolean_member_with_default (root, "ok", FALSE);
 }
 
+/* how an action ended: a popup when it failed (`bad`), else a toast saying `ok` */
 static void
-say (GtkWidget *label, const char *text, gboolean error)
+told (Ev *ev, const char *bad, const char *ok)
 {
-  gtk_label_set_text (GTK_LABEL (label), text ? text : "");
-  gtk_widget_set_visible (label, text && *text);
-  if (error)
-    gtk_widget_add_css_class (label, "ns-danger");
+  if (bad)
+    ns_fail (GTK_WIDGET (ev->page), _ ("That did not work"), bad);
   else
-    gtk_widget_remove_css_class (label, "ns-danger");
+    ns_toast (ok);
 }
 
 static const char *
@@ -201,7 +199,7 @@ level_saved (JsonObject *root, const char *err, gpointer data)
 {
   Pick *p = data;
   const char *bad = problem (root, err, p->ev);
-  say (p->msg, bad ? bad : p->ev->saved, bad != NULL);
+  told (p->ev, bad, p->ev->saved);
 }
 
 static void
@@ -221,8 +219,6 @@ pick_page (AppRow *ar, App *app)
   Ev *ev = ar->ev;
   GtkWidget *c;
   AdwNavigationPage *page = ns_page_new (app->name, &c);
-  GtkWidget *msg = ns_note (c, "");
-  gtk_widget_set_visible (msg, FALSE);
   ns_row_info (ns_group (c, NULL), ev->identity_label, app->identity);
   if (*app->description)
     ns_note (c, app->description);
@@ -232,14 +228,12 @@ pick_page (AppRow *ar, App *app)
     yes->ev = ev;
     yes->app_id = g_strdup (app->id);
     yes->allow = TRUE;
-    yes->msg = msg;
     GtkWidget *rw = ns_row_button (dg, ev->allow, FALSE, decide_now, yes);
     g_object_set_data_full (G_OBJECT (rw), "ev-decide", yes, (GDestroyNotify) decide_free);
     Decide *no = g_new0 (Decide, 1);
     no->ev = ev;
     no->app_id = g_strdup (app->id);
     no->allow = FALSE;
-    no->msg = msg;
     rw = ns_row_button (dg, ev->deny, TRUE, decide_now, no);
     g_object_set_data_full (G_OBJECT (rw), "ev-decide", no, (GDestroyNotify) decide_free);
   }
@@ -260,7 +254,6 @@ pick_page (AppRow *ar, App *app)
     p->ev = ev;
     p->app_id = g_strdup (app->id);
     p->channel_id = g_strdup (ch->id);
-    p->msg = msg;
     GtkWidget *row = ns_row_pick (g, ch->label, (const char *const *) labels->pdata, selected, level_picked, p);
     g_object_set_data_full (G_OBJECT (row), "ev-pick", p, (GDestroyNotify) pick_free);
   }
@@ -281,7 +274,7 @@ decided (JsonObject *root, const char *err, gpointer data)
 {
   Decide *d = data;
   const char *bad = problem (root, err, d->ev);
-  say (d->msg, bad ? bad : (d->allow ? d->ev->allowed : d->ev->denied), bad != NULL);
+  told (d->ev, bad, d->allow ? d->ev->allowed : d->ev->denied);
   if (!bad)
     apps_load (d->ev);
 }
@@ -321,7 +314,7 @@ apps_loaded (JsonObject *root, const char *err, gpointer data)
   Ev *ev = data;
   const char *bad = problem (root, err, ev);
   if (bad) {
-    say (ev->msg, bad, TRUE);
+    ns_error (GTK_WIDGET (ev->page), _ ("Could not read the events"), bad);
     return;
   }
   ns_group_clear (ev->apps_g);
@@ -380,7 +373,6 @@ apps_load (Ev *ev)
 typedef struct {
   Ev   *ev;
   char *id;
-  GtkWidget *msg;
 } Cancel;
 
 static void
@@ -395,10 +387,7 @@ cancelled_done (JsonObject *root, const char *err, gpointer data)
 {
   Cancel *c = data;
   const char *bad = problem (root, err, c->ev);
-  if (bad)
-    say (c->msg, bad, TRUE);
-  else
-    say (c->msg, c->ev->cancelled, FALSE);
+  told (c->ev, bad, c->ev->cancelled);
   schedules_load (c->ev);
 }
 
@@ -427,7 +416,7 @@ schedules_loaded (JsonObject *root, const char *err, gpointer data)
   Ev *ev = data;
   const char *bad = problem (root, err, ev);
   if (bad) {
-    say (ev->msg, bad, TRUE);
+    ns_error (GTK_WIDGET (ev->page), _ ("Could not read the events"), bad);
     return;
   }
   ns_group_clear (ev->sched_g);
@@ -446,7 +435,6 @@ schedules_loaded (JsonObject *root, const char *err, gpointer data)
     Cancel *c = g_new0 (Cancel, 1);
     c->ev = ev;
     c->id = g_strdup (str_of (o, "id"));
-    c->msg = ev->msg;
     g_object_set_data_full (G_OBJECT (row), "ev-cancel", c, (GDestroyNotify) cancel_free);
     g_object_set_data_full (G_OBJECT (row), "ev-reason", g_strdup (reason), g_free);
     ns_row_on_activate (row, cancel_now, c);
@@ -470,7 +458,7 @@ ui_loaded (JsonObject *root, const char *err, gpointer data)
 {
   Ev *ev = data;
   if (err || !ok_of (root)) {
-    say (ev->msg, err ? err : ev->error_label, TRUE);
+    ns_error (GTK_WIDGET (ev->page), _ ("Could not read the events"), err);
     return;
   }
   JsonObject *sections = obj_of (root, "sections");
@@ -521,8 +509,6 @@ ns_page_events (GtkWidget *row, gpointer data)
   ev->apps = g_ptr_array_new_with_free_func ((GDestroyNotify) app_free);
   ev->rows = g_ptr_array_new_with_free_func ((GDestroyNotify) app_row_free);
   g_object_set_data_full (G_OBJECT (page), "ev", ev, (GDestroyNotify) ev_free);
-  ev->msg = ns_note (c, "");
-  gtk_widget_set_visible (ev->msg, FALSE);
   const char *args[] = { "events", "ui", "--json", NULL };
   ns_mc_run (ev->owner, args, NULL, ui_loaded, ev);
   ns_push (page);

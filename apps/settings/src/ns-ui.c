@@ -441,6 +441,12 @@ ns_row_set_subtitle (GtkWidget *row, const char *subtitle)
   gtk_widget_set_visible (s, subtitle && *subtitle);
 }
 
+const char *
+ns_row_get_subtitle (GtkWidget *row)
+{
+  return gtk_label_get_text (GTK_LABEL (g_object_get_data (G_OBJECT (row), "ns-subtitle")));
+}
+
 static void
 toggle_switch (GtkWidget *row, gpointer sw)
 {
@@ -1390,7 +1396,7 @@ ns_error (GtkWidget *parent, const char *heading, const char *body)
   adw_alert_dialog_add_response (ADW_ALERT_DIALOG (d), "ok", _ ("OK"));
   adw_alert_dialog_set_default_response (ADW_ALERT_DIALOG (d), "ok");
   adw_alert_dialog_set_close_response (ADW_ALERT_DIALOG (d), "ok");
-  if (!parent && nav)
+  if ((!parent || !gtk_widget_get_root (parent)) && nav)   /* a row gone from the page meanwhile */
     parent = GTK_WIDGET (nav);
   adw_dialog_present (d, parent);
 }
@@ -1403,6 +1409,24 @@ ns_toast (const char *text)
   AdwToast *t = adw_toast_new (text);
   adw_toast_set_timeout (t, 3);
   adw_toast_overlay_add_toast (toasts, t);
+}
+
+gboolean
+ns_refused (const char *err)
+{
+  if (!err)
+    return FALSE;
+  g_autofree char *low = g_ascii_strdown (err, -1);
+  return strstr (low, "did not approve") || strstr (low, "refused") || strstr (low, "cancel");
+}
+
+void
+ns_fail (GtkWidget *parent, const char *heading, const char *err)
+{
+  if (ns_refused (err))
+    ns_toast (_ ("Left as it was."));
+  else
+    ns_error (parent, heading, err);
 }
 
 /* ---- the rest ---- */

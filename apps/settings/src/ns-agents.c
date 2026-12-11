@@ -8,6 +8,7 @@
 #include "ns-pages.h"
 #include "ns-mc.h"
 #include "ns-ui.h"
+#include <glib/gi18n.h>
 
 #define str_of ns_json_str
 #define arr_of ns_json_arr
@@ -15,7 +16,7 @@
 
 typedef struct {
   GObject   *owner;        /* the page: kept alive by every run */
-  GtkWidget *group, *none, *msg;
+  GtkWidget *group, *none;
   JsonObject *data;        /* the last `messaging agents --json` */
   gboolean   busy;
 } Agents;
@@ -48,29 +49,16 @@ fill (const char *template, const char *name, const char *value)
 }
 
 static void
-say (Agents *ag, const char *text, gboolean error)
-{
-  gtk_label_set_text (GTK_LABEL (ag->msg), text ? text : "");
-  gtk_widget_set_visible (ag->msg, text && *text);
-  if (error)
-    gtk_widget_add_css_class (ag->msg, "ns-danger");
-  else
-    gtk_widget_remove_css_class (ag->msg, "ns-danger");
-}
-
-static void
 run_done (JsonObject *root, const char *err, gpointer data)
 {
   Agents *ag = data;
 
   ag->busy = FALSE;
   if (err)
-    {
-      g_autofree char *t = fill (ui (ag, "failed"), "why", g_str_has_prefix (err, "error: ") ? err + 7 : err);
-      say (ag, t, TRUE);
-    }
+    ns_fail (GTK_WIDGET (ag->owner), _ ("Could not save the change"),
+             g_str_has_prefix (err, "error: ") ? err + 7 : err);
   else
-    say (ag, ui (ag, "saved"), FALSE);
+    ns_toast (ui (ag, "saved"));
   agents_refresh (ag);
 }
 
@@ -80,7 +68,6 @@ run (Agents *ag, const char *const *args)
   if (ag->busy)
     return;
   ag->busy = TRUE;
-  say (ag, "", FALSE);
   ns_mc_run (ag->owner, args, NULL, run_done, ag);
 }
 
@@ -394,8 +381,6 @@ ns_agents_card (AdwNavigationPage *page, GtkWidget *content)
   ns_group_set_visible (ag->group, FALSE);
   ag->none = ns_note (content, "");
   gtk_widget_set_visible (ag->none, FALSE);
-  ag->msg = ns_note (content, "");
-  gtk_widget_set_visible (ag->msg, FALSE);
   g_signal_connect (page, "showing", G_CALLBACK (page_showing), ag);
   agents_refresh (ag);
 }

@@ -30,7 +30,7 @@ struct Mn {
   gboolean   embedded;                  /* MN_GROUPS inside a system page: the page's title is the system page's */
   AdwNavigationPage *page;
   GtkWidget *content;                   /* the page's column: its cards are appended here */
-  GtkWidget *msg;                       /* the last result: saved, restarted, or the error */
+  GtkWidget *msg;                       /* what is being applied (a result is a toast, an error a popup) */
   GtkWidget *brain_g, *roles_g, *voice_g; /* filled once, with the first status (the pickers need the model list) */
   GtkWidget *chain, *stt, *notes;       /* rebuilt on every refresh (no pickers inside) */
   GtkWidget *stt_timeout;               /* the cloud recognizers' time limit row */
@@ -57,6 +57,7 @@ struct Mn {
   gboolean   picks_built;               /* the pickers are built once: a refresh must not free what a picker page points to */
   gboolean   entries_built;             /* the index's rows are built once, from minerva_ui.json */
   gboolean   busy;
+  gboolean   read_failed;               /* its popup shown: once until a status comes */
 };
 
 /* ---- running minerva-config (ns-mc.c) ---- */
@@ -95,14 +96,10 @@ mn_run (Mn *m, const char *const *args, MnDone done, gpointer data)
 }
 
 static void
-say (Mn *m, const char *text, gboolean error)
+say (Mn *m, const char *text)
 {
   gtk_label_set_text (GTK_LABEL (m->msg), text);
   gtk_widget_set_visible (m->msg, text && *text);
-  if (error)
-    gtk_widget_add_css_class (m->msg, "ns-danger");
-  else
-    gtk_widget_remove_css_class (m->msg, "ns-danger");
 }
 
 /* ---- reading the status ---- */
@@ -235,9 +232,9 @@ static void
 set_done (Mn *m, JsonObject *root, const char *err, gpointer data)
 {
   m->busy = FALSE;
+  say (m, "");
   if (err) {
-    g_autofree char *t = mn_fill (mn_label (m, NULL, "not_saved"), "{error}", err, NULL);
-    say (m, t, TRUE);
+    ns_fail (GTK_WIDGET (m->page), _ ("Not saved"), err);
   } else {
     JsonArray *restarted = arr_of (root, "restarted");
     g_autoptr (GString) s = g_string_new (mn_label (m, NULL, data ? "saved" : "saved_applied"));
@@ -248,7 +245,7 @@ set_done (Mn *m, JsonObject *root, const char *err, gpointer data)
       g_autofree char *r = mn_fill (mn_label (m, NULL, "restarted"), "{services}", names->str, NULL);
       g_string_append (s, r);
     }
-    say (m, s->str, FALSE);
+    ns_toast (s->str);
   }
   mn_refresh (m);
 }
@@ -257,11 +254,11 @@ static void
 mn_set_ex (Mn *m, const char *key, const char *value, gboolean apply)
 {
   if (m->busy) {
-    say (m, mn_label (m, NULL, "busy"), FALSE);
+    ns_toast (mn_label (m, NULL, "busy"));
     return;
   }
   m->busy = TRUE;
-  say (m, mn_label (m, NULL, "applying"), FALSE);
+  say (m, mn_label (m, NULL, "applying"));
   g_autofree char *pair = g_strdup_printf ("%s=%s", key, value);
   const char *const with[] = { "set", "--apply", "--json", "--quiet", pair, NULL };
   const char *const without[] = { "set", "--json", "--quiet", pair, NULL };
@@ -386,10 +383,9 @@ static void
 bypass_done (Mn *m, JsonObject *root, const char *err, gpointer data)
 {
   m->busy = FALSE;
-  if (err) {
-    g_autofree char *t = mn_fill (mn_label (m, NULL, "not_saved"), "{error}", err, NULL);
-    say (m, t, TRUE);
-  }
+  say (m, "");
+  if (err)
+    ns_fail (GTK_WIDGET (m->page), _ ("Not saved"), err);
   mn_refresh (m);
 }
 
@@ -400,7 +396,7 @@ bypass_toggled (GtkWidget *sw, GParamSpec *pspec, gpointer data)
   if (ns_switch_syncing (sw) || m->busy)
     return;
   m->busy = TRUE;
-  say (m, mn_label (m, NULL, "applying"), FALSE);
+  say (m, mn_label (m, NULL, "applying"));
   const char *const args[] = { "budget-bypass", gtk_switch_get_active (GTK_SWITCH (sw)) ? "on" : "off",
                               "--json", NULL };
   mn_run (m, args, bypass_done, NULL);
@@ -762,12 +758,8 @@ typedef struct {
 static void
 vp_action_done (Mn *m, JsonObject *root, const char *err, gpointer data)
 {
-  if (err) {
-    g_autofree char *t = g_strdup_printf ("%s", err);
-    say (m, t, TRUE);
-  } else {
-    say (m, "", FALSE);
-  }
+  if (err)
+    ns_fail (GTK_WIDGET (m->page), _ ("That did not work"), err);
   mn_refresh (m);
 }
 
@@ -862,11 +854,11 @@ ph_done (Mn *m, JsonObject *root, const char *err, gpointer data)
 {
   PhAction *a = data;
   if (err)
-    say (m, err, TRUE);
+    ns_fail (GTK_WIDGET (m->page), _ ("That did not work"), err);
   else if (root && json_object_has_member (root, "ok") && !json_object_get_boolean_member (root, "ok"))
-    say (m, str_of (root, "error"), TRUE);
+    ns_fail (GTK_WIDGET (m->page), _ ("That did not work"), str_of (root, "error"));
   else
-    say (m, a->done, FALSE);
+    ns_toast (a->done);
 }
 
 static void
@@ -1084,7 +1076,11 @@ static void
 nm_done (Mn *m, JsonObject *root, const char *err, gpointer data)
 {
   m->busy = FALSE;
-  say (m, err ? err : str_of (m->nm, "saved"), err != NULL);
+  say (m, "");
+  if (err)
+    ns_fail (GTK_WIDGET (m->page), _ ("The names were not saved"), err);
+  else
+    ns_toast (str_of (m->nm, "saved"));
   mn_refresh (m);
 }
 
@@ -1093,7 +1089,7 @@ static void
 nm_save (Mn *m, guint index, const char *value)
 {
   if (m->busy) {
-    say (m, mn_label (m, NULL, "busy"), FALSE);
+    ns_toast (mn_label (m, NULL, "busy"));
     return;
   }
   JsonArray *nicks = arr_of (obj_of (m->st, "names"), "nicknames"), *args = arr_of (m->nm, "args");
@@ -1112,7 +1108,7 @@ nm_save (Mn *m, guint index, const char *value)
     g_ptr_array_add (v, (gpointer) value);
   g_ptr_array_add (v, NULL);
   m->busy = TRUE;
-  say (m, str_of (m->nm, "saving"), FALSE);
+  say (m, str_of (m->nm, "saving"));
   mn_run (m, (const char *const *) v->pdata, nm_done, NULL);
 }
 
@@ -1388,12 +1384,12 @@ static void
 status_done (Mn *m, JsonObject *root, const char *err, gpointer data)
 {
   if (err || !root) {
-    /* the texts come with the status: the last one's, when one came before */
-    g_autofree char *t = mn_fill (mn_label (m, NULL, "read_failed"), "{error}",
-                                  err ? err : mn_label (m, NULL, "no_answer"), NULL);
-    say (m, *t ? t : err ? err : "", TRUE);
+    if (!m->read_failed)   /* a page that polls: one popup */
+      ns_error (GTK_WIDGET (m->page), _ ("Could not read Minerva's settings"), err);
+    m->read_failed = TRUE;
     return;
   }
+  m->read_failed = FALSE;
   if (m->st)
     json_object_unref (m->st);
   m->st = json_object_ref (root);
@@ -1896,10 +1892,10 @@ model_pick_done (JsonArray *list, const char *err, gpointer data)
     ns_row_on_activate (r, model_row_tapped, p);
     n++;
   }
-  if (!n) {
-    g_autofree char *t = err && *err ? g_strdup_printf (_ ("Could not read the models: %s"), err)
-                                     : g_strdup (_ ("No model is listed. Is the agent server running?"));
-    ns_note (c, t);
+  if (err && *err)
+    ns_error (GTK_WIDGET (page), _ ("Could not read the models"), err);
+  else if (!n) {
+    ns_note (c, _ ("No model is listed. Is the agent server running?"));
   } else {
     ns_note (c, _ ("The models the phone's agent offers. Fallbacks stay as they are."));
   }

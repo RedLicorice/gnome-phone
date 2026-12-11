@@ -21,7 +21,7 @@ typedef struct Perm Perm;
 
 struct Perm {
   AdwNavigationPage *page;
-  GtkWidget *msg;                  /* the last result: saved, or the error */
+  GtkWidget *msg;                  /* what is being applied (a result is a toast, an error a popup) */
   GtkWidget *ask_mark, *auto_mark; /* the two mode rows: the chosen one's tick is shown */
   GtkWidget *gates, *base, *rules, *history, *fallbacks;
   GtkWidget *rules_none, *history_none, *model_row;
@@ -34,17 +34,13 @@ struct Perm {
 
 static void perm_refresh (Perm *ak);
 
-/* ---- the message line ---- */
+/* ---- the progress line ---- */
 
 static void
-say (Perm *ak, const char *text, gboolean error)
+say (Perm *ak, const char *text)
 {
   gtk_label_set_text (GTK_LABEL (ak->msg), text);
   gtk_widget_set_visible (ak->msg, text && *text);
-  if (error)
-    gtk_widget_add_css_class (ak->msg, "ns-danger");
-  else
-    gtk_widget_remove_css_class (ak->msg, "ns-danger");
 }
 
 /* ---- running a change ---- */
@@ -69,11 +65,11 @@ op_done (JsonObject *root, const char *err, gpointer data)
   Op *op = data;
   Perm *ak = op->ak;
   ak->busy = FALSE;
+  say (ak, "");
   if (err) {
-    g_autofree char *t = g_strdup_printf (_ ("Not changed: %s"), err);
-    say (ak, t, TRUE);
+    ns_fail (GTK_WIDGET (ak->page), _ ("Not changed"), err);
   } else {
-    say (ak, _ ("Saved."), FALSE);
+    ns_toast (_ ("Saved."));
     if (op->pop && op->from)
       gtk_widget_activate_action (op->from, "navigation.pop", NULL);
   }
@@ -85,11 +81,11 @@ static void
 perm_run_ex (Perm *ak, const char *const *args, gboolean pop, GtkWidget *from)
 {
   if (ak->busy) {
-    say (ak, _ ("Still applying the last change…"), FALSE);
+    ns_toast (_ ("Still applying the last change…"));
     return;
   }
   ak->busy = TRUE;
-  say (ak, _ ("Applying…"), FALSE);
+  say (ak, _ ("Applying…"));
   Op *op = g_new0 (Op, 1);
   op->ak = ak;
   op->pop = pop;
@@ -170,8 +166,9 @@ screen_done (JsonObject *root, const char *err, gpointer data)
 {
   Perm *ak = data;
   ak->screen_busy = FALSE;
-  /* a refusal is the plain sentence the tool printed after "error: " */
-  say (ak, err && g_str_has_prefix (err, "error: ") ? err + 7 : err ? err : "", err != NULL);
+  if (err)   /* the plain sentence the tool printed after "error: "; a refusal is only a toast */
+    ns_fail (GTK_WIDGET (ak->page), _ ("Screen control was not changed"),
+             g_str_has_prefix (err, "error: ") ? err + 7 : err);
   perm_refresh (ak);
 }
 
@@ -185,7 +182,6 @@ screen_toggled (GtkSwitch *sw, GParamSpec *ps, gpointer data)
   static const char *const grant[] = { "screen", "grant", "--json", NULL };
   static const char *const revoke[] = { "screen", "revoke", "--json", NULL };
   ak->screen_busy = TRUE;
-  say (ak, "", FALSE);
   ns_row_set_subtitle (ak->screen_row, str_of (obj_of (ak->st, "screen_control"), on ? "waiting" : "revoking"));
   ns_mc_run_bin (G_OBJECT (ak->page), "minerva-perm", on ? grant : revoke, NULL, screen_done, ak);
 }
@@ -229,16 +225,9 @@ tool_label (const char *tool)
 typedef struct {
   Perm              *ak;
   AdwNavigationPage *page;
-  GtkWidget         *effect, *tool, *pattern, *note_row, *msg;
+  GtkWidget         *effect, *tool, *pattern, *note_row;
   guint              effect_i, tool_i;
 } Form;
-
-static void
-form_error (Form *f, const char *text)
-{
-  gtk_label_set_text (GTK_LABEL (f->msg), text);
-  gtk_widget_set_visible (f->msg, TRUE);
-}
 
 static void
 effect_picked (GtkWidget *row, guint index, gpointer data)
@@ -264,11 +253,11 @@ form_submit (GtkWidget *row, gpointer data)
   Form *f = data;
   const char *pattern = ns_row_value_get (f->pattern), *note = ns_row_value_get (f->note_row);
   if (!*pattern) {
-    form_error (f, _ ("A pattern is needed: for example `git *` or /sdcard/Download/*."));
+    ns_error (row, _ ("A pattern is needed"), _ ("For example `git *` or /sdcard/Download/*."));
     return;
   }
   if (f->ak->busy) {
-    form_error (f, _ ("Still applying the last change…"));
+    ns_toast (_ ("Still applying the last change…"));
     return;
   }
   g_autoptr (GPtrArray) a = g_ptr_array_new ();
@@ -281,7 +270,6 @@ form_submit (GtkWidget *row, gpointer data)
     g_ptr_array_add (a, (char *) note);
   }
   g_ptr_array_add (a, NULL);
-  gtk_widget_set_visible (f->msg, FALSE);
   perm_run_ex (f->ak, (const char *const *) a->pdata, TRUE, GTK_WIDGET (f->page));
 }
 
@@ -294,11 +282,6 @@ add_rule_form (Perm *ak)
   f->ak = ak;
   f->page = page;
   g_object_set_data_full (G_OBJECT (page), "perm-form", f, g_free);
-
-  f->msg = ns_note (c, "");
-  gtk_widget_set_visible (f->msg, FALSE);
-  gtk_widget_add_css_class (f->msg, "ns-danger");
-  gtk_widget_set_margin_top (f->msg, 0);
 
   GtkWidget *g = ns_group (c, NULL);
   f->effect = ns_row_pick (g, _ ("Effect"), effect_labels, 0, effect_picked, f);
@@ -409,7 +392,7 @@ model_clicked (GtkWidget *row, gpointer data)
   Perm *ak = data;
   const char *model = str_of (obj_of (ak->st, "classifier"), "model");
   if (!ns_minerva_available ()) {
-    say (ak, _ ("The model list needs minerva-config, which is not installed."), TRUE);
+    ns_error (row, _ ("The model list needs minerva-config, which is not installed."), NULL);
     return;
   }
   ns_model_pick (GTK_WIDGET (ak->page), _ ("Classifier model"), model, classifier_model_picked, ak);
@@ -440,7 +423,7 @@ rem_set (Perm *ak, const char *flag, const char *text, gboolean whole, double lo
   double v = g_ascii_strtod (text, &end);
   if (!*text || *end || v < lowest || (whole && v != (int) v)) {
     const char *t = whole ? _ ("Reminders: a whole number, 0 or more.") : _ ("Seconds: a number, 1 or more.");
-    say (ak, t, TRUE);
+    ns_error (GTK_WIDGET (ak->page), t, NULL);
     return;
   }
   const char *const args[] = { "reminders", "set", flag, text, NULL };
@@ -653,8 +636,7 @@ history_fill (JsonArray *list, const char *err, gpointer data)
   ns_group_set_visible (ak->history, n > 0);
   gtk_widget_set_visible (ak->history_none, n == 0);
   if (err && *err) {
-    g_autofree char *t = g_strdup_printf (_ ("Could not read the history: %s"), err);
-    say (ak, t, TRUE);
+    ns_error (GTK_WIDGET (ak->page), _ ("Could not read the history"), err);
   }
 }
 
@@ -679,8 +661,7 @@ status_done (JsonObject *root, const char *err, gpointer data)
 {
   Perm *ak = data;
   if (err || !root) {
-    g_autofree char *t = g_strdup_printf (_ ("Could not read the permissions: %s"), err ? err : _ ("no answer"));
-    say (ak, t, TRUE);
+    ns_error (GTK_WIDGET (ak->page), _ ("Could not read the permissions"), err ? err : _ ("no answer"));
     return;
   }
   if (ak->st)
@@ -719,10 +700,8 @@ static void
 row_status_done (JsonObject *root, const char *err, gpointer data)
 {
   GtkWidget *row = data;
-  if (err || !root) {
-    ns_row_set_subtitle (row, _ ("Could not read them"));
+  if (err || !root)   /* the page itself says why, when opened */
     return;
-  }
   JsonArray *rules = arr_of (root, "rules");
   guint n = rules ? json_array_get_length (rules) : 0;
   g_autofree char *count = g_strdup_printf (ngettext ("%u rule", "%u rules", n), n);
