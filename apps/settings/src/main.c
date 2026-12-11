@@ -533,7 +533,10 @@ activate (GtkApplication *app, gpointer data)
   /* style.css with the tokens of the Renaissance look in force, the look's classes and the dark class on the window,
    * live with the settings (the theme's wallpaper is swapped in by the shell extension, theme.js) */
   ns_look_init (win);
-  adw_application_window_set_content (ADW_APPLICATION_WINDOW (win), split_new (win));
+  GtkWidget *overlay = adw_toast_overlay_new ();
+  adw_toast_overlay_set_child (ADW_TOAST_OVERLAY (overlay), split_new (win));
+  ns_ui_set_toasts (ADW_TOAST_OVERLAY (overlay));
+  adw_application_window_set_content (ADW_APPLICATION_WINDOW (win), overlay);
   add_back (win);
   gtk_window_present (GTK_WINDOW (win));
 }
