@@ -65,7 +65,7 @@ msg_contact_show_or_add (GtkWidget *from, const MsgPerson *person, NeoSnackbar *
   if (!person)
     return;
   if (person->is_contact)
-    contacts_app_view (from, person->identifier, snackbar);
+    contacts_app_view (from, person->identifier);
   else if (msg_contact_can_add (person))
     msg_contact_confirm_add (from, person);
 }

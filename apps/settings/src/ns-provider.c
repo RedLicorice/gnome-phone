@@ -783,7 +783,7 @@ static void
 contact_open (GtkWidget *row, gpointer data)
 {
   ChatPage *cp = data;
-  contacts_app_view (row, cp->contact, NULL);
+  contacts_app_view (row, cp->contact);
 }
 
 static void
