@@ -10,6 +10,8 @@
 window.ns-dark, window.ns-dark .ns-root { background-color: #000000; }
 window.ns-dark .ns-card { background-color: #1a1a1c; }
 .ns-card > row { background: transparent; }
+/* the Avatar page's preview: the face on a card of its own square, close to its pose buttons */
+.ns-card.ns-avatar-face { margin: 0 14px 8px 14px; }
 /* No keyboard-focus ring on a touch phone. GTK shows Adwaita's light-blue outline once any key comes in (the
  * volume+power screenshot keys count), and from then on it framed the row tapped last (owner 11-10). Text fields keep
  * theirs: it shows where typing goes. */

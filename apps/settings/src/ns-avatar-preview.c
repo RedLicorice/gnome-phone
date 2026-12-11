@@ -291,6 +291,8 @@ mapped (GtkWidget *w, Preview *p)
     int h = (int) (geo.height * num_of (p->conf, "height_share", 0));
     h = CLAMP (h, (int) num_of (p->conf, "min_height_px", 0), (int) num_of (p->conf, "max_height_px", G_MAXINT));
     gtk_drawing_area_set_content_height (GTK_DRAWING_AREA (p->area), h);
+    gtk_drawing_area_set_content_width (GTK_DRAWING_AREA (p->area), h);   /* the card is the face's square */
+    gtk_widget_set_halign (p->area, GTK_ALIGN_CENTER);
   }
   if (p->engine)
     face.set_active (p->engine, TRUE);
@@ -327,6 +329,10 @@ preview_new (JsonObject *conf, gboolean poses_strip)
   p->box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 6);
   gtk_widget_add_css_class (p->box, "ns-avatar-preview");
   p->area = gtk_drawing_area_new ();
+  /* on a card, as the kiosk's pictures of her have a backdrop: on the page's bare black a black coat and her black
+   * outline vanished (the Tortoiseshell looked half a face) */
+  gtk_widget_add_css_class (p->area, "ns-card");
+  gtk_widget_add_css_class (p->area, "ns-avatar-face");
   gtk_widget_set_hexpand (p->area, TRUE);
   gtk_drawing_area_set_draw_func (GTK_DRAWING_AREA (p->area), draw, p, NULL);
   gtk_box_append (GTK_BOX (p->box), p->area);
