@@ -1171,6 +1171,8 @@ srow_add (Mn *m, GtkWidget *row, JsonObject *r, const char *kind)
   g_object_set_data_full (G_OBJECT (row), "mn-key", g_strdup (str_of (r, "key")), g_free);
   g_object_set_data_full (G_OBJECT (row), "mn-kind", g_strdup (kind), g_free);
   g_object_set_data (G_OBJECT (row), "mn-needs-vp", GINT_TO_POINTER (!g_strcmp0 (str_of (r, "needs"), "voiceprint")));
+  if (!json_object_get_boolean_member_with_default (r, "selectable", TRUE))   /* this phone cannot have it: greyed out */
+    gtk_widget_set_sensitive (row, FALSE);
   g_ptr_array_add (m->srows, row);
 }
 
