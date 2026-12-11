@@ -27,7 +27,7 @@ row.ns-row { padding: 16px 20px; }
 .ns-huge { font-size: 48px; font-weight: 800; }
 .ns-head { font-size: 20px; font-weight: 700; margin-left: 4px; }
 /* a page's big title, above its first card; it fades into .ns-head in the bar as the page scrolls (ns-ui.c) */
-.ns-big-title-block { padding: 56px 26px 28px 26px; }
+.ns-big-title-block { padding: 4px 26px 18px 26px; }
 .ns-big-title { font-size: 36px; font-weight: 700; }
 .ns-title { font-size: 18px; font-weight: 600; }
 .ns-sub { font-size: 14px; font-weight: 500; color: alpha(currentColor, 0.55); }
