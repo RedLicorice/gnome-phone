@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: neo-files\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 03:30+0000\n"
+"POT-Creation-Date: 2026-12-11 02:25+0000\n"
 "PO-Revision-Date: 2026-12-05 03:30+0000\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -18,8 +18,8 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 #: data/de.yesman.Files.desktop.in:3 src/fm-drawer.c:922 src/fm-main.c:102
-#: src/fm-window.c:1131 src/fm-window.c:1160 src/fm-window.c:1355
-#: src/fm-window.c:1446 src/fm-window.c:1486
+#: src/fm-window.c:1129 src/fm-window.c:1158 src/fm-window.c:1353
+#: src/fm-window.c:1444 src/fm-window.c:1484
 msgid "Files"
 msgstr "File"
 
@@ -31,7 +31,8 @@ msgstr "Sfoglia i file del telefono e i server della tua rete"
 msgid ""
 "Files;Folders;File Manager;Browse;SMB;Samba;SFTP;FTP;WebDAV;Network;Recycle "
 "Bin;Trash;"
-msgstr "File;Cartelle;Gestore file;Sfoglia;SMB;Samba;SFTP;FTP;WebDAV;Rete;Cestino;"
+msgstr ""
+"File;Cartelle;Gestore file;Sfoglia;SMB;Samba;SFTP;FTP;WebDAV;Rete;Cestino;"
 
 #: src/fm-browser.c:160 src/fm-drawer.c:488
 msgid "Home"
@@ -46,11 +47,11 @@ msgstr "Su"
 msgid "%s free"
 msgstr "%s liberi"
 
-#: src/fm-browser.c:417 src/fm-browser.c:976
+#: src/fm-browser.c:417 src/fm-browser.c:973
 msgid "No results"
 msgstr "Nessun risultato"
 
-#: src/fm-browser.c:421 src/fm-jobs.c:985
+#: src/fm-browser.c:421 src/fm-jobs.c:984
 msgid "The Recycle Bin is empty"
 msgstr "Il Cestino è vuoto"
 
@@ -58,184 +59,188 @@ msgstr "Il Cestino è vuoto"
 msgid "Empty folder"
 msgstr "Cartella vuota"
 
-#: src/fm-browser.c:808
+#: src/fm-browser.c:572
+msgid "Could not open the folder"
+msgstr "Impossibile aprire la cartella"
+
+#: src/fm-browser.c:805
 msgid "Open"
 msgstr "Apri"
 
-#: src/fm-browser.c:808
+#: src/fm-browser.c:805
 msgid "Open location"
 msgstr "Apri posizione"
 
-#: src/fm-dialogs.c:135 src/fm-dialogs.c:170 src/fm-dialogs.c:544
-#: src/fm-dialogs.c:640 src/fm-jobs.c:160 src/fm-jobs.c:857 src/fm-mount.c:181
-#: src/fm-remote-page.c:291 src/fm-remote-page.c:599 src/fm-window.c:1096
+#: src/fm-dialogs.c:153 src/fm-dialogs.c:190 src/fm-dialogs.c:564
+#: src/fm-dialogs.c:660 src/fm-jobs.c:160 src/fm-jobs.c:857 src/fm-mount.c:181
+#: src/fm-remote-page.c:291 src/fm-remote-page.c:599 src/fm-window.c:1094
 msgid "Cancel"
 msgstr "Annulla"
 
-#: src/fm-dialogs.c:136 src/fm-dialogs.c:171 src/fm-dialogs.c:424
-#: src/fm-dialogs.c:545 src/fm-dialogs.c:641 src/fm-mount.c:182
+#: src/fm-dialogs.c:154 src/fm-dialogs.c:191 src/fm-dialogs.c:444
+#: src/fm-dialogs.c:565 src/fm-dialogs.c:661 src/fm-mount.c:182
 #: src/fm-remote-page.c:292
 msgid "OK"
 msgstr "OK"
 
-#: src/fm-dialogs.c:355
+#: src/fm-dialogs.c:375
 #, c-format
 msgid "Folder : %u, File : %u"
 msgstr "Cartelle: %u, file: %u"
 
-#: src/fm-dialogs.c:365 src/fm-window.c:715
+#: src/fm-dialogs.c:385 src/fm-window.c:714
 msgid "Properties"
 msgstr "Proprietà"
 
-#: src/fm-dialogs.c:385
+#: src/fm-dialogs.c:405
 msgid "Folder"
 msgstr "Cartella"
 
-#: src/fm-dialogs.c:388
+#: src/fm-dialogs.c:408
 msgid "Name"
 msgstr "Nome"
 
-#: src/fm-dialogs.c:389
+#: src/fm-dialogs.c:409
 msgid "Type"
 msgstr "Tipo"
 
-#: src/fm-dialogs.c:392 src/fm-dialogs.c:399 src/fm-dialogs.c:417
+#: src/fm-dialogs.c:412 src/fm-dialogs.c:419 src/fm-dialogs.c:437
 msgid "Size"
 msgstr "Dimensione"
 
-#: src/fm-dialogs.c:392 src/fm-dialogs.c:393 src/fm-dialogs.c:417
-#: src/fm-dialogs.c:418
+#: src/fm-dialogs.c:412 src/fm-dialogs.c:413 src/fm-dialogs.c:437
+#: src/fm-dialogs.c:438
 msgid "Calculating…"
 msgstr "Calcolo in corso…"
 
-#: src/fm-dialogs.c:393 src/fm-dialogs.c:418
+#: src/fm-dialogs.c:413 src/fm-dialogs.c:438
 msgid "Contents"
 msgstr "Contenuto"
 
-#: src/fm-dialogs.c:402
+#: src/fm-dialogs.c:422
 msgid "Modified"
 msgstr "Modificato"
 
-#: src/fm-dialogs.c:403 src/fm-dialogs.c:420
+#: src/fm-dialogs.c:423 src/fm-dialogs.c:440
 msgid "Path"
 msgstr "Percorso"
 
-#: src/fm-dialogs.c:408
+#: src/fm-dialogs.c:428
 msgid "Permissions"
 msgstr "Permessi"
 
-#: src/fm-dialogs.c:410
+#: src/fm-dialogs.c:430
 msgid "Hidden"
 msgstr "Nascosto"
 
-#: src/fm-dialogs.c:410
+#: src/fm-dialogs.c:430
 msgid "Yes"
 msgstr "Sì"
 
-#: src/fm-dialogs.c:410
+#: src/fm-dialogs.c:430
 msgid "No"
 msgstr "No"
 
-#: src/fm-dialogs.c:504
+#: src/fm-dialogs.c:524
 msgid "Name ▲"
 msgstr "Nome ▲"
 
-#: src/fm-dialogs.c:504
+#: src/fm-dialogs.c:524
 msgid "Name ▼"
 msgstr "Nome ▼"
 
-#: src/fm-dialogs.c:504
+#: src/fm-dialogs.c:524
 msgid "Size ▲"
 msgstr "Dimensione ▲"
 
-#: src/fm-dialogs.c:504
+#: src/fm-dialogs.c:524
 msgid "Size ▼"
 msgstr "Dimensione ▼"
 
-#: src/fm-dialogs.c:504
+#: src/fm-dialogs.c:524
 msgid "Date ▲"
 msgstr "Data ▲"
 
-#: src/fm-dialogs.c:504
+#: src/fm-dialogs.c:524
 msgid "Date ▼"
 msgstr "Data ▼"
 
-#: src/fm-dialogs.c:504
+#: src/fm-dialogs.c:524
 msgid "Type ▲"
 msgstr "Tipo ▲"
 
-#: src/fm-dialogs.c:505
+#: src/fm-dialogs.c:525
 msgid "Type ▼"
 msgstr "Tipo ▼"
 
 #. settings.xml's own categories, with only what applies on a Linux phone (spec §11, §13)
-#: src/fm-dialogs.c:508 src/fm-settings.c:56 src/fm-window.c:1360
+#: src/fm-dialogs.c:528 src/fm-settings.c:56 src/fm-window.c:1358
 msgid "View"
 msgstr "Visualizza"
 
 #. File Manager+'s view_type: the radios side by side, each with its glyph
-#: src/fm-dialogs.c:518
+#: src/fm-dialogs.c:538
 msgid "List"
 msgstr "Elenco"
 
-#: src/fm-dialogs.c:518
+#: src/fm-dialogs.c:538
 msgid "List view"
 msgstr "Visualizzazione elenco"
 
-#: src/fm-dialogs.c:519
+#: src/fm-dialogs.c:539
 msgid "Grid"
 msgstr "Griglia"
 
-#: src/fm-dialogs.c:519
+#: src/fm-dialogs.c:539
 msgid "Grid view"
 msgstr "Visualizzazione griglia"
 
-#: src/fm-dialogs.c:529
+#: src/fm-dialogs.c:549
 msgid "Sort By"
 msgstr "Ordina per"
 
-#: src/fm-dialogs.c:539 src/fm-settings.c:57
+#: src/fm-dialogs.c:559 src/fm-settings.c:57
 msgid "Show hidden files"
 msgstr "Mostra file nascosti"
 
-#: src/fm-dialogs.c:540 src/fm-settings.c:58
+#: src/fm-dialogs.c:560 src/fm-settings.c:58
 msgid "Show thumbnails"
 msgstr "Mostra anteprime"
 
-#: src/fm-dialogs.c:576
+#: src/fm-dialogs.c:596
 #, c-format
 msgid "Are you sure you want to delete '%s'?"
 msgstr "Vuoi davvero eliminare \"%s\"?"
 
-#: src/fm-dialogs.c:577
+#: src/fm-dialogs.c:597
 #, c-format
 msgid "Are you sure you want to move '%s' to the Recycle Bin?"
 msgstr "Vuoi davvero spostare \"%s\" nel Cestino?"
 
-#: src/fm-dialogs.c:580
+#: src/fm-dialogs.c:600
 #, c-format
 msgid "Are you sure you want to delete %d item?"
 msgid_plural "Are you sure you want to delete %d items?"
 msgstr[0] "Vuoi davvero eliminare %d elemento?"
 msgstr[1] "Vuoi davvero eliminare %d elementi?"
 
-#: src/fm-dialogs.c:584
+#: src/fm-dialogs.c:604
 #, c-format
 msgid "Are you sure you want to move %d item to the Recycle Bin?"
 msgid_plural "Are you sure you want to move %d items to the Recycle Bin?"
 msgstr[0] "Vuoi davvero spostare %d elemento nel Cestino?"
 msgstr[1] "Vuoi davvero spostare %d elementi nel Cestino?"
 
-#: src/fm-dialogs.c:601
+#: src/fm-dialogs.c:621
 #, c-format
 msgid "Folder : %u, File : %u, Size : %s"
 msgstr "Cartelle: %u, file: %u, dimensione: %s"
 
-#: src/fm-dialogs.c:620 src/fm-window.c:1083 src/fm-window.c:1089
+#: src/fm-dialogs.c:640 src/fm-window.c:1081 src/fm-window.c:1087
 msgid "Delete"
 msgstr "Elimina"
 
-#: src/fm-dialogs.c:633
+#: src/fm-dialogs.c:653
 msgid "Permanently delete"
 msgstr "Elimina definitivamente"
 
@@ -251,6 +256,10 @@ msgstr "Fissa"
 #: src/fm-remote-page.c:713
 msgid "Remove"
 msgstr "Rimuovi"
+
+#: src/fm-drawer.c:433 src/fm-drawer.c:444
+msgid "Not done"
+msgstr "Non fatto"
 
 #: src/fm-drawer.c:464
 msgid "Eject"
@@ -269,7 +278,7 @@ msgid "Recycle Bin"
 msgstr "Cestino"
 
 #. a smaller ⋮ than the toolbar's: 12 dp of dots, centred 254 dp in (fmplus-5)
-#: src/fm-drawer.c:538 src/fm-window.c:1369
+#: src/fm-drawer.c:538 src/fm-window.c:1367
 msgid "More options"
 msgstr "Altre opzioni"
 
@@ -287,17 +296,17 @@ msgid "Bookmark [%s] deleted successfully"
 msgstr "Segnalibro [%s] eliminato"
 
 #: src/fm-drawer.c:630 src/fm-drawer.c:639 src/fm-jobs.c:142
-#: src/fm-remote-page.c:696 src/fm-remote-page.c:713 src/fm-window.c:606
-#: src/fm-window.c:1091
+#: src/fm-remote-page.c:696 src/fm-remote-page.c:713 src/fm-window.c:605
+#: src/fm-window.c:1089
 msgid "Rename"
 msgstr "Rinomina"
 
 #. selection (action_mode_file_list): ✕, "N selected", Select All, Select a range
-#: src/fm-drawer.c:711 src/fm-window.c:1408
+#: src/fm-drawer.c:711 src/fm-window.c:1406
 msgid "Done"
 msgstr "Fine"
 
-#: src/fm-drawer.c:711 src/fm-remote-page.c:713 src/fm-window.c:1364
+#: src/fm-drawer.c:711 src/fm-remote-page.c:713 src/fm-window.c:1362
 msgid "Edit"
 msgstr "Modifica"
 
@@ -345,7 +354,7 @@ msgstr "Documenti"
 msgid "Recent files"
 msgstr "File recenti"
 
-#: src/fm-home.c:208 src/fm-window.c:1123
+#: src/fm-home.c:208 src/fm-window.c:1121
 msgid "Remote"
 msgstr "Remoto"
 
@@ -434,67 +443,67 @@ msgstr "Impossibile ripristinare i file"
 msgid "Failed to delete files"
 msgstr "Impossibile eliminare i file"
 
-#: src/fm-jobs.c:958
+#: src/fm-jobs.c:957
 #, c-format
 msgid "'%1$s' copied to %2$s"
 msgstr "\"%1$s\" copiato in %2$s"
 
-#: src/fm-jobs.c:959
+#: src/fm-jobs.c:958
 #, c-format
 msgid "%1$d item copied to %2$s"
 msgid_plural "%1$d items copied to %2$s"
 msgstr[0] "%1$d elemento copiato in %2$s"
 msgstr[1] "%1$d elementi copiati in %2$s"
 
-#: src/fm-jobs.c:963
+#: src/fm-jobs.c:962
 #, c-format
 msgid "'%1$s' moved to %2$s"
 msgstr "\"%1$s\" spostato in %2$s"
 
-#: src/fm-jobs.c:964
+#: src/fm-jobs.c:963
 #, c-format
 msgid "%1$d item moved to %2$s"
 msgid_plural "%1$d items moved to %2$s"
 msgstr[0] "%1$d elemento spostato in %2$s"
 msgstr[1] "%1$d elementi spostati in %2$s"
 
-#: src/fm-jobs.c:968
+#: src/fm-jobs.c:967
 #, c-format
 msgid "'%s' moved to the Recycle Bin"
 msgstr "\"%s\" spostato nel Cestino"
 
-#: src/fm-jobs.c:969
+#: src/fm-jobs.c:968
 #, c-format
 msgid "%d item moved to the Recycle Bin"
 msgid_plural "%d items moved to the Recycle Bin"
 msgstr[0] "%d elemento spostato nel Cestino"
 msgstr[1] "%d elementi spostati nel Cestino"
 
-#: src/fm-jobs.c:975
+#: src/fm-jobs.c:974
 #, c-format
 msgid "'%s' deleted"
 msgstr "\"%s\" eliminato"
 
-#: src/fm-jobs.c:976
+#: src/fm-jobs.c:975
 #, c-format
 msgid "%1$d item deleted"
 msgid_plural "%1$d items deleted"
 msgstr[0] "%1$d elemento eliminato"
 msgstr[1] "%1$d elementi eliminati"
 
-#: src/fm-jobs.c:980
+#: src/fm-jobs.c:979
 #, c-format
 msgid "'%s' restored from the Recycle Bin"
 msgstr "\"%s\" ripristinato dal Cestino"
 
-#: src/fm-jobs.c:981
+#: src/fm-jobs.c:980
 #, c-format
 msgid "%d item restored from the Recycle Bin"
 msgid_plural "%d items restored from the Recycle Bin"
 msgstr[0] "%d elemento ripristinato dal Cestino"
 msgstr[1] "%d elementi ripristinati dal Cestino"
 
-#: src/fm-jobs.c:990
+#: src/fm-jobs.c:989
 msgid "Undo"
 msgstr "Annulla"
 
@@ -616,7 +625,8 @@ msgstr "Mostra cronologia"
 msgid "Show system storage"
 msgstr "Mostra memoria di sistema"
 
-#: src/fm-share.c:73 src/fm-share.c:101
+#. else the window closed meanwhile
+#: src/fm-share.c:71 src/fm-share.c:95
 msgid "Could not share the files"
 msgstr "Impossibile condividere i file"
 
@@ -649,91 +659,95 @@ msgstr " - Copia"
 msgid "Message"
 msgstr "Messaggio"
 
-#: src/fm-window.c:337 src/fm-window.c:643 src/fm-window.c:653
+#: src/fm-window.c:337 src/fm-window.c:642 src/fm-window.c:652
 msgid "No apps are installed to open this type of file"
 msgstr "Nessuna app installata può aprire questo tipo di file"
 
-#: src/fm-window.c:547 src/fm-window.c:849
+#: src/fm-window.c:339
+msgid "Could not open the file"
+msgstr "Impossibile aprire il file"
+
+#: src/fm-window.c:547 src/fm-window.c:848
 msgid "File or folder already exists"
 msgstr "Il file o la cartella esiste già"
 
-#: src/fm-window.c:570
+#: src/fm-window.c:569
 msgid "Failed to rename"
 msgstr "Impossibile rinominare"
 
-#: src/fm-window.c:666 src/fm-window.c:712
+#: src/fm-window.c:665 src/fm-window.c:711
 msgid "Open with"
 msgstr "Apri con"
 
-#: src/fm-window.c:677
+#: src/fm-window.c:676
 msgid "Bookmark created successfully"
 msgstr "Segnalibro creato"
 
-#: src/fm-window.c:681
+#: src/fm-window.c:680
 msgid "This folder is already bookmarked"
 msgstr "Questa cartella è già tra i segnalibri"
 
-#: src/fm-window.c:702
+#: src/fm-window.c:701
 msgid "Share"
 msgstr "Condividi"
 
-#: src/fm-window.c:707
+#: src/fm-window.c:706
 msgid "Add Bookmark"
 msgstr "Aggiungi segnalibro"
 
-#: src/fm-window.c:821 src/fm-window.c:1362
+#: src/fm-window.c:820 src/fm-window.c:1360
 msgid "Empty Recycle Bin"
 msgstr "Svuota Cestino"
 
-#: src/fm-window.c:821
+#: src/fm-window.c:820
 msgid "Are you sure you want to empty the Recycle Bin?"
 msgstr "Vuoi davvero svuotare il Cestino?"
 
-#: src/fm-window.c:845
+#: src/fm-window.c:844
 msgid "Folder name cannot be empty."
 msgstr "Il nome della cartella non può essere vuoto."
 
-#: src/fm-window.c:870
+#: src/fm-window.c:868
 msgid "Failed to create a folder"
 msgstr "Impossibile creare la cartella"
 
-#: src/fm-window.c:895
+#: src/fm-window.c:893
 msgid "Create Folder"
 msgstr "Crea cartella"
 
-#: src/fm-window.c:895 src/fm-window.c:942 src/fm-window.c:1097
+#: src/fm-window.c:893 src/fm-window.c:940 src/fm-window.c:1095
 msgid "New folder"
 msgstr "Nuova cartella"
 
-#: src/fm-window.c:943
+#: src/fm-window.c:941
 msgid "Refresh"
 msgstr "Aggiorna"
 
-#: src/fm-window.c:945 src/fm-window.c:1125 src/fm-window.c:1385
+#: src/fm-window.c:943 src/fm-window.c:1123 src/fm-window.c:1383
 msgid "Settings"
 msgstr "Impostazioni"
 
-#: src/fm-window.c:1082
+#: src/fm-window.c:1080
 msgid "Restore"
 msgstr "Ripristina"
 
-#: src/fm-window.c:1087
+#: src/fm-window.c:1085
 msgid "Copy"
 msgstr "Copia"
 
-#: src/fm-window.c:1088
+#: src/fm-window.c:1086
 msgid "Cut"
 msgstr "Taglia"
 
-#: src/fm-window.c:1092
+#: src/fm-window.c:1090
 msgid "More"
 msgstr "Altro"
 
-#: src/fm-window.c:1098
+#: src/fm-window.c:1096
 msgid "Paste"
 msgstr "Incolla"
 
-#: src/fm-window.c:1154
+#: src/fm-window.c:1152
 #, c-format
 msgid "%d selected"
 msgid_plural "%d selected"
@@ -741,29 +755,29 @@ msgstr[0] "%d selezionato"
 msgstr[1] "%d selezionati"
 
 #. normal: ☰, the title at 72 dp, the actions (48 dp; the overflow 36 dp and 4 dp in)
-#: src/fm-window.c:1352
+#: src/fm-window.c:1350
 msgid "Navigation menu"
 msgstr "Menu di navigazione"
 
-#: src/fm-window.c:1358 src/fm-window.c:1393
+#: src/fm-window.c:1356 src/fm-window.c:1391
 msgid "Search"
 msgstr "Cerca"
 
 #. File Manager+'s + is 17.3 dp of ink (fmplus-1): the theme's list-add (14 of its 16) at 20
-#: src/fm-window.c:1367
+#: src/fm-window.c:1365
 msgid "New location"
 msgstr "Nuova posizione"
 
 #. Settings: ← and the title
 #. search (view_search): ←, the field with its hint, the spinner while the folders are searched
-#: src/fm-window.c:1382 src/fm-window.c:1389
+#: src/fm-window.c:1380 src/fm-window.c:1387
 msgid "Back"
 msgstr "Indietro"
 
-#: src/fm-window.c:1414
+#: src/fm-window.c:1412
 msgid "Select All"
 msgstr "Seleziona tutto"
 
-#: src/fm-window.c:1417
+#: src/fm-window.c:1415
 msgid "Select a range"
 msgstr "Seleziona un intervallo"

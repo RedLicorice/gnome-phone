@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: neo-dialer\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 03:27+0000\n"
+"POT-Creation-Date: 2026-12-11 02:25+0000\n"
 "PO-Revision-Date: 2026-12-05 03:24+0000\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -153,71 +153,71 @@ msgctxt "call duration"
 msgid "%ds"
 msgstr "%ds"
 
-#: src/call-details.c:140
+#: src/call-details.c:141
 msgid "Emergency number"
 msgstr "Numero di emergenza"
 
-#: src/call-details.c:145
+#: src/call-details.c:146
 #, c-format
 msgctxt "call_subject_type_and_number"
 msgid "%1$s %2$s"
 msgstr "%1$s %2$s"
 
-#: src/call-details.c:199 src/call-stats.c:433
+#: src/call-details.c:200 src/call-stats.c:434
 msgid "Call"
 msgstr "Chiama"
 
 #. the "Incoming calls" channel, high importance with a full-screen intent: it peeks, and stays while it rings
 #. INCOMING_CALL_QUIET: the answer screen is up, so on the ongoing channel, which does not peek
-#: src/call-details.c:217 src/call-notifications.c:54
+#: src/call-details.c:218 src/call-notifications.c:54
 #: src/call-notifications.c:60
 msgid "Incoming call"
 msgstr "Chiamata in arrivo"
 
-#: src/call-details.c:222
+#: src/call-details.c:223
 msgid "Call answered on another device"
 msgstr "Chiamata accettata su un altro dispositivo"
 
-#: src/call-details.c:227
+#: src/call-details.c:228
 msgid "Outgoing call"
 msgstr "Chiamata in uscita"
 
-#: src/call-details.c:232
+#: src/call-details.c:233
 msgid "Voicemail"
 msgstr "Segreteria"
 
-#: src/call-details.c:237
+#: src/call-details.c:238
 msgid "Declined call"
 msgstr "Chiamata rifiutata"
 
-#: src/call-details.c:242
+#: src/call-details.c:243
 msgid "Blocked call"
 msgstr "Chiamata bloccata"
 
 #. a missed call peeks (the "Missed calls" channel is high importance)
-#: src/call-details.c:248 src/call-notifications.c:123
+#: src/call-details.c:249 src/call-notifications.c:123
 msgid "Missed call"
 msgstr "Chiamata persa"
 
-#: src/call-details.c:361 src/call-stats.c:675 src/call-stats.c:900
+#: src/call-details.c:362 src/call-stats.c:676 src/call-stats.c:901
 msgid "Text copied"
 msgstr "Testo copiato"
 
-#: src/call-details.c:392 src/call-stats.c:700 src/call-stats.c:927
-#: src/recents-page.c:1146
+#: src/call-details.c:393 src/call-stats.c:701 src/call-stats.c:928
+#: src/recents-page.c:1143
 msgid "Copy number"
 msgstr "Copia numero"
 
-#: src/call-details.c:394 src/call-stats.c:703 src/call-stats.c:929
-#: src/recents-page.c:1148
+#: src/call-details.c:395 src/call-stats.c:704 src/call-stats.c:930
+#: src/recents-page.c:1145
 msgid "Edit number before call"
 msgstr "Modifica numero prima di chiamare"
 
-#: src/call-details.c:397 src/recents-page.c:1157
+#: src/call-details.c:398 src/recents-page.c:1154
 msgid "Delete"
 msgstr "Elimina"
 
-#: src/call-details.c:484 src/recents-page.c:623
+#: src/call-details.c:485 src/recents-page.c:624
 msgid "Call details"
 msgstr "Dettagli chiamata"
 
@@ -226,12 +226,12 @@ msgstr "Dettagli chiamata"
 #. Android names it "Close"; here its name is the one the shell's back gesture clicks
 #. Android's "Navigate up"; named for the shell's back gesture, which clicks a Back button
 #. Android calls it "stop searching"; its name is the one the shell's back gesture clicks
-#: src/call-details.c:492 src/call-history.c:345 src/call-stats.c:741
-#: src/dialer-settings.c:941 src/favorites-page.c:496 src/search-bar.c:380
+#: src/call-details.c:493 src/call-history.c:345 src/call-stats.c:742
+#: src/dialer-settings.c:941 src/favorites-page.c:497 src/search-bar.c:380
 msgid "Back"
 msgstr "Indietro"
 
-#: src/call-details.c:493 src/call-stats.c:742
+#: src/call-details.c:494 src/call-stats.c:743
 msgid "Close"
 msgstr "Chiudi"
 
@@ -256,7 +256,7 @@ msgid "This will delete all calls from your history"
 msgstr "Verranno eliminate tutte le chiamate dalla cronologia"
 
 #: src/call-history.c:238 src/dialer-settings.c:429 src/dialer-settings.c:775
-#: src/dialer-settings.c:854 src/recents-page.c:1072 src/recents-page.c:1091
+#: src/dialer-settings.c:854 src/recents-page.c:1069 src/recents-page.c:1088
 msgid "Cancel"
 msgstr "Annulla"
 
@@ -280,7 +280,7 @@ msgstr "Cancella cronologia chiamate"
 msgid "Call History"
 msgstr "Cronologia chiamate"
 
-#: src/call-history.c:346 src/dialer-settings.c:942 src/favorites-page.c:497
+#: src/call-history.c:346 src/dialer-settings.c:942 src/favorites-page.c:498
 msgid "Navigate up"
 msgstr "Torna su"
 
@@ -326,22 +326,18 @@ msgid "Call back"
 msgstr "Richiama"
 
 #: src/calls.c:953
-#, c-format
 msgid "The phone is in gateway mode: calls go over SIP"
 msgstr "Il telefono è in modalità gateway: le chiamate passano via SIP"
 
 #: src/calls.c:955
-#, c-format
 msgid "Mobile network not available"
 msgstr "Rete mobile non disponibile"
 
 #: src/calls.c:993
-#, c-format
 msgid "No number to call"
 msgstr "Nessun numero da chiamare"
 
 #: src/calls.c:999
-#, c-format
 msgid "Emergency calls only"
 msgstr "Solo chiamate di emergenza"
 
@@ -351,7 +347,6 @@ msgid "Call %u is not ringing"
 msgstr "La chiamata %u non sta squillando"
 
 #: src/calls.c:1219
-#, c-format
 msgid "This phone cannot hold calls"
 msgstr "Questo telefono non può mettere in attesa le chiamate"
 
@@ -369,93 +364,93 @@ msgstr "La chiamata %u non attende toni da inviare"
 msgid "No call service"
 msgstr "Servizio chiamate non disponibile"
 
-#: src/call-stats.c:184
+#: src/call-stats.c:185
 #, c-format
 msgid "%d call"
 msgid_plural "%d calls"
 msgstr[0] "%d chiamata"
 msgstr[1] "%d chiamate"
 
-#: src/call-stats.c:211
+#: src/call-stats.c:212
 #, c-format
 msgid "%d hr"
 msgid_plural "%d hrs"
 msgstr[0] "%d ora"
 msgstr[1] "%d ore"
 
-#: src/call-stats.c:216
+#: src/call-stats.c:217
 #, c-format
 msgid "%d min"
 msgid_plural "%d mins"
 msgstr[0] "%d min"
 msgstr[1] "%d min"
 
-#: src/call-stats.c:222
+#: src/call-stats.c:223
 #, c-format
 msgid "%d sec"
 msgid_plural "%d secs"
 msgstr[0] "%d s"
 msgstr[1] "%d s"
 
-#: src/call-stats.c:445
+#: src/call-stats.c:446
 #, c-format
 msgid "Incoming: %s"
 msgstr "In arrivo: %s"
 
-#: src/call-stats.c:446
+#: src/call-stats.c:447
 #, c-format
 msgid "Outgoing: %s"
 msgstr "In uscita: %s"
 
-#: src/call-stats.c:447
+#: src/call-stats.c:448
 #, c-format
 msgid "Missed: %s"
 msgstr "Perse: %s"
 
-#: src/call-stats.c:448
+#: src/call-stats.c:449
 #, c-format
 msgid "Blocked: %s"
 msgstr "Bloccate: %s"
 
-#: src/call-stats.c:475
+#: src/call-stats.c:476
 #, c-format
 msgid "%d%%"
 msgstr "%d%%"
 
 #. Call durations: the card stays when the number was never talked to, with nothing in it (its container goes)
-#: src/call-stats.c:585
+#: src/call-stats.c:586
 msgid "Call durations"
 msgstr "Durata chiamate"
 
-#: src/call-stats.c:591 src/call-stats.c:616
+#: src/call-stats.c:592 src/call-stats.c:617
 msgid "Of total"
 msgstr "Del totale"
 
-#: src/call-stats.c:595 src/call-stats.c:621
+#: src/call-stats.c:596 src/call-stats.c:622
 msgid "This number"
 msgstr "Questo numero"
 
 #. Call count
-#: src/call-stats.c:611
+#: src/call-stats.c:612
 msgid "Call count"
 msgstr "Numero di chiamate"
 
 #. Average call duration: just its title when nothing was talked on
-#: src/call-stats.c:638
+#: src/call-stats.c:639
 msgid "Average call duration"
 msgstr "Durata media delle chiamate"
 
-#: src/call-stats.c:733
+#: src/call-stats.c:734
 msgid "Contact statistics details"
 msgstr "Dettagli statistiche del contatto"
 
-#: src/call-stats.c:1071
+#: src/call-stats.c:1072
 #, c-format
 msgid "Total: %1$s, %2$s"
 msgstr "Totale: %1$s, %2$s"
 
 #. the empty view covers the band too; no "time range" here, so always this line
-#: src/call-stats.c:1243 src/recents-page.c:1271
+#: src/call-stats.c:1244 src/recents-page.c:1268
 msgid "Your call history is empty"
 msgstr "La cronologia chiamate è vuota"
 
@@ -540,8 +535,8 @@ msgstr "Altro"
 msgid "You don't have any contacts yet"
 msgstr "Non hai ancora contatti"
 
-#: src/contacts-page.c:617 src/contacts-page.c:637 src/recents-page.c:608
-#: src/search-page.c:672
+#: src/contacts-page.c:617 src/contacts-page.c:637 src/recents-page.c:609
+#: src/search-page.c:673
 msgid "Create new contact"
 msgstr "Crea nuovo contatto"
 
@@ -622,7 +617,7 @@ msgstr "Vibra al 45° secondo di ogni minuto durante le chiamate in uscita"
 msgid "Sounds and vibration"
 msgstr "Suoni e vibrazione"
 
-#: src/dialer-settings.c:771 src/recents-page.c:1087
+#: src/dialer-settings.c:771 src/recents-page.c:1084
 #, c-format
 msgid "Unblock %s?"
 msgstr "Sbloccare %s?"
@@ -684,6 +679,10 @@ msgctxt "tab_all_contacts"
 msgid "Contacts"
 msgstr "Contatti"
 
+#: src/dialer-window.c:545
+msgid "The call did not go out"
+msgstr "La chiamata non è partita"
+
 #: src/dialpad.c:597
 msgid "Close keypad"
 msgstr "Chiudi tastierino"
@@ -692,71 +691,71 @@ msgstr "Chiudi tastierino"
 msgid "backspace"
 msgstr "cancella"
 
-#: src/dialpad-sheet.c:301
+#: src/dialpad-sheet.c:302
 msgid "Add 2-sec pause"
 msgstr "Aggiungi pausa di 2 secondi"
 
-#: src/dialpad-sheet.c:302
+#: src/dialpad-sheet.c:303
 msgid "Add wait"
 msgstr "Aggiungi attesa"
 
-#: src/dialpad-sheet.c:327
+#: src/dialpad-sheet.c:328
 msgid "dial"
 msgstr "chiama"
 
-#: src/favorites-page.c:223
+#: src/favorites-page.c:224
 msgctxt "disambig_option_voice_call"
 msgid "Call"
 msgstr "Chiama"
 
-#: src/favorites-page.c:234
+#: src/favorites-page.c:235
 msgid "Choose call type"
 msgstr "Scegli tipo di chiamata"
 
 #. "Remember this choice": a 48 dp check box in a 64 dp strip
-#: src/favorites-page.c:261
+#: src/favorites-page.c:262
 msgid "Remember this choice"
 msgstr "Ricorda questa scelta"
 
-#: src/favorites-page.c:345 src/search-page.c:568
+#: src/favorites-page.c:346 src/search-page.c:569
 #, c-format
 msgid "%1$s %2$s"
 msgstr "%1$s %2$s"
 
-#: src/favorites-page.c:349
+#: src/favorites-page.c:350
 msgid "Voice Call"
 msgstr "Chiamata vocale"
 
-#: src/favorites-page.c:351
+#: src/favorites-page.c:352
 msgid "Message"
 msgstr "Messaggio"
 
-#: src/favorites-page.c:353
+#: src/favorites-page.c:354
 msgid "Remove"
 msgstr "Rimuovi"
 
-#: src/favorites-page.c:354
+#: src/favorites-page.c:355
 msgid "Contact info"
 msgstr "Informazioni contatto"
 
-#: src/favorites-page.c:483
+#: src/favorites-page.c:484
 msgid "Choose a contact"
 msgstr "Scegli un contatto"
 
-#: src/favorites-page.c:532
+#: src/favorites-page.c:533
 msgid "Favorites"
 msgstr "Preferiti"
 
-#: src/favorites-page.c:533
+#: src/favorites-page.c:534
 msgctxt "speed_dial_add_button_text"
 msgid "Add"
 msgstr "Aggiungi"
 
-#: src/favorites-page.c:642
+#: src/favorites-page.c:643
 msgid "You haven't added any favorites yet"
 msgstr "Non hai ancora aggiunto preferiti"
 
-#: src/favorites-page.c:642
+#: src/favorites-page.c:643
 msgid "Add favorite"
 msgstr "Aggiungi preferito"
 
@@ -826,6 +825,10 @@ msgstr "No"
 msgid "Yes"
 msgstr "Sì"
 
+#: src/incall-window.c:193
+msgid "That did not work"
+msgstr "Non ha funzionato"
+
 #: src/nav-bar.c:289
 msgctxt "bottom_nav_count_9_plus"
 msgid "9+"
@@ -843,37 +846,37 @@ msgstr "Sconosciuto"
 msgid "Payphone"
 msgstr "Telefono pubblico"
 
-#: src/recents-page.c:138
+#: src/recents-page.c:139
 msgid "Blocked"
 msgstr "Bloccata"
 
-#: src/recents-page.c:277
+#: src/recents-page.c:278
 #, c-format
 msgid "(%1$u) %2$s"
 msgstr "(%1$u) %2$s"
 
-#: src/recents-page.c:610 src/search-page.c:674
+#: src/recents-page.c:611 src/search-page.c:675
 msgid "Add to a contact"
 msgstr "Aggiungi a un contatto"
 
-#: src/recents-page.c:614
+#: src/recents-page.c:615
 msgid "Send a message"
 msgstr "Invia un messaggio"
 
-#: src/recents-page.c:618 src/recents-page.c:1153
+#: src/recents-page.c:619 src/recents-page.c:1150
 msgid "Unblock number"
 msgstr "Sblocca numero"
 
-#: src/recents-page.c:620 src/recents-page.c:1155
+#: src/recents-page.c:621 src/recents-page.c:1152
 msgid "Block number"
 msgstr "Blocca numero"
 
-#: src/recents-page.c:624
+#: src/recents-page.c:625
 #, c-format
 msgid "Call details for %s"
 msgstr "Dettagli chiamata per %s"
 
-#: src/recents-page.c:741 src/search-page.c:683
+#: src/recents-page.c:742 src/search-page.c:684
 #, c-format
 msgid "Call %s"
 msgstr "Chiama %s"
@@ -882,32 +885,32 @@ msgstr "Chiama %s"
 msgid "Problem blocking this number"
 msgstr "Problema durante il blocco del numero"
 
-#: src/recents-page.c:1057
+#: src/recents-page.c:1055
 msgid "Problem unblocking this number"
 msgstr "Problema durante lo sblocco del numero"
 
-#: src/recents-page.c:1068
+#: src/recents-page.c:1065
 #, c-format
 msgid "Block %s?"
 msgstr "Bloccare %s?"
 
-#: src/recents-page.c:1071
+#: src/recents-page.c:1068
 msgid "You will no longer receive calls or texts from this number."
 msgstr "Non riceverai più chiamate o messaggi da questo numero."
 
-#: src/recents-page.c:1073
+#: src/recents-page.c:1070
 msgid "BLOCK"
 msgstr "BLOCCA"
 
-#: src/recents-page.c:1092
+#: src/recents-page.c:1089
 msgid "UNBLOCK"
 msgstr "SBLOCCA"
 
-#: src/recents-page.c:1271
+#: src/recents-page.c:1268
 msgid "You have no missed calls."
 msgstr "Non hai chiamate perse."
 
-#: src/recents-page.c:1272
+#: src/recents-page.c:1269
 msgid "Make a call"
 msgstr "Effettua una chiamata"
 
@@ -927,14 +930,14 @@ msgstr "interrompi ricerca"
 msgid "Clear search"
 msgstr "Cancella ricerca"
 
-#: src/search-page.c:517
+#: src/search-page.c:518
 msgid "All contacts"
 msgstr "Tutti i contatti"
 
-#: src/search-page.c:688
+#: src/search-page.c:689
 msgid "Send SMS"
 msgstr "Invia SMS"
 
-#: src/modem.c:302 src/modem.c:338
+#: src/modem.c:304 src/modem.c:340
 msgid "There is no modem"
 msgstr "Nessun modem"

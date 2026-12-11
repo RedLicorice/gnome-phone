@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: neo-voice\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 03:26+0000\n"
+"POT-Creation-Date: 2026-12-11 02:25+0000\n"
 "PO-Revision-Date: 2026-12-05 03:26+0000\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -23,7 +23,9 @@ msgstr "Rilevamenti"
 
 #: data/de.yesman.NeoVoice.desktop.in:4
 msgid "@ASSISTANT@'s wake word detections: listen, label, trim"
-msgstr "I rilevamenti della parola di attivazione di @ASSISTANT@: ascolta, etichetta, taglia"
+msgstr ""
+"I rilevamenti della parola di attivazione di @ASSISTANT@: ascolta, "
+"etichetta, taglia"
 
 #: data/de.yesman.NeoVoice.desktop.in:10
 msgid "Minerva;@ASSISTANT@;Voice;Wake;Detections;"
@@ -38,14 +40,15 @@ msgid "No file in the reply"
 msgstr "Nessun file nella risposta"
 
 #. the quotes around the words the voice service heard
-#: src/nv-window.c:244
+#: src/nv-window.c:243
 #, c-format
 msgid "\"%s\""
 msgstr "«%s»"
 
 #: src/neo-voice-ui.json
 msgid "No detections. Turn the log on in Settings > Minerva > Voice."
-msgstr "Nessun rilevamento. Il registro si accende in Impostazioni > Minerva > Voce."
+msgstr ""
+"Nessun rilevamento. Il registro si accende in Impostazioni > Minerva > Voce."
 
 #: src/neo-voice-ui.json
 msgid "Pick a detection"
@@ -248,5 +251,12 @@ msgid "Note saved"
 msgstr "Nota salvata"
 
 #: src/neo-voice-ui.json
-msgid "Failed: %s"
-msgstr "Non riuscito: %s"
+msgid "That did not work"
+msgstr "Non ha funzionato"
+
+#: src/neo-voice-ui.json
+msgid "Could not read the detections"
+msgstr "Impossibile leggere i rilevamenti"
+
+#~ msgid "Failed: %s"
+#~ msgstr "Non riuscito: %s"

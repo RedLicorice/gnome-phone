@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: neo-remote\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 03:26+0000\n"
+"POT-Creation-Date: 2026-12-11 02:25+0000\n"
 "PO-Revision-Date: 2026-12-05 03:26+0000\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -24,7 +24,9 @@ msgstr "Telecomando"
 #: data/de.yesman.NeoRemote.desktop.in:4
 msgid ""
 "The phone as an infrared remote: TV and other devices, buttons and macros"
-msgstr "Il telefono come telecomando a infrarossi: TV e altri apparecchi, tasti e macro"
+msgstr ""
+"Il telefono come telecomando a infrarossi: TV e altri apparecchi, tasti e "
+"macro"
 
 #: data/de.yesman.NeoRemote.desktop.in:10
 msgid "Remote;Infrared;IR;TV;"
@@ -219,5 +221,12 @@ msgid "Added \"%s\""
 msgstr "Aggiunto «%s»"
 
 #: src/ui.json
-msgid "The remote service does not answer: %s"
-msgstr "Il servizio del telecomando non risponde: %s"
+msgid "The remote service does not answer"
+msgstr "Il servizio del telecomando non risponde"
+
+#: src/ui.json
+msgid "That did not work"
+msgstr "Non ha funzionato"
+
+#~ msgid "The remote service does not answer: %s"
+#~ msgstr "Il servizio del telecomando non risponde: %s"

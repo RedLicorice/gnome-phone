@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: neo-prompt\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 03:25+0000\n"
+"POT-Creation-Date: 2026-12-11 02:25+0000\n"
 "PO-Revision-Date: 2026-12-05 03:25+0000\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -40,9 +40,26 @@ msgstr[1] "≈ %d token"
 msgid "(untitled)"
 msgstr "(senza titolo)"
 
-#: src/np-editor.c:940
+#: src/np-editor.c:888 src/np-editor.c:926 src/np-editor.c:939
+#: src/np-editor.c:985
+msgid "Not saved"
+msgstr "Non salvato"
+
+#: src/np-editor.c:909
+msgid "The earlier text was not kept"
+msgstr "Il testo precedente non è stato conservato"
+
+#: src/np-editor.c:939
 msgid "No destination"
 msgstr "Nessuna destinazione"
+
+#: src/np-editor.c:1036
+msgid "Not valid JSON"
+msgstr "JSON non valido"
+
+#: src/np-editor.c:1116
+msgid "Could not open the text"
+msgstr "Impossibile aprire il testo"
 
 #: src/np-history.c:169
 #, c-format
@@ -58,22 +75,22 @@ msgid_plural "%d characters"
 msgstr[0] "%d carattere"
 msgstr[1] "%d caratteri"
 
-#: src/np-store.c:679
+#: src/np-store.c:677
 msgid "Command not started"
 msgstr "Comando non avviato"
 
-#: src/np-store.c:693
+#: src/np-store.c:691
 msgid "Refused"
 msgstr "Rifiutato"
 
-#: src/np-store.c:860
+#: src/np-store.c:858
 msgid "No source"
 msgstr "Nessuna sorgente"
 
-#: src/np-store.c:970
+#: src/np-store.c:968
 msgid "History folder not created"
 msgstr "Cartella della cronologia non creata"
 
-#: src/np-store.c:976
+#: src/np-store.c:974
 msgid "Snapshot not written"
 msgstr "Snapshot non scritto"
