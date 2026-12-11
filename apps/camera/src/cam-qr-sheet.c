@@ -694,13 +694,9 @@ toast (CamQrSheet *self, const char *text)
 static void ask_passphrase (CamQrSheet *self, const char *message);
 
 static void
-show_line (CamQrSheet *self, const char *text, gboolean error)
+show_line (CamQrSheet *self, const char *text)
 {
   gtk_label_set_text (GTK_LABEL (self->line), text);
-  if (error)
-    gtk_widget_add_css_class (self->line, "cam-qr-error");
-  else
-    gtk_widget_remove_css_class (self->line, "cam-qr-error");
 }
 
 static void
@@ -714,22 +710,22 @@ on_import_done (CamKeyResult *key, gpointer data)
     {
       text = g_strdup_printf (_("Key for %s saved"), key->name ? key->name : self->result->provider);
       gtk_label_set_text (GTK_LABEL (self->title), _("Key saved"));
-      show_line (self, text, FALSE);
+      show_line (self, text);
       gtk_widget_set_visible (self->import, FALSE);
       cam_scrub (g_steal_pointer (&self->secret));
       toast (self, text);
     }
   else if (key->need_passphrase)
     {
-      show_line (self, self->result->data, FALSE);
+      show_line (self, self->result->data);
       gtk_widget_set_sensitive (self->import, TRUE);
       ask_passphrase (self, key->error);
     }
   else
     {
-      show_line (self, key->error ? key->error : _("The key could not be saved"), TRUE);
+      show_line (self, self->result->data);
       gtk_widget_set_sensitive (self->import, TRUE);
-      toast (self, _("The key could not be saved"));
+      neo_dialog_failed (GTK_WIDGET (self), _("The key could not be saved"), key->error);
     }
   g_object_unref (self);
 }
@@ -739,7 +735,7 @@ run_import (CamQrSheet *self, const char *passphrase)
 {
   self->busy = TRUE;
   gtk_widget_set_sensitive (self->import, FALSE);
-  show_line (self, _("Saving…"), FALSE);
+  show_line (self, _("Saving…"));
   cam_key_import_run (self->secret, passphrase, on_import_done, g_object_ref (self));
 }
 
@@ -754,17 +750,16 @@ on_pair_done (CamKeyResult *key, gpointer data)
     {
       text = g_strdup (key->message && *key->message ? key->message : _("Paired"));
       gtk_label_set_text (GTK_LABEL (self->title), _("Paired"));
-      show_line (self, text, FALSE);
+      show_line (self, text);
       gtk_widget_set_visible (self->import, FALSE);
       cam_scrub (g_steal_pointer (&self->secret));
       toast (self, text);
     }
   else
     {
-      text = g_strdup (key->error && *key->error ? key->error : _("The code could not be used"));
-      show_line (self, text, TRUE);
+      show_line (self, self->result->data);
       gtk_widget_set_sensitive (self->import, TRUE);
-      toast (self, text);
+      neo_dialog_failed (GTK_WIDGET (self), _("The code could not be used"), key->error);
     }
   g_object_unref (self);
 }
@@ -774,7 +769,7 @@ run_pair (CamQrSheet *self)
 {
   self->busy = TRUE;
   gtk_widget_set_sensitive (self->import, FALSE);
-  show_line (self, _("Pairing…"), FALSE);
+  show_line (self, _("Pairing…"));
   cam_pair_run (self->result->provider, self->secret, on_pair_done, g_object_ref (self));
 }
 
@@ -855,7 +850,7 @@ on_card (NeoPressable *card, CamQrSheet *self)
   if (!ok)
     {
       g_message ("scan: %s", error ? error->message : "no app");
-      toast (self, _("No app available to handle this action"));
+      neo_dialog_alert (GTK_WIDGET (self), _("No app available to handle this action"), NULL);
     }
 }
 

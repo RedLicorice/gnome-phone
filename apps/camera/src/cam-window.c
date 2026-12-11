@@ -171,16 +171,39 @@ on_close_timeout (gpointer data)
   return G_SOURCE_REMOVE;
 }
 
-/* an error toast, then the app closes as Aperture's activity finishes */
+/* what went wrong: a popup over the viewfinder (the toast tells only what worked) */
+static void
+alert (CamView *self, const char *text)
+{
+  neo_dialog_alert (GTK_WIDGET (self), text, NULL);
+}
+
+static void
+on_close_answered (NeoDialog *dialog, int response, CamView *self)
+{
+  if (self->window)
+    gtk_window_destroy (self->window);
+}
+
+/* an error that ends the app: a popup, and the app closes once it is answered, as Aperture's activity finishes */
+static void
+close_with (CamView *self, const char *text)
+{
+  NeoDialog *dialog = neo_dialog_new (text);
+
+  neo_dialog_add_button (dialog, _("OK"), NEO_RESPONSE_OK);
+  g_signal_connect (dialog, "response", G_CALLBACK (on_close_answered), self);
+  neo_dialog_present (dialog, GTK_WIDGET (self));
+}
+
 static void
 fail (CamView *self, const char *text)
 {
   if (self->closing)
     return;
   self->closing = TRUE;
-  toast (self, text);
   sync_running (self);
-  self->close_timer = g_timeout_add (CAM_MS_TOAST + 300, on_close_timeout, self);
+  close_with (self, text);
 }
 
 static GtkWidget *
@@ -1180,7 +1203,7 @@ on_gallery (CamGallery *gallery, CamView *self)
     return;
   context = gdk_display_get_app_launch_context (gtk_widget_get_display (GTK_WIDGET (self)));
   if (!cam_storage_open_gallery (self->storage, context))
-    toast (self, _("No app available to handle this action"));
+    alert (self, _("No app available to handle this action"));
 }
 
 /* ---- the camera ------------------------------------------------------------------------------------------------ */
@@ -1283,7 +1306,7 @@ go_back (CamView *self)
   use_camera (self, camera);
   remember_camera (self);
   update_controls (self);
-  toast (self, _("This camera did not start, back to the one before"));
+  alert (self, _("This camera did not start, back to the one before"));
   bind_camera (self);
   return TRUE;
 }
@@ -1303,7 +1326,7 @@ on_pipeline_error (CamPipeline *pipeline, int error, const char *detail, CamView
         fail (self, _("There was an error while preparing the stream. Please report this to the developers."));
       break;
     default:
-      toast (self, _("Error while setting up the session. The app will try to recover."));
+      alert (self, _("Error while setting up the session. The app will try to recover."));
       break;
     }
 }
@@ -1371,7 +1394,7 @@ set_mode (CamView *self, CamMode mode, gboolean animate)
 
   if (mode == CAM_MODE_VIDEO && cam_encoder_get () && !can_record (self))
     {
-      toast (self, _("No camera supports video recording."));
+      alert (self, _("No camera supports video recording."));
       cam_mode_selector_set_mode (CAM_MODE_SELECTOR (self->modes), self->mode, FALSE);
       return;
     }
@@ -1477,7 +1500,7 @@ on_focus_state (CamFocus *focus, int state, int reason, CamView *self)
     case CAM_FOCUS_FAILED:
       self->ring_up = FALSE;
       cam_viewfinder_focus_done (viewfinder, FALSE);
-      toast (self, focus_failed_text (reason));
+      alert (self, focus_failed_text (reason));
       break;
     default:
       if (self->ring_up)
@@ -1721,7 +1744,7 @@ night_done (NightShot *shot, gboolean ok, const char *why)
   else
     {
       g_warning ("night: %s", why);
-      toast (self, _("The burst could not be saved."));
+      alert (self, _("The burst could not be saved."));
     }
   update_controls (self);
   update_thumbnail (self);
@@ -1892,7 +1915,7 @@ take_night (CamView *self)
     return;
   if (!g_mkdtemp (dir))
     {
-      toast (self, _("The burst could not be saved."));
+      alert (self, _("The burst could not be saved."));
       return;
     }
   self->taking = TRUE;
@@ -1981,7 +2004,7 @@ on_recording_done (const char *path, const GError *error, gpointer data)
   set_state (self, ST_IDLE);
   update_thumbnail (self);
   if (!path && !self->closing)
-    toast (self, _("Error while setting up the session. The app will try to recover."));
+    alert (self, _("Error while setting up the session. The app will try to recover."));
   g_object_unref (self);
 }
 
@@ -2015,7 +2038,7 @@ on_start_recording (gpointer data)
       g_object_unref (self);
       cam_shutter_set_recording (CAM_SHUTTER (self->shutter), FALSE, TRUE);
       set_state (self, ST_IDLE);
-      toast (self, _("There was an error while preparing the stream. Please report this to the developers."));
+      alert (self, _("There was an error while preparing the stream. Please report this to the developers."));
       return G_SOURCE_REMOVE;
     }
   /* the app outlives its window until the file is whole: mp4mux writes the index at the end */
@@ -2986,8 +3009,7 @@ cam_window_new (GtkApplication *app)
       self->pipeline = NULL;
       self->closing = TRUE;
       gtk_window_fullscreen (window);
-      toast (self, _("There was an error while preparing the stream. Please report this to the developers."));
-      self->close_timer = g_timeout_add (CAM_MS_TOAST + 300, on_close_timeout, self);
+      close_with (self, _("There was an error while preparing the stream. Please report this to the developers."));
       return window;
     }
   build (self);

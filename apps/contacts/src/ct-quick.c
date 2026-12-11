@@ -483,10 +483,10 @@ entry_clear (Entry *entry)
 }
 
 static void
-open_or_toast (Quick *quick, const char *uri)
+open_or_alert (Quick *quick, const char *uri)
 {
   if (!ct_open_uri (quick->window, uri))
-    ct_window_toast (quick->window, _("No app was found to handle this action."));
+    neo_dialog_alert (quick->window, _("No app was found to handle this action."), NULL);
 }
 
 static void
@@ -497,13 +497,13 @@ on_entry_clicked (NeoPressable *row, Quick *quick)
   if (g_object_get_data (G_OBJECT (row), "ct-add"))
     ct_window_edit_contact (quick->window, quick->profile ? CT_PROFILE_UID : quick->uid);
   else if (uri)
-    open_or_toast (quick, uri);
+    open_or_alert (quick, uri);
 }
 
 static void
 on_alt_clicked (NeoPressable *button, Quick *quick)
 {
-  open_or_toast (quick, g_object_get_data (G_OBJECT (button), "ct-uri"));
+  open_or_alert (quick, g_object_get_data (G_OBJECT (button), "ct-uri"));
 }
 
 /* "Set default" / "Clear default": the row becomes the kind's PREF one, or none is */
@@ -986,7 +986,7 @@ on_deleted (const char *uid, const GError *error, gpointer data)
 
   if (error)
     {
-      g_warning ("delete: %s", error->message);
+      neo_dialog_alert (quick->window, _("Contact not deleted"), error->message);
       return;
     }
   {
@@ -1322,7 +1322,7 @@ ct_quick_new (GtkWidget *window, const char *uid)
 
   if (profile ? !ct_store_get_profile (store) : !ct_store_lookup (store, uid))
     {
-      ct_window_toast (window, _("The contact doesn't exist."));
+      neo_dialog_alert (window, _("The contact doesn't exist."), NULL);
       return NULL;
     }
   quick = g_new0 (Quick, 1);

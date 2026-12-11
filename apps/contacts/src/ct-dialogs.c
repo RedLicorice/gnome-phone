@@ -12,7 +12,7 @@ typedef struct {
   CtTextDone text_done;
   CtTextCheck check;
   gpointer data;
-  GtkWidget *entry, *error, *ok;
+  GtkWidget *entry, *ok;
 } Dialog;
 
 static void
@@ -37,10 +37,25 @@ on_response (NeoDialog *neo, int response, Dialog *dialog)
     dialog->done (response == NEO_RESPONSE_CANCEL ? -1 : response, dialog->data);
 }
 
+static const char *text_problem (Dialog *dialog);
+
+/* a text dialog takes its OK only for a good text; for a bad one a popup says why and the dialog stays */
+static void
+respond (NeoDialog *neo, int response)
+{
+  Dialog *dialog = g_object_get_data (G_OBJECT (neo), "ct-dialog");
+  const char *problem = dialog && response == CT_DIALOG_OK ? text_problem (dialog) : NULL;
+
+  if (problem)
+    neo_dialog_alert (dialog->entry, problem, NULL);
+  else
+    neo_dialog_respond (neo, response);
+}
+
 static void
 on_button (NeoPressable *button, NeoDialog *neo)
 {
-  neo_dialog_respond (neo, GPOINTER_TO_INT (g_object_get_data (G_OBJECT (button), "ct-response")));
+  respond (neo, GPOINTER_TO_INT (g_object_get_data (G_OBJECT (button), "ct-response")));
 }
 
 /* the card: the content box the dialog's parts go in, as wide as the dialog kind says */
@@ -199,24 +214,34 @@ ct_radio_dialog (GtkWidget *parent, const char *title, const char *const *labels
   neo_dialog_present (neo, parent);
 }
 
+static const char *
+text_problem (Dialog *dialog)
+{
+  g_autofree char *text = g_strstrip (g_strdup (gtk_editable_get_text (GTK_EDITABLE (dialog->entry))));
+
+  return *text && dialog->check ? dialog->check (text, dialog->data) : NULL;
+}
+
+/* a bad text turns the field red; why it is bad is told when OK is pressed */
 static void
 on_text_changed (GtkEditable *entry, Dialog *dialog)
 {
   g_autofree char *text = g_strstrip (g_strdup (gtk_editable_get_text (entry)));
-  const char *error = *text && dialog->check ? dialog->check (text, dialog->data) : NULL;
 
-  gtk_label_set_label (GTK_LABEL (dialog->error), error ? error : "");
-  gtk_widget_set_visible (dialog->error, error != NULL);
-  gtk_widget_set_sensitive (dialog->ok, *text && !error);
+  if (text_problem (dialog))
+    gtk_widget_add_css_class (dialog->entry, "ct-dialog-invalid");
+  else
+    gtk_widget_remove_css_class (dialog->entry, "ct-dialog-invalid");
+  gtk_widget_set_sensitive (dialog->ok, *text != 0);
 }
 
 static void
 on_text_activate (GtkText *entry, NeoDialog *neo)
 {
-  Dialog *dialog = g_object_get_data (G_OBJECT (entry), "ct-dialog");
+  Dialog *dialog = g_object_get_data (G_OBJECT (neo), "ct-dialog");
 
   if (gtk_widget_get_sensitive (dialog->ok))
-    neo_dialog_respond (neo, CT_DIALOG_OK);
+    respond (neo, CT_DIALOG_OK);
 }
 
 void
@@ -237,15 +262,11 @@ ct_text_dialog (GtkWidget *parent, const char *title, const char *text, const ch
   gtk_editable_set_text (GTK_EDITABLE (dialog->entry), text ? text : "");
   gtk_editable_set_position (GTK_EDITABLE (dialog->entry), -1);
   gtk_widget_add_css_class (dialog->entry, "ct-dialog-entry");
-  g_object_set_data (G_OBJECT (dialog->entry), "ct-dialog", dialog);
+  g_object_set_data (G_OBJECT (neo), "ct-dialog", dialog);
   g_signal_connect (dialog->entry, "changed", G_CALLBACK (on_text_changed), dialog);
   g_signal_connect (dialog->entry, "activate", G_CALLBACK (on_text_activate), neo);
-  /* TextInputLayout: the field, then its error line (12 sp, the error colour) */
-  dialog->error = ct_label ("", "ct-dialog-error", 12);
-  gtk_widget_set_visible (dialog->error, FALSE);
   gtk_widget_add_css_class (field, "ct-dialog-field");
   gtk_box_append (GTK_BOX (field), dialog->entry);
-  gtk_box_append (GTK_BOX (field), dialog->error);
   gtk_box_append (GTK_BOX (box), field);
   add_button (box, neo, _("Cancel"), NEO_RESPONSE_CANCEL);
   dialog->ok = add_button (box, neo, _("OK"), CT_DIALOG_OK);

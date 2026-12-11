@@ -85,6 +85,7 @@
     "imported": "Added \"%s\""
   },
   "errors": {
-    "service": "The remote service does not answer: %s"
+    "service": "The remote service does not answer",
+    "failed": "That did not work"
   }
 }

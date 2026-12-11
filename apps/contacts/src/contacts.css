@@ -663,9 +663,8 @@ text.ct-ed-text {
   opacity: 1;
 }
 
-.ct-dialog-error {
-  font-size: 12px;
-  color: #ff8a80;
+.ct-dialog-entry.ct-dialog-invalid {
+  border-bottom-color: #ff8a80;
 }
 
 .ct-date-include {

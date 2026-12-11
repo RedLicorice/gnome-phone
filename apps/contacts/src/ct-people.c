@@ -595,7 +595,7 @@ send_to (People *people, CtKind kind)
     return;
   uri = g_strconcat (kind == CT_KIND_EMAIL ? "mailto:" : "smsto:", to->str, NULL);
   if (!ct_open_uri (people->window, uri))
-    ct_window_toast (people->window, _("No app was found to handle this action."));
+    neo_dialog_alert (people->window, _("No app was found to handle this action."), NULL);
   if (people->selecting)
     stop_selection (people);
 }

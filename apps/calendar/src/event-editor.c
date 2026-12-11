@@ -448,7 +448,7 @@ on_saved (GObject *source, GAsyncResult *result, gpointer data)
   if (!cal_store_save_finish (CAL_STORE (source), result, &error))
     {
       g_warning ("save: %s", error->message);
-      cal_window_toast (window, error->message);
+      neo_dialog_alert (window, _("The event was not saved."), error->message);
     }
   g_object_unref (window);
 }
@@ -1364,7 +1364,7 @@ event_editor_import (GtkWidget *window, GFile *file)
 
   if (!g_file_load_contents (file, NULL, &contents, NULL, NULL, &error))
     {
-      cal_window_toast (window, error->message);
+      neo_dialog_alert (window, _("The file could not be read."), error->message);
       return;
     }
   root = i_cal_parser_parse_string (contents);
@@ -1375,7 +1375,7 @@ event_editor_import (GtkWidget *window, GFile *file)
   if (!vevent)
     {
       /* ImportActivity's "no events" */
-      cal_window_toast (window, _("Invalid iCalendar file"));
+      neo_dialog_alert (window, _("Invalid iCalendar file"), NULL);
       return;
     }
   {
@@ -1387,7 +1387,7 @@ event_editor_import (GtkWidget *window, GFile *file)
     if (!dtstart)
       {
         g_clear_pointer (&dtend, e_cal_component_datetime_free);
-        cal_window_toast (window, _("Invalid iCalendar file"));
+        neo_dialog_alert (window, _("Invalid iCalendar file"), NULL);
         return;
       }
     event = cal_event_from_component (comp, &dummy, e_cal_component_datetime_get_value (dtstart),

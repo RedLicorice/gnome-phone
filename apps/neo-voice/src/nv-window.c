@@ -76,12 +76,11 @@ snack (Win *self, const char *text)
   neo_snackbar_show (NEO_SNACKBAR (self->snackbar), text, NULL, NULL, NULL, NEO_SNACKBAR_SHORT);
 }
 
+/* a failure: a popup, never the snackbar (that tells what worked) */
 static void
 snack_error (Win *self, const char *error)
 {
-  g_autofree char *text = g_strdup_printf (nv_ui (self->store, "snack.error"), error);
-
-  snack (self, text);
+  neo_dialog_alert (self->box, nv_ui (self->store, "errors.action"), error);
 }
 
 /* the record's local time, "20/11 17:42:05" */
@@ -264,8 +263,7 @@ on_list (gpointer data, JsonNode *reply, const char *error)
 
   if (error)
     {
-      gtk_label_set_text (GTK_LABEL (self->empty), error);
-      gtk_widget_set_visible (self->empty, TRUE);
+      neo_dialog_alert (self->box, nv_ui (self->store, "errors.list"), error);
       return;
     }
   g_clear_pointer (&self->records, json_node_unref);

@@ -727,7 +727,7 @@ on_withdrawn (GObject *source, GAsyncResult *res, gpointer data)
   if (ok)
     sms_client_delete_message (self->client, id);
   else
-    msg_snackbar_show (self->snackbar, _("Could not withdraw the message"), NULL, NULL, NULL);
+    neo_dialog_alert (GTK_WIDGET (self), _("Could not withdraw the message"), NULL);
   g_object_unref (self);
 }
 
@@ -1188,7 +1188,7 @@ on_call (ConversationView *self)
     return;
   if (phone_number_is_emergency (only->destination))
     {
-      msg_snackbar_show (self->snackbar, _("Can't make a voice call to emergency services here."), NULL, NULL, NULL);
+      neo_dialog_alert (GTK_WIDGET (self), _("Can't make a voice call to emergency services here."), NULL);
       return;
     }
   if (app_action_activate (GTK_WIDGET (self), "de.yesman.Dialer", "call", g_variant_new_string (only->destination)))

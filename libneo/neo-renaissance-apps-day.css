@@ -142,7 +142,7 @@ window.ct-window, ct-page, .ct-ed-content, .ct-filter, .ct-settings, .ct-picker 
 .ct-dialog-entry { color: #484b54; caret-color: #7d5e28; }
 .ct-dialog-entry:focus-within { border-bottom: 2px solid #a47b34; }
 .ct-dialog-entry > placeholder { color: rgba(43, 44, 49, 0.68); }
-.ct-dialog-error { color: #c71000; }
+.ct-dialog-entry.ct-dialog-invalid { border-bottom-color: #c71000; }
 .ct-date-include { color: #484b54; }
 .ct-snackbar { background-color: #e4e2de; }
 /* dialer/src/dialer.css */
@@ -261,7 +261,7 @@ fm-drawer > .fm-drawer-scrim { background-color: rgba(248, 248, 247, 0.6); }
 .neo-entry.fm-entry:focus-within { border-bottom-color: #bf8f3c; }
 .neo-entry.fm-entry placeholder, .neo-entry.fm-entry text placeholder { color: rgba(43, 44, 49, 0.7); }
 .neo-entry.fm-entry selection { background-color: rgba(191, 143, 60, 0.4); }
-.fm-field-error { color: #c71612; }
+.neo-entry.fm-entry.fm-field-invalid { border-bottom-color: #c71612; }
 .fm-window .neo-dialog { background-color: #dddbd6; }
 .fm-window .neo-dialog .neo-text-button { color: #795b26; }
 .fm-dialog-title { color: #2b2c31; }

@@ -741,12 +741,11 @@ fav_edit_free (gpointer data)
   g_free (e);
 }
 
-/* the URL field's TextWatcher: "Insert a valid URL" while there is no "http" in it */
+/* the URL field's TextWatcher: red while there is no "http" in it */
 static void
 on_fav_url_changed (GtkEditable *editable, FavEdit *e)
 {
-  const char *text = gtk_editable_get_text (editable);
-  nb_field_set_error (e->url_field, strstr (text, "http") ? NULL : _ ("Insert a valid URL"));
+  nb_field_set_invalid (e->url_field, !strstr (gtk_editable_get_text (editable), "http"));
 }
 
 static void
@@ -758,9 +757,10 @@ on_fav_edit_response (NbDialog *d, int response, FavEdit *e)
     const char *url = gtk_editable_get_text (GTK_EDITABLE (nb_field_get_entry (e->url_field)));
     const char *title = gtk_editable_get_text (GTK_EDITABLE (nb_field_get_entry (e->title_field)));
     /* Jelly saves whatever is there; a favourite that cannot open is kept from being made instead: the dialog
-     * stays with its error (§14) */
+     * stays, and why is a popup (§14) */
     if (!strstr (url, "http")) {
-      nb_field_set_error (e->url_field, _ ("Insert a valid URL"));
+      nb_field_set_invalid (e->url_field, TRUE);
+      nb_alert (e->url_field, _ ("Insert a valid URL"), NULL);
       gtk_widget_grab_focus (GTK_WIDGET (nb_field_get_entry (e->url_field)));
       return;
     }

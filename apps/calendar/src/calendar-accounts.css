@@ -81,12 +81,6 @@
   color: @cal_error;
 }
 
-.cal-field-error {
-  margin: 4px 16px 0 16px;
-  font-size: 12px;
-  color: @cal_error;
-}
-
 /* --- Add offline calendar (add_offline_calendar_dialog.xml): the field 16 dp inside the dialog's custom panel, which
  * spans the card (out over the card's own 24 dp padding) */
 

@@ -119,13 +119,6 @@
   caret-color: @cal_error;
 }
 
-.cal-date-error {                         /* the error under the field: bodySmall, 4 dp under it, 16 dp in */
-  margin: 4px 16px 0 16px;
-  font-size: 12px;
-  font-weight: 700;
-  color: @cal_error;
-}
-
 .cal-date-card .neo-text-button:disabled { /* OK with no day chosen */
   color: alpha(@neo_on_surface, 0.38);
 }

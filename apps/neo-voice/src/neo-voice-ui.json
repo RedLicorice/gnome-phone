@@ -24,5 +24,6 @@
   "reason": { "not_heard": "Word not heard", "low_conf": "Unclear", "speaker_far": "Voice not recognised", "speaker_close": "Voice almost yours", "screen_off_voice": "Screen off", "screen_off_refused": "Screen not turned on", "not_talking": "\"Not talking to you\"", "verify": "Verify failed", "speaker_turn": "Voice not confirmed", "busy": "Busy", "no_voiceprint": "No voiceprint", "voice_too_short": "Too short", "pin": "PIN asked", "speaker": "Voice", "timeout": "Check late" },
   "detail": { "play": "Play", "stop": "Stop", "no_audio": "No clip: data only (clips are off in Settings).", "trim_save": "Save trim", "trim_reset": "Whole clip", "note": "Note", "note_save": "Save note", "delete": "Delete", "heard": "Heard: \"%s\"", "level": "%.0f dBFS", "score": "score %s", "turn": "Turn: %s" },
   "confirm": { "delete_title": "Delete the detection?", "delete_msg": "The clip and its data are removed from the phone.", "cancel": "Cancel", "delete": "Delete" },
-  "snack": { "labelled": "Label saved", "trimmed": "Trim saved", "deleted": "Deleted", "noted": "Note saved", "error": "Failed: %s" }
+  "snack": { "labelled": "Label saved", "trimmed": "Trim saved", "deleted": "Deleted", "noted": "Note saved" },
+  "errors": { "action": "That did not work", "list": "Could not read the detections" }
 }

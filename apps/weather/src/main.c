@@ -1010,6 +1010,16 @@ search_status (Search *s, const char *text)
   gtk_widget_set_visible (s->scroller, text == NULL);        /* the list shows only with places in it */
 }
 
+/* the search failed: a popup over the dialog, never its status line */
+static void
+search_failed (Search *s)
+{
+  search_status (s, NULL);
+  AdwDialog *d = adw_alert_dialog_new (_ ("No answer"), _ ("Check the network and try again."));
+  adw_alert_dialog_add_response (ADW_ALERT_DIALOG (d), "ok", _ ("OK"));
+  adw_dialog_present (d, s->entry);
+}
+
 static void
 search_add (Search *s, JsonObject *r)
 {
@@ -1048,7 +1058,7 @@ searched (GObject *src, GAsyncResult *res, gpointer data)
     gtk_list_box_remove_all (GTK_LIST_BOX (s->results));
     if (!ok || !out || !json_parser_load_from_data (jp, out, -1, NULL) ||
         !JSON_NODE_HOLDS_OBJECT (json_parser_get_root (jp))) {
-      search_status (s, _ ("No answer. Check the network and try again."));
+      search_failed (s);
     } else {
       JsonObject *o = json_node_get_object (json_parser_get_root (jp));
       JsonArray *list = json_object_has_member (o, "results") ? json_object_get_array_member (o, "results") : NULL;
@@ -1081,7 +1091,7 @@ search_changed (GtkSearchEntry *entry, Search *s)
   const char *argv[] = { "curl", "-sf", "--max-time", wait, "-A", UA, url, NULL };
   GSubprocess *sp = g_subprocess_newv (argv, G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_SILENCE, NULL);
   if (!sp) {
-    search_status (s, _ ("No answer. Check the network and try again."));
+    search_failed (s);
     return;
   }
   search_status (s, _ ("Searching…"));

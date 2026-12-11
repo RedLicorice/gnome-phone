@@ -13,7 +13,7 @@ typedef struct {
   NpStore        *store;
   GtkWindow      *win;
   GtkWidget      *stack, *nav, *title, *actions, *snackbar;
-  GtkWidget      *files_list, *files_msg, *files_search;
+  GtkWidget      *files_list, *files_search;
   GtkWidget      *back_btn, *save_btn, *search_btn, *index_btn, *refresh_btn;
   GtkWidget      *mode_source_btn, *mode_rendered_btn;
   GtkWidget      *edit_btn, *cancel_btn, *sidebar_btn;
@@ -88,7 +88,7 @@ do_open (Win *self, const char *id, const char *person)
     {
       g_autofree char *text = g_strdup_printf (np_ui (self->store, "files.unknown"), id);
 
-      np_msg_set (self->files_msg, text, TRUE);
+      neo_dialog_failed (self->files_list, text, NULL);
       select_tab (self, 0);
       return;
     }
@@ -505,9 +505,6 @@ files_page (Win *self)
   self->files_list = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
   gtk_widget_set_margin_top (self->files_list, 8);
   gtk_widget_set_margin_bottom (self->files_list, 24);
-  self->files_msg = np_msg ();
-  gtk_widget_set_margin_start (self->files_msg, 16);
-  gtk_widget_set_margin_end (self->files_msg, 16);
   scroll = np_scroller (self->files_list);
   gtk_box_append (GTK_BOX (box), self->files_search);
   if (self->store->conf.prompt_budget_tokens > 0)
@@ -524,7 +521,6 @@ files_page (Win *self)
           gtk_box_append (GTK_BOX (box), *w);
         }
     }
-  gtk_box_append (GTK_BOX (box), self->files_msg);
   gtk_box_append (GTK_BOX (box), scroll);
   return box;
 }

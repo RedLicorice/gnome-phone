@@ -370,13 +370,8 @@ entry.nb-field-entry > text > placeholder {
   color: @neo_primary;
 }
 
-.nb-field.error .nb-field-label,
-.nb-field-error {
+.nb-field.error .nb-field-label {
   color: @neo_error;
-}
-
-.nb-field-error {
-  margin: 4px 16px 0 16px;
 }
 
 .nb-field:disabled {

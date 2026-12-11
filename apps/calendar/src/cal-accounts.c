@@ -34,7 +34,7 @@
  * its end. The text stays in the middle of the box (outlined fields do not move it down). */
 
 typedef struct {
-  GtkWidget *box, *field, *hint, *text, *error, *error_icon;
+  GtkWidget *box, *field, *hint, *text, *error_icon;
 } Field;
 
 static void
@@ -52,13 +52,12 @@ field_update (Field *field, gboolean focus)
     gtk_widget_remove_css_class (field->field, "focused");
 }
 
+/* a field that is wrong: red, with the icon; why is a popup (field_refuse), never a line under it */
 static void
-field_set_error (Field *field, const char *error)
+field_set_invalid (Field *field, gboolean invalid)
 {
-  gtk_label_set_label (GTK_LABEL (field->error), error ? error : "");
-  gtk_widget_set_visible (field->error, error != NULL);
-  gtk_widget_set_visible (field->error_icon, error != NULL);
-  if (error)
+  gtk_widget_set_visible (field->error_icon, invalid);
+  if (invalid)
     gtk_widget_add_css_class (field->field, "error");
   else
     gtk_widget_remove_css_class (field->field, "error");
@@ -68,8 +67,15 @@ static void
 on_field_changed (GtkEditable *editable, Field *field)
 {
   /* typing clears the error (Etar's TextWatcher sets error = null) */
-  field_set_error (field, NULL);
+  field_set_invalid (field, FALSE);
   field_update (field, gtk_widget_has_focus (field->text));
+}
+
+static void
+field_refuse (Field *field, const char *why)
+{
+  field_set_invalid (field, TRUE);
+  neo_dialog_alert (field->box, why, NULL);
 }
 
 static void
@@ -135,14 +141,8 @@ field_new (const char *hint, gboolean password, GtkInputPurpose purpose)
   gtk_overlay_add_overlay (GTK_OVERLAY (overlay), field->hint);
   gtk_widget_add_css_class (overlay, "cal-field");
   field->field = overlay;
-  field->error = gtk_label_new (NULL);
-  gtk_label_set_xalign (GTK_LABEL (field->error), 0);
-  gtk_label_set_wrap (GTK_LABEL (field->error), TRUE);
-  gtk_widget_add_css_class (field->error, "cal-field-error");
-  gtk_widget_set_visible (field->error, FALSE);
   field->box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
   gtk_box_append (GTK_BOX (field->box), overlay);
-  gtk_box_append (GTK_BOX (field->box), field->error);
   gtk_accessible_update_property (GTK_ACCESSIBLE (field->text), GTK_ACCESSIBLE_PROPERTY_LABEL, hint, -1);
   g_signal_connect (field->text, "changed", G_CALLBACK (on_field_changed), field);
   g_signal_connect (focus, "enter", G_CALLBACK (on_field_enter), field);
@@ -205,7 +205,7 @@ on_offline_committed (GObject *registry, GAsyncResult *result, gpointer data)
   if (!e_source_registry_commit_source_finish (E_SOURCE_REGISTRY (registry), result, &error))
     {
       g_warning ("add offline calendar: %s", error->message);
-      cal_window_toast (window, _("The calendar could not be added."));
+      neo_dialog_alert (window, _("The calendar could not be added."), error->message);
     }
   g_object_unref (window);
 }
@@ -222,12 +222,12 @@ on_offline_add (NeoPressable *button, Offline *offline)
 
   if (!*name)
     {
-      field_set_error (offline->name, _("Enter a calendar name!"));
+      field_refuse (offline->name, _("Enter a calendar name!"));
       return;
     }
   if (!registry || !(source = e_source_new (NULL, NULL, NULL)))
     {
-      cal_window_toast (offline->window, _("The calendar could not be added."));
+      neo_dialog_alert (offline->window, _("The calendar could not be added."), NULL);
       neo_dialog_respond (offline->dialog, NEO_RESPONSE_CANCEL);
       return;
     }
@@ -447,28 +447,24 @@ on_discovered (GObject *object, GAsyncResult *result, gpointer data)
   if (!ok && g_error_matches (error, G_IO_ERROR, G_IO_ERROR_CANCELLED))
     return;
   caldav_busy (caldav, FALSE);
+  caldav_status (caldav, NULL);
   if (!ok)
     {
       if (g_error_matches (error, E_SOUP_SESSION_ERROR, SOUP_STATUS_UNAUTHORIZED)
           || g_error_matches (error, E_SOUP_SESSION_ERROR, SOUP_STATUS_FORBIDDEN))
-        field_set_error (caldav->password, _("The server did not accept this user name and password."));
+        field_refuse (caldav->password, _("The server did not accept this user name and password."));
       else if (pem || certificate_errors)
-        caldav_status (caldav, _("The server's certificate is not trusted, so nothing was sent to it."));
+        neo_dialog_alert (caldav->status, _("The server's certificate is not trusted, so nothing was sent to it."),
+                          NULL);
       else
-        {
-          g_autofree char *text = g_strdup_printf (_("Could not reach the server: %s"),
-                                                   error ? error->message : _("unknown error"));
-
-          caldav_status (caldav, text);
-        }
+        neo_dialog_alert (caldav->status, _("Could not reach the server"), error ? error->message : NULL);
       return;
     }
   if (!found)
     {
-      caldav_status (caldav, _("The server has no calendars for this user."));
+      neo_dialog_alert (caldav->status, _("The server has no calendars for this user."), NULL);
       return;
     }
-  caldav_status (caldav, NULL);
   show_found (caldav, found);
   e_webdav_discover_free_discovered_sources (found);
 }
@@ -482,28 +478,31 @@ on_login (NeoPressable *button, Caldav *caldav)
   g_autoptr(GUri) uri = NULL;
   ENamedParameters *credentials;
   ESourceWebdav *webdav;
-  gboolean bad = FALSE;
+  const char *why = NULL;
 
   if (caldav->busy)
     return;
   caldav_status (caldav, NULL);
-  if (!*text || !(uri = parse_url (text)))
+  if (!*password)
     {
-      field_set_error (caldav->url, _("Enter a valid URL"));
-      bad = TRUE;
+      field_set_invalid (caldav->password, TRUE);
+      why = _("Enter a password");
     }
   if (!*user)
     {
-      field_set_error (caldav->user, _("Enter a user name"));
-      bad = TRUE;
+      field_set_invalid (caldav->user, TRUE);
+      why = _("Enter a user name");
     }
-  if (!*password)
+  if (!*text || !(uri = parse_url (text)))
     {
-      field_set_error (caldav->password, _("Enter a password"));
-      bad = TRUE;
+      field_set_invalid (caldav->url, TRUE);
+      why = _("Enter a valid URL");
     }
-  if (bad)
-    return;
+  if (why)
+    {
+      neo_dialog_alert (caldav->status, why, NULL);   /* the first; every wrong field is red */
+      return;
+    }
   /* the discovery runs on a source of its own that is never saved: nothing is written before "Create account" */
   g_clear_object (&caldav->probe);
   caldav->probe = e_source_new (NULL, NULL, NULL);
@@ -560,7 +559,8 @@ on_collection_committed (GObject *registry, GAsyncResult *result, gpointer data)
       if (!g_cancellable_is_cancelled (create->cancellable))
         {
           caldav_busy (create->caldav, FALSE);
-          caldav_status (create->caldav, _("The account could not be added."));
+          caldav_status (create->caldav, NULL);
+          neo_dialog_alert (create->caldav->status, _("The account could not be added."), error->message);
         }
       create_free (create);
       return;
@@ -584,7 +584,9 @@ on_password_stored (GObject *source, GAsyncResult *result, gpointer data)
       if (!g_cancellable_is_cancelled (create->cancellable))
         {
           caldav_busy (create->caldav, FALSE);
-          caldav_status (create->caldav, _("The password could not be kept (no keyring), so the account was not added."));
+          caldav_status (create->caldav, NULL);
+          neo_dialog_alert (create->caldav->status,
+                            _("The password could not be kept (no keyring), so the account was not added."), NULL);
         }
       create_free (create);
       return;
@@ -605,7 +607,7 @@ on_create (NeoPressable *button, Caldav *caldav)
     return;
   if (!*name)
     {
-      field_set_error (caldav->account, _("Enter an account name"));
+      field_refuse (caldav->account, _("Enter an account name"));
       return;
     }
   create = g_new0 (Create, 1);
@@ -854,7 +856,7 @@ on_removed (GObject *source, GAsyncResult *result, gpointer data)
   if (!e_source_remove_finish (E_SOURCE (source), result, &error))
     {
       g_warning ("delete calendar: %s", error->message);
-      cal_window_toast (window, _("The calendar could not be deleted."));
+      neo_dialog_alert (window, _("The calendar could not be deleted."), error->message);
     }
   g_object_unref (window);
 }

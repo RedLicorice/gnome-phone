@@ -99,7 +99,7 @@ on_server_mounted (gboolean ok, const GError *error, gpointer data)
       g_autoptr(GFile) root = g_file_new_for_uri (opening->uri);
       g_autofree char *message = fm_mount_error_message (root, opening->remote);
 
-      fm_shell_toast (opening->shell, message);
+      neo_dialog_alert (opening->shell->window, message, NULL);
     }
   fm_remote_free (opening->remote);
   g_free (opening->uri);

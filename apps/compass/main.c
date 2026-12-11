@@ -65,6 +65,15 @@ set_status (Compass *c, const char *text)
   gtk_label_set_text (GTK_LABEL (c->status), text);
 }
 
+/* what went wrong: a popup over the window, never the status line */
+static void
+failed (Compass *c, const char *heading, const char *body)
+{
+  AdwDialog *d = adw_alert_dialog_new (heading, body);
+  adw_alert_dialog_add_response (ADW_ALERT_DIALOG (d), "ok", _ ("OK"));
+  adw_dialog_present (d, c->win);
+}
+
 /* ---- the needle: eased towards the reading at the display's rate, only while it is still moving ---- */
 
 static gboolean
@@ -128,8 +137,7 @@ on_claimed (GObject *src, GAsyncResult *res, gpointer data)
   if (!ret) {
     c->claimed = FALSE;
     g_message ("compass: claim failed: %s", error->message);
-    g_autofree char *text = g_strdup_printf (_ ("Could not use the compass: %s"), error->message);
-    set_status (c, text);
+    failed (c, _ ("Could not use the compass"), error->message);
     return;
   }
   set_status (c, _ ("Hold the phone flat, away from metal. Move it in a figure 8 to calibrate."));
@@ -153,8 +161,7 @@ on_sensor_proxy (GObject *src, GAsyncResult *res, gpointer data)
   c->sensor = g_dbus_proxy_new_for_bus_finish (res, &error);
   c->sensor_asked = FALSE;
   if (!c->sensor) {
-    g_autofree char *text = g_strdup_printf (_ ("No sensor service: %s"), error->message);
-    set_status (c, text);
+    failed (c, _ ("The sensor service does not answer"), error->message);
     return;
   }
   g_autoptr (GVariant) has = g_dbus_proxy_get_cached_property (c->sensor, "HasCompass");
@@ -197,7 +204,7 @@ geo_failed (Compass *c, const char *what, GError *error)
 {
   g_message ("compass: %s: %s", what, error ? error->message : "?");
   g_free (c->geo_error);
-  c->geo_error = g_strdup (_ ("Location unavailable"));
+  c->geo_error = g_strdup ("—");   /* no position, and no popup: refused, off, or no agent to ask */
   gtk_widget_queue_draw (c->area);
 }
 

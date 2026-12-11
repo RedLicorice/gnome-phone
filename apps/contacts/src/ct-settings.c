@@ -712,7 +712,7 @@ on_imported (const char *count, const GError *error, gpointer data)
   Job *job = data;
 
   if (error)
-    ct_window_toast (job->window, _("Couldn't import vCard."));
+    neo_dialog_alert (job->window, _("Couldn't import vCard."), error->message);
   else
     {
       g_autofree char *title = g_strdup_printf (_("Finished importing vCard %s"), job->name);
@@ -736,8 +736,7 @@ on_loaded (GObject *source, GAsyncResult *result, gpointer data)
 
   if (!g_file_load_contents_finish (G_FILE (source), result, &text, &length, NULL, &error))
     {
-      g_warning ("import: %s", error->message);
-      ct_window_toast (job->window, _("Couldn't read vCard data"));
+      neo_dialog_alert (job->window, _("Couldn't read vCard data"), error->message);
       job_free (job);
       return;
     }
@@ -747,7 +746,7 @@ on_loaded (GObject *source, GAsyncResult *result, gpointer data)
   if (!contacts->len)
     {
       /* nothing in the file is a vCard */
-      ct_window_toast (job->window, _("Couldn't import vCard."));
+      neo_dialog_alert (job->window, _("Couldn't import vCard."), NULL);
       job_free (job);
       return;
     }
@@ -781,8 +780,7 @@ on_written (GObject *source, GAsyncResult *result, gpointer data)
 
   if (!g_file_replace_contents_finish (G_FILE (source), result, NULL, &error))
     {
-      g_warning ("export: %s", error->message);
-      ct_window_toast (export->window, _("Couldn't export"));
+      neo_dialog_alert (export->window, _("Couldn't export"), error->message);
     }
   else
     {
@@ -842,7 +840,7 @@ ct_export_contacts (GtkWidget *window, GPtrArray *uids, const char *title)
     }
   if (!contacts->len)
     {
-      ct_window_toast (window, _("There are no contacts to share."));
+      neo_dialog_alert (window, _("There are no contacts to share."), NULL);
       return;
     }
   if (contacts->len == 1)

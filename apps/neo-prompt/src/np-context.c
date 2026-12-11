@@ -440,7 +440,10 @@ state_answered (NpAns *ans, gpointer data)
       return;
     }
   if (!ans->ok || !ans->json)
-    rebuild (self, ans->error ? ans->error : np_ui (self->store, "context.state_error"), NULL);
+    {
+      neo_dialog_failed (self->root, np_ui (self->store, "context.state_error"), ans->error);
+      rebuild (self, NULL, NULL);
+    }
   else
     rebuild (self, ans->text, ans->json);
   g_free (refresh);

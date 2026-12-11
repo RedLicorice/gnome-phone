@@ -12,6 +12,7 @@
 #include "phone.h"
 #include "phone-number.h"
 #include "popup-menu.h"
+#include "dialer-window.h"
 
 #include <glib/gi18n.h>
 #include <math.h>
@@ -345,7 +346,7 @@ on_detail_dialed (guint id, const GError *error, gpointer data)
   StatsDetail *self = data;
 
   if (error)
-    neo_snackbar_show (self->snackbar, error->message, NULL, NULL, NULL, NEO_SNACKBAR_LONG);
+    dialer_call_failed (GTK_WIDGET (self), error);
   else
     phone_start_app (INCALL_APP_ID);
   g_object_unref (self);
@@ -363,7 +364,7 @@ static void
 on_detail_photo (StatsDetail *self)
 {
   if (self->uid)
-    contacts_app_view (GTK_WIDGET (self), self->uid, self->snackbar);
+    contacts_app_view (GTK_WIDGET (self), self->uid);
 }
 
 /* the picture, the name and the number, the call button (updateData's first half) */
@@ -943,7 +944,7 @@ on_row_photo (GtkWidget *badge, const char *uid)
   CallStats *self = CALL_STATS (gtk_widget_get_ancestor (badge, CALL_TYPE_STATS));
 
   if (uid && self)
-    contacts_app_view (badge, uid, self->snackbar);
+    contacts_app_view (badge, uid);
 }
 
 /* CallStatsListItemViewHolder.setDetails: @first is the top row's, for the bar's length */

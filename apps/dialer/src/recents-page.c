@@ -14,6 +14,7 @@
 #include "phone-number.h"
 #include "popup-menu.h"
 #include "text.h"
+#include "dialer-window.h"
 
 #include <glib/gi18n.h>
 #include <spongy-gtk.h>
@@ -687,7 +688,7 @@ on_primary_clicked (RecentsRow *self)
       && self->press_x >= ROW_PAD && self->press_x < ROW_PAD + PHOTO
       && self->press_y >= ROW_PAD && self->press_y < ROW_PAD + PHOTO)
     {
-      contacts_app_view (GTK_WIDGET (self), self->group->uid, NULL);
+      contacts_app_view (GTK_WIDGET (self), self->group->uid);
       return;
     }
   page_row_clicked (self->page, self);
@@ -1038,9 +1039,7 @@ on_block_response (NeoDialog *dialog, int response, gpointer data)
   if (response == NEO_RESPONSE_OK
       && !blocked_numbers_add (blocked_numbers_get_default (), target->number, menu_country (), &error))
     {
-      g_warning ("recents: %s", error->message);
-      neo_snackbar_show (target->page->snackbar, _("Problem blocking this number"), NULL, NULL, NULL,
-                         NEO_SNACKBAR_LONG);
+      neo_dialog_alert (GTK_WIDGET (target->page), _("Problem blocking this number"), error->message);
     }
 }
 
@@ -1053,9 +1052,7 @@ on_unblock_response (NeoDialog *dialog, int response, gpointer data)
   if (response == NEO_RESPONSE_OK
       && !blocked_numbers_remove (blocked_numbers_get_default (), target->number, menu_country (), &error))
     {
-      g_warning ("recents: %s", error->message);
-      neo_snackbar_show (target->page->snackbar, _("Problem unblocking this number"), NULL, NULL, NULL,
-                         NEO_SNACKBAR_LONG);
+      neo_dialog_alert (GTK_WIDGET (target->page), _("Problem unblocking this number"), error->message);
     }
 }
 
@@ -1164,7 +1161,7 @@ on_dialed (guint id, const GError *error, gpointer data)
   RecentsPage *self = data;
 
   if (error)
-    neo_snackbar_show (self->snackbar, error->message, NULL, NULL, NULL, NEO_SNACKBAR_LONG);
+    dialer_call_failed (GTK_WIDGET (self), error);
   else
     phone_start_app (INCALL_APP_ID);
   g_object_unref (self);

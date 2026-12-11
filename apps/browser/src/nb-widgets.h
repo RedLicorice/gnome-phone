@@ -42,6 +42,8 @@ void       nb_dialog_present      (NbDialog *self, GtkWidget *parent);
 /* answers `response` and closes, as a button would */
 void       nb_dialog_respond      (NbDialog *self, int response);
 void       nb_dialog_close        (NbDialog *self);
+/* what went wrong, in a dialog with one OK: never a line inside the page */
+void       nb_alert               (GtkWidget *parent, const char *title, const char *message);
 /* Signals: "response" (int) — a scrim tap, Escape and back answer NB_RESPONSE_CANCEL */
 
 typedef void (*NbListPicked) (int index, gpointer data);
@@ -88,10 +90,11 @@ GtkWidget *nb_toolbar_get_title   (GtkWidget *toolbar);
 /* a 48 dp icon button for a toolbar's actions, `color` a CSS class for its tint */
 GtkWidget *nb_action_button       (const char *icon_name, const char *tooltip);
 
-/* The outlined text field: the floating label over the outline, primary while focused; `error` under it */
+/* The outlined text field: the floating label over the outline, primary while focused, red while `invalid` (why
+ * is a popup, never a line under it) */
 GtkWidget *nb_field_new           (const char *label, gboolean password);
 GtkEntry  *nb_field_get_entry     (GtkWidget *field);
-void       nb_field_set_error     (GtkWidget *field, const char *error);
+void       nb_field_set_invalid   (GtkWidget *field, gboolean invalid);
 
 /* A scrollbar for `adjustment`, to be laid over the scrolling view's end edge (an overlay child, halign END) */
 GtkWidget *nb_indicator_new       (GtkAdjustment *adjustment);

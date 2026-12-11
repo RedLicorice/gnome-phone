@@ -585,7 +585,7 @@ page_open_contact (ContactsPage *self, const Entry *entry)
   if (self->picker)
     g_signal_emit (self, signals[PICKED], 0, entry->uid);
   else
-    contacts_app_view (GTK_WIDGET (self), entry->uid, self->snackbar);
+    contacts_app_view (GTK_WIDGET (self), entry->uid);
 }
 
 /* "Create new contact": the Contacts app's editor for a new contact (Intent.ACTION_INSERT) */

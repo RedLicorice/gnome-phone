@@ -62,26 +62,6 @@ np_row_set_sub (GtkWidget *row, const char *subtitle)
 }
 
 GtkWidget *
-np_msg (void)
-{
-  GtkWidget *label = np_label ("", "np-msg");
-
-  gtk_widget_set_visible (label, FALSE);
-  return label;
-}
-
-void
-np_msg_set (GtkWidget *label, const char *text, gboolean error)
-{
-  gtk_label_set_text (GTK_LABEL (label), text ? text : "");
-  gtk_widget_set_visible (label, text && *text);
-  if (error)
-    gtk_widget_add_css_class (label, "np-error");
-  else
-    gtk_widget_remove_css_class (label, "np-error");
-}
-
-GtkWidget *
 np_badge (const char *text, const char *tone)
 {
   GtkWidget *badge = np_label (text, "np-badge");

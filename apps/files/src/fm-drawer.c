@@ -430,7 +430,7 @@ on_ejected (GObject *source, GAsyncResult *result, gpointer data)
 
   if (!g_mount_eject_with_operation_finish (G_MOUNT (source), result, &error)
       && !g_error_matches (error, G_IO_ERROR, G_IO_ERROR_FAILED_HANDLED))
-    fm_shell_toast (shell, error->message);
+    neo_dialog_alert (shell->window, _("Not done"), error->message);
 }
 
 static void
@@ -441,7 +441,7 @@ on_unmounted (GObject *source, GAsyncResult *result, gpointer data)
 
   if (!g_mount_unmount_with_operation_finish (G_MOUNT (source), result, &error)
       && !g_error_matches (error, G_IO_ERROR, G_IO_ERROR_FAILED_HANDLED))
-    fm_shell_toast (shell, error->message);
+    neo_dialog_alert (shell->window, _("Not done"), error->message);
 }
 
 static void

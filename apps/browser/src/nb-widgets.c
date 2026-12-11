@@ -123,6 +123,17 @@ nb_dialog_respond (NbDialog *self, int response)
 }
 
 void
+nb_alert (GtkWidget *parent, const char *title, const char *message)
+{
+  NbDialog *d = nb_dialog_new (title);
+
+  if (message && *message)
+    nb_dialog_set_message (d, message);
+  nb_dialog_add_button (d, _ ("OK"), NB_RESPONSE_OK);
+  nb_dialog_present (d, parent);
+}
+
+void
 nb_dialog_set_sticky (NbDialog *self, int response)
 {
   g_array_append_val (self->sticky, response);
@@ -981,7 +992,6 @@ nb_field_new (const char *label_text, gboolean password)
   GtkWidget *frame = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
   GtkWidget *entry = gtk_entry_new ();
   GtkWidget *label = nb_label (label_text, 12, "nb-field-label", TRUE);
-  GtkWidget *error = nb_label (NULL, 12, "nb-field-error", FALSE);
 
   gtk_widget_add_css_class (field, "nb-field");
   gtk_widget_add_css_class (frame, "nb-field-box");
@@ -998,11 +1008,8 @@ nb_field_new (const char *label_text, gboolean password)
   gtk_widget_set_can_target (label, FALSE);
   gtk_overlay_add_overlay (GTK_OVERLAY (overlay), label);
   gtk_box_append (GTK_BOX (field), overlay);
-  gtk_widget_set_visible (error, FALSE);
-  gtk_box_append (GTK_BOX (field), error);
   g_object_set_data (G_OBJECT (field), "nb-entry", entry);
   g_object_set_data (G_OBJECT (field), "nb-label", label);
-  g_object_set_data (G_OBJECT (field), "nb-error", error);
   g_object_set_data_full (G_OBJECT (field), "nb-hint", g_strdup (label_text), g_free);
   GtkEventController *focus = gtk_event_controller_focus_new ();
   g_object_set_data (G_OBJECT (field), "nb-focus", focus);
@@ -1020,13 +1027,9 @@ nb_field_get_entry (GtkWidget *field)
 }
 
 void
-nb_field_set_error (GtkWidget *field, const char *error)
+nb_field_set_invalid (GtkWidget *field, gboolean invalid)
 {
-  GtkWidget *label = g_object_get_data (G_OBJECT (field), "nb-error");
-
-  gtk_label_set_text (GTK_LABEL (label), error ? error : "");
-  gtk_widget_set_visible (label, error != NULL);
-  if (error)
+  if (invalid)
     gtk_widget_add_css_class (field, "error");
   else
     gtk_widget_remove_css_class (field, "error");

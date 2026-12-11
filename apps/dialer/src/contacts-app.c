@@ -48,31 +48,31 @@ launch (GtkWidget *from, const char *app_id)
     g_warning ("contacts: %s", error->message);
 }
 
-/* no Contacts app of ours: another phone's, at its list, else the Dialer's toast */
+/* no Contacts app of ours: another phone's, at its list, else a popup */
 static void
-open_other (GtkWidget *from, NeoSnackbar *snackbar)
+open_other (GtkWidget *from)
 {
   if (app_action_installed (OTHER_APP_ID))
     launch (from, OTHER_APP_ID);
-  else if (snackbar)
-    neo_snackbar_show (snackbar, _("No contacts app available"), NULL, NULL, NULL, NEO_SNACKBAR_SHORT);
+  else
+    neo_dialog_alert (from, _("No contacts app available"), NULL);
 }
 
 void
-contacts_app_open (GtkWidget *from, NeoSnackbar *snackbar)
+contacts_app_open (GtkWidget *from)
 {
   if (contacts_app_installed ())
     launch (from, CONTACTS_APP_ID);
   else
-    open_other (from, snackbar);
+    open_other (from);
 }
 
 void
-contacts_app_view (GtkWidget *from, const char *uid, NeoSnackbar *snackbar)
+contacts_app_view (GtkWidget *from, const char *uid)
 {
   if (!contacts_app_installed () || !uid || !*uid)
     {
-      open_other (from, snackbar);
+      open_other (from);
       return;
     }
   activate (from, "view-contact", g_variant_new_string (uid));
