@@ -3,6 +3,7 @@
 #include <string.h>
 #include <glib/gi18n.h>
 #include "ns-look.h"
+#include <neo.h>
 
 #include <math.h>
 
@@ -1411,19 +1412,10 @@ ns_toast (const char *text)
   adw_toast_overlay_add_toast (toasts, t);
 }
 
-gboolean
-ns_refused (const char *err)
-{
-  if (!err)
-    return FALSE;
-  g_autofree char *low = g_ascii_strdown (err, -1);
-  return strstr (low, "did not approve") || strstr (low, "refused") || strstr (low, "cancel");
-}
-
 void
 ns_fail (GtkWidget *parent, const char *heading, const char *err)
 {
-  if (ns_refused (err))
+  if (neo_dialog_is_refusal (err))
     ns_toast (_ ("Left as it was."));
   else
     ns_error (parent, heading, err);

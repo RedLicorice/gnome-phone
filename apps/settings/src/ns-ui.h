@@ -133,7 +133,6 @@ void       ns_toast (const char *text);
 /* an action that failed: ns_error with `err` as the body, or only a toast when `err` says the owner refused it
  * (did not approve, refused, cancelled): he said no himself */
 void       ns_fail (GtkWidget *parent, const char *heading, const char *err);
-gboolean   ns_refused (const char *err);
 /* the window's toast overlay (main.c sets it once) */
 void       ns_ui_set_toasts (AdwToastOverlay *overlay);
 
