@@ -261,7 +261,7 @@ void
 neo_dialog_set_message (NeoDialog *self, const char *message)
 {
   gtk_label_set_text (GTK_LABEL (self->message), message);
-  gtk_widget_set_visible (self->message, message != NULL);
+  gtk_widget_set_visible (self->message, message && *message);
 }
 
 void

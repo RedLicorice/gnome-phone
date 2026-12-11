@@ -1253,6 +1253,14 @@ ns_busy_active (NsBusy *b)
 
 /* ---- notes and cards ---- */
 
+/* a note without text takes no room: it shows while it has some */
+static void
+note_sync (GtkWidget *l)
+{
+  const char *text = gtk_label_get_label (GTK_LABEL (l));
+  gtk_widget_set_visible (l, text && *text);
+}
+
 GtkWidget *
 ns_note (GtkWidget *content, const char *text)
 {
@@ -1260,6 +1268,8 @@ ns_note (GtkWidget *content, const char *text)
   gtk_label_set_wrap (GTK_LABEL (l), TRUE);
   gtk_label_set_xalign (GTK_LABEL (l), 0);
   gtk_widget_add_css_class (l, "ns-note");
+  note_sync (l);
+  g_signal_connect (l, "notify::label", G_CALLBACK (note_sync), NULL);
   gtk_box_append (GTK_BOX (content), l);
   return l;
 }
