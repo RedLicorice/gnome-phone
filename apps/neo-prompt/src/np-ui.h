@@ -1,4 +1,4 @@
-/* Neo Prompt's small building blocks: a card, a tappable row, a label, an inline message, a colour looked up from
+/* Neo Prompt's small building blocks: a card, a tappable row, a label, a colour looked up from
  * the stylesheet (a GtkTextTag takes an RGBA, not a CSS name).
  *
  * They are the shapes the phone's own apps share (libneo's cards and ripple), private to this app: libneo has no
@@ -16,9 +16,6 @@ GtkWidget  *np_card        (void);
 /* a tappable row of a title and a second line; returns the NeoPressable */
 GtkWidget  *np_row         (const char *title, const char *subtitle, const char *css);
 void        np_row_set_sub (GtkWidget *row, const char *subtitle);
-/* a message under a card's rows: hidden while empty; red when `error` */
-GtkWidget  *np_msg         (void);
-void        np_msg_set     (GtkWidget *label, const char *text, gboolean error);
 /* a small pill of secondary text */
 GtkWidget  *np_badge       (const char *text, const char *tone);
 GtkWidget  *np_scroller    (GtkWidget *child);

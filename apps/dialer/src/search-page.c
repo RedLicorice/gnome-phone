@@ -9,6 +9,7 @@
 #include "contacts-app.h"
 #include "phone.h"
 #include "phone-number.h"
+#include "dialer-window.h"
 
 #include <glib/gi18n.h>
 #include <spongy-gtk.h>
@@ -495,7 +496,7 @@ on_dialed (guint id, const GError *error, gpointer data)
   SearchPage *self = data;
 
   if (error)
-    neo_snackbar_show (self->snackbar, error->message, NULL, NULL, NULL, NEO_SNACKBAR_LONG);
+    dialer_call_failed (GTK_WIDGET (self), error);
   else
     {
       phone_start_app (INCALL_APP_ID);

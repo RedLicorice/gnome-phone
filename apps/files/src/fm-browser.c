@@ -562,15 +562,14 @@ load_failed (FmBrowser *b, const GError *error)
 {
   g_clear_pointer (&b->pending, g_ptr_array_unref);
   fm_list_set_items (b->list, NULL, FALSE);
-  fm_list_set_message (b->list, error->message);
+  fm_list_set_message (b->list, NULL);
   loading (b, FALSE);
   pathbar_build (b);
   /* without GVfs's network backend the Local Network is still the scan's */
   if (b->place && b->place->kind == FM_PLACE_NETWORK && g_file_equal (b->location, b->place->root))
-    {
-      fm_list_set_message (b->list, NULL);
-      lan_scan_start (b);
-    }
+    lan_scan_start (b);
+  else if (!g_error_matches (error, G_IO_ERROR, G_IO_ERROR_FAILED_HANDLED))
+    neo_dialog_alert (b->shell->window, _("Could not open the folder"), error->message);
   fm_shell_update_bars (b->shell);
 }
 
@@ -651,9 +650,7 @@ on_mounted_for_load (gboolean ok, const GError *error, gpointer data)
     g_autofree char *message = fm_mount_error_message (b->location, remote);
     g_autoptr(GError) shown = g_error_new_literal (G_IO_ERROR, G_IO_ERROR_FAILED, message);
 
-    if (!g_error_matches (error, G_IO_ERROR, G_IO_ERROR_FAILED_HANDLED))
-      fm_shell_toast (b->shell, message);
-    load_failed (b, shown);
+    load_failed (b, g_error_matches (error, G_IO_ERROR, G_IO_ERROR_FAILED_HANDLED) ? error : shown);
   }
 }
 

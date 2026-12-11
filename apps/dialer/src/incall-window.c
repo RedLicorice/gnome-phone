@@ -179,7 +179,7 @@ on_changed (CallsClient *client, gpointer data)
   sync_calls ();
 }
 
-/* the service said no: a refused answer or decline brings the puck back, and what went wrong shows below */
+/* the service said no: a refused answer or decline brings the puck back, and what went wrong in a popup */
 static void
 on_failed (CallsClient *client, const char *method, guint id, const char *message, gpointer data)
 {
@@ -190,7 +190,7 @@ on_failed (CallsClient *client, const char *method, guint id, const char *messag
           || g_str_equal (method, "AnswerAndRelease")))
     answer_view_reset (ANSWER_VIEW (incall.answer));
   if (message && *message)
-    neo_snackbar_show (NEO_SNACKBAR (incall.snackbar), message, NULL, NULL, NULL, NEO_SNACKBAR_LONG);
+    neo_dialog_failed (incall.window, _("That did not work"), message);
 }
 
 /* the contacts came in after the call (the address books are read in the background): the name can change */
@@ -263,7 +263,7 @@ on_add_call (InCallView *view, gpointer data)
 static void
 on_notice (InCallView *view, const char *text, gpointer data)
 {
-  neo_snackbar_show (NEO_SNACKBAR (incall.snackbar), text, NULL, NULL, NULL, NEO_SNACKBAR_LONG);
+  neo_dialog_alert (incall.window, text, NULL);
 }
 
 /* onBackPressed: Back closes the keypad first; a ringing call ignores it; otherwise the screen goes, the call stays */

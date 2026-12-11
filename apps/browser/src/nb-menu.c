@@ -607,7 +607,7 @@ on_pin_add (GtkWidget *b, PinRequest *p)
 
   if (!nb_add_shortcut (p->name, p->url, p->icon, &error)) {
     g_message ("neo-browser: shortcut not written: %s", error->message);
-    nb_tab_snackbar (p->t, _ ("Shortcut not added"), NULL, NULL, NULL);
+    nb_alert (p->t->win, _ ("Shortcut not added"), error->message);
   }
   nb_sheet_dismiss (p->sheet);
 }

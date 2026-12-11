@@ -944,8 +944,7 @@ on_job_done (GObject *source, GAsyncResult *result, gpointer data)
           what = _("Failed to delete files");
           break;
         }
-      g_warning ("%s: %s", what, job->error);
-      message = g_strdup_printf ("%s: %s", what, job->error);
+      neo_dialog_alert (shell->window, what, job->error);
     }
   else if (!stopped && job->done_items)
     {

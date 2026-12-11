@@ -497,11 +497,8 @@ fm-drawer > .fm-drawer-scrim {
   background-color: rgba(128, 203, 196, 0.4);
 }
 
-.fm-field-error {
-  font-size: 12px;
-  font-weight: 700;
-  color: #ef5350;
-  margin-top: 4px;
+.neo-entry.fm-entry.fm-field-invalid {
+  border-bottom-color: #ef5350;
 }
 
 /* ---- the dialogs (§8): AppCompat's dark alert dialog ---- */

@@ -289,7 +289,8 @@ import_answered (JsonObject *root, const char *err, gpointer data)
 
   if (err)
     {
-      ct_window_toast (import->window, err);
+      ct_window_toast_hide (import->window);
+      neo_dialog_failed (import->window, _("Not imported"), err);
       import_free (import);
       return;
     }

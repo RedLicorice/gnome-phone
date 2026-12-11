@@ -44,17 +44,6 @@ window.neo.np {
   color: @neo_on_surface_variant;
 }
 
-.np-msg {
-  font-size: 13px;
-  font-weight: 700;
-  color: @neo_on_surface_variant;
-  margin: 6px 4px;
-}
-
-.np-error {
-  color: @neo_error;
-}
-
 .np-badge {
   font-size: 11px;
   font-weight: 800;

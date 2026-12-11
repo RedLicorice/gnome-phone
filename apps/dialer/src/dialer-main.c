@@ -116,7 +116,7 @@ on_called (guint id, const GError *error, gpointer data)
 
       dialer_window_show_dialpad (window, request->number);
       gtk_window_present (GTK_WINDOW (window));
-      dialer_window_show_message (window, error->message);
+      dialer_call_failed (window, error);
     }
   else
     phone_start_app (INCALL_APP_ID);

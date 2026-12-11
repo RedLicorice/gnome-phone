@@ -15,7 +15,7 @@ struct _NpEditor {
   NpStore      *store;
   GtkWindow    *window;
   GtkWidget    *snackbar;
-  GtkWidget    *root, *view, *error, *searchbar, *entry, *hits;
+  GtkWidget    *root, *view, *searchbar, *entry, *hits;
   GtkTextBuffer *buffer;
   GtkWidget    *index_popover, *index_list;
   NpDoc        *doc;
@@ -871,7 +871,6 @@ finish_save (NpEditor *self, const char *text)
   if (self->doc)
     np_draft_drop (self->store, self->doc);
   gtk_text_buffer_set_modified (self->buffer, FALSE);
-  np_msg_set (self->error, np_ui (self->store, "editor.saved"), FALSE);
   snack (self, np_ui (self->store, "editor.saved"));
   if (self->saved_cb)
     self->saved_cb (self->saved_data);
@@ -886,7 +885,7 @@ write_answered (NpAns *ans, gpointer data)
   if (!ans->ok)
     {
       step->self->saving = FALSE;
-      np_msg_set (step->self->error, ans->error ? ans->error : "?", TRUE);
+      neo_dialog_failed (step->self->root, _ ("Not saved"), ans->error);
       save_finished (step->self, FALSE);
     }
   else
@@ -907,7 +906,7 @@ write_it (NpEditor *self, const char *text, const char *fresh)
       g_autofree char *why = NULL;
 
       if (!np_history_push (self->store, self->doc, fresh, &why) && why)
-        np_msg_set (self->error, why, TRUE);
+        neo_dialog_failed (self->root, _ ("The earlier text was not kept"), why);
     }
   if (!*text && self->doc->empty_argv)
     np_run (self->store, (const char *const *) self->doc->empty_argv, NULL, G_OBJECT (self->window), NULL,
@@ -924,7 +923,7 @@ write_it (NpEditor *self, const char *text, const char *fresh)
       if (!g_file_set_contents (self->doc->path, text, -1, &error))
         {
           self->saving = FALSE;
-          np_msg_set (self->error, error->message, TRUE);
+          neo_dialog_failed (self->root, _ ("Not saved"), error->message);
           save_finished (self, FALSE);
           g_free (step->text);
           g_free (step);
@@ -937,7 +936,7 @@ write_it (NpEditor *self, const char *text, const char *fresh)
   else
     {
       self->saving = FALSE;
-      np_msg_set (self->error, _ ("No destination"), TRUE);
+      neo_dialog_failed (self->root, _ ("Not saved"), _ ("No destination"));
       save_finished (self, FALSE);
       g_free (step->text);
       g_free (step);
@@ -983,7 +982,7 @@ validate_answered (NpAns *ans, gpointer data)
   if (!ans->ok)
     {
       self->saving = FALSE;
-      np_msg_set (self->error, ans->error ? ans->error : "?", TRUE);
+      neo_dialog_failed (self->root, _ ("Not saved"), ans->error);
       save_finished (self, FALSE);
       g_free (step->text);
       g_free (step);
@@ -1034,13 +1033,12 @@ save_now (NpEditor *self)
 
       if (!json_parser_load_from_data (parser, text, -1, &error))
         {
-          np_msg_set (self->error, error->message, TRUE);
+          neo_dialog_failed (self->root, _ ("Not valid JSON"), error->message);
           save_finished (self, FALSE);
           return;
         }
     }
   self->saving = TRUE;
-  np_msg_set (self->error, "", FALSE);
   step = g_new0 (Step, 1);
   step->self = self;
   step->text = g_strdup (text);
@@ -1066,7 +1064,7 @@ draft_answered (NeoDialog *dialog, int response, gpointer data)
   if (response == NEO_RESPONSE_OK)
     {
       np_editor_put_text (step->self, step->text);
-      np_msg_set (step->self->error, np_ui (step->self->store, "editor.draft_restored"), FALSE);
+      snack (step->self, np_ui (step->self->store, "editor.draft_restored"));
     }
   else
     np_draft_drop (step->self->store, step->self->doc);
@@ -1115,14 +1113,13 @@ open_answered (NpAns *ans, gpointer data)
   if (!ans->ok)
     {
       put_text (self, "", FALSE);
-      np_msg_set (self->error, ans->error ? ans->error : "?", TRUE);
+      neo_dialog_failed (self->root, _ ("Could not open the text"), ans->error);
     }
   else
     {
       put_text (self, ans->text, FALSE);
       g_free (self->loaded_hash);
       self->loaded_hash = np_checksum (ans->text ? ans->text : "");
-      np_msg_set (self->error, "", FALSE);
       offer_draft (self, ans->text ? ans->text : "");
     }
   paint (self);
@@ -1164,7 +1161,6 @@ np_editor_open (NpEditor *self, NpDoc *doc)
   open = g_new0 (Open, 1);
   open->self = self;
   open->token = self->token;
-  np_msg_set (self->error, "", FALSE);
   np_doc_load (self->store, doc, G_OBJECT (self->window), NULL, open_answered, open);
 }
 
@@ -1247,13 +1243,8 @@ np_editor_new (NpStore *store, GtkWindow *window, GtkWidget *snackbar)
   g_signal_connect (self->entry, "search-changed", G_CALLBACK (on_search_changed), self);
   g_signal_connect (self->entry, "stop-search", G_CALLBACK (on_search_stop), self);
 
-  self->error = np_msg ();
-  gtk_widget_set_margin_start (self->error, 16);
-  gtk_widget_set_margin_end (self->error, 16);
-  gtk_widget_set_margin_top (self->error, 8);
   box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
   gtk_box_append (GTK_BOX (box), self->searchbar);
-  gtk_box_append (GTK_BOX (box), self->error);
   gtk_box_append (GTK_BOX (box), scroll);
   gtk_box_append (GTK_BOX (self->root), box);
 

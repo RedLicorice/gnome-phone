@@ -334,9 +334,9 @@ launch_failed (GtkWidget *window, const GError *error)
   if (g_error_matches (error, G_IO_ERROR, G_IO_ERROR_NOT_SUPPORTED)
       || g_error_matches (error, G_IO_ERROR, G_IO_ERROR_NOT_FOUND)
       || g_error_matches (error, G_IO_ERROR, G_IO_ERROR_FAILED))
-    fm_shell_toast (shell, _("No apps are installed to open this type of file"));
+    neo_dialog_alert (shell->window, _("No apps are installed to open this type of file"), NULL);
   else
-    fm_shell_toast (shell, error->message);
+    neo_dialog_alert (shell->window, _("Could not open the file"), error->message);
 }
 
 static void
@@ -566,8 +566,7 @@ on_renamed (GObject *source, GAsyncResult *result, gpointer data)
     }
   else if (shell)
     {
-      g_warning ("Could not rename: %s", error->message);
-      fm_shell_toast (shell, _("Failed to rename"));
+      neo_dialog_alert (shell->window, _("Failed to rename"), error->message);
     }
   g_object_unref (window);
 }
@@ -640,7 +639,7 @@ open_with (FmShell *shell, FmItem *item)
 
   if (!item->content_type)
     {
-      fm_shell_toast (shell, _("No apps are installed to open this type of file"));
+      neo_dialog_alert (shell->window, _("No apps are installed to open this type of file"), NULL);
       return;
     }
   request = g_new0 (OpenWith, 1);
@@ -650,7 +649,7 @@ open_with (FmShell *shell, FmItem *item)
   n = g_list_length (request->apps);
   if (!n)
     {
-      fm_shell_toast (shell, _("No apps are installed to open this type of file"));
+      neo_dialog_alert (shell->window, _("No apps are installed to open this type of file"), NULL);
       on_open_with (-1, request);
       return;
     }
@@ -866,8 +865,7 @@ on_folder_made (GObject *source, GAsyncResult *result, gpointer data)
     }
   else if (shell)
     {
-      g_warning ("Could not create the folder: %s", error->message);
-      fm_shell_toast (shell, _("Failed to create a folder"));
+      neo_dialog_alert (shell->window, _("Failed to create a folder"), error->message);
     }
   g_object_unref (window);
 }

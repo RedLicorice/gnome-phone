@@ -139,21 +139,15 @@ toastf (Win *self, const char *key, const char *arg)
   toast (self, text, FALSE);
 }
 
-/* a call's error, else FALSE */
+/* a call's error, told in a popup (the snackbar tells only what worked), else FALSE */
 static gboolean
 failed (Win *self, const GError *error)
 {
   if (!error)
     return FALSE;
-  if (g_error_matches (error, G_DBUS_ERROR, G_DBUS_ERROR_SERVICE_UNKNOWN) ||
-      g_error_matches (error, G_DBUS_ERROR, G_DBUS_ERROR_NO_REPLY))
-    {
-      g_autofree char *text = g_strdup_printf (T (self, "errors.service"), error->message);
-
-      toast (self, text, TRUE);
-    }
-  else
-    toast (self, error->message, TRUE);
+  gboolean away = g_error_matches (error, G_DBUS_ERROR, G_DBUS_ERROR_SERVICE_UNKNOWN) ||
+                  g_error_matches (error, G_DBUS_ERROR, G_DBUS_ERROR_NO_REPLY);
+  neo_dialog_alert (self->snackbar, T (self, away ? "errors.service" : "errors.failed"), error->message);
   return TRUE;
 }
 
@@ -332,8 +326,6 @@ remotes_got (JsonNode *result, const GError *error, gpointer data)
           if (json_object_has_member (r, "buttons"))
             sub = g_strdup_printf (T (self, "home.buttons"),
                                    json_array_get_length (json_object_get_array_member (r, "buttons")));
-          else
-            sub = g_strdup (json_object_get_string_member (r, "error"));
           w = row (name, sub, name);
           g_signal_connect (w, "clicked", G_CALLBACK (on_remote_row), self);
           gtk_box_append (GTK_BOX (c), w);

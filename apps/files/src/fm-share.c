@@ -5,6 +5,7 @@
 #include <fcntl.h>
 #include <gio/gunixfdlist.h>
 #include <glib/gi18n.h>
+#include <neo.h>
 #include <unistd.h>
 
 #define PORTAL_NAME  "org.freedesktop.portal.Desktop"
@@ -66,12 +67,8 @@ on_composed (GObject *source, GAsyncResult *result, gpointer data)
   g_autoptr(GVariant) reply = g_dbus_connection_call_with_unix_fd_list_finish (G_DBUS_CONNECTION (source), NULL,
                                                                                  result, &error);
 
-  if (!reply)
-    {
-      g_warning ("The Email portal did not take the files: %s", error->message);
-      if (shell)
-        fm_shell_toast (shell, _("Could not share the files"));
-    }
+  if (!reply && shell)          /* else the window closed meanwhile */
+    neo_dialog_alert (window, _("Could not share the files"), error->message);
   g_object_unref (window);
 }
 
@@ -79,7 +76,6 @@ void
 fm_share_files (GtkWidget *parent, GPtrArray *files)
 {
   GtkWidget *window = GTK_WIDGET (gtk_widget_get_root (parent));
-  FmShell *shell = window ? g_object_get_data (G_OBJECT (window), "fm-shell") : NULL;
   g_autoptr(GDBusConnection) bus = g_bus_get_sync (G_BUS_TYPE_SESSION, NULL, NULL);
   g_autoptr(GUnixFDList) fds = g_unix_fd_list_new ();
   GVariantBuilder handles, options;
@@ -96,9 +92,7 @@ fm_share_files (GtkWidget *parent, GPtrArray *files)
 
       if (fd < 0)
         {
-          g_warning ("Could not open %s to share it", path ? path : "a file");
-          if (shell)
-            fm_shell_toast (shell, _("Could not share the files"));
+          neo_dialog_alert (window, _("Could not share the files"), path);
           return;
         }
       handle = g_unix_fd_list_append (fds, fd, &error);

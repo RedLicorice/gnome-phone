@@ -69,22 +69,46 @@ fm_form_row (const char *label, GtkWidget *field)
 /* ---- the name field --------------------------------------------------------------------------------------------- */
 
 typedef struct {
-  GtkWidget *entry, *error, *ok;
+  GtkWidget *entry, *ok;
   FmTextCheck check;
   FmTextDone done;
   gpointer data;
   int select_end;
 } TextDialog;
 
+static const char *
+text_problem (TextDialog *text)
+{
+  return text->check ? text->check (gtk_editable_get_text (GTK_EDITABLE (text->entry)), text->data) : NULL;
+}
+
+/* a bad name turns the field red; why it is bad is told when OK is pressed */
 static void
 text_changed (GtkEditable *entry, TextDialog *text)
 {
-  const char *value = gtk_editable_get_text (entry);
-  const char *message = text->check ? text->check (value, text->data) : NULL;
+  if (text_problem (text))
+    gtk_widget_add_css_class (text->entry, "fm-field-invalid");
+  else
+    gtk_widget_remove_css_class (text->entry, "fm-field-invalid");
+}
 
-  gtk_label_set_text (GTK_LABEL (text->error), message ? message : "");
-  gtk_widget_set_visible (text->error, message != NULL);
-  gtk_widget_set_sensitive (text->ok, message == NULL);
+/* OK takes only a good name; for a bad one a popup says why and the dialog stays */
+static void
+text_ok (NeoDialog *dialog)
+{
+  TextDialog *text = g_object_get_data (G_OBJECT (dialog), "fm-text");
+  const char *problem = text_problem (text);
+
+  if (problem)
+    neo_dialog_alert (text->entry, problem, NULL);
+  else
+    neo_dialog_respond (dialog, NEO_RESPONSE_OK);
+}
+
+static void
+on_text_ok (NeoPressable *button, NeoDialog *dialog)
+{
+  text_ok (dialog);
 }
 
 static void
@@ -98,10 +122,7 @@ on_text_response (NeoDialog *dialog, int response, TextDialog *text)
 static void
 on_text_activate (GtkEntry *entry, NeoDialog *dialog)
 {
-  TextDialog *text = g_object_get_data (G_OBJECT (dialog), "fm-text");
-
-  if (gtk_widget_get_sensitive (text->ok))
-    neo_dialog_respond (dialog, NEO_RESPONSE_OK);
+  text_ok (dialog);
 }
 
 static gboolean
@@ -128,12 +149,11 @@ fm_text_dialog (GtkWidget *parent, const char *title, const char *value, int sel
   text->select_end = select_end;
   text->entry = fm_entry_new (value);
   gtk_widget_add_css_class (text->entry, "fm-name-entry");
-  text->error = fm_label (NULL, "fm-field-error", 12, TRUE);
-  gtk_widget_set_visible (text->error, FALSE);
   gtk_box_append (GTK_BOX (content), text->entry);
-  gtk_box_append (GTK_BOX (content), text->error);
   fm_dialog_add_button (dialog, _("Cancel"), NEO_RESPONSE_CANCEL);
   text->ok = fm_dialog_add_button (dialog, _("OK"), NEO_RESPONSE_OK);
+  g_signal_handlers_disconnect_matched (text->ok, G_SIGNAL_MATCH_DATA, 0, 0, NULL, NULL, dialog);
+  g_signal_connect (text->ok, "clicked", G_CALLBACK (on_text_ok), dialog);
   g_object_set_data_full (G_OBJECT (dialog), "fm-text", text, g_free);
   g_signal_connect (text->entry, "changed", G_CALLBACK (text_changed), text);
   g_signal_connect (text->entry, "activate", G_CALLBACK (on_text_activate), dialog);

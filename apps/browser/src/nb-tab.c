@@ -630,7 +630,7 @@ on_uri_launched (GObject *src, GAsyncResult *res, gpointer data)
 {
   NbTab *t = data;
   if (!gtk_uri_launcher_launch_finish (GTK_URI_LAUNCHER (src), res, NULL) && !t->closing)
-    nb_tab_snackbar (t, _ ("No app can handle this link"), NULL, NULL, NULL);
+    nb_alert (t->win, _ ("No app can handle this link"), NULL);
 }
 
 static gboolean

@@ -156,7 +156,7 @@ static void
 edit_contact (GtkWidget *window, const char *uid)
 {
   if (!g_str_equal (uid, CT_PROFILE_UID) && !ct_store_lookup (store, uid))
-    ct_window_toast (window, _("Failed to open editor."));
+    neo_dialog_alert (window, _("Failed to open editor."), NULL);
   else
     ct_window_edit_contact (window, uid);
 }

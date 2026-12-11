@@ -16,10 +16,10 @@ G_BEGIN_DECLS
 /* de.yesman.Contacts is installed: "Create new contact" and "Add to a contact" can be offered */
 gboolean contacts_app_installed (void);
 
-/* the Contacts app at its list; @snackbar says so when there is none */
-void contacts_app_open (GtkWidget *from, NeoSnackbar *snackbar);
+/* the Contacts app at its list; a popup says so when there is none */
+void contacts_app_open (GtkWidget *from);
 /* the card of the contact with this uid (the vCard UID, as Contacts' uid has it) */
-void contacts_app_view (GtkWidget *from, const char *uid, NeoSnackbar *snackbar);
+void contacts_app_view (GtkWidget *from, const char *uid);
 /* the editor for a new contact, with @destination as its phone number, or its e-mail address if it has an @ in it
  * (NULL: an empty one) */
 void contacts_app_insert (GtkWidget *from, const char *destination);

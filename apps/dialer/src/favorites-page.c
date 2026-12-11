@@ -10,6 +10,7 @@
 #include "empty-view.h"
 #include "phone.h"
 #include "popup-menu.h"
+#include "dialer-window.h"
 
 #include <glib/gi18n.h>
 #include <spongy-gtk.h>
@@ -114,7 +115,7 @@ on_dialed (guint id, const GError *error, gpointer data)
   FavoritesPage *self = data;
 
   if (error)
-    neo_snackbar_show (self->snackbar, error->message, NULL, NULL, NULL, NEO_SNACKBAR_LONG);
+    dialer_call_failed (GTK_WIDGET (self), error);
   else
     phone_start_app (INCALL_APP_ID);
   g_object_unref (self);
@@ -324,7 +325,7 @@ on_menu_info (gpointer data)
 {
   MenuTarget *target = data;
 
-  contacts_app_view (GTK_WIDGET (target->page), target->uid, target->page->snackbar);
+  contacts_app_view (GTK_WIDGET (target->page), target->uid);
 }
 
 /* ContextMenu: "<kind> <number>" (dimmed), Voice Call and Message for the default voice channel, Remove, Contact

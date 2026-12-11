@@ -10,6 +10,7 @@
 #include "ns-mc.h"
 
 #include <glib/gi18n.h>
+#include <neo.h>
 
 gboolean
 ct_removal_active (void)
@@ -36,13 +37,15 @@ toast (GtkWidget *window, const char *text)
     ct_window_toast (window, text);
 }
 
-/* a failure of a step: what the service said, in the data's words */
+/* a failure of a step: a popup with what the service said, in the data's words; nothing for the owner's own no */
 static void
 fail (GtkWidget *window, const char *key, const char *why)
 {
   g_autofree char *text = ct_mnv_textf (key, (const char *const[]) { "why", why ? why : "", NULL });
 
-  toast (window, text);
+  ct_window_toast_hide (window);   /* the busy line it may have held */
+  if (!neo_dialog_is_refusal (why))
+    neo_dialog_alert (window, _("Not done"), text);
 }
 
 /* the intent of an approved operation (`contact-approve` answered {"intent": id}); NULL for a refusal */
@@ -183,7 +186,8 @@ del_approved (JsonObject *root, const char *err, gpointer data)
   del->intent = err ? NULL : intent_of (root);
   if (!del->intent)
     {
-      fail (del->window, "proof_failed", err ? err : ct_mnv_text ("error"));
+      if (err)              /* without one it was the owner's no: nothing to say */
+        fail (del->window, "proof_failed", err);
       del_finish (del);
       return;
     }
@@ -436,7 +440,8 @@ mrg_approved (JsonObject *root, const char *err, gpointer data)
   mrg->intent = err ? NULL : intent_of (root);
   if (!mrg->intent)
     {
-      fail (mrg->window, "proof_failed", err ? err : ct_mnv_text ("error"));
+      if (err)              /* without one it was the owner's no: nothing to say */
+        fail (mrg->window, "proof_failed", err);
       mrg_finish (mrg, FALSE);
       return;
     }

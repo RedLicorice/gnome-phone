@@ -58,7 +58,7 @@ typedef struct {
   GtkWidget *selection, *month_label, *stack, *grid, *years, *prev, *next;
   /* the text input mode */
   gboolean text_mode;
-  GtkWidget *toggle, *nav, *input, *field, *error, *ok;
+  GtkWidget *toggle, *nav, *input, *field, *ok;
   char *pattern;                /* the input format ("MM/dd/yyyy") */
   char *hint;                   /* its placeholder ("mm/dd/yyyy") */
   guint validation;             /* the error a second after typing stops */
@@ -710,12 +710,17 @@ no_break (const char *text)
   return g_strjoinv ("\u00a0", parts);
 }
 
+/* the field red; why in a popup (its first line the heading), never a line under the field */
 static void
 set_error (Picker *picker, const char *error)
 {
-  gtk_label_set_label (GTK_LABEL (picker->error), error ? error : "");
-  gtk_widget_set_visible (picker->error, error != NULL);
   field_set_error (CAL_DATE_FIELD (picker->field), error != NULL);
+  if (error)
+    {
+      g_auto(GStrv) lines = g_strsplit (error, "\n", 2);
+
+      neo_dialog_alert (picker->field, lines[0], lines[1]);
+    }
 }
 
 static gboolean
@@ -857,13 +862,6 @@ text_input (Picker *picker)
   g_signal_connect (field->text, "changed", G_CALLBACK (on_date_changed), picker);
   g_signal_connect (field->text, "insert-text", G_CALLBACK (on_date_insert), picker);
   gtk_box_append (GTK_BOX (pane), picker->field);
-  picker->error = gtk_label_new (NULL);
-  gtk_label_set_xalign (GTK_LABEL (picker->error), 0);
-  gtk_label_set_wrap (GTK_LABEL (picker->error), TRUE);
-  gtk_label_set_wrap_mode (GTK_LABEL (picker->error), PANGO_WRAP_WORD_CHAR);
-  gtk_widget_add_css_class (picker->error, "cal-date-error");
-  gtk_widget_set_visible (picker->error, FALSE);
-  gtk_box_append (GTK_BOX (pane), picker->error);
   gtk_widget_set_visible (pane, FALSE);
   return pane;
 }

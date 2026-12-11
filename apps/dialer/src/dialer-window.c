@@ -184,7 +184,7 @@ static void
 on_voice_clicked (Shell *shell)
 {
   /* RecognizerIntent: no recogniser on this phone */
-  neo_snackbar_show (shell->snackbar, _("Voice search not available"), NULL, NULL, NULL, NEO_SNACKBAR_SHORT);
+  neo_dialog_alert (shell->window, _("Voice search not available"), NULL);
 }
 
 /* the dialpad's digits are the query of a dialpad search */
@@ -540,7 +540,7 @@ dialer_window_show_dialpad (GtkWidget *window, const char *number)
 }
 
 void
-dialer_window_show_message (GtkWidget *window, const char *message)
+dialer_call_failed (GtkWidget *widget, const GError *error)
 {
-  neo_snackbar_show (shell_of (window)->snackbar, message, NULL, NULL, NULL, NEO_SNACKBAR_LONG);
+  neo_dialog_alert (widget, _("The call did not go out"), error->message);
 }

@@ -84,6 +84,19 @@ toast (M *m, const char *text)
     ct_window_toast (m->window, text);
 }
 
+/* an action's end: a toast for what was done, a popup for why it was not (nothing for the owner's own no) */
+static void
+answer (M *m, const char *done, const char *err)
+{
+  if (!err)
+    toast (m, ct_mnv_text (done));
+  else
+    {
+      ct_window_toast_hide (m->window);
+      neo_dialog_failed (m->window, _("Not done"), err);
+    }
+}
+
 static gboolean
 learning (M *m)
 {
@@ -162,7 +175,7 @@ op_done (JsonObject *root, const char *err, gpointer data)
   m->ops--;
   if (m->ops <= 0)
     g_clear_pointer (&m->op_busy, g_free);
-  toast (m, err ? err : ct_mnv_text (ask->done));
+  answer (m, ask->done, err);
   busy_update (m);
   g_clear_pointer (&m->shown, g_free);
   load (m);
@@ -434,7 +447,7 @@ channel_saved (const char *uid, const GError *error, gpointer data)
 {
   Ask *ask = data;
 
-  toast (ask->m, error ? error->message : ct_mnv_text (ask->done));
+  answer (ask->m, ask->done, error ? error->message : NULL);
   ask_free (ask);
 }
 

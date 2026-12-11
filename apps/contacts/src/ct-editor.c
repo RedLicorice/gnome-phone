@@ -1222,7 +1222,7 @@ on_photo_file (GObject *source, GAsyncResult *result, gpointer data)
   g_autoptr(GFile) file = gtk_file_dialog_open_finish (GTK_FILE_DIALOG (source), result, NULL);
 
   if (file && !photo_from_file (editor, file))
-    ct_window_toast (editor->window, _("Couldn't save contact photo changes"));
+    neo_dialog_alert (editor->window, _("Couldn't save contact photo changes"), NULL);
 }
 
 static void
@@ -1856,7 +1856,7 @@ on_saved (const char *uid, const GError *error, gpointer data)
       editor->saving = FALSE;
       gtk_widget_set_sensitive (editor->content, TRUE);
       gtk_widget_set_sensitive (editor->save, TRUE);
-      ct_window_toast (editor->window, _("Couldn't save contact changes"));
+      neo_dialog_alert (editor->window, _("Couldn't save contact changes"), error->message);
       return;
     }
   name = g_strdup (editor->saved_name);
@@ -2130,7 +2130,7 @@ ct_editor_new (GtkWidget *window, const char *uid, EContact *prefill)
             photo = entry->photo;
         }
       else
-        ct_window_toast (window, _("Failed to open editor."));
+        neo_dialog_alert (window, _("Failed to open editor."), NULL);
     }
   editor->is_new = loaded == NULL;
   editor->uid = !editor->is_new && !editor->profile ? g_strdup (uid) : NULL;

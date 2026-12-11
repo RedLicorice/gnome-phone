@@ -7,6 +7,7 @@
 #include "dialpad.h"
 #include "phone.h"
 #include "popup-menu.h"
+#include "dialer-window.h"
 
 #include <glib/gi18n.h>
 #include <math.h>
@@ -123,7 +124,7 @@ on_dialed (guint id, const GError *error, gpointer data)
   if (!self->dialpad)
     ;                           /* the window closed meanwhile */
   else if (error)
-    neo_snackbar_show (self->snackbar, error->message, NULL, NULL, NULL, NEO_SNACKBAR_LONG);
+    dialer_call_failed (GTK_WIDGET (self), error);
   else
     {
       /* the call is the service's now: its screen comes up, and the dialpad goes away empty (hideAndClearDialpad) */
