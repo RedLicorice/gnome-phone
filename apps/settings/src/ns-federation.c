@@ -23,7 +23,7 @@
 typedef struct {
   AdwNavigationPage *page;
   GtkWidget  *content;
-  GtkWidget  *offers_g, *limits_g, *nodes_g;
+  GtkWidget  *offers_g, *limits_g, *nodes_g, *ws_g;
   GtkWidget  *bar, *save, *discard;   /* the Save bar: shown while changes wait */
   GHashTable *pending;    /* "section.key" -> the new value, until Save (one approval for all of them) */
   gboolean    saving;
@@ -843,6 +843,103 @@ ca_backup_open (GtkWidget *row, gpointer data)
   ns_push (page);
 }
 
+/* ---- shared workspaces: this phone's folders and the other devices' (WebDAV), opened in Files ---- */
+
+static void
+ws_open (GtkWidget *row, gpointer data)
+{
+  (void) data;
+  const char *uri = g_object_get_data (G_OBJECT (row), "ns-fd-uri");
+  const char *dir = g_object_get_data (G_OBJECT (row), "ns-fd-dir");
+  if (dir)
+    g_mkdir_with_parents (dir, 0755);   /* the root exists from the first workspace on; before it, opening makes it */
+  const char *const argv[] = { "neo-files", uri, NULL };
+  g_autoptr (GError) err = NULL;
+  if (!g_spawn_async (NULL, (char **) argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, &err)) {
+    Fd *fd = g_object_get_data (G_OBJECT (row), "ns-fd");
+    ns_error (row, str_of (ui (fd, "workspaces"), "open_failed"), err->message);
+  }
+}
+
+static void
+ws_created (JsonObject *root, const char *err, gpointer data)
+{
+  Fd *fd = data;
+  JsonObject *t = ui (fd, "workspaces");
+  if (root && json_object_get_boolean_member_with_default (root, "ok", FALSE)) {
+    g_autofree char *name = g_path_get_basename (str_of (root, "path"));
+    g_autofree char *msg = subst (str_of (t, "created"), "name", name);
+    ns_toast (msg);
+    card_feedback (label (fd, "saved_event"));
+    fd_refresh (fd);
+  } else {
+    ns_error (fd->content, str_of (t, "create_failed"), err ? err : str_of (root, "error"));
+  }
+}
+
+static void
+ws_named (const char *text, gpointer data)
+{
+  Fd *fd = data;
+  g_autofree char *name = g_strstrip (g_strdup (text ? text : ""));
+  if (!*name)
+    return;
+  const char *const args[] = { "federation", "workspace-new", name, "--json", NULL };
+  ns_mc_run (G_OBJECT (fd->page), args, NULL, ws_created, fd);
+}
+
+static void
+ws_new (GtkWidget *row, gpointer data)
+{
+  Fd *fd = data;
+  JsonObject *t = ui (fd, "workspaces");
+  ns_ask (row, str_of (t, "new"), str_of (t, "new_body"), "", FALSE, str_of (t, "create"), ws_named, fd);
+}
+
+static void
+ws_fill (Fd *fd)
+{
+  JsonObject *t = ui (fd, "workspaces"), *ws = obj_of (fd->st, "workspaces");
+  ns_group_clear (fd->ws_g);
+  /* this phone: how many, shared or not (its Files offer, as it is now) */
+  JsonArray *local = arr_of (ws, "local");
+  guint n = local ? json_array_get_length (local) : 0;
+  g_autofree char *num = g_strdup_printf ("%u", n);
+  g_autofree char *count = n == 0 ? g_strdup (str_of (t, "none"))
+                           : n == 1 ? g_strdup (str_of (t, "count_one")) : subst (str_of (t, "count_many"), "n", num);
+  g_autofree char *files = held_value (fd, "offers.files");
+  g_autoptr (GString) names = g_string_new (NULL);
+  for (guint i = 0; i < n && i < 4; i++)
+    g_string_append_printf (names, "%s%s", i ? ", " : " — ", json_array_get_string_element (local, i));
+  if (n > 4)
+    g_string_append (names, ", …");
+  g_autofree char *sub = g_strdup_printf ("%s%s • %s", count, names->str,
+                                          str_of (t, !g_strcmp0 (files, "true") ? "shared" : "not_shared"));
+  GtkWidget *r = ns_row (fd->ws_g, "folder-symbolic", "blue", str_of (t, "this_phone"), sub);
+  g_autofree char *uri = g_filename_to_uri (str_of (ws, "root"), NULL, NULL);
+  g_object_set_data (G_OBJECT (r), "ns-fd", fd);
+  g_object_set_data_full (G_OBJECT (r), "ns-fd-uri", g_strdup (uri ? uri : ""), g_free);
+  g_object_set_data_full (G_OBJECT (r), "ns-fd-dir", g_strdup (str_of (ws, "root")), g_free);
+  ns_row_on_activate (r, ws_open, NULL);
+  /* the other devices: open while they share and answer */
+  JsonArray *remote = arr_of (ws, "remote");
+  for (guint i = 0; remote && i < json_array_get_length (remote); i++) {
+    JsonObject *d = json_array_get_object_element (remote, i);
+    gboolean alive = bool_member (d, "alive", FALSE), shared = bool_member (d, "shared", FALSE);
+    g_autofree char *title = subst (str_of (t, "of_node"), "node", str_of (d, "name"));
+    const char *s = !alive ? str_of (t, "offline") : shared ? str_of (t, "open") : str_of (t, "remote_off");
+    GtkWidget *rr = ns_row (fd->ws_g, "folder-remote-symbolic", alive && shared ? "green" : "grey", title, s);
+    if (alive && shared && *str_of (d, "uri")) {
+      g_object_set_data (G_OBJECT (rr), "ns-fd", fd);
+      g_object_set_data_full (G_OBJECT (rr), "ns-fd-uri", g_strdup (str_of (d, "uri")), g_free);
+      ns_row_on_activate (rr, ws_open, NULL);
+    } else {
+      gtk_widget_set_focusable (rr, FALSE);
+    }
+  }
+  ns_row_on_activate (ns_row (fd->ws_g, "list-add-symbolic", "blue", str_of (t, "new"), NULL), ws_new, fd);
+}
+
 static void
 build (Fd *fd)
 {
@@ -880,9 +977,8 @@ build (Fd *fd)
     }
   }
 
-  GtkWidget *cg = ns_group (fd->content, str_of (sec, "cooperation"));
-  GtkWidget *cr = ns_row (cg, NULL, NULL, str_of (notes, "cooperation"), NULL);
-  gtk_widget_set_focusable (cr, FALSE);
+  fd->ws_g = ns_group (fd->content, str_of (sec, "workspaces"));
+  ns_note (fd->content, str_of (notes, "workspaces"));
 
   GtkWidget *mg = ns_group (fd->content, str_of (sec, "manage"));
   JsonObject *add = ui (fd, "add"), *leave = ui (fd, "leave");
@@ -915,6 +1011,8 @@ fill (Fd *fd)
     g_autofree char *t = *val ? g_strdup_printf ("%s%s%s", val, *unit ? " " : "", unit) : g_strdup ("");
     ns_row_value_set (v, t);
   }
+
+  ws_fill (fd);
 
   /* the devices: a row each (a tap opens its inventory), the star on the master, its chips under it */
   g_autofree char *master = shown_value (fd, "self.master");
