@@ -174,7 +174,7 @@ add_tools (NpContext *self, GPtrArray *blocks)
   note = *names->str ? names->str : np_ui (self->store, "context.tools_none");
   g_ptr_array_add (blocks, block_new ("tools", np_ui (self->store, "context.tools"),
                                       np_ui (self->store, "context.tools_source"), -1,
-                                      freq_key (self, "tools"), "opencode-config", note));
+                                      freq_key (self, "tools"), NULL, note));
   g_string_free (names, TRUE);
 }
 
@@ -258,7 +258,7 @@ build_blocks (NpContext *self, GPtrArray *blocks, const char *state_text, JsonOb
                                         self->store->conf.input_tags
                                             ? np_short_path (self->store->conf.input_tags) : "input-tags.json",
                                         tokens_of (self->store, text), freq_key (self, "input"),
-                                        "input-tags", sample));
+                                        NULL, sample));
   }
   g_ptr_array_add (blocks, block_new ("message", np_ui (self->store, "context.message"),
                                       np_ui (self->store, "context.message_source"), -1,
