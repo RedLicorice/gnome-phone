@@ -5,6 +5,9 @@
 #include "neo-pressable.h"
 #include "neo-style.h"
 
+#include <glib/gi18n-lib.h>
+#include <string.h>
+
 #define SIDE_INSET   24       /* MaterialAlertDialog's background insets: the card is the screen minus 2 x 24 dp */
 #define MAX_WIDTH    560      /* M3 dialogs stop growing there */
 #define ENTER_MS     220
@@ -290,4 +293,34 @@ neo_dialog_set_flush (NeoDialog *self, gboolean flush)
     gtk_widget_add_css_class (self->card, "flush");
   else
     gtk_widget_remove_css_class (self->card, "flush");
+}
+
+void
+neo_dialog_alert (GtkWidget *parent, const char *title, const char *message)
+{
+  if (!parent || !neo_window_get_overlay (parent))
+    {
+      g_warning ("%s%s%s", title, message ? ": " : "", message ? message : "");   /* no window to show it in */
+      return;
+    }
+  NeoDialog *d = neo_dialog_new (title);
+  if (message && *message)
+    neo_dialog_set_message (d, message);
+  neo_dialog_add_button (d, _("OK"), NEO_RESPONSE_OK);
+  neo_dialog_present (d, parent);
+}
+
+gboolean
+neo_dialog_is_refusal (const char *why)
+{
+  g_autofree char *low = why ? g_ascii_strdown (why, -1) : NULL;
+
+  return low && (strstr (low, "did not approve") || strstr (low, "refused") || strstr (low, "cancel"));
+}
+
+void
+neo_dialog_failed (GtkWidget *parent, const char *title, const char *why)
+{
+  if (!neo_dialog_is_refusal (why))
+    neo_dialog_alert (parent, title, why);
 }

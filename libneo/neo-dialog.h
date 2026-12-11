@@ -39,6 +39,14 @@ void       neo_dialog_present      (NeoDialog *self, GtkWidget *parent);
 /* answers with `response` and closes, as a button would */
 void       neo_dialog_respond      (NeoDialog *self, int response);
 
+/* what went wrong, told in a popup over `parent`'s window: `title` a short sentence, `message` (or NULL) the details,
+ * one OK. Never a line inside the page: every app tells a failure this way. */
+void       neo_dialog_alert        (GtkWidget *parent, const char *title, const char *message);
+/* the same for an action that failed with `why`, unless `why` is the owner's own no ("did not approve", "refused",
+ * "cancel"): he said it himself, so nothing is shown */
+void       neo_dialog_failed       (GtkWidget *parent, const char *title, const char *why);
+gboolean   neo_dialog_is_refusal   (const char *why);
+
 /* Signals: "response" (int) */
 
 G_END_DECLS
