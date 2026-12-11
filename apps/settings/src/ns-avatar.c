@@ -1,7 +1,8 @@
 /* Minerva > Avatar: the owner's avatar settings, built entirely from the one schema the kiosk serves
  * (org.minerva.Kiosk1 SettingsDescribe: Minerva's kiosk/data/avatar-settings.json with each setting's default and
- * value). Each group of the schema is an accordion (AdwExpanderRow) with one row per setting: a slider for a number,
- * a switch for a flag, a drop-down for a choice, a drop-down of swatches (and the colour dialog) for a colour; a "restore defaults" row per group and a global one. A change goes to
+ * value). Only the schema's page keys are shown: each group a card under its title, with one row per setting: a slider
+ * for a number, a switch for a flag, a drop-down for a choice, a drop-down of swatches (and the colour dialog) for a
+ * colour; one global "restore" button. The live preview sits above them. A change goes to
  * the kiosk at once (SettingsSet), which checks it against the same schema and shows it on the face live; the page
  * keeps no list of settings of its own (docs/avatar-settings.md in Minerva's repository). */
 #include <math.h>
@@ -408,16 +409,11 @@ setting_row (Av *a, JsonObject *s)
   gboolean slider = g_strcmp0 (type, "bool") && g_strcmp0 (type, "choice") && g_strcmp0 (type, "colour");
   GtkWidget *row = NULL;
   GtkWidget *control = NULL;
-  g_autoptr (GString) sub = g_string_new (text_of (s, "help"));
 
-  if (!g_strcmp0 (json_object_get_string_member_with_default (s, "apply", ""), "new"))
-    g_string_append_printf (sub, "%s%s", sub->len ? " • " : "", av_text (a, "applies_new"));
-  if (!slider) {   /* a switch or a drop-down: one row, its title and subtitle wrap */
+  if (!slider) {   /* a switch or a drop-down: one row, its title wraps (no subtitle: the label says it) */
     row = adw_action_row_new ();
     adw_preferences_row_set_title (ADW_PREFERENCES_ROW (row), text_of (s, "label"));
-    adw_action_row_set_subtitle (ADW_ACTION_ROW (row), sub->str);
     adw_action_row_set_title_lines (ADW_ACTION_ROW (row), 0);
-    adw_action_row_set_subtitle_lines (ADW_ACTION_ROW (row), 0);
   }
 
   if (!g_strcmp0 (type, "bool")) {
@@ -467,14 +463,6 @@ setting_row (Av *a, JsonObject *s)
     gtk_box_append (GTK_BOX (head), title);
     gtk_box_append (GTK_BOX (head), label);
     gtk_box_append (GTK_BOX (box), head);
-    if (sub->len) {
-      GtkWidget *help_label = gtk_label_new (sub->str);
-      gtk_label_set_wrap (GTK_LABEL (help_label), TRUE);
-      gtk_label_set_xalign (GTK_LABEL (help_label), 0);
-      gtk_widget_add_css_class (help_label, "dim-label");
-      gtk_widget_add_css_class (help_label, "caption");
-      gtk_box_append (GTK_BOX (box), help_label);
-    }
     control = gtk_scale_new_with_range (GTK_ORIENTATION_HORIZONTAL, g->lo, g->hi, g->step);
     gtk_scale_set_draw_value (GTK_SCALE (control), FALSE);
     gtk_range_set_round_digits (GTK_RANGE (control), g->integer ? 0 : g->digits);
@@ -513,13 +501,6 @@ reset_done (Av *a, JsonNode *reply, const char *err)
 {
   say (a, _ ("The avatar was not reset"), err);
   av_load (a);
-}
-
-static void
-reset_group (GtkWidget *row, gpointer data)
-{
-  Av *a = g_object_get_data (G_OBJECT (row), "av");
-  av_call (a, "SettingsReset", g_variant_new ("(s)", (const char *) data), reset_done);
 }
 
 static void
@@ -564,26 +545,30 @@ described (Av *a, JsonNode *reply, const char *err)
   GtkWidget *view = adw_navigation_page_get_child (a->page);
   if (preview != NULL && ADW_IS_TOOLBAR_VIEW (view))   /* above the scrolling page: it stays in sight */
     adw_toolbar_view_add_top_bar (ADW_TOOLBAR_VIEW (view), preview);
-  a->card = ns_group (a->content, NULL);
+  /* the schema's page keys only (none listed: every setting); each group a plain card under its title, none if empty */
+  JsonObject *page = json_object_has_member (root, "page") ? json_object_get_object_member (root, "page") : NULL;
+  JsonArray *shown = page && json_object_has_member (page, "keys") ? json_object_get_array_member (page, "keys") : NULL;
+  g_autoptr (GHashTable) on_page = g_hash_table_new (g_str_hash, g_str_equal);
+  for (guint i = 0; shown && i < json_array_get_length (shown); i++)
+    g_hash_table_add (on_page, (gpointer) json_array_get_string_element (shown, i));
   for (guint g = 0; g < json_array_get_length (groups); g++) {
     JsonObject *grp = json_array_get_object_element (groups, g);
     const char *id = json_object_get_string_member (grp, "id");
-    GtkWidget *exp = adw_expander_row_new ();
-    adw_preferences_row_set_title (ADW_PREFERENCES_ROW (exp), text_of (grp, "label"));
+    GtkWidget *card = NULL;
     for (guint i = 0; i < json_array_get_length (settings); i++) {
       JsonObject *s = json_array_get_object_element (settings, i);
-      if (!g_strcmp0 (json_object_get_string_member (s, "group"), id))
-        adw_expander_row_add_row (ADW_EXPANDER_ROW (exp), setting_row (a, s));
+      if (g_strcmp0 (json_object_get_string_member (s, "group"), id) ||
+          (shown && !g_hash_table_contains (on_page, json_object_get_string_member (s, "key"))))
+        continue;
+      if (card == NULL)
+        card = ns_group (a->content, text_of (grp, "label"));
+      gtk_list_box_append (GTK_LIST_BOX (card), setting_row (a, s));
     }
-    GtkWidget *reset = adw_action_row_new ();
-    adw_preferences_row_set_title (ADW_PREFERENCES_ROW (reset), av_text (a, "reset_group"));
-    gtk_list_box_row_set_activatable (GTK_LIST_BOX_ROW (reset), TRUE);
-    gtk_widget_add_css_class (reset, "accent");
-    g_object_set_data (G_OBJECT (reset), "av", a);
-    g_signal_connect_data (reset, "activated", G_CALLBACK (reset_group), g_strdup (id), (GClosureNotify) g_free, 0);
-    adw_expander_row_add_row (ADW_EXPANDER_ROW (exp), reset);
-    gtk_list_box_append (GTK_LIST_BOX (a->card), exp);
+    if (a->card == NULL)
+      a->card = card;
   }
+  if (a->card == NULL)   /* nothing to show: still a page built once */
+    a->card = a->content;
   ns_row_button (ns_group (a->content, NULL), av_text (a, "reset_all"), TRUE, reset_all, a);
 }
 
