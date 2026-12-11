@@ -53,7 +53,7 @@ struct Mn {
   JsonObject *st;                       /* the last status */
   GStrv      chain_ids;                 /* the configured fallbacks, in order */
   GStrv      stt_ids;                   /* the speech recognizers before Vosk, in order (Vosk is always last) */
-  char      *claude_hint;               /* "signed in"…: asked of the Claude CLI once, when the page opens */
+  JsonObject *stt_probe;                /* the recognizers' slow checks (stt-status), once they come */
   gboolean   picks_built;               /* the pickers are built once: a refresh must not free what a picker page points to */
   gboolean   entries_built;             /* the index's rows are built once, from minerva_ui.json */
   gboolean   busy;
@@ -562,8 +562,8 @@ chain_fill (Mn *m)
 
 /* ---- speech recognition: the engines tried in order, Vosk (on the phone) always last ---- */
 
-/* the recognizers a chain can name besides the fixed one come from minerva-config (status: stt_engines): Claude and
- * every stt-capable API provider of the registry */
+/* the recognizers a chain can name besides the fixed one come from minerva-config (status: stt_engines): the
+ * installed recognizers */
 static JsonObject *
 stt_engine (Mn *m, const char *id)
 {
@@ -605,13 +605,13 @@ stt_label (Mn *m, const char *id)
   return *n ? n : id;
 }
 
-/* what to say under an engine: Claude's login (asked of the CLI), a key present or missing */
+/* what to say under an engine: its slow check once it came, else the status's hint */
 static const char *
 stt_hint (Mn *m, const char *id)
 {
-  if (!g_strcmp0 (id, "claude"))
-    return m->claude_hint ? m->claude_hint : mn_label (m, "voice", "checking");
-  const char *h = str_of (obj_of (m->st, "stt_hints"), id);
+  const char *h = m->stt_probe ? str_of (m->stt_probe, id) : "";
+  if (!*h)
+    h = str_of (obj_of (m->st, "stt_hints"), id);
   return *h ? h : mn_label (m, "voice", "unknown");
 }
 
@@ -691,8 +691,9 @@ stt_fill (Mn *m)
 static void
 stt_status_done (Mn *m, JsonObject *root, const char *err, gpointer data)
 {
-  g_free (m->claude_hint);
-  m->claude_hint = g_strdup (!err && root ? str_of (root, "claude") : mn_label (m, "voice", "unknown"));
+  g_clear_pointer (&m->stt_probe, json_object_unref);
+  if (!err && root)
+    m->stt_probe = json_object_ref (root);
   if (m->st && m->stt)
     stt_fill (m);
 }
@@ -1441,7 +1442,7 @@ mn_free (Mn *m)
   g_free (m->cap_key);
   g_strfreev (m->chain_ids);
   g_strfreev (m->stt_ids);
-  g_free (m->claude_hint);
+  g_clear_pointer (&m->stt_probe, json_object_unref);
   g_free (m->ph_help);
   g_free (m->ph_remote);
   g_free (m->gpage);
@@ -1598,7 +1599,7 @@ voice_build (Mn *m)
   gtk_box_append (GTK_BOX (m->content), m->sg_box);
   build_groups (m, "voice", TRUE);
   const char *const stt_args[] = { "stt-status", "--json", NULL };
-  mn_run (m, stt_args, stt_status_done, NULL);   /* the Claude CLI's login, a second or so: shown when it comes */
+  mn_run (m, stt_args, stt_status_done, NULL);   /* the slow checks, shown when they come */
 }
 
 /* the link rows minerva_ui.json's "links" gives page `id`: each opens a page or another app's (page_opener), its
