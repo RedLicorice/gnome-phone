@@ -417,7 +417,7 @@ node_subtitle (Fd *fd, JsonObject *node)
   g_string_append_printf (s, "%s%s", s->len ? " • " : "", label (fd, bool_member (node, "alive", FALSE) ? "alive" : "offline"));
   /* the tags are strings ("91", "true"): the battery as the device reports it, and whether it charges */
   if (*str_of (tags, "bat") && bool_member (node, "alive", FALSE))
-    g_string_append_printf (s, " • %s %%%s%s", str_of (tags, "bat"), g_strcmp0 (str_of (tags, "chg"), "true") ? "" : " ",
+    g_string_append_printf (s, " • %s%%%s%s", str_of (tags, "bat"), g_strcmp0 (str_of (tags, "chg"), "true") ? "" : " ",
                             g_strcmp0 (str_of (tags, "chg"), "true") ? "" : label (fd, "charging"));
   return g_strdup (s->str);
 }
