@@ -13,3 +13,5 @@ src/ct-ui.c
 src/ct-window.c
 ../dialer/src/phone-number.c
 ../settings/src/ns-mc.c
+src/ct-removal.c
+src/ct-minerva.c

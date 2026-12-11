@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: neo-contacts\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 03:25+0000\n"
+"POT-Creation-Date: 2026-12-11 02:25+0000\n"
 "PO-Revision-Date: 2026-12-05 03:24+0000\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -18,8 +18,8 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 #: data/de.yesman.Contacts.desktop.in:3 src/ct-people.c:805 src/ct-people.c:808
-#: src/ct-people.c:854 src/ct-people.c:1251 src/ct-people.c:1426
-#: src/ct-people.c:1656 src/ct-window.c:492
+#: src/ct-people.c:854 src/ct-people.c:1243 src/ct-people.c:1393
+#: src/ct-people.c:1623 src/ct-window.c:492
 msgid "Contacts"
 msgstr "Contatti"
 
@@ -87,7 +87,7 @@ msgstr "Principale azienda"
 
 #: src/ct-contact.c:672
 msgid "ISDN"
-msgstr ""
+msgstr "ISDN"
 
 #: src/ct-contact.c:673
 msgid "Other Fax"
@@ -119,7 +119,7 @@ msgstr "Assistente"
 
 #: src/ct-contact.c:680
 msgid "MMS"
-msgstr ""
+msgstr "MMS"
 
 #: src/ct-contact.c:711
 msgid "Birthday"
@@ -183,82 +183,82 @@ msgstr "Coniuge"
 
 #: src/ct-contact.c:986
 msgid "AIM"
-msgstr ""
+msgstr "AIM"
 
 #: src/ct-contact.c:987
 msgid "Windows Live"
-msgstr ""
+msgstr "Windows Live"
 
 #: src/ct-contact.c:988
 msgid "Yahoo"
-msgstr ""
+msgstr "Yahoo"
 
 #: src/ct-contact.c:989 src/ct-contact.c:990 src/ct-contact.c:1039
 msgid "Skype"
-msgstr ""
+msgstr "Skype"
 
 #: src/ct-contact.c:991
 msgid "QQ"
-msgstr ""
+msgstr "QQ"
 
 #: src/ct-contact.c:992
 msgid "Hangouts"
-msgstr ""
+msgstr "Hangouts"
 
 #: src/ct-contact.c:993
 msgid "ICQ"
-msgstr ""
+msgstr "ICQ"
 
 #: src/ct-contact.c:994 src/ct-contact.c:1039
 msgid "Jabber"
-msgstr ""
+msgstr "Jabber"
 
 #: src/ct-contact.c:995
 msgid "NetMeeting"
-msgstr ""
+msgstr "NetMeeting"
 
 #: src/ct-contact.c:996
 msgid "Gadu-Gadu"
-msgstr ""
+msgstr "Gadu-Gadu"
 
 #: src/ct-contact.c:997
 msgid "GroupWise"
-msgstr ""
+msgstr "GroupWise"
 
 #: src/ct-contact.c:998 src/ct-contact.c:1039
 msgid "Matrix"
-msgstr ""
+msgstr "Matrix"
 
 #. the toolbar: ✕ "Cancel", the title 72 dp in, SAVE flush with the end (§4.5)
-#: src/ct-dialogs.c:114 src/ct-dialogs.c:160 src/ct-dialogs.c:250
-#: src/ct-dialogs.c:578 src/ct-editor.c:2175
+#: src/ct-dialogs.c:129 src/ct-dialogs.c:175 src/ct-dialogs.c:271
+#: src/ct-dialogs.c:599 src/ct-editor.c:2175
 msgid "Cancel"
 msgstr "Annulla"
 
-#: src/ct-dialogs.c:251 src/ct-main.c:111 src/ct-people.c:685
+#: src/ct-dialogs.c:272 src/ct-main.c:109 src/ct-people.c:685
 #: src/ct-settings.c:581
 msgid "OK"
 msgstr "OK"
 
 #. Translators: the date picker's title, DateFormat.FULL (strftime; %-d is the day without a leading zero)
-#: src/ct-dialogs.c:479
+#: src/ct-dialogs.c:500
 msgid "%A, %B %-d, %Y"
 msgstr "%A %-d %B %Y"
 
-#: src/ct-dialogs.c:479
+#: src/ct-dialogs.c:500
 msgid "%B %-d"
 msgstr "%-d %B"
 
 #. Translators: the order of the date picker's wheels: M month, D day, Y year (German: DMY)
-#: src/ct-dialogs.c:524
+#: src/ct-dialogs.c:545
 msgid "MDY"
 msgstr "DMY"
 
-#: src/ct-dialogs.c:562
+#: src/ct-dialogs.c:583
 msgid "Include year"
 msgstr "Includi anno"
 
-#: src/ct-dialogs.c:579
+#: src/ct-dialogs.c:600
 msgid "Set"
 msgstr "Imposta"
 
@@ -310,7 +310,7 @@ msgstr "Relazione"
 msgid "Notes"
 msgstr "Note"
 
-#: src/ct-editor.c:91 src/ct-people.c:1253
+#: src/ct-editor.c:91 src/ct-people.c:1245
 msgid "Labels"
 msgstr "Etichette"
 
@@ -323,7 +323,7 @@ msgid "Custom label name"
 msgstr "Nome etichetta personalizzata"
 
 #: src/ct-editor.c:566 src/ct-editor.c:1036 src/ct-people.c:731
-#: src/ct-people.c:1100
+#: src/ct-people.c:1098
 msgid "Label name"
 msgstr "Nome etichetta"
 
@@ -390,7 +390,7 @@ msgstr "Etichetta"
 msgid "That label already exists"
 msgstr "Questa etichetta esiste già"
 
-#: src/ct-editor.c:1036 src/ct-people.c:1100 src/ct-people.c:1259
+#: src/ct-editor.c:1036 src/ct-people.c:1098 src/ct-people.c:1251
 msgid "Create label"
 msgstr "Crea etichetta"
 
@@ -473,11 +473,11 @@ msgstr "Annullare le modifiche?"
 msgid "Discard"
 msgstr "Annulla modifiche"
 
-#: src/ct-editor.c:2133 src/ct-main.c:161
+#: src/ct-editor.c:2133 src/ct-main.c:159
 msgid "Failed to open editor."
 msgstr "Impossibile aprire l'editor."
 
-#: src/ct-editor.c:2176 src/ct-people.c:1525 src/ct-people.c:1644
+#: src/ct-editor.c:2176 src/ct-people.c:1492 src/ct-people.c:1611
 #: src/ct-picker.c:346
 msgid "Create new contact"
 msgstr "Crea nuovo contatto"
@@ -495,18 +495,22 @@ msgstr "Salva"
 msgid "More fields"
 msgstr "Altri campi"
 
-#: src/ct-main.c:111
+#: src/ct-main.c:109
 msgid "Import contacts from vCard?"
 msgstr "Importare i contatti dal vCard?"
 
-#: src/ct-main.c:254 src/ct-main.c:325
+#: src/ct-main.c:242 src/ct-main.c:313
 msgid "Choose a contact"
 msgstr "Scegli un contatto"
 
-#: src/ct-minerva-pages.c:62 src/ct-picker.c:266 src/ct-settings.c:419
+#: src/ct-minerva-pages.c:54 src/ct-picker.c:266 src/ct-settings.c:419
 #: src/ct-settings.c:606 src/ct-settings.c:666
 msgid "Back"
 msgstr "Indietro"
+
+#: src/ct-minerva-pages.c:293
+msgid "Not imported"
+msgstr "Non importato"
 
 #: src/ct-people.c:450 src/ct-quick.c:1054
 msgid "Share contact via"
@@ -604,7 +608,7 @@ msgstr "Apri menu di navigazione"
 msgid "Search contacts"
 msgstr "Cerca contatti"
 
-#: src/ct-people.c:861 src/ct-people.c:1609 src/ct-people.c:1612
+#: src/ct-people.c:861 src/ct-people.c:1576 src/ct-people.c:1579
 msgid "Add contact"
 msgstr "Aggiungi contatto"
 
@@ -629,48 +633,48 @@ msgstr "chiudi"
 msgid "Share"
 msgstr "Condividi"
 
-#: src/ct-people.c:1071
+#: src/ct-people.c:1069
 msgid "Label created"
 msgstr "Etichetta creata"
 
-#: src/ct-people.c:1183 src/ct-people.c:1222 src/ct-settings.c:423
+#: src/ct-people.c:1175 src/ct-people.c:1214 src/ct-settings.c:423
 msgid "My info"
 msgstr "Le mie informazioni"
 
-#: src/ct-people.c:1185 src/ct-settings.c:122
+#: src/ct-people.c:1177 src/ct-settings.c:122
 msgid "Set up your profile"
 msgstr "Configura il tuo profilo"
 
-#: src/ct-people.c:1185 src/ct-quick.c:1156 src/ct-settings.c:119
+#: src/ct-people.c:1177 src/ct-quick.c:1156 src/ct-settings.c:119
 msgid "(No name)"
 msgstr "(Senza nome)"
 
-#: src/ct-people.c:1263 src/ct-settings.c:426
+#: src/ct-people.c:1255 src/ct-settings.c:426
 msgid "Accounts"
 msgstr "Account"
 
-#: src/ct-people.c:1294 src/ct-settings.c:381 src/ct-settings.c:420
+#: src/ct-people.c:1269 src/ct-settings.c:381 src/ct-settings.c:420
 msgid "Settings"
 msgstr "Impostazioni"
 
-#: src/ct-people.c:1609
+#: src/ct-people.c:1576
 msgid "Your contacts list is empty"
 msgstr "L'elenco dei contatti è vuoto"
 
-#: src/ct-people.c:1612
+#: src/ct-people.c:1579
 msgid "No contacts in this account"
 msgstr "Nessun contatto in questo account"
 
-#: src/ct-people.c:1617
+#: src/ct-people.c:1584
 msgid "No contacts with this label"
 msgstr "Nessun contatto con questa etichetta"
 
-#: src/ct-people.c:1617
+#: src/ct-people.c:1584
 msgid "Add contacts"
 msgstr "Aggiungi contatti"
 
 #. nobody left to offer: the list's own "No contacts" (contact_list_empty)
-#: src/ct-people.c:1621 src/ct-picker.c:406
+#: src/ct-people.c:1588 src/ct-picker.c:406
 msgid "No contacts"
 msgstr "Nessun contatto"
 
@@ -740,6 +744,10 @@ msgstr "Rimuovi dai preferiti"
 msgid "Add to favorites"
 msgstr "Aggiungi ai preferiti"
 
+#: src/ct-quick.c:989
+msgid "Contact not deleted"
+msgstr "Contatto non eliminato"
+
 #: src/ct-quick.c:993
 #, c-format
 msgid "%s deleted"
@@ -799,7 +807,7 @@ msgstr "Nome fonetico"
 
 #: src/ct-settings.c:297
 msgid "vCard"
-msgstr ""
+msgstr "vCard"
 
 #: src/ct-settings.c:334
 msgid "Save imported contacts to:"
@@ -854,7 +862,7 @@ msgid "Customize"
 msgstr "Personalizza"
 
 #. nothing in the file is a vCard
-#: src/ct-settings.c:715 src/ct-settings.c:750
+#: src/ct-settings.c:715 src/ct-settings.c:749
 msgid "Couldn't import vCard."
 msgstr "Impossibile importare il vCard."
 
@@ -863,26 +871,26 @@ msgstr "Impossibile importare il vCard."
 msgid "Finished importing vCard %s"
 msgstr "Importazione del vCard %s completata"
 
-#: src/ct-settings.c:740
+#: src/ct-settings.c:739
 msgid "Couldn't read vCard data"
 msgstr "Impossibile leggere i dati vCard"
 
 #. vcard_import_will_start_message, Toast.LENGTH_LONG
-#: src/ct-settings.c:766
+#: src/ct-settings.c:765
 #, c-format
 msgid "%s will be imported shortly."
 msgstr "%s verrà importato a breve."
 
-#: src/ct-settings.c:785
+#: src/ct-settings.c:783
 msgid "Couldn't export"
 msgstr "Impossibile esportare"
 
-#: src/ct-settings.c:790
+#: src/ct-settings.c:788
 #, c-format
 msgid "Finished exporting %s."
 msgstr "Esportazione di %s completata."
 
-#: src/ct-settings.c:845
+#: src/ct-settings.c:843
 msgid "There are no contacts to share."
 msgstr "Non ci sono contatti da condividere."
 
@@ -920,14 +928,18 @@ msgstr "Sconosciuto"
 msgid "Payphone"
 msgstr "Telefono pubblico"
 
-#: ../settings/src/ns-mc.c:55
+#: ../settings/src/ns-mc.c:66
 msgid "minerva-config failed"
 msgstr "minerva-config non riuscito"
 
-#: ../settings/src/ns-mc.c:186
+#: ../settings/src/ns-mc.c:197
 msgid "the program ended"
 msgstr "il programma è terminato"
 
-#: ../settings/src/ns-mc.c:232
+#: ../settings/src/ns-mc.c:243
 msgid "no answer"
 msgstr "nessuna risposta"
+
+#: src/ct-removal.c:48 src/ct-minerva.c:96
+msgid "Not done"
+msgstr "Non fatto"

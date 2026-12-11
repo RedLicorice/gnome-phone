@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: neo-browser\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 03:29+0000\n"
+"POT-Creation-Date: 2026-12-11 02:25+0000\n"
 "PO-Revision-Date: 2026-12-05 03:28+0000\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -133,7 +133,7 @@ msgstr ""
 "Tocca e tieni premuta la scorciatoia per spostarla nella schermata Home"
 
 #: src/nb-menu.c:675 src/nb-pages.c:586 src/nb-pages.c:799
-#: src/nb-settings.c:234 src/nb-tab.c:367 src/nb-widgets.c:344
+#: src/nb-settings.c:234 src/nb-tab.c:367 src/nb-widgets.c:355
 msgid "Cancel"
 msgstr "Annulla"
 
@@ -180,7 +180,7 @@ msgid "There's nothing here, browse on the internet to see your history here"
 msgstr ""
 "Non c'è niente qui. Naviga su internet per vedere qui la tua cronologia"
 
-#: src/nb-pages.c:749 src/nb-pages.c:763
+#: src/nb-pages.c:763
 msgid "Insert a valid URL"
 msgstr "Inserisci un URL valido"
 
@@ -271,7 +271,7 @@ msgstr "Pagina iniziale"
 msgid "Reset"
 msgstr "Ripristina"
 
-#: src/nb-settings.c:235
+#: src/nb-settings.c:235 src/nb-widgets.c:132
 msgid "OK"
 msgstr "OK"
 
@@ -543,7 +543,7 @@ msgid "Playing full screen"
 msgstr "Riproduzione a schermo intero"
 
 #. the shell's back gesture clicks the showing button named "Back"
-#: src/nb-tab.c:945 src/nb-widgets.c:934
+#: src/nb-tab.c:945 src/nb-widgets.c:945
 msgid "Back"
 msgstr "Indietro"
 
