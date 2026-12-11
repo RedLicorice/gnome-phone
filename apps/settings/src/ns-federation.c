@@ -409,48 +409,16 @@ detail_open (GtkWidget *row, gpointer data)
   ns_push (page);
 }
 
-/* the capability chips of a node: what it offers to think and listen, and the hardware its inventory found */
-static GtkWidget *
-chips (Fd *fd, JsonObject *node)
-{
-  JsonObject *c = ui (fd, "chips"), *tags = obj_of (node, "tags"), *inv = obj_of (node, "inventory");
-  GtkWidget *box = gtk_flow_box_new ();
-  gtk_flow_box_set_selection_mode (GTK_FLOW_BOX (box), GTK_SELECTION_NONE);
-  gtk_flow_box_set_max_children_per_line (GTK_FLOW_BOX (box), 8);
-  gtk_widget_set_can_target (box, FALSE);
-  struct { const char *id; gboolean on; } list[] = {
-    { "think", bool_member (tags, "think", FALSE) },
-    { "listen", bool_member (tags, "listen", FALSE) },
-    { "cameras", arr_of (inv, "cameras") && json_array_get_length (arr_of (inv, "cameras")) },
-    { "microphones", arr_of (inv, "microphones") && json_array_get_length (arr_of (inv, "microphones")) },
-    { "gps", bool_member (obj_of (inv, "location"), "gps", FALSE) },
-    { "fingerprint", arr_of (inv, "fingerprint") && json_array_get_length (arr_of (inv, "fingerprint")) },
-    { "modem", arr_of (inv, "modems") && json_array_get_length (arr_of (inv, "modems")) },
-  };
-  for (guint i = 0; i < G_N_ELEMENTS (list); i++) {
-    if (!list[i].on || !*str_of (c, list[i].id))
-      continue;
-    GtkWidget *l = gtk_label_new (str_of (c, list[i].id));
-    gtk_widget_add_css_class (l, "ns-chip");
-    gtk_flow_box_append (GTK_FLOW_BOX (box), l);
-  }
-  return box;
-}
-
 static char *
 node_subtitle (Fd *fd, JsonObject *node)
 {
   JsonObject *tags = obj_of (node, "tags");
   g_autoptr (GString) s = g_string_new (*str_of (tags, "name") ? str_of (tags, "name") : "");
   g_string_append_printf (s, "%s%s", s->len ? " • " : "", label (fd, bool_member (node, "alive", FALSE) ? "alive" : "offline"));
-  double v;
-  if (number_member (tags, "bat", &v))
-    g_string_append_printf (s, " • %.0f %%%s%s", v, bool_member (tags, "chg", FALSE) ? " " : "",
-                            bool_member (tags, "chg", FALSE) ? label (fd, "charging") : "");
-  if (number_member (tags, "load1", &v))
-    g_string_append_printf (s, " • %s %.2g", label (fd, "load"), v);
-  if (*str_of (tags, "link"))
-    g_string_append_printf (s, " • %s %s", label (fd, "link"), str_of (tags, "link"));
+  /* the tags are strings ("91", "true"): the battery as the device reports it, and whether it charges */
+  if (*str_of (tags, "bat") && bool_member (node, "alive", FALSE))
+    g_string_append_printf (s, " • %s %%%s%s", str_of (tags, "bat"), g_strcmp0 (str_of (tags, "chg"), "true") ? "" : " ",
+                            g_strcmp0 (str_of (tags, "chg"), "true") ? "" : label (fd, "charging"));
   return g_strdup (s->str);
 }
 
@@ -1014,7 +982,7 @@ fill (Fd *fd)
 
   ws_fill (fd);
 
-  /* the devices: a row each (a tap opens its inventory), the star on the master, its chips under it */
+  /* the devices: a row each (a tap opens its inventory), the star on the master */
   g_autofree char *master = shown_value (fd, "self.master");
   ns_group_clear (fd->nodes_g);
   JsonArray *ns = arr_of (fd->st, "nodes");
@@ -1042,7 +1010,6 @@ fill (Fd *fd)
       g_signal_connect (star, "clicked", G_CALLBACK (star_clicked), fd);
       ns_row_suffix (r, star);
     }
-    ns_row_widget (fd->nodes_g, NULL, chips (fd, n));
   }
 }
 
