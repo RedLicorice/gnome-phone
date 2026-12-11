@@ -594,15 +594,15 @@ delete_message (Delete *del)
 
   if (del->items->len == 1)
     text = g_strdup_printf (permanently ? _("Are you sure you want to delete '%s'?")
-                                        : _("Are you sure you want to move '%s' to the Recycle Bin?"),
+                                        : _("Move '%s' to the Recycle Bin?"),
                             ((FmItem *) del->items->pdata[0])->name);
   else if (permanently)
     text = g_strdup_printf (ngettext ("Are you sure you want to delete %d item?",
                                       "Are you sure you want to delete %d items?", del->items->len),
                             del->items->len);
   else
-    text = g_strdup_printf (ngettext ("Are you sure you want to move %d item to the Recycle Bin?",
-                                      "Are you sure you want to move %d items to the Recycle Bin?", del->items->len),
+    text = g_strdup_printf (ngettext ("Move %d item to the Recycle Bin?",
+                                      "Move %d items to the Recycle Bin?", del->items->len),
                             del->items->len);
   gtk_label_set_text (GTK_LABEL (del->message), text);
 }

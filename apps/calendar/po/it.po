@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: neo-calendar\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 02:25+0000\n"
+"POT-Creation-Date: 2026-12-11 04:06+0000\n"
 "PO-Revision-Date: 2026-11-20 17:00+0000\n"
 "Last-Translator: neo-calendar\n"
 "Language-Team: Italian\n"
@@ -31,236 +31,209 @@ msgstr "Impossibile aggiungere il calendario."
 msgid "Enter a calendar name!"
 msgstr "Inserisci un nome per il calendario!"
 
-#: src/cal-accounts.c:267 src/cal-settings.c:582
+#: src/cal-accounts.c:267 src/cal-settings.c:581
 msgid "Add offline calendar"
 msgstr "Aggiungi calendario offline"
 
-#: src/cal-accounts.c:269 src/cal-accounts.c:1099
-msgid ""
-"Offline calendars are NOT synchronized to a cloud service and only available "
-"on your phone."
-msgstr ""
-"I calendari offline NON vengono sincronizzati con un servizio cloud e sono "
-"disponibili solo sul telefono."
-
-#. add_offline_calendar_dialog.xml: the field in a 16 dp padded frame
-#: src/cal-accounts.c:271
+#: src/cal-accounts.c:269
 msgid "Name"
 msgstr "Nome"
 
-#: src/cal-accounts.c:277 src/cal-alert-page.c:443 src/cal-date-picker.c:1032
+#: src/cal-accounts.c:275 src/cal-alert-page.c:443 src/cal-date-picker.c:1032
 #: src/cal-dialogs.c:124 src/cal-dialogs.c:158 src/cal-dialogs.c:173
 #: src/cal-dialogs.c:217 src/cal-time-picker.c:808
 msgid "Cancel"
 msgstr "Annulla"
 
-#: src/cal-accounts.c:277
+#: src/cal-accounts.c:275
 msgid "Add calendar"
 msgstr "Aggiungi calendario"
 
-#: src/cal-accounts.c:423 src/cal-accounts.c:838 src/cal-accounts.c:914
-#: src/cal-accounts.c:1028 src/cal-settings.c:544
+#: src/cal-accounts.c:421 src/cal-accounts.c:833 src/cal-accounts.c:909
+#: src/cal-accounts.c:1023 src/cal-settings.c:543
 msgid "Unnamed calendar"
 msgstr "Calendario senza nome"
 
-#: src/cal-accounts.c:455
+#: src/cal-accounts.c:453
 msgid "The server did not accept this user name and password."
 msgstr "Il server non ha accettato questo nome utente e questa password."
 
-#: src/cal-accounts.c:457
-msgid "The server's certificate is not trusted, so nothing was sent to it."
-msgstr ""
-"Il certificato del server non è attendibile, quindi non è stato inviato "
-"nulla."
+#: src/cal-accounts.c:455
+msgid "Server certificate not trusted"
+msgstr "Certificato del server non attendibile"
 
-#: src/cal-accounts.c:460
+#: src/cal-accounts.c:457
 msgid "Could not reach the server"
 msgstr "Impossibile raggiungere il server"
 
-#: src/cal-accounts.c:465
+#: src/cal-accounts.c:462
 msgid "The server has no calendars for this user."
 msgstr "Il server non ha calendari per questo utente."
 
-#: src/cal-accounts.c:489
+#: src/cal-accounts.c:486
 msgid "Enter a password"
 msgstr "Inserisci una password"
 
-#: src/cal-accounts.c:494
+#: src/cal-accounts.c:491
 msgid "Enter a user name"
 msgstr "Inserisci un nome utente"
 
-#: src/cal-accounts.c:499
+#: src/cal-accounts.c:496
 msgid "Enter a valid URL"
 msgstr "Inserisci un URL valido"
 
-#: src/cal-accounts.c:518
+#: src/cal-accounts.c:515
 msgid "Looking for calendars…"
 msgstr "Ricerca dei calendari…"
 
-#: src/cal-accounts.c:563
+#: src/cal-accounts.c:560
 msgid "The account could not be added."
 msgstr "Impossibile aggiungere l'account."
 
-#: src/cal-accounts.c:570
+#: src/cal-accounts.c:567
 msgid "Account added. Its calendars appear once they are synchronized."
 msgstr ""
 "Account aggiunto. I suoi calendari appariranno dopo la sincronizzazione."
 
-#: src/cal-accounts.c:589
-msgid ""
-"The password could not be kept (no keyring), so the account was not added."
-msgstr ""
-"Impossibile conservare la password (nessun portachiavi), quindi l'account "
-"non è stato aggiunto."
+#: src/cal-accounts.c:585
+msgid "Password could not be saved"
+msgstr "Impossibile salvare la password"
 
-#: src/cal-accounts.c:610
+#: src/cal-accounts.c:606
 msgid "Enter an account name"
 msgstr "Inserisci un nome per l'account"
 
-#: src/cal-accounts.c:669 src/cal-settings.c:578
+#: src/cal-accounts.c:665 src/cal-settings.c:577
 msgid "Add CalDAV calendar"
 msgstr "Aggiungi calendario CalDAV"
 
-#. DAVx⁵'s "Login with URL and user name"
-#: src/cal-accounts.c:671
+#: src/cal-accounts.c:667
 msgid "Login with URL and user name"
 msgstr "Accedi con URL e nome utente"
 
-#: src/cal-accounts.c:676
+#: src/cal-accounts.c:672
 msgid "Base URL"
 msgstr "URL di base"
 
-#: src/cal-accounts.c:677
+#: src/cal-accounts.c:673
 msgid "User name"
 msgstr "Nome utente"
 
-#: src/cal-accounts.c:678
+#: src/cal-accounts.c:674
 msgid "Password"
 msgstr "Password"
 
-#: src/cal-accounts.c:679
+#: src/cal-accounts.c:675
 msgid "Account name"
 msgstr "Nome account"
 
-#: src/cal-accounts.c:692
+#: src/cal-accounts.c:688
 msgid "Log in"
 msgstr "Accedi"
 
-#. then what was found, the account's name and "Create account"
-#: src/cal-accounts.c:697
+#: src/cal-accounts.c:693
 msgid "Calendars"
 msgstr "Calendari"
 
-#: src/cal-accounts.c:706
+#: src/cal-accounts.c:702
 msgid "Create account"
 msgstr "Crea account"
 
-#: src/cal-accounts.c:791
+#: src/cal-accounts.c:787
 msgid "Calendar Color"
 msgstr "Colore calendario"
 
-#: src/cal-accounts.c:814
-msgid "Warning"
-msgstr "Attenzione"
+#: src/cal-accounts.c:810
+msgid "Sync may revert the color"
+msgstr "La sincronizzazione può ripristinare il colore"
 
-#: src/cal-accounts.c:816
-msgid ""
-"Changing the color may be reverted when the calendar is synchronized again."
-msgstr ""
-"La modifica del colore potrebbe essere annullata alla prossima "
-"sincronizzazione del calendario."
-
-#: src/cal-accounts.c:817
+#: src/cal-accounts.c:812
 msgid "I understand"
 msgstr "Ho capito"
 
-#: src/cal-accounts.c:846 src/cal-accounts.c:1071
+#: src/cal-accounts.c:841 src/cal-accounts.c:1066
 msgid "Change name"
 msgstr "Cambia nome"
 
-#: src/cal-accounts.c:859
+#: src/cal-accounts.c:854
 msgid "The calendar could not be deleted."
 msgstr "Impossibile eliminare il calendario."
 
-#: src/cal-accounts.c:881
+#: src/cal-accounts.c:876
 msgid "Do you really want to delete this calendar?"
 msgstr "Vuoi davvero eliminare questo calendario?"
 
-#: src/cal-accounts.c:881 src/cal-accounts.c:1076
+#: src/cal-accounts.c:876 src/cal-accounts.c:1071
 msgid "Delete calendar"
 msgstr "Elimina calendario"
 
-#: src/cal-accounts.c:920
+#: src/cal-accounts.c:915
 #, c-format
 msgid "%d events"
 msgstr "%d eventi"
 
-#: src/cal-accounts.c:977
+#: src/cal-accounts.c:972
 msgid "Google"
 msgstr "Google"
 
-#: src/cal-accounts.c:977
+#: src/cal-accounts.c:972
 msgid "CalDAV"
 msgstr "CalDAV"
 
-#: src/cal-accounts.c:978
+#: src/cal-accounts.c:973
 msgid "Nextcloud"
 msgstr "Nextcloud"
 
-#: src/cal-accounts.c:978
+#: src/cal-accounts.c:973
 msgid "Outlook"
 msgstr "Outlook"
 
-#: src/cal-accounts.c:978
+#: src/cal-accounts.c:973
 msgid "Microsoft 365"
 msgstr "Microsoft 365"
 
-#: src/cal-accounts.c:979
+#: src/cal-accounts.c:974
 msgid "Exchange"
 msgstr "Exchange"
 
-#: src/cal-accounts.c:979
+#: src/cal-accounts.c:974
 msgid "Yahoo"
 msgstr "Yahoo"
 
-#: src/cal-accounts.c:979
+#: src/cal-accounts.c:974
 msgid "Web calendar"
 msgstr "Calendario web"
 
-#: src/cal-accounts.c:980
+#: src/cal-accounts.c:975
 msgid "Contacts"
 msgstr "Contatti"
 
-#: src/cal-accounts.c:980
+#: src/cal-accounts.c:975
 msgid "Weather"
 msgstr "Meteo"
 
-#: src/cal-accounts.c:1050 src/cal-accounts.c:1053
+#: src/cal-accounts.c:1045 src/cal-accounts.c:1048
 msgid "Display events"
 msgstr "Mostra eventi"
 
-#. "Manage notifications" is left out: it opens Android's settings page of the calendar's notification channel,
-#. * and reminders here are one notification source for the whole app, with no per-calendar settings to open
-#. Color: a circle in the calendar's colour
-#: src/cal-accounts.c:1061
+#: src/cal-accounts.c:1056
 msgid "Color"
 msgstr "Colore"
 
-#: src/cal-accounts.c:1083
+#: src/cal-accounts.c:1078
 #, c-format
 msgid "Configure calendar in %s"
 msgstr "Configura il calendario in %s"
 
-#. Calendar information: the number of events, the account
-#: src/cal-accounts.c:1093
+#: src/cal-accounts.c:1088
 msgid "Calendar information"
 msgstr "Informazioni calendario"
 
-#: src/cal-accounts.c:1097
+#: src/cal-accounts.c:1092
 msgid "Offline calendar"
 msgstr "Calendario offline"
 
-#: src/cal-accounts.c:1105
+#: src/cal-accounts.c:1097
 #, c-format
 msgid "%s account"
 msgstr "Account %s"
@@ -273,13 +246,10 @@ msgstr "Notifiche di Calendar"
 msgid "Dismiss all"
 msgstr "Ignora tutto"
 
-#. the platform TimePickerDialog (not the editor's MaterialTimePicker), titled, its clock always 24-hour as
-#. * TimePickerDialog(…, true) makes it: hours and minutes of delay, not a time of day
 #: src/cal-alert-page.c:438
 msgid "Set snooze delay"
 msgstr "Imposta ritardo posticipo"
 
-#. OK waits for a choice (the dialog's positive button disabled until a row is checked)
 #: src/cal-alert-page.c:444 src/cal-date-picker.c:1033 src/cal-dialogs.c:126
 #: src/cal-dialogs.c:218 src/cal-time-picker.c:809 src/event-info.c:432
 msgid "OK"
@@ -309,7 +279,6 @@ msgstr "Nessuno"
 msgid "Default notification sound"
 msgstr "Suono di notifica predefinito"
 
-#. color_swatch_description(_selected), numbered in reading order
 #: src/cal-color-picker.c:293
 #, c-format
 msgid "Color %d selected"
@@ -428,7 +397,6 @@ msgstr "Oggi alle %s"
 msgid "Tomorrow at %s"
 msgstr "Domani alle %s"
 
-#. date_time_fmt: "%1$s, %2$s"
 #: src/cal-format.c:314
 #, c-format
 msgid "%s, %s"
@@ -637,7 +605,6 @@ msgid_plural "Every %d weeks on %s"
 msgstr[0] "Ogni %d settimana: %s"
 msgstr[1] "Ogni %d settimane: %s"
 
-#. repeat_by_nth_*: "Monthly (on every first Monday)", one phrase per weekday and week
 #: src/cal-format.c:595
 #, c-format
 msgid "Monthly (%s)"
@@ -658,9 +625,6 @@ msgid_plural "Week %d"
 msgstr[0] "Settimana %d"
 msgstr[1] "Settimana %d"
 
-#. "Back" is the name the shell's back gesture presses (extension/a11y.js)
-#. An invisible "Back" for the shell's back gesture, which presses the button of that name in the top band (Etar's
-#. * Back here is Cancel's: ask before throwing changes away). Not drawn: the bar has no arrow.
 #: src/cal-page.c:79 src/cal-search.c:923 src/event-editor.c:894
 msgid "Back"
 msgstr "Indietro"
@@ -713,13 +677,10 @@ msgstr "Fino a una data"
 msgid "For a number of events"
 msgstr "Per un numero di eventi"
 
-#. the drop-down's rows are the long forms (getDropDownView), as wide as the widest
 #: src/cal-recurrence-picker.c:890 src/cal-recurrence-picker.c:1068
 msgid "Forever"
 msgstr "Per sempre"
 
-#. Etar's DatePickerDialog is the platform one, without a title; this app's date dialog is MaterialDatePicker,
-#. * whose own title is "Select date"
 #: src/cal-recurrence-picker.c:1102
 msgid "Select date"
 msgstr "Seleziona data"
@@ -740,7 +701,6 @@ msgstr "RIPETI OGNI MESE"
 msgid "REPEAT YEARLY"
 msgstr "RIPETI OGNI ANNO"
 
-#. repeat: not for one occurrence of a series (it is an exception, it repeats nothing)
 #: src/cal-recurrence-picker.c:1409 src/event-editor.c:1131
 msgid "Repeat event"
 msgstr "Ripeti evento"
@@ -781,7 +741,7 @@ msgstr "Testo da cercare"
 msgid "Clear query"
 msgstr "Cancella ricerca"
 
-#: src/cal-search.c:706 src/cal-settings.c:562 src/cal-window.c:610
+#: src/cal-search.c:706 src/cal-settings.c:561 src/cal-window.c:610
 msgid "Settings"
 msgstr "Impostazioni"
 
@@ -802,7 +762,7 @@ msgstr "Chiedi il ritardo ogni volta che posticipi un promemoria"
 msgid "Always use default snooze delay"
 msgstr "Usa sempre il ritardo di posticipo predefinito"
 
-#: src/cal-settings.c:173 src/cal-settings.c:570
+#: src/cal-settings.c:173 src/cal-settings.c:569
 msgid "General settings"
 msgstr "Impostazioni generali"
 
@@ -830,7 +790,6 @@ msgstr "1,5 ore"
 msgid "2 hours"
 msgstr "2 ore"
 
-#. preferences_days_per_week_labels
 #: src/cal-settings.c:187
 msgid "2 days"
 msgstr "2 giorni"
@@ -859,7 +818,6 @@ msgstr "7 giorni"
 msgid "Calendar view setting"
 msgstr "Impostazioni visualizzazione calendario"
 
-#. pref_theme_entries (values-v29): System default, Light, Dark
 #: src/cal-settings.c:204
 msgid "Theme"
 msgstr "Tema"
@@ -884,7 +842,6 @@ msgstr "Modalità notte nero puro"
 msgid "Use real event colors"
 msgstr "Usa i colori reali degli eventi"
 
-#. default_start_entries
 #: src/cal-settings.c:223
 msgid "Default view"
 msgstr "Visualizzazione predefinita"
@@ -909,7 +866,7 @@ msgstr "Mese"
 msgid "Agenda"
 msgstr "Agenda"
 
-#: src/cal-settings.c:231 src/cal-settings.c:346
+#: src/cal-settings.c:231 src/cal-settings.c:345
 msgid "Display options"
 msgstr "Opzioni di visualizzazione"
 
@@ -929,7 +886,6 @@ msgstr "Mostra gli eventi sovrapposti in un layout sfalsato"
 msgid "Show week number"
 msgstr "Mostra numero settimana"
 
-#. buildWeekStartEntries: "Locale default", then the weekdays from Sunday (values 1 … 7)
 #: src/cal-settings.c:244
 msgid "Week starts on"
 msgstr "La settimana inizia di"
@@ -950,138 +906,123 @@ msgstr "Durata predefinita evento"
 msgid "Use home time zone"
 msgstr "Usa fuso orario di casa"
 
-#: src/cal-settings.c:271
-msgid ""
-"Displays calendars and event times in your home time zone when traveling"
-msgstr ""
-"Mostra calendari e orari degli eventi nel fuso orario di casa quando sei in "
-"viaggio"
-
-#: src/cal-settings.c:274
+#: src/cal-settings.c:273
 msgid "Home time zone"
 msgstr "Fuso orario di casa"
 
-#: src/cal-settings.c:282
+#: src/cal-settings.c:281
 msgid "Clear search history"
 msgstr "Cancella cronologia ricerche"
 
-#: src/cal-settings.c:282
+#: src/cal-settings.c:281
 msgid "Remove all the searches you've performed"
 msgstr "Rimuovi tutte le ricerche effettuate"
 
-#. Notifications & reminders: "Notifications" opens the channel's page on Android, its sound and vibration;
-#. * here the app's own (cal_notifications_page_new), what the reminder service does
-#: src/cal-settings.c:287
+#: src/cal-settings.c:286
 msgid "Notifications & reminders"
 msgstr "Notifiche e promemoria"
 
-#: src/cal-settings.c:288 src/cal-settings.c:360
+#: src/cal-settings.c:287 src/cal-settings.c:359
 msgid "Notifications"
 msgstr "Notifiche"
 
-#: src/cal-settings.c:289
+#: src/cal-settings.c:288
 msgid "Pop-up notification"
 msgstr "Notifica pop-up"
 
-#: src/cal-settings.c:290
+#: src/cal-settings.c:289
 msgid "Ask for reminder snooze delay"
 msgstr "Chiedi ritardo posticipo promemoria"
 
-#: src/cal-settings.c:292
+#: src/cal-settings.c:291
 msgid "Default snooze delay time"
 msgstr "Ritardo di posticipo predefinito"
 
-#: src/cal-settings.c:296
+#: src/cal-settings.c:295
 msgid "Default reminder time"
 msgstr "Orario promemoria predefinito"
 
-#: src/cal-settings.c:301 src/cal-settings.c:470
+#: src/cal-settings.c:300 src/cal-settings.c:469
 msgid "Quick responses"
 msgstr "Risposte rapide"
 
-#: src/cal-settings.c:301
+#: src/cal-settings.c:300
 msgid "Edit default responses when emailing guests"
 msgstr "Modifica le risposte predefinite per le email agli invitati"
 
-#. Experimental: Skip Reminders (preferences_skip_reminders_labels; no default, so no summary until one is
-#. * chosen). "Don't check battery optimization" is Android's Doze and has nothing here to stand for.
-#: src/cal-settings.c:306
+#: src/cal-settings.c:305
 msgid "Experimental"
 msgstr "Sperimentale"
 
-#: src/cal-settings.c:307
+#: src/cal-settings.c:306
 msgid "Skip Reminders"
 msgstr "Salta promemoria"
 
-#: src/cal-settings.c:308
+#: src/cal-settings.c:307
 msgid "Only if declined"
 msgstr "Solo se rifiutato"
 
-#: src/cal-settings.c:309
+#: src/cal-settings.c:308
 msgid "If declined or not responded"
 msgstr "Se rifiutato o senza risposta"
 
-#: src/cal-settings.c:327
+#: src/cal-settings.c:326
 msgid "Max number of lines in event"
 msgstr "Numero massimo di righe per evento"
 
-#. show_time: a phone (show_time_in_month false) drops the last entry, "Start and end time below the event",
-#. * and shows no time by default
-#: src/cal-settings.c:333
+#: src/cal-settings.c:332
 msgid "Display time"
 msgstr "Mostra orario"
 
-#: src/cal-settings.c:334
+#: src/cal-settings.c:333
 msgid "Don't show time"
 msgstr "Non mostrare l'orario"
 
-#: src/cal-settings.c:335
+#: src/cal-settings.c:334
 msgid "Only start time"
 msgstr "Solo orario di inizio"
 
-#: src/cal-settings.c:336
+#: src/cal-settings.c:335
 msgid "Start and end time"
 msgstr "Orario di inizio e fine"
 
-#: src/cal-settings.c:338
+#: src/cal-settings.c:337
 msgid "Display location"
 msgstr "Mostra luogo"
 
-#: src/cal-settings.c:348
+#: src/cal-settings.c:347
 msgid "Month view layout (Portrait)"
 msgstr "Layout visualizzazione mese (verticale)"
 
-#: src/cal-settings.c:349
+#: src/cal-settings.c:348
 msgid "Month view layout (Landscape)"
 msgstr "Layout visualizzazione mese (orizzontale)"
 
-#: src/cal-settings.c:365
+#: src/cal-settings.c:364
 msgid "Show notifications"
 msgstr "Mostra notifiche"
 
-#. RingtonePreference's picker: the default sound, none, the phone's notification sounds
-#: src/cal-settings.c:367
+#: src/cal-settings.c:366
 msgid "Sound"
 msgstr "Suono"
 
-#: src/cal-settings.c:381
+#: src/cal-settings.c:380
 msgid "Vibrate"
 msgstr "Vibrazione"
 
-#: src/cal-settings.c:435
+#: src/cal-settings.c:434
 msgid "Quick response"
 msgstr "Risposta rapida"
 
-#: src/cal-settings.c:545
+#: src/cal-settings.c:544
 msgid "Events are not displayed"
 msgstr "Gli eventi non vengono mostrati"
 
-#: src/cal-settings.c:599 src/cal-window.c:612
+#: src/cal-settings.c:598 src/cal-window.c:612
 msgid "About Calendar"
 msgstr "Informazioni su Calendar"
 
-#. Authors, the licence and the source code link to Etar's project pages: left out, they are not this app's
-#: src/cal-settings.c:608
+#: src/cal-settings.c:607
 msgid "Build version"
 msgstr "Versione build"
 
@@ -1232,7 +1173,6 @@ msgstr "Cancella ricerca"
 msgid "No results found"
 msgstr "Nessun risultato trovato"
 
-#. to assistive technology (and the shell's back gesture) the open drawer is a dialog: Back closes it
 #: src/cal-window.c:602 src/cal-window.c:627 src/cal-window.c:1337
 #: src/event-editor.c:1009 src/reminders-main.c:379
 msgid "Calendar"
@@ -1275,7 +1215,6 @@ msgstr "Messaggio"
 msgid "New event"
 msgstr "Nuovo evento"
 
-#. month_more_events: "+%d"
 #: src/day-view.c:591
 #, c-format
 msgctxt "more events"
@@ -1286,8 +1225,6 @@ msgstr "+%d"
 msgid "+ New event"
 msgstr "+ Nuovo evento"
 
-#. EditEventView.populateRepeats: a rule without words is "Custom (can't customize on phone)" and the button is off,
-#. * as it is for one the dialog cannot show (canHandleRecurrenceRule); either stays as it is, made elsewhere
 #: src/event-editor.c:187
 msgid "Custom (can't customize on phone)"
 msgstr "Personalizzato (non personalizzabile sul telefono)"
@@ -1360,7 +1297,6 @@ msgstr "Data di fine"
 msgid "End time"
 msgstr "Ora di fine"
 
-#. the time zone: an outlined button over the row's width, the name and its GMT offset (timezone_button)
 #: src/event-editor.c:1067
 msgid "Time zone"
 msgstr "Fuso orario"
@@ -1373,7 +1309,6 @@ msgstr "Agli invitati non viene inviato alcun invito"
 msgid "Guests"
 msgstr "Invitati"
 
-#. location, description, URL (one under the other, no space between the boxes' layouts)
 #: src/event-editor.c:1118
 msgid "Location"
 msgstr "Luogo"
@@ -1442,7 +1377,6 @@ msgstr "Dettagli"
 msgid "The file could not be read."
 msgstr "Impossibile leggere il file."
 
-#. ImportActivity's "no events"
 #: src/event-editor.c:1378 src/event-editor.c:1390
 msgid "Invalid iCalendar file"
 msgstr "File iCalendar non valido"
@@ -1546,6 +1480,40 @@ msgstr "Posticipa"
 #: src/reminders-main.c:359
 msgid "Open"
 msgstr "Apri"
+
+#~ msgid ""
+#~ "Offline calendars are NOT synchronized to a cloud service and only "
+#~ "available on your phone."
+#~ msgstr ""
+#~ "I calendari offline NON vengono sincronizzati con un servizio cloud e "
+#~ "sono disponibili solo sul telefono."
+
+#~ msgid "The server's certificate is not trusted, so nothing was sent to it."
+#~ msgstr ""
+#~ "Il certificato del server non è attendibile, quindi non è stato inviato "
+#~ "nulla."
+
+#~ msgid ""
+#~ "The password could not be kept (no keyring), so the account was not added."
+#~ msgstr ""
+#~ "Impossibile conservare la password (nessun portachiavi), quindi l'account "
+#~ "non è stato aggiunto."
+
+#~ msgid "Warning"
+#~ msgstr "Attenzione"
+
+#~ msgid ""
+#~ "Changing the color may be reverted when the calendar is synchronized "
+#~ "again."
+#~ msgstr ""
+#~ "La modifica del colore potrebbe essere annullata alla prossima "
+#~ "sincronizzazione del calendario."
+
+#~ msgid ""
+#~ "Displays calendars and event times in your home time zone when traveling"
+#~ msgstr ""
+#~ "Mostra calendari e orari degli eventi nel fuso orario di casa quando sei "
+#~ "in viaggio"
 
 #, c-format
 #~ msgid "Could not reach the server: %s"

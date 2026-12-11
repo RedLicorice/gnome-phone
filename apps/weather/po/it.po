@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: neo-weather\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 03:25+0000\n"
+"POT-Creation-Date: 2026-12-11 04:03+0000\n"
 "PO-Revision-Date: 2026-12-05 03:25+0000\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -17,7 +17,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: data/de.yesman.NeoWeather.desktop.in:2 src/main.c:1205
+#: data/de.yesman.NeoWeather.desktop.in:2 src/main.c:1213
 msgid "Weather"
 msgstr "Meteo"
 
@@ -126,7 +126,9 @@ msgstr "Estremo"
 msgid ""
 "↑%s / ↓%s\n"
 "Feels like %s"
-msgstr "↑%s / ↓%s\nPercepita %s"
+msgstr ""
+"↑%s / ↓%s\n"
+"Percepita %s"
 
 #: src/main.c:461
 #, c-format
@@ -196,47 +198,60 @@ msgstr "Vento"
 msgid "Pressure"
 msgstr "Pressione"
 
-#: src/main.c:700
-msgid ""
-"No location. Choose a city, or turn on Location in Settings and tap reload."
-msgstr "Nessuna posizione. Scegli una città, oppure attiva la Posizione nelle Impostazioni e tocca Ricarica."
-
-#: src/main.c:701 src/main.c:1243
+#: src/main.c:699 src/main.c:1251
 msgid "Choose a city"
 msgstr "Scegli una città"
 
-#: src/main.c:1051 src/main.c:1084
-msgid "No answer. Check the network and try again."
-msgstr "Nessuna risposta. Controlla la rete e riprova."
+#: src/main.c:1016
+msgid "No answer"
+msgstr "Nessuna risposta"
 
-#: src/main.c:1057
+#: src/main.c:1016
+msgid "Check the network and try again."
+msgstr "Controlla la rete e riprova."
+
+#: src/main.c:1017
+msgid "OK"
+msgstr "OK"
+
+#: src/main.c:1065
 msgid "No city found."
 msgstr "Nessuna città trovata."
 
-#: src/main.c:1074 src/main.c:1144
+#: src/main.c:1082 src/main.c:1152
 msgid "Type the name of a city."
 msgstr "Scrivi il nome di una città."
 
-#: src/main.c:1087
+#: src/main.c:1095
 msgid "Searching…"
 msgstr "Ricerca in corso…"
 
-#: src/main.c:1104
+#: src/main.c:1112
 msgid "Location"
 msgstr "Posizione"
 
-#: src/main.c:1116
+#: src/main.c:1124
 msgid "Search for a city"
 msgstr "Cerca una città"
 
-#: src/main.c:1122
+#: src/main.c:1130
 msgid "Use my location"
 msgstr "Usa la mia posizione"
 
-#: src/main.c:1123
+#: src/main.c:1131
 msgid "Needs Location turned on in Settings"
 msgstr "Richiede la Posizione attiva nelle Impostazioni"
 
-#: src/main.c:1257
+#: src/main.c:1265
 msgid "Finding where you are…"
 msgstr "Ricerca della tua posizione…"
+
+#~ msgid ""
+#~ "No location. Choose a city, or turn on Location in Settings and tap "
+#~ "reload."
+#~ msgstr ""
+#~ "Nessuna posizione. Scegli una città, oppure attiva la Posizione nelle "
+#~ "Impostazioni e tocca Ricarica."
+
+#~ msgid "No answer. Check the network and try again."
+#~ msgstr "Nessuna risposta. Controlla la rete e riprova."

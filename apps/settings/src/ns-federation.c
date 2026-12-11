@@ -771,7 +771,7 @@ ca_backup_saved (JsonObject *root, const char *err, gpointer data)
     ns_error (b->content, _ ("The backup was not saved"), err);
     return;
   }
-  g_autofree char *where = g_strdup_printf (_ ("Saved in %s. Keep it somewhere safe, away from the phone."),
+  g_autofree char *where = g_strdup_printf (_ ("Saved in %s"),
                                             ns_json_str (root, "path"));
   gtk_label_set_text (GTK_LABEL (b->note), where);
   ns_toast (_ ("Backup saved"));
@@ -801,8 +801,6 @@ ca_backup_open (GtkWidget *row, gpointer data)
   CaBackup *b = g_new0 (CaBackup, 1);
   g_object_set_data_full (G_OBJECT (page), "ns-fd-backup", b, g_free);
   b->content = content;
-  ns_note (content, _ ("The phone that made your federation holds its keys. A copy, sealed with a passphrase you choose "
-                       "(at least 12 characters), lets you recover the federation if that phone is lost."));
   GtkWidget *g = ns_group (content, NULL);
   b->pass = ns_row_value (g, _ ("Passphrase"), NULL, TRUE, NULL, NULL);
   b->again = ns_row_value (g, _ ("Again"), NULL, TRUE, NULL, NULL);

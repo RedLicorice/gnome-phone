@@ -351,8 +351,6 @@ on_block (ConversationList *self)
   /* Bugle names the number as stored, not the contact */
   title = g_strdup_printf (_("Block %s?"), block->destination);
   dialog = neo_dialog_new (title);
-  neo_dialog_set_message (dialog, _("You'll continue to receive messages from this number but won't be notified "
-                                    "anymore. This conversation will be archived."));
   msg_dialog_add_button (dialog, _("Cancel"), NEO_RESPONSE_CANCEL);
   msg_dialog_add_button (dialog, _("OK"), NEO_RESPONSE_OK);
   g_object_set_data (G_OBJECT (dialog), "block", block);
@@ -923,20 +921,23 @@ make_empty (gboolean archived)
 {
   GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
   GtkWidget *image = msg_image_new ("/de/yesman/Messaging/images/ic_oobe_conv_list.png", 198, 103);
-  GtkWidget *text = gtk_label_new (archived ? _("Archived conversations appear here")
-                                            : _("Once you start a new conversation, you’ll see it listed here"));
 
-  /* ic_oobe_conv_list, 198 × 103 dp, with the text 20 dp under it */
+  /* ic_oobe_conv_list, 198 × 103 dp, with the text 20 dp under it (the archive's only: the inbox shows the picture) */
   gtk_widget_set_halign (image, GTK_ALIGN_CENTER);
   gtk_box_append (GTK_BOX (box), image);
-  gtk_label_set_wrap (GTK_LABEL (text), TRUE);
-  gtk_label_set_justify (GTK_LABEL (text), GTK_JUSTIFY_CENTER);
-  gtk_widget_set_margin_top (text, EMPTY_TEXT_TOP + EMPTY_TEXT_PAD);
-  gtk_widget_set_margin_bottom (text, EMPTY_TEXT_PAD);
-  gtk_widget_set_margin_start (text, EMPTY_TEXT_SIDE);
-  gtk_widget_set_margin_end (text, EMPTY_TEXT_SIDE);
-  gtk_widget_add_css_class (text, "msg-empty-text");
-  gtk_box_append (GTK_BOX (box), text);
+  if (archived)
+    {
+      GtkWidget *text = gtk_label_new (_("Archived conversations appear here"));
+
+      gtk_label_set_wrap (GTK_LABEL (text), TRUE);
+      gtk_label_set_justify (GTK_LABEL (text), GTK_JUSTIFY_CENTER);
+      gtk_widget_set_margin_top (text, EMPTY_TEXT_TOP + EMPTY_TEXT_PAD);
+      gtk_widget_set_margin_bottom (text, EMPTY_TEXT_PAD);
+      gtk_widget_set_margin_start (text, EMPTY_TEXT_SIDE);
+      gtk_widget_set_margin_end (text, EMPTY_TEXT_SIDE);
+      gtk_widget_add_css_class (text, "msg-empty-text");
+      gtk_box_append (GTK_BOX (box), text);
+    }
   gtk_widget_set_valign (box, GTK_ALIGN_CENTER);
   gtk_widget_set_vexpand (box, TRUE);
   return box;

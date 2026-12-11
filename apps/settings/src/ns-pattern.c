@@ -187,8 +187,8 @@ set_stage (PatternDialog *pd, Stage stage)
       gtk_widget_grab_focus (pd->entry);
   } else if (stage == STAGE_DRAW) {
     gtk_label_set_text (GTK_LABEL (pd->message),
-                        pd->pin ? _ ("Enter a new PIN of at least 4 digits. It becomes your password.")
-                                : _ ("Draw your unlock pattern. It becomes your password: connect at least 4 dots."));
+                        pd->pin ? _ ("Enter a new PIN of at least 4 digits.")
+                                : _ ("Draw a pattern of at least 4 dots."));
     gtk_button_set_label (GTK_BUTTON (pd->next), _ ("Continue"));
   } else {
     gtk_label_set_text (GTK_LABEL (pd->message), pd->pin ? _ ("Enter the PIN again to confirm.")

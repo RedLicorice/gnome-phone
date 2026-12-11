@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: neo-browser\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 02:25+0000\n"
+"POT-Creation-Date: 2026-12-11 04:06+0000\n"
 "PO-Revision-Date: 2026-12-05 03:28+0000\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -70,15 +70,15 @@ msgstr "Nuova scheda"
 msgid "Incognito tab"
 msgstr "Scheda in incognito"
 
-#: src/nb-menu.c:367 src/nb-pages.c:875
+#: src/nb-menu.c:367 src/nb-pages.c:877
 msgid "Favorites"
 msgstr "Preferiti"
 
-#: src/nb-menu.c:368 src/nb-pages.c:613 src/nb-suggest.c:10
+#: src/nb-menu.c:368 src/nb-pages.c:615 src/nb-suggest.c:10
 msgid "History"
 msgstr "Cronologia"
 
-#: src/nb-menu.c:369 src/nb-pages.c:1037
+#: src/nb-menu.c:369 src/nb-pages.c:1039
 msgid "Downloads"
 msgstr "Download"
 
@@ -94,11 +94,10 @@ msgstr "Trova nella pagina"
 msgid "Print"
 msgstr "Stampa"
 
-#: src/nb-menu.c:376 src/nb-pages.c:1131
+#: src/nb-menu.c:376 src/nb-pages.c:1133
 msgid "Desktop shortcuts"
 msgstr "Scorciatoie sulla schermata Home"
 
-#. the pinned toolbar: the up arrow, and the collapsed title
 #: src/nb-menu.c:377 src/nb-settings.c:303 src/nb-settings.c:359
 msgid "Settings"
 msgstr "Impostazioni"
@@ -127,115 +126,92 @@ msgstr "Invia a"
 msgid "Shortcut not added"
 msgstr "Scorciatoia non aggiunta"
 
-#: src/nb-menu.c:645
-msgid "Touch & hold the shortcut to move it around the home screen"
-msgstr ""
-"Tocca e tieni premuta la scorciatoia per spostarla nella schermata Home"
-
-#: src/nb-menu.c:675 src/nb-pages.c:586 src/nb-pages.c:799
+#: src/nb-menu.c:669 src/nb-pages.c:588 src/nb-pages.c:801
 #: src/nb-settings.c:234 src/nb-tab.c:367 src/nb-widgets.c:355
 msgid "Cancel"
 msgstr "Annulla"
 
-#: src/nb-menu.c:675
+#: src/nb-menu.c:669
 msgid "Add to home screen"
 msgstr "Aggiungi alla schermata Home"
 
-#: src/nb-pages.c:361
+#: src/nb-pages.c:365
 #, no-c-format
 msgid "%A %B %d %Y, %H:%M"
 msgstr "%A %d %B %Y, %H:%M"
 
-#: src/nb-pages.c:455
+#: src/nb-pages.c:459
 msgid "Entry deleted"
 msgstr "Voce eliminata"
 
-#: src/nb-pages.c:455
+#: src/nb-pages.c:459
 msgid "Undo"
 msgstr "Annulla"
 
-#. deleteAll: "Clear history" over a spinner and "Clearing history…", not cancelable, gone 200 ms after
-#: src/nb-pages.c:547 src/nb-pages.c:583 src/nb-pages.c:605
+#: src/nb-pages.c:551 src/nb-pages.c:587 src/nb-pages.c:607
 msgid "Clear history"
 msgstr "Cancella cronologia"
 
-#: src/nb-pages.c:555
+#: src/nb-pages.c:559
 msgid "Clearing history…"
 msgstr "Cancellazione della cronologia…"
 
-#: src/nb-pages.c:584
-msgid ""
-"You're going to delete all the history, this action cannot be undone. Do you "
-"want to proceed?"
-msgstr ""
-"Stai per eliminare tutta la cronologia. L'operazione non può essere "
-"annullata. Vuoi procedere?"
-
-#: src/nb-pages.c:587
+#: src/nb-pages.c:589
 msgid "Clear"
 msgstr "Cancella"
 
-#: src/nb-pages.c:615
-msgid "There's nothing here, browse on the internet to see your history here"
-msgstr ""
-"Non c'è niente qui. Naviga su internet per vedere qui la tua cronologia"
-
-#: src/nb-pages.c:763
+#: src/nb-pages.c:765
 msgid "Insert a valid URL"
 msgstr "Inserisci un URL valido"
 
-#: src/nb-pages.c:780
+#: src/nb-pages.c:782
 msgid "Edit favorite"
 msgstr "Modifica preferito"
 
-#: src/nb-pages.c:788
+#: src/nb-pages.c:790
 msgid "Title"
 msgstr "Titolo"
 
-#: src/nb-pages.c:789
+#: src/nb-pages.c:791
 msgid "URL"
 msgstr "URL"
 
-#: src/nb-pages.c:798
+#: src/nb-pages.c:800
 msgid "Delete"
 msgstr "Elimina"
 
-#: src/nb-pages.c:800
+#: src/nb-pages.c:802
 msgid "Edit"
 msgstr "Modifica"
 
-#: src/nb-pages.c:876
-msgid "There's nothing here, add a favorite link to see it here"
-msgstr "Non c'è niente qui. Aggiungi un link ai preferiti per vederlo qui"
-
-#: src/nb-pages.c:919
+#: src/nb-pages.c:921
 #, no-c-format
 msgid "%b %-d"
 msgstr "%-d %b"
 
-#: src/nb-pages.c:921
+#: src/nb-pages.c:923
 #, no-c-format
 msgid "%b %-d, %Y"
 msgstr "%-d %b %Y"
 
-#: src/nb-pages.c:965
+#: src/nb-pages.c:967
 msgid "Download failed"
 msgstr "Download non riuscito"
 
-#: src/nb-pages.c:968
+#: src/nb-pages.c:970
 #, c-format
 msgid "Downloading… %d%%"
 msgstr "Download in corso… %d%%"
 
-#: src/nb-pages.c:972
+#: src/nb-pages.c:974
 msgid "File"
 msgstr "File"
 
-#: src/nb-pages.c:1037
+#: src/nb-pages.c:1039
 msgid "No items"
 msgstr "Nessun elemento"
 
-#: src/nb-pages.c:1125
+#: src/nb-pages.c:1127
 msgid "Save"
 msgstr "Salva"
 
@@ -377,7 +353,6 @@ msgstr "Nessuna scheda aperta"
 msgid "Added to favorites"
 msgstr "Aggiunto ai preferiti"
 
-#. MainActivity.showLocationDialog
 #: src/nb-tab.c:278
 msgid "Provide location?"
 msgstr "Fornire la posizione?"
@@ -460,7 +435,6 @@ msgstr "Scarica file"
 msgid "Dismiss"
 msgstr "Chiudi"
 
-#. DateFormat.getDateTimeInstance (): "Nov 10, 2026, 4:41:00 AM" in English
 #: src/nb-tab.c:479
 #, no-c-format
 msgid "%b %-d, %Y, %-I:%M:%S %p"
@@ -483,8 +457,8 @@ msgid "This certificate isn't valid yet."
 msgstr "Questo certificato non è ancora valido."
 
 #: src/nb-tab.c:501
-msgid "The name of the site doesn't match the name on the certificate."
-msgstr "Il nome del sito non corrisponde al nome sul certificato."
+msgid "The certificate's name doesn't match."
+msgstr "Il nome del certificato non corrisponde."
 
 #: src/nb-tab.c:503
 msgid "This certificate isn't from a trusted authority."
@@ -542,7 +516,6 @@ msgstr "Nessuna app può aprire questo link"
 msgid "Playing full screen"
 msgstr "Riproduzione a schermo intero"
 
-#. the shell's back gesture clicks the showing button named "Back"
 #: src/nb-tab.c:945 src/nb-widgets.c:945
 msgid "Back"
 msgstr "Indietro"
@@ -581,3 +554,25 @@ msgstr "Precedente"
 #: src/nb-urlbar.c:535
 msgid "Next"
 msgstr "Successivo"
+
+#~ msgid "Touch & hold the shortcut to move it around the home screen"
+#~ msgstr ""
+#~ "Tocca e tieni premuta la scorciatoia per spostarla nella schermata Home"
+
+#~ msgid ""
+#~ "You're going to delete all the history, this action cannot be undone. Do "
+#~ "you want to proceed?"
+#~ msgstr ""
+#~ "Stai per eliminare tutta la cronologia. L'operazione non può essere "
+#~ "annullata. Vuoi procedere?"
+
+#~ msgid ""
+#~ "There's nothing here, browse on the internet to see your history here"
+#~ msgstr ""
+#~ "Non c'è niente qui. Naviga su internet per vedere qui la tua cronologia"
+
+#~ msgid "There's nothing here, add a favorite link to see it here"
+#~ msgstr "Non c'è niente qui. Aggiungi un link ai preferiti per vederlo qui"
+
+#~ msgid "The name of the site doesn't match the name on the certificate."
+#~ msgstr "Il nome del sito non corrisponde al nome sul certificato."

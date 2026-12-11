@@ -221,8 +221,7 @@ goa_removed (gboolean yes, gpointer row)
 static void
 goa_remove (GtkWidget *row, gpointer data)
 {
-  ns_confirm (row, _ ("Remove this account?"), _ ("Its mail, calendars and contacts leave the phone. The account itself "
-              "stays with its provider."), _ ("Remove"), TRUE, goa_removed, row);
+  ns_confirm (row, _ ("Remove this account?"), NULL, _ ("Remove"), TRUE, goa_removed, row);
 }
 
 /* signing in is GOA's own: its backend library brings each provider's dialog (a web page for most), shown over
@@ -419,7 +418,6 @@ accounts_got (GObject *src, GAsyncResult *res, gpointer group)
     }
   }
   ns_group_set_visible (group, n > 0);
-  gtk_widget_set_visible (g_object_get_data (group, "ns-none"), n == 0);
   g_object_unref (group);
 }
 
@@ -458,9 +456,6 @@ ns_page_accounts (GtkWidget *row, gpointer data)
   GtkWidget *g = ns_group (c, _ ("Online accounts"));
   ns_group_set_visible (g, FALSE);
   g_object_set_data (G_OBJECT (page), "ns-accounts", g);
-  GtkWidget *none = ns_note (c, _ ("No online accounts yet. Add one to get its mail, calendars and contacts here."));
-  gtk_widget_set_visible (none, FALSE);
-  g_object_set_data (G_OBJECT (g), "ns-none", none);
   GtkWidget *a = ns_group (c, NULL);
   ns_row_button (a, _ ("Add account"), FALSE, add_account, NULL);
   if (ns_minerva_available ()) {   /* the phone agent's accounts, API providers and keys (minerva-config) */

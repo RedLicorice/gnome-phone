@@ -138,7 +138,6 @@ alerts_page (GtkWidget *row, gpointer data)
   ns_row_flag (g, _ ("Public safety"), _ ("What to do in a risky situation"), cbd, "levels", "public-safety");
   ns_row_flag (g, _ ("Amber alerts"), _ ("Child abduction emergencies"), cbd, "levels", "amber");
   ns_row_flag (g, _ ("Test alerts"), _ ("Periodic tests of the alert system"), cbd, "levels", "test");
-  ns_note (c, _ ("Presidential alerts are always shown. Alerts need a SIM and a modem that receives them."));
   ns_push (page);
 }
 

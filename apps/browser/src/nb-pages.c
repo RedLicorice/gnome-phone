@@ -93,16 +93,20 @@ static GtkWidget *
 empty_layout (GtkWidget *image, const char *text)
 {
   GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *label = nb_label (text, 14, "nb-empty-text", FALSE);
 
   gtk_widget_add_css_class (box, "nb-empty");
   gtk_widget_set_valign (box, GTK_ALIGN_CENTER);
   gtk_widget_set_halign (image, GTK_ALIGN_CENTER);
   gtk_box_append (GTK_BOX (box), image);
-  gtk_label_set_wrap (GTK_LABEL (label), TRUE);
-  gtk_label_set_justify (GTK_LABEL (label), GTK_JUSTIFY_CENTER);
-  gtk_label_set_xalign (GTK_LABEL (label), 0.5);
-  gtk_box_append (GTK_BOX (box), label);
+  if (text)   /* NULL: the picture alone */
+    {
+      GtkWidget *label = nb_label (text, 14, "nb-empty-text", FALSE);
+
+      gtk_label_set_wrap (GTK_LABEL (label), TRUE);
+      gtk_label_set_justify (GTK_LABEL (label), GTK_JUSTIFY_CENTER);
+      gtk_label_set_xalign (GTK_LABEL (label), 0.5);
+      gtk_box_append (GTK_BOX (box), label);
+    }
   gtk_widget_set_can_target (box, FALSE);
   return box;
 }
@@ -581,8 +585,6 @@ static void
 on_clear_history (GtkWidget *button, History *h)
 {
   NbDialog *d = nb_dialog_new (_ ("Clear history"));
-  nb_dialog_set_message (d, _ ("You're going to delete all the history, this action cannot be undone. Do you want to "
-                               "proceed?"));
   nb_dialog_add_button (d, _ ("Cancel"), NB_RESPONSE_CANCEL);
   nb_dialog_add_button (d, _ ("Clear"), NB_RESPONSE_OK);
   g_signal_connect (d, "response", G_CALLBACK (on_clear_response), h);
@@ -612,7 +614,7 @@ nb_history_page_new (NbTab *t)
   gtk_widget_set_valign (list, GTK_ALIGN_START);
   h->f = frame_new (t, _ ("History"), "nb-history", del,
                     list,
-                    empty_layout (image, _ ("There's nothing here, browse on the internet to see your history here")),
+                    empty_layout (image, NULL),
                     TRUE);
   g_signal_connect (del, "clicked", G_CALLBACK (on_clear_history), h);
   g_object_set_data_full (G_OBJECT (h->f->page), "nb-history", h, history_free);
@@ -873,7 +875,7 @@ nb_favorites_page_new (NbTab *t)
   /* ic_favorite_empty: 192 × 96 dp in its own colours, 8 dp padding */
   gtk_widget_add_css_class (image, "nb-fav-empty-image");
   fav->f = frame_new (t, _ ("Favorites"), "nb-favorites", NULL, fav->grid,
-                      empty_layout (image, _ ("There's nothing here, add a favorite link to see it here")), TRUE);
+                      empty_layout (image, NULL), TRUE);
   g_object_set_data_full (G_OBJECT (fav->f->page), "nb-favorites", fav, g_free);
   favorites_fill (fav);
   return fav->f->page;

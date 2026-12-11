@@ -70,10 +70,6 @@
       <default>'1080p'</default>
       <summary>The video size: 720p or 1080p (what the phone's encoder holds)</summary>
     </key>
-    <key name="force-torch-help-shown" type="b">
-      <default>false</default>
-      <summary>The flash button's long press was explained (or used)</summary>
-    </key>
     <!-- Autofocus (src/cam-af.h), for a camera with a lens actuator: the POCO X3 NFC's main camera. libcamera's soft ISP
          has an Af algorithm of its own (continuous, slow, no region), so the app drives the lens itself. Lens positions
          are the actuator's own counts (DW9807: 0 to 1023). Minerva's eyes (minerva_eyes/focus.py) has the same keys in

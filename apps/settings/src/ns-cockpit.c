@@ -204,8 +204,7 @@ listed (JsonObject *root, const char *err, gpointer data)
   JsonArray *list = ns_json_arr (root, "passkeys");
   guint n = list ? json_array_get_length (list) : 0;
   if (!n)
-    ns_row (ck->passkeys, NULL, NULL, _ ("No passkeys"),
-            _ ("The first time, the cockpit asks for the code the phone shows"));
+    ns_row (ck->passkeys, NULL, NULL, _ ("No passkeys"), NULL);
   for (guint i = 0; i < n; i++) {
     JsonObject *p = json_array_get_object_element (list, i);
     g_autofree char *created = when (ns_json_str (p, "created"));
@@ -305,7 +304,6 @@ ns_page_cockpit (GtkWidget *row, gpointer data)
           _ ("Off: root at once, without the finger or the PIN"));
 
   ck->passkeys = ns_group (c, _ ("Passkeys"));
-  ns_note (c, _ ("Add them from the cockpit: the phone asks to turn them on. Each address has its own."));
   ck->sessions = ns_group (c, _ ("Open sessions"));
   ck->note = ns_note (c, "");
   ns_later_init (page, fill);

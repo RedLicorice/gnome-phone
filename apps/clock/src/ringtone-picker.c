@@ -199,9 +199,8 @@ static void
 on_remove (gpointer data)
 {
   Removal *removal = data;
-  NeoDialog *dialog = neo_dialog_new (NULL);
+  NeoDialog *dialog = neo_dialog_new (_("Remove this sound?"));
 
-  neo_dialog_set_message (dialog, _("Alarms and timers using this sound will play the default sound instead."));
   neo_dialog_add_button (dialog, _("Cancel"), NEO_RESPONSE_CANCEL);
   neo_dialog_add_button (dialog, _("Remove"), NEO_RESPONSE_OK);
   g_object_set_data (G_OBJECT (dialog), "picker", removal->picker);

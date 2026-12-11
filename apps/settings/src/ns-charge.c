@@ -125,8 +125,5 @@ ns_charge_limit_add (AdwNavigationPage *page, GtkWidget *content)
   g_signal_connect (c->scale, "value-changed", G_CALLBACK (ch_moved), c);
   c->state = ns_row_info (g, _ ("Charging"), "");
   gtk_widget_set_visible (c->state, FALSE);
-  /* xgettext:no-c-format */
-  ns_note (content, _ ("Holds the battery near this level while plugged in; the phone reads the level from the "
-                       "battery voltage. 100 % switches it off."));
   ch_refresh (c);
 }

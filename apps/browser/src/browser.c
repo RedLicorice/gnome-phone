@@ -1204,12 +1204,7 @@ fill_ntp (Browser *b)
   gtk_widget_add_css_class (search, "search-pill");
   g_signal_connect_swapped (search, "clicked", G_CALLBACK (on_search_pill), b);
   gtk_box_append (GTK_BOX (col), search);
-  if (incog) {
-    GtkWidget *note = label ("Pages you view in Incognito tabs won't stay in history, cookies or the site data store "
-                             "once you close them. Downloads and bookmarks are kept.", "dim", PANGO_ELLIPSIZE_NONE);
-    gtk_label_set_wrap (GTK_LABEL (note), TRUE);
-    gtk_box_append (GTK_BOX (col), note);
-  } else {
+  if (!incog) {
     GtkWidget *grid = gtk_grid_new ();
     gtk_grid_set_column_spacing (GTK_GRID (grid), 8);
     gtk_grid_set_row_spacing (GTK_GRID (grid), 8);
@@ -2408,9 +2403,7 @@ on_clear_response (AdwAlertDialog *d, const char *response, Browser *b)
 static void
 ask_clear_data (Browser *b)
 {
-  AdwDialog *d = adw_alert_dialog_new ("Delete browsing data",
-                                       "Deletes history, cookies, site data and cached images and files. "
-                                       "Bookmarks and downloads stay.");
+  AdwDialog *d = adw_alert_dialog_new ("Delete browsing data", NULL);
   adw_alert_dialog_add_response (ADW_ALERT_DIALOG (d), "cancel", "Cancel");
   adw_alert_dialog_add_response (ADW_ALERT_DIALOG (d), "delete", "Delete data");
   adw_alert_dialog_set_response_appearance (ADW_ALERT_DIALOG (d), "delete", ADW_RESPONSE_DESTRUCTIVE);

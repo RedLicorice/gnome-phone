@@ -1896,8 +1896,6 @@ model_pick_done (JsonArray *list, const char *err, gpointer data)
     ns_error (GTK_WIDGET (page), _ ("Could not read the models"), err);
   else if (!n) {
     ns_note (c, _ ("No model is listed. Is the agent server running?"));
-  } else {
-    ns_note (c, _ ("The models the phone's agent offers. Fallbacks stay as they are."));
   }
   ns_push (page);
 }

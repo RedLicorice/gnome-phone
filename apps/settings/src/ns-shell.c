@@ -134,8 +134,6 @@ ns_page_lock_screen (GtkWidget *row, gpointer data)
   ns_row_on_activate (l->change, change_tapped, l);
   g_signal_connect_swapped (neo, "changed::lock-type", G_CALLBACK (lock_show), l);
   lock_show (l);
-  ns_note (c, _ ("Swipe unlocks without a password. Pattern and PIN unlock with your password: a pattern or PIN set "
-              "here becomes your password (also for sudo, SSH and the console)."));
 
   ns_fprint_lock_group (page, c);
 
@@ -143,9 +141,6 @@ ns_page_lock_screen (GtkWidget *row, gpointer data)
    * on, and the window, the threshold and the misses are the Minerva voice service's (voice.conf). */
   g = ns_group (c, _ ("Voice"));
   ns_row_switch (g, _ ("Unlock with your voice"), _ ("A recording of your voice can fool it"), neo, "voice-unlock");
-  ns_note (c, _ ("Off by default. When on, the lock screen offers \"Unlock with voice\" only within 4 hours of a PIN or a "
-              "fingerprint unlock, never after a restart, and only for your voiceprint. A recording of your voice can "
-              "fool it: turn it on only if the convenience is worth that. Every attempt is in Security > History."));
 
   ns_minerva_embed (page, c, "lock_screen");   /* the owner's window after the PIN, the voiceprint's page */
 

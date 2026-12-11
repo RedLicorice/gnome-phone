@@ -726,8 +726,7 @@ on_sounds (DialerSettings *self)
   add_switch_row (self, page, _("Vibrate on answer"), NULL, "incall-vibrate-outgoing");
   add_switch_row (self, page, _("Vibrate on call waiting"), NULL, "incall-vibrate-call-waiting");
   add_switch_row (self, page, _("Vibrate on hang up"), NULL, "incall-vibrate-hangup");
-  add_switch_row (self, page, _("Vibrate every minute"),
-                  _("Vibrates at the 45 second mark of every minute during outgoing calls"), "incall-vibrate-45secs");
+  add_switch_row (self, page, _("Vibrate every minute"), NULL, "incall-vibrate-45secs");
   push_page (self, page, _("Sounds and vibration"));
 }
 

@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: neo-messaging\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 03:34+0000\n"
+"POT-Creation-Date: 2026-12-11 04:03+0000\n"
 "PO-Revision-Date: 2026-12-05 03:32+0000\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -17,8 +17,8 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: data/de.yesman.Messaging.desktop.in:3 src/conversation-list.c:1023
-#: src/conversation-view.c:903 src/conversation-view.c:1349
+#: data/de.yesman.Messaging.desktop.in:3 src/conversation-list.c:1024
+#: src/conversation-view.c:902 src/conversation-view.c:1348
 #: src/messaging-window.c:373
 msgid "Messaging"
 msgstr "Messaggi"
@@ -35,7 +35,7 @@ msgstr "SMS;Testo;Messaggio;Messaggi;Chat;"
 msgid "Unblock"
 msgstr "Sblocca"
 
-#: src/blocked-contacts.c:147 src/conversation-list.c:857
+#: src/blocked-contacts.c:147 src/conversation-list.c:855
 msgid "Blocked contacts"
 msgstr "Contatti bloccati"
 
@@ -47,21 +47,15 @@ msgstr "FREQUENTI"
 msgid "ALL CONTACTS"
 msgstr "TUTTI I CONTATTI"
 
-#: src/contact-picker.c:465
-msgid "Enter a contact name or phone number to start a new message"
-msgstr ""
-"Inserisci il nome di un contatto o un numero di telefono per iniziare un "
-"nuovo messaggio"
-
-#: src/contact-picker.c:539 src/contact-picker.c:545
+#: src/contact-picker.c:529 src/contact-picker.c:535
 msgid "To"
 msgstr "A"
 
-#: src/contact-picker.c:550
+#: src/contact-picker.c:540
 msgid "Switch between entering text and numbers"
 msgstr "Passa dall'inserimento di testo a quello di numeri"
 
-#: src/contact-picker.c:552
+#: src/contact-picker.c:542
 msgid "Clear text"
 msgstr "Cancella testo"
 
@@ -83,21 +77,21 @@ msgstr[1] "%d rimosse dall'archivio"
 msgid "Undo"
 msgstr "Annulla"
 
-#: src/conversation-list.c:268 src/conversation-view.c:1225
+#: src/conversation-list.c:268 src/conversation-view.c:1224
 msgid "Delete this conversation?"
 msgid_plural "Delete these conversations?"
 msgstr[0] "Eliminare questa conversazione?"
 msgstr[1] "Eliminare queste conversazioni?"
 
-#: src/conversation-list.c:272 src/conversation-list.c:356
-#: src/conversation-view.c:803 src/conversation-view.c:1227
-#: src/msg-add-contact.c:55 src/people-options.c:122 src/people-options.c:177
+#: src/conversation-list.c:272 src/conversation-list.c:354
+#: src/conversation-view.c:802 src/conversation-view.c:1226
+#: src/msg-add-contact.c:55 src/people-options.c:120 src/people-options.c:175
 msgid "Cancel"
 msgstr "Annulla"
 
-#: src/conversation-list.c:273 src/conversation-list.c:1036
-#: src/conversation-view.c:804 src/conversation-view.c:1228
-#: src/conversation-view.c:1268 src/conversation-view.c:1384
+#: src/conversation-list.c:273 src/conversation-list.c:1037
+#: src/conversation-view.c:803 src/conversation-view.c:1227
+#: src/conversation-view.c:1267 src/conversation-view.c:1383
 msgid "Delete"
 msgstr "Elimina"
 
@@ -109,87 +103,73 @@ msgstr "Contatto sbloccato e rimosso dall'archivio"
 msgid "Contact blocked & archived"
 msgstr "Contatto bloccato e archiviato"
 
-#. Bugle names the number as stored, not the contact
 #: src/conversation-list.c:352 src/people-options.c:118
 #, c-format
 msgid "Block %s?"
 msgstr "Bloccare %s?"
 
-#: src/conversation-list.c:354 src/people-options.c:120
-msgid ""
-"You'll continue to receive messages from this number but won't be notified "
-"anymore. This conversation will be archived."
-msgstr ""
-"Continuerai a ricevere messaggi da questo numero, ma non riceverai più "
-"notifiche. Questa conversazione verrà archiviata."
-
-#: src/conversation-list.c:357 src/conversation-view.c:782
-#: src/people-options.c:123
+#: src/conversation-list.c:355 src/conversation-view.c:781
+#: src/people-options.c:121
 msgid "OK"
 msgstr "OK"
 
-#: src/conversation-list.c:435
+#: src/conversation-list.c:433
 msgid "Draft"
 msgstr "Bozza"
 
-#: src/conversation-list.c:442 src/conversation-view.c:160
+#: src/conversation-list.c:440 src/conversation-view.c:160
 msgid "Sending…"
 msgstr "Invio in corso…"
 
-#: src/conversation-list.c:446 src/conversation-view.c:165
+#: src/conversation-list.c:444 src/conversation-view.c:165
 msgid "Not sent. Tap to try again."
 msgstr "Non inviato. Tocca per riprovare."
 
-#: src/conversation-list.c:465
+#: src/conversation-list.c:463
 msgid "Conversation deleted"
 msgstr "Conversazione eliminata"
 
-#: src/conversation-list.c:672
+#: src/conversation-list.c:670
 msgid "SMS"
 msgstr "SMS"
 
-#. "Messaging", with its overflow; the archived list: "Archived" with the up arrow and no menu
-#: src/conversation-list.c:854 src/conversation-list.c:1023
+#: src/conversation-list.c:852 src/conversation-list.c:1024
 msgid "Archived"
 msgstr "Archiviate"
 
-#: src/conversation-list.c:858 src/msg-settings.c:191
+#: src/conversation-list.c:856 src/msg-settings.c:191
 msgid "Settings"
 msgstr "Impostazioni"
 
-#: src/conversation-list.c:889
+#: src/conversation-list.c:887
 msgid "Start chat"
 msgstr "Avvia chat"
 
-#: src/conversation-list.c:916
+#: src/conversation-list.c:914
 msgid "Start new conversation"
 msgstr "Avvia una nuova conversazione"
 
-#: src/conversation-list.c:926
+#: src/conversation-list.c:930
 msgid "Archived conversations appear here"
 msgstr "Qui compaiono le conversazioni archiviate"
 
-#: src/conversation-list.c:927
-msgid "Once you start a new conversation, you’ll see it listed here"
-msgstr "Quando avvierai una nuova conversazione, la vedrai elencata qui"
-
-#: src/conversation-list.c:1031 src/conversation-view.c:1365
+#: src/conversation-list.c:1032 src/conversation-view.c:1364
 msgid "Done"
 msgstr "Fine"
 
-#: src/conversation-list.c:1033 src/conversation-view.c:1267
+#: src/conversation-list.c:1034 src/conversation-view.c:1266
 msgid "Archive"
 msgstr "Archivia"
 
-#: src/conversation-list.c:1035 src/conversation-view.c:1267
+#: src/conversation-list.c:1036 src/conversation-view.c:1266
 msgid "Unarchive"
 msgstr "Rimuovi dall'archivio"
 
-#: src/conversation-list.c:1039 src/conversation-view.c:1265
+#: src/conversation-list.c:1040 src/conversation-view.c:1264
 msgid "Add contact"
 msgstr "Aggiungi contatto"
 
-#: src/conversation-list.c:1041
+#: src/conversation-list.c:1042
 msgid "Block"
 msgstr "Blocca"
 
@@ -222,109 +202,103 @@ msgid "Resend or delete"
 msgstr "Invia di nuovo o elimina"
 
 #: src/conversation-view.c:168
-msgid ""
-"Please make a voice call to emergency services. Your text message could not "
-"be delivered at this time."
-msgstr ""
-"Chiama i servizi di emergenza con una chiamata vocale. Al momento non è "
-"stato possibile consegnare il tuo SMS."
+msgid "Not sent. Call emergency services."
+msgstr "Non inviato. Chiama i servizi di emergenza."
 
-#: src/conversation-view.c:186
+#: src/conversation-view.c:185
 msgid "Edited"
 msgstr "Modificato"
 
-#: src/conversation-view.c:422 src/conversation-view.c:1138
+#: src/conversation-view.c:421 src/conversation-view.c:1137
 msgid "Me"
 msgstr "Io"
 
-#: src/conversation-view.c:590
+#: src/conversation-view.c:589
 msgid "Delivered"
 msgstr "Consegnato"
 
-#: src/conversation-view.c:730
+#: src/conversation-view.c:729
 msgid "Could not withdraw the message"
 msgstr "Impossibile ritirare il messaggio"
 
-#. MessageDetailsDialog: an SMS's type, who, and when
-#: src/conversation-view.c:761
+#: src/conversation-view.c:760
 msgid "Type: "
 msgstr "Tipo: "
 
-#: src/conversation-view.c:761
+#: src/conversation-view.c:760
 msgid "Text message"
 msgstr "SMS"
 
-#: src/conversation-view.c:768
+#: src/conversation-view.c:767
 msgid "From: "
 msgstr "Da: "
 
-#: src/conversation-view.c:769 src/conversation-view.c:778
+#: src/conversation-view.c:768 src/conversation-view.c:777
 msgid "Sent: "
 msgstr "Inviato: "
 
-#: src/conversation-view.c:770
+#: src/conversation-view.c:769
 msgid "Received: "
 msgstr "Ricevuto: "
 
-#: src/conversation-view.c:777
+#: src/conversation-view.c:776
 msgid "To: "
 msgstr "A: "
 
-#: src/conversation-view.c:780
+#: src/conversation-view.c:779
 msgid "Message details"
 msgstr "Dettagli del messaggio"
 
-#: src/conversation-view.c:800
+#: src/conversation-view.c:799
 msgid "Delete this message?"
 msgstr "Eliminare questo messaggio?"
 
-#: src/conversation-view.c:802
+#: src/conversation-view.c:801
 msgid "This action cannot be undone."
 msgstr "Questa azione non può essere annullata."
 
-#: src/conversation-view.c:951
+#: src/conversation-view.c:950
 msgctxt "snackbar"
 msgid "New message"
 msgstr "Nuovo messaggio"
 
-#: src/conversation-view.c:951
+#: src/conversation-view.c:950
 msgid "View"
 msgstr "Visualizza"
 
-#: src/conversation-view.c:1114 src/conversation-view.c:1124
+#: src/conversation-view.c:1113 src/conversation-view.c:1123
 msgid "Send message"
 msgstr "Invia messaggio"
 
-#: src/conversation-view.c:1149 src/conversation-view.c:1382
+#: src/conversation-view.c:1148 src/conversation-view.c:1381
 msgid "Send"
 msgstr "Invia"
 
-#: src/conversation-view.c:1191
+#: src/conversation-view.c:1190
 msgid "Can't make a voice call to emergency services here."
 msgstr "Da qui non è possibile chiamare i servizi di emergenza."
 
-#: src/conversation-view.c:1266 src/people-options.c:308
+#: src/conversation-view.c:1265 src/people-options.c:306
 msgid "People & options"
 msgstr "Persone e opzioni"
 
-#: src/conversation-view.c:1359
+#: src/conversation-view.c:1358
 msgid "Make a call"
 msgstr "Chiama"
 
-#. conversation_fragment_select_menu's order, less Share (no share sheet here) and Save/Download (no MMS)
-#: src/conversation-view.c:1368
+#: src/conversation-view.c:1367
 msgid "Forward"
 msgstr "Inoltra"
 
-#: src/conversation-view.c:1370
+#: src/conversation-view.c:1369
 msgid "Copy text"
 msgstr "Copia testo"
 
-#: src/conversation-view.c:1373
+#: src/conversation-view.c:1372
 msgid "View details"
 msgstr "Visualizza dettagli"
 
-#: src/conversation-view.c:1378
+#: src/conversation-view.c:1377
 msgid "Withdraw"
 msgstr "Ritira"
 
@@ -352,7 +326,6 @@ msgstr "Aggiungere ai contatti?"
 msgid "Add Contact"
 msgstr "Aggiungi contatto"
 
-#. a message's: the day, and when in it ("EEE h:mmaa", "MMM d, h:mmaa", "M/d/yy, h:mmaa")
 #: src/msg-dates.c:24 src/msg-dates.c:58
 msgctxt "time"
 msgid "%H:%M"
@@ -436,7 +409,6 @@ msgctxt "message details date"
 msgid "%B %-d, %Y"
 msgstr "%-d %B %Y"
 
-#. preferences_application.xml's order, less what msg-settings.h leaves out
 #: src/msg-settings.c:194
 msgid "Outgoing message sounds"
 msgstr "Suoni dei messaggi in uscita"
@@ -449,8 +421,6 @@ msgstr "Scorri per eliminare"
 msgid "Swipe to the right to delete a conversation"
 msgstr "Scorri verso destra per eliminare una conversazione"
 
-#. the top level's PreferenceScreen: the SIM's settings
-#. preferences_per_subscription.xml, less its MMS category (msg-settings.h)
 #: src/msg-settings.c:199 src/msg-settings.c:212
 msgid "Advanced"
 msgstr "Avanzate"
@@ -467,29 +437,29 @@ msgstr "Rapporti di consegna SMS"
 msgid "Request a delivery report for each SMS you send"
 msgstr "Richiedi un rapporto di consegna per ogni SMS inviato"
 
-#: src/people-options.c:134
+#: src/people-options.c:132
 #, c-format
 msgid "Unblock %s"
 msgstr "Sblocca %s"
 
-#: src/people-options.c:135
+#: src/people-options.c:133
 #, c-format
 msgid "Block %s"
 msgstr "Blocca %s"
 
-#: src/people-options.c:174
+#: src/people-options.c:172
 msgid "Copy to clipboard?"
 msgstr "Copiare negli appunti?"
 
-#: src/people-options.c:178
+#: src/people-options.c:176
 msgid "Copy"
 msgstr "Copia"
 
-#: src/people-options.c:246
+#: src/people-options.c:244
 msgid "General"
 msgstr "Generali"
 
-#: src/people-options.c:249
+#: src/people-options.c:247
 msgid "People in this conversation"
 msgstr "Persone in questa conversazione"
 
@@ -609,3 +579,25 @@ msgstr "Sconosciuto"
 #: ../dialer/src/phone-number.c:205
 msgid "Payphone"
 msgstr "Telefono pubblico"
+
+#~ msgid "Enter a contact name or phone number to start a new message"
+#~ msgstr ""
+#~ "Inserisci il nome di un contatto o un numero di telefono per iniziare un "
+#~ "nuovo messaggio"
+
+#~ msgid ""
+#~ "You'll continue to receive messages from this number but won't be "
+#~ "notified anymore. This conversation will be archived."
+#~ msgstr ""
+#~ "Continuerai a ricevere messaggi da questo numero, ma non riceverai più "
+#~ "notifiche. Questa conversazione verrà archiviata."
+
+#~ msgid "Once you start a new conversation, you’ll see it listed here"
+#~ msgstr "Quando avvierai una nuova conversazione, la vedrai elencata qui"
+
+#~ msgid ""
+#~ "Please make a voice call to emergency services. Your text message could "
+#~ "not be delivered at this time."
+#~ msgstr ""
+#~ "Chiama i servizi di emergenza con una chiamata vocale. Al momento non è "
+#~ "stato possibile consegnare il tuo SMS."

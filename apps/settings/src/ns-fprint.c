@@ -61,7 +61,7 @@ fp_error_text (GError *err)
   if (fp_error_is (err, "PermissionDenied"))
     return g_strdup (_ ("Not allowed: the password was not given."));
   if (fp_error_is (err, "AlreadyInUse"))
-    return g_strdup (_ ("The sensor is busy with something else. Try again in a moment."));
+    return g_strdup (_ ("The sensor is busy."));
   if (fp_error_is (err, "NoSuchDevice"))
     return g_strdup (_ ("The fingerprint sensor isn't available."));
   if (fp_error_is (err, "PrintsNotDeleted"))
@@ -200,7 +200,7 @@ status (GDBusConnection *bus, const char *sender, const char *path, const char *
   }
   if (g_str_equal (result, "enroll-stage-passed")) {
     e->passed++;
-    g_autofree char *hint = e->stages > 0 ? g_strdup_printf (_ ("%d of %d • Shift your finger a little each time"),
+    g_autofree char *hint = e->stages > 0 ? g_strdup_printf (_ ("%d of %d • Shift your finger slightly"),
                                                              MIN (e->passed, e->stages), e->stages)
                                           : g_strdup (_ ("Shift your finger a little each time"));
     enroll_show (e, _ ("Lift and press again"), hint, BUTTON_CANCEL);
@@ -351,7 +351,7 @@ enroll_page (GDBusConnection *bus, const char *device, const char *finger)
   gtk_label_set_wrap (GTK_LABEL (e->title), TRUE);
   gtk_label_set_justify (GTK_LABEL (e->title), GTK_JUSTIFY_CENTER);
   gtk_box_append (GTK_BOX (c), e->title);
-  e->hint = gtk_label_new (_ ("Allow the use of the sensor if the phone asks for your password."));
+  e->hint = gtk_label_new (NULL);
   gtk_widget_add_css_class (e->hint, "dim-label");
   gtk_label_set_wrap (GTK_LABEL (e->hint), TRUE);
   gtk_label_set_justify (GTK_LABEL (e->hint), GTK_JUSTIFY_CENTER);
@@ -609,8 +609,7 @@ ns_page_fingerprint (GtkWidget *row, gpointer data)
   fp->add = ns_row (g, "list-add-symbolic", "blue", _ ("Add a fingerprint"), NULL);
   ns_row_on_activate (fp->add, add_tapped, fp);
   gtk_widget_set_visible (fp->add, FALSE);
-  fp->note = ns_note (c, _ ("Fingerprints are scanned and matched by the sensor's secure firmware (TrustZone) and "
-                         "stored encrypted. Settings only sees which fingers are enrolled."));
+  fp->note = ns_note (c, "");
 
   g_signal_connect (page, "showing", G_CALLBACK (fp_showing), fp);
   ns_push (page);

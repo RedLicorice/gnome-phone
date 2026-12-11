@@ -265,8 +265,6 @@ cal_accounts_add_offline (GtkWidget *window)
 
   offline->window = window;
   offline->dialog = neo_dialog_new (_("Add offline calendar"));
-  neo_dialog_set_message (offline->dialog,
-                          _("Offline calendars are NOT synchronized to a cloud service and only available on your phone."));
   /* add_offline_calendar_dialog.xml: the field in a 16 dp padded frame */
   offline->name = field_new (_("Name"), FALSE, GTK_INPUT_PURPOSE_FREE_FORM);
   gtk_text_set_input_hints (GTK_TEXT (offline->name->text), GTK_INPUT_HINT_UPPERCASE_SENTENCES);
@@ -454,8 +452,7 @@ on_discovered (GObject *object, GAsyncResult *result, gpointer data)
           || g_error_matches (error, E_SOUP_SESSION_ERROR, SOUP_STATUS_FORBIDDEN))
         field_refuse (caldav->password, _("The server did not accept this user name and password."));
       else if (pem || certificate_errors)
-        neo_dialog_alert (caldav->status, _("The server's certificate is not trusted, so nothing was sent to it."),
-                          NULL);
+        neo_dialog_alert (caldav->status, _("Server certificate not trusted"), NULL);
       else
         neo_dialog_alert (caldav->status, _("Could not reach the server"), error ? error->message : NULL);
       return;
@@ -585,8 +582,7 @@ on_password_stored (GObject *source, GAsyncResult *result, gpointer data)
         {
           caldav_busy (create->caldav, FALSE);
           caldav_status (create->caldav, NULL);
-          neo_dialog_alert (create->caldav->status,
-                            _("The password could not be kept (no keyring), so the account was not added."), NULL);
+          neo_dialog_alert (create->caldav->status, _("Password could not be saved"), NULL);
         }
       create_free (create);
       return;
@@ -811,9 +807,8 @@ on_color (NeoPressable *row, CalendarPage *page)
    * after a warning that a sync may undo the change (its DAVx⁵ paragraph has nothing to say here) */
   if (!page->local && synchronized (page))
     {
-      NeoDialog *dialog = neo_dialog_new (_("Warning"));
+      NeoDialog *dialog = neo_dialog_new (_("Sync may revert the color"));
 
-      neo_dialog_set_message (dialog, _("Changing the color may be reverted when the calendar is synchronized again."));
       neo_dialog_add_button (dialog, _("I understand"), NEO_RESPONSE_OK);
       /* both at once, the warning over the palette (the picker fragment shows it as its colours load) */
       show_color_picker (page);
@@ -1095,9 +1090,6 @@ cal_calendar_page_new (GtkWidget *window, const CalCalendar *calendar)
   if (data->local)
     {
       gtk_box_append (GTK_BOX (list), info_row (_("Offline calendar"), NULL));
-      gtk_box_append (GTK_BOX (list),
-                      info_row (_("Offline calendars are NOT synchronized to a cloud service and only available on your phone."),
-                                NULL));
     }
   else
     {

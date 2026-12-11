@@ -650,8 +650,7 @@ build (SettingsPage *self)
   add_choice (list, g_strdup (_("Analog")), g_strdup ("analog"));
   add_choice (list, g_strdup (_("Digital")), g_strdup ("digital"));
   self->seconds = add_switch (self, _("Display time with seconds"), NULL, "display-clock-seconds");
-  self->home_auto = add_switch (self, _("Automatic home clock"),
-                                _("While traveling in an area where the time is different, add a clock for home"),
+  self->home_auto = add_switch (self, _("Automatic home clock"), NULL,
                                 "automatic-home-clock");
   list = add_list (self, _("Home time zone"), "home-time-zone", FALSE);
   add_home_zones (list);

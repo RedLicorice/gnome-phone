@@ -62,7 +62,8 @@ static void geo_stop (Compass *c);
 static void
 set_status (Compass *c, const char *text)
 {
-  gtk_label_set_text (GTK_LABEL (c->status), text);
+  gtk_label_set_text (GTK_LABEL (c->status), text ? text : "");
+  gtk_widget_set_visible (c->status, text && *text);
 }
 
 /* what went wrong: a popup over the window, never the status line */
@@ -140,7 +141,7 @@ on_claimed (GObject *src, GAsyncResult *res, gpointer data)
     failed (c, _ ("Could not use the compass"), error->message);
     return;
   }
-  set_status (c, _ ("Hold the phone flat, away from metal. Move it in a figure 8 to calibrate."));
+  set_status (c, NULL);
 }
 
 static void

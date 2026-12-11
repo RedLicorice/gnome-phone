@@ -165,8 +165,7 @@ status_words (ConversationView *self, const SmsMessage *message, gboolean last_o
       return g_strdup (message->id == self->selected ? _("Resend or delete") : _("Not sent. Tap to try again."));
     case MESSAGE_STATUS_OUTGOING_FAILED_EMERGENCY_NUMBER:
       *failed = TRUE;
-      return g_strdup (_("Please make a voice call to emergency services. Your text message could not be "
-                         "delivered at this time."));
+      return g_strdup (_("Not sent. Call emergency services."));
     default:
       break;
     }
