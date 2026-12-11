@@ -20,7 +20,8 @@ typedef struct {
   AdwNavigationPage *page;
   GtkWidget         *content;
   GtkWidget         *rows[SW_COUNT];
-  GtkWidget         *addresses, *last, *passkeys, *sessions, *note;
+  GtkWidget         *addresses, *last, *passkeys, *sessions, *note;   /* note: "approve it on the phone" */
+  gboolean           read_failed;   /* one popup for the three reads of a fill */
 } Cockpit;
 
 typedef struct {
@@ -29,6 +30,14 @@ typedef struct {
 } SwitchRef;
 
 static void fill (AdwNavigationPage *page);
+
+static void
+read_failed (Cockpit *ck, const char *err)
+{
+  if (!ck->read_failed)
+    ns_error (GTK_WIDGET (ck->page), _ ("Could not read the cockpit's state"), err);
+  ck->read_failed = TRUE;
+}
 
 /* a date of the service ("2026-12-01T01:41:33.5+01:00") as a row shows it */
 static char *
@@ -62,12 +71,9 @@ static void
 switched (JsonObject *root, const char *err, gpointer data)
 {
   Cockpit *ck = data;
-  if (err) {
-    g_autofree char *msg = g_strdup_printf (_ ("Not changed: %s"), err);
-    gtk_label_set_text (GTK_LABEL (ck->note), msg);
-  } else {
-    gtk_label_set_text (GTK_LABEL (ck->note), "");
-  }
+  gtk_label_set_text (GTK_LABEL (ck->note), "");
+  if (err)
+    ns_fail (GTK_WIDGET (ck->page), _ ("The cockpit was not changed"), err);
   fill (ck->page);
 }
 
@@ -103,7 +109,7 @@ status_read (JsonObject *root, const char *err, gpointer data)
 {
   Cockpit *ck = data;
   if (err) {
-    gtk_label_set_text (GTK_LABEL (ck->note), err);
+    read_failed (ck, err);
     return;
   }
   JsonObject *access = ns_json_obj (root, "access");
@@ -158,7 +164,7 @@ revoked (JsonObject *root, const char *err, gpointer data)
 {
   Revoke *r = data;
   if (err)
-    gtk_label_set_text (GTK_LABEL (r->ck->note), err);
+    ns_fail (GTK_WIDGET (r->ck->page), _ ("The passkey was not revoked"), err);
   fill (r->ck->page);
   revoke_free (r);
 }
@@ -192,7 +198,7 @@ listed (JsonObject *root, const char *err, gpointer data)
   Cockpit *ck = data;
   ns_group_clear (ck->passkeys);
   if (err) {
-    gtk_label_set_text (GTK_LABEL (ck->note), err);
+    read_failed (ck, err);
     return;
   }
   JsonArray *list = ns_json_arr (root, "passkeys");
@@ -221,7 +227,7 @@ closed (JsonObject *root, const char *err, gpointer data)
 {
   Cockpit *ck = data;
   if (err)
-    gtk_label_set_text (GTK_LABEL (ck->note), err);
+    ns_fail (GTK_WIDGET (ck->page), _ ("The session was not closed"), err);
   fill (ck->page);
 }
 
@@ -239,7 +245,7 @@ sessions_read (JsonObject *root, const char *err, gpointer data)
   Cockpit *ck = data;
   ns_group_clear (ck->sessions);
   if (err) {
-    gtk_label_set_text (GTK_LABEL (ck->note), err);
+    read_failed (ck, err);
     return;
   }
   JsonArray *list = ns_json_arr (root, "sessions");
@@ -264,6 +270,7 @@ static void
 fill (AdwNavigationPage *page)
 {
   Cockpit *ck = g_object_get_data (G_OBJECT (page), "ns-cockpit");
+  ck->read_failed = FALSE;
   const char *status[] = { "status", NULL }, *list[] = { "list", NULL }, *sessions[] = { "sessions", NULL };
   ns_mc_run_bin (G_OBJECT (page), PROG, status, NULL, status_read, ck);
   ns_mc_run_bin (G_OBJECT (page), PROG, list, NULL, listed, ck);

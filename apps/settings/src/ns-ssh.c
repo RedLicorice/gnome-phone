@@ -307,16 +307,6 @@ refresh (void)
     ns_later (ssh_page);
 }
 
-static void
-say (GtkWidget *parent, const char *heading, const char *body)
-{
-  if (!gtk_widget_get_root (parent))
-    return;
-  AdwDialog *d = adw_alert_dialog_new (heading, body);
-  adw_alert_dialog_add_response (ADW_ALERT_DIALOG (d), "ok", _ ("OK"));
-  adw_dialog_present (d, parent);
-}
-
 /* back from a key's page to the list */
 static void
 back (GtkWidget *w)
@@ -373,7 +363,7 @@ remove_verified (gboolean ok, gpointer data)
     refresh ();
     back (r->row);
   } else {
-    say (r->row, _ ("The key was not removed"), error ? error->message : _ ("It is no longer in the file."));
+    ns_error (r->row, _ ("The key was not removed"), error ? error->message : _ ("It is no longer in the file."));
   }
   removal_free (r);
 }
@@ -444,7 +434,7 @@ add_verified (gboolean ok, gpointer data)
     if (lines && write_authorized (lines, &error))
       refresh ();
     else
-      say (a->row, _ ("The key was not added"), error->message);
+      ns_error (a->row, _ ("The key was not added"), error->message);
   }
   adding_free (a);
 }
@@ -462,7 +452,7 @@ add_checked (GObject *source, GAsyncResult *res, gpointer data)
   for (const char *p = out; ok && p && *p; p++)
     n += *p == '\n';
   if (!ok || n != a->keys->len) {
-    say (a->row, _ ("Not a valid key"), _ ("ssh-keygen could not read it. Check that the whole key was copied."));
+    ns_error (a->row, _ ("Not a valid key"), _ ("ssh-keygen could not read it. Check that the whole key was copied."));
     adding_free (a);
     return;
   }
@@ -488,14 +478,14 @@ add_text (GtkWidget *row, const char *text)
   guint already = 0;
 
   if (strstr (text, "PRIVATE KEY")) {
-    say (row, _ ("That is a private key"),
-         _ ("Add the public key instead: the .pub file, or the line that starts with ssh-ed25519, ssh-rsa or "
-            "ecdsa-sha2. A private key should never leave the device it was made on."));
+    ns_error (row, _ ("That is a private key"),
+              _ ("Add the public key instead: the .pub file, or the line that starts with ssh-ed25519, ssh-rsa or "
+                 "ecdsa-sha2. A private key should never leave the device it was made on."));
     return;
   }
   lines = read_lines (path, &error);
   if (!lines) {
-    say (row, _ ("The allowed keys could not be read"), error->message);
+    ns_error (row, _ ("The allowed keys could not be read"), error->message);
     return;
   }
   have = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, NULL);
@@ -523,10 +513,11 @@ add_text (GtkWidget *row, const char *text)
   }
   if (!a->keys->len) {
     if (already)
-      say (row, _ ("Already allowed"), _ ("That key can already log in to this phone."));
+      ns_error (row, _ ("Already allowed"), _ ("That key can already log in to this phone."));
     else
-      say (row, _ ("No public key found"),
-           _ ("Paste the whole line: the key type (ssh-ed25519, ssh-rsa, …), the key, and its name if it has one."));
+      ns_error (row, _ ("No public key found"),
+                _ ("Paste the whole line: the key type (ssh-ed25519, ssh-rsa, …), the key, and its name if it "
+                   "has one."));
     adding_free (a);
     return;
   }
@@ -534,7 +525,7 @@ add_text (GtkWidget *row, const char *text)
   const char *argv[] = { "ssh-keygen", "-l", "-f", "-", NULL };
   g_autoptr (GSubprocess) proc = keygen (NULL, argv, &error);
   if (!proc) {
-    say (row, _ ("ssh-keygen is missing"), error->message);
+    ns_error (row, _ ("ssh-keygen is missing"), error->message);
     adding_free (a);
     return;
   }
@@ -568,7 +559,7 @@ add_file_chosen (GObject *source, GAsyncResult *res, gpointer data)
   if (file && g_file_load_contents (file, NULL, &text, NULL, NULL, &error))
     add_text (row, text);
   else if (file)
-    say (row, _ ("The file could not be read"), error->message);
+    ns_error (row, _ ("The file could not be read"), error->message);
   g_object_unref (row);
 }
 
@@ -663,7 +654,7 @@ qr_tapped (GtkWidget *row, gpointer data)
   GtkWidget *area = ns_qr_new (text);
 
   if (!area) {
-    say (row, _ ("No QR code"), _ ("libqrencode is not installed, or the key is too long for a QR code."));
+    ns_error (row, _ ("No QR code"), _ ("libqrencode is not installed, or the key is too long for a QR code."));
     return;
   }
   AdwDialog *d = adw_dialog_new ();
@@ -708,7 +699,7 @@ saved (GObject *source, GAsyncResult *res, gpointer data)
 
   if (file && !g_file_replace_contents (file, s->text, strlen (s->text), NULL, FALSE, G_FILE_CREATE_NONE, NULL,
                                         NULL, &error))
-    say (s->row, _ ("The key was not saved"), error->message);
+    ns_error (s->row, _ ("The key was not saved"), error->message);
   else if (file)
     ns_row_set_subtitle (s->row, _ ("Saved"));
   g_object_unref (s->row);
@@ -754,7 +745,7 @@ delete_verified (gboolean ok, gpointer data)
                   NULL, NULL, NULL);
     if (g_unlink (priv) < 0 && errno != ENOENT) {
       g_autofree char *body = g_strdup_printf ("%s: %s", priv, g_strerror (errno));
-      say (d->row, _ ("The key was not deleted"), body);
+      ns_error (d->row, _ ("The key was not deleted"), body);
     } else {
       g_unlink (pub);
       refresh ();
@@ -854,7 +845,7 @@ pass_confirmed (const char *text, gpointer data)
   }
   ns_row_value_set (nk->pass, NULL);
   if (text)
-    say (nk->pass, _ ("The passphrases are different"), _ ("The key gets no passphrase until you set one again."));
+    ns_error (nk->pass, _ ("The passphrases are different"), _ ("The key gets no passphrase until you set one again."));
 }
 
 static void
@@ -884,7 +875,7 @@ created (GObject *source, GAsyncResult *res, gpointer data)
     refresh ();
     back (row);
   } else {
-    say (row, _ ("The key was not made"), err && *err ? g_strstrip (err) : _ ("ssh-keygen failed."));
+    ns_error (row, _ ("The key was not made"), err && *err ? g_strstrip (err) : _ ("ssh-keygen failed."));
   }
   g_object_unref (row);
 }
@@ -898,16 +889,16 @@ create_go (GtkWidget *row, gpointer data)
   g_autoptr (GError) error = NULL;
 
   if (!valid_key_name (name)) {
-    say (row, _ ("Choose another file name"), _ ("Use letters, digits, “-”, “_” and “.”, not starting with a dot and not "
-                                                 "ending in .pub."));
+    ns_error (row, _ ("Choose another file name"),
+              _ ("Use letters, digits, “-”, “_” and “.”, not starting with a dot and not ending in .pub."));
     return;
   }
   if (!key_name_free (name)) {
-    say (row, _ ("That name is taken"), _ ("There is already a key with that file name."));
+    ns_error (row, _ ("That name is taken"), _ ("There is already a key with that file name."));
     return;
   }
   if (!ensure_ssh_dir (&error)) {
-    say (row, _ ("The key was not made"), error->message);
+    ns_error (row, _ ("The key was not made"), error->message);
     return;
   }
   g_autofree char *path = ssh_path (name);
@@ -933,7 +924,7 @@ create_go (GtkWidget *row, gpointer data)
   g_autoptr (GSubprocess) proc = keygen (nk->passphrase ? nk->passphrase : "",
                                          (const char *const *) argv->pdata, &error);
   if (!proc) {
-    say (row, _ ("The key was not made"), error->message);
+    ns_error (row, _ ("The key was not made"), error->message);
     return;
   }
   gtk_widget_set_sensitive (row, FALSE);
@@ -1004,7 +995,7 @@ import_install (Import *im, const char *public_line)
   g_autofree char *base = g_path_get_basename (im->src);
 
   if (!k) {
-    say (im->row, _ ("The key was not imported"), _ ("ssh-keygen gave no public key for it."));
+    ns_error (im->row, _ ("The key was not imported"), _ ("ssh-keygen gave no public key for it."));
     return;
   }
   /* the same key already here */
@@ -1021,12 +1012,12 @@ import_install (Import *im, const char *public_line)
     g_autoptr (SshKey) other = ssh_key_parse (text);
     if (other && g_str_equal (other->fingerprint, k->fingerprint)) {
       g_autofree char *body = g_strdup_printf (_ ("It is already here, as “%.*s”."), (int) strlen (n) - 4, n);
-      say (im->row, _ ("Already imported"), body);
+      ns_error (im->row, _ ("Already imported"), body);
       return;
     }
   }
   if (!ensure_ssh_dir (&error) || !g_file_get_contents (im->src, &contents, &len, &error)) {
-    say (im->row, _ ("The key was not imported"), error->message);
+    ns_error (im->row, _ ("The key was not imported"), error->message);
     return;
   }
   g_autofree char *name = free_key_name (valid_key_name (base) ? base : "imported_key");
@@ -1037,7 +1028,7 @@ import_install (Import *im, const char *public_line)
                 g_file_set_contents_full (pub, pub_text, -1, G_FILE_SET_CONTENTS_CONSISTENT, 0644, &error);
   memset (contents, 0, len);
   if (!ok)
-    say (im->row, _ ("The key was not imported"), error->message);
+    ns_error (im->row, _ ("The key was not imported"), error->message);
   refresh ();
 }
 
@@ -1057,7 +1048,8 @@ import_tried (GObject *source, GAsyncResult *res, gpointer data)
             NULL, TRUE, _ ("Import"), import_pass, im);
     return;
   } else {
-    say (im->row, _ ("Not a private key"), _ ("ssh-keygen could not read it. Pick the private key file (without .pub)."));
+    ns_error (im->row, _ ("Not a private key"),
+              _ ("ssh-keygen could not read it. Pick the private key file (without .pub)."));
   }
   import_free (im);
 }
@@ -1070,7 +1062,7 @@ import_try (Import *im, const char *passphrase)
   g_autoptr (GSubprocess) proc = keygen (passphrase, argv, &error);
 
   if (!proc) {
-    say (im->row, _ ("ssh-keygen is missing"), error->message);
+    ns_error (im->row, _ ("ssh-keygen is missing"), error->message);
     import_free (im);
     return;
   }
@@ -1154,7 +1146,7 @@ ssh_fill (AdwNavigationPage *page)
     n++;
   }
   if (!lines)
-    ns_row (s->allowed, NULL, NULL, _ ("The allowed keys could not be read"), error->message);
+    ns_error (s->allowed, _ ("The allowed keys could not be read"), error->message);
   else if (!n)
     ns_row (s->allowed, NULL, NULL, _ ("No keys yet"), _ ("Only your password logs in"));
   ns_row_button (s->allowed, _ ("Add a key"), FALSE, add_paste_tapped, NULL);

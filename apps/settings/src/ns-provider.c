@@ -9,6 +9,7 @@
 #include "contacts-app.h"
 
 #include <string.h>
+#include <glib/gi18n.h>
 
 #define str_of ns_json_str
 #define obj_of ns_json_obj
@@ -20,15 +21,28 @@ ok_of (JsonObject *root)
   return root && json_object_get_boolean_member_with_default (root, "ok", FALSE);
 }
 
+/* how an action ended: a popup when it failed (`bad`), else a toast saying `ok` (or nothing) */
 static void
-say (GtkWidget *label, const char *text, gboolean error)
+told (GtkWidget *at, const char *bad, const char *ok)
+{
+  if (bad)
+    ns_fail (at, _ ("That did not work"), bad);
+  else
+    ns_toast (ok);
+}
+
+static void
+read_failed (GtkWidget *at, const char *bad)
+{
+  ns_error (at, _ ("Could not read the messaging settings"), bad);
+}
+
+/* the dim line under a list: that it is empty (never an error) */
+static void
+note_set (GtkWidget *label, const char *text)
 {
   gtk_label_set_text (GTK_LABEL (label), text ? text : "");
   gtk_widget_set_visible (label, text && *text);
-  if (error)
-    gtk_widget_add_css_class (label, "ns-danger");
-  else
-    gtk_widget_remove_css_class (label, "ns-danger");
 }
 
 /* a limit of messaging.conf: `messaging list` hands them over as the strings the file has */
@@ -110,7 +124,7 @@ typedef struct {
 typedef struct {
   GObject           *owner;
   AdwNavigationPage *page;
-  GtkWidget         *content, *msg, *group;
+  GtkWidget         *content, *group;
   NsBusy            *busy;
   JsonObject        *ui;
   GPtrArray         *rows;   /* ProviderRow* */
@@ -155,7 +169,7 @@ index_loaded (JsonObject *root, const char *err, gpointer data)
   ns_busy_stop (ix->busy);
   const char *bad = bad_of (root, err, ix->ui);
   if (bad) {
-    say (ix->msg, bad, TRUE);
+    read_failed (GTK_WIDGET (ix->page), bad);
     return;
   }
   JsonArray *providers = arr_of (root, "providers");
@@ -184,7 +198,7 @@ index_ui_done (JsonObject *root, const char *err, gpointer data)
   Index *ix = data;
   if (err || !ok_of (root)) {
     ns_busy_stop (ix->busy);
-    say (ix->msg, err ? err : str_of (obj_of (ix->ui, "labels"), "error"), TRUE);
+    read_failed (GTK_WIDGET (ix->page), err);
     return;
   }
   ix->ui = json_object_ref (root);
@@ -210,8 +224,6 @@ ns_page_messaging (GtkWidget *row, gpointer data)
   ix->content = c;
   ix->rows = g_ptr_array_new_with_free_func ((GDestroyNotify) provider_row_free);
   g_object_set_data_full (G_OBJECT (page), "mp-index", ix, (GDestroyNotify) index_free);
-  ix->msg = ns_note (c, "");
-  gtk_widget_set_visible (ix->msg, FALSE);
   ix->busy = ns_busy_new (c);
   NsBusyText wait = { .what = "" };   /* the words are what is being loaded: the spinner alone until they are here */
   ns_busy_start (ix->busy, &wait);
@@ -225,7 +237,7 @@ ns_page_messaging (GtkWidget *row, gpointer data)
 typedef struct {
   GObject           *owner;
   AdwNavigationPage *page;
-  GtkWidget         *content, *msg;
+  GtkWidget         *content;
   char              *id, *label;
   JsonObject        *ui;
   GtkWidget         *status_g, *status_row, *pair_g, *qr_row, *picture, *hint, *start_row, *scan_row, *token_row;
@@ -368,7 +380,7 @@ prov_saved (JsonObject *root, const char *err, gpointer data)
 {
   Prov *p = data;
   const char *bad = bad_of (root, err, p->ui);
-  say (p->msg, bad ? bad : prov_text (p, "labels", "saved"), bad != NULL);
+  told (GTK_WIDGET (p->page), bad, prov_text (p, "labels", "saved"));
   if (!bad) {
     prov_policy (p, obj_of (root, "policy"));
     prov_refresh_status (p);
@@ -463,7 +475,7 @@ prov_told (JsonObject *root, const char *err, gpointer data)
   Prov *p = data;
   const char *bad = bad_of (root, err, p->ui);
   if (bad) {
-    say (p->msg, bad, TRUE);
+    told (GTK_WIDGET (p->page), bad, NULL);
     p->asked = FALSE;
   }
   prov_refresh_status (p);
@@ -483,7 +495,6 @@ static void
 start_open (GtkWidget *row, gpointer data)
 {
   Prov *p = data;
-  say (p->msg, "", FALSE);
   p->asked = TRUE;
   p->asked_at = g_get_monotonic_time ();
   prov_apply (p);   /* the card now, not when the provider has answered */
@@ -538,10 +549,9 @@ scan_open (GtkWidget *row, gpointer data)
     return;
   GSubprocess *proc = g_subprocess_new (G_SUBPROCESS_FLAGS_NONE, &err, "neo-camera", "--scan", NULL);
   if (!proc) {
-    say (p->msg, err->message, TRUE);
+    ns_error (row, _ ("Could not open the camera"), err->message);
     return;
   }
-  say (p->msg, "", FALSE);
   p->camera = proc;
   g_subprocess_wait_async (proc, NULL, camera_exited, g_object_ref (p->page));
   prov_apply (p);
@@ -716,7 +726,7 @@ chat_saved (JsonObject *root, const char *err, gpointer data)
   Chat *c = data;
   const char *bad = bad_of (root, err, c->p->ui);
   if (bad) {
-    say (c->p->msg, bad, TRUE);
+    told (GTK_WIDGET (c->p->page), bad, NULL);
     return;
   }
   prov_policy (c->p, obj_of (root, "policy"));
@@ -755,7 +765,6 @@ typedef struct {
   GObject   *page;      /* the page, which owns this: held while an answer is coming */
   char      *chat;
   char      *contact;   /* its contact's uid, "" for none */
-  GtkWidget *msg;
   GArray    *options;   /* the depths after the first entry ("as every chat"), in days */
 } ChatPage;
 
@@ -806,7 +815,7 @@ chat_history_saved (JsonObject *root, const char *err, gpointer data)
   ChatPage *cp = data;
   GObject *page = cp->page;
   const char *bad = bad_of (root, err, cp->p->ui);
-  say (cp->msg, bad ? bad : prov_text (cp->p, "labels", "saved"), bad != NULL);
+  told (GTK_WIDGET (page), bad, prov_text (cp->p, "labels", "saved"));
   if (!bad)
     prov_policy (cp->p, obj_of (root, "policy"));
   g_object_unref (page);
@@ -985,8 +994,6 @@ chat_activate (GtkWidget *row, gpointer data)
   int own = chat_history_of (p, c->chat);
   cp->options = history_options (p, own);
   g_object_set_data_full (G_OBJECT (page), "mp-chat-page", cp, (GDestroyNotify) chat_page_free);
-  cp->msg = ns_note (content, "");
-  gtk_widget_set_visible (cp->msg, FALSE);
   if (c->group)
     group_settings (cp, content);
   if (contact_shown (c))
@@ -1131,7 +1138,7 @@ wl_batch (gpointer data)
     return G_SOURCE_CONTINUE;
   w->idle_id = 0;
   if (n == 0)
-    say (w->note, prov_text (p, "labels", "no_chats"), FALSE);
+    note_set (w->note, prov_text (p, "labels", "no_chats"));
   return G_SOURCE_REMOVE;
 }
 
@@ -1153,16 +1160,14 @@ wl_loaded (JsonObject *root, const char *err, gpointer data)
   ns_busy_stop (w->busy);
   const char *bad = bad_of (root, err, p->ui);
   if (bad) {
-    say (w->note, bad, TRUE);
+    ns_error (w->content, _ ("Could not read the chats"), bad);
     return;
   }
   JsonObject *sync = obj_of (root, "sync");
   if (sync && !json_object_get_boolean_member_with_default (sync, "ok", TRUE)) {
-    g_autofree char *partial = g_strdup_printf (prov_text (p, "labels", "sync_partial"), str_of (sync, "message"));
-    say (w->note, partial, TRUE);
-  } else {
-    say (w->note, "", FALSE);
+    ns_error (w->content, _ ("Some chats could not be read"), str_of (sync, "message"));
   }
+  note_set (w->note, "");
   ns_group_clear (w->group);
   if (w->chats)
     json_array_unref (w->chats);
@@ -1322,7 +1327,7 @@ disconnected (JsonObject *root, const char *err, gpointer data)
   g_clear_pointer (&p->doing, g_free);
   const char *bad = bad_of (root, err, p->ui);
   if (bad) {
-    say (p->msg, bad, TRUE);
+    told (GTK_WIDGET (p->page), bad, NULL);
     prov_apply (p);
     return;
   }
@@ -1487,7 +1492,7 @@ prov_list_loaded (JsonObject *root, const char *err, gpointer data)
   const char *bad = bad_of (root, err, p->ui);
   ns_busy_stop (p->busy);
   if (bad) {
-    say (p->msg, bad, TRUE);
+    read_failed (GTK_WIDGET (p->page), bad);
     return;
   }
   prov_build (p, root);
@@ -1507,7 +1512,7 @@ prov_ui_done (JsonObject *root, const char *err, gpointer data)
   Prov *p = data;
   if (err || !ok_of (root)) {
     ns_busy_stop (p->busy);
-    say (p->msg, err ? err : str_of (obj_of (p->ui, "labels"), "error"), TRUE);
+    read_failed (GTK_WIDGET (p->page), err);
     return;
   }
   p->ui = json_object_ref (root);
@@ -1532,8 +1537,6 @@ ns_page_provider (GtkWidget *row, gpointer data)
   p->label = g_strdup (id);
   p->poll_s = 2;
   g_object_set_data_full (G_OBJECT (page), "mp-prov", p, (GDestroyNotify) prov_free);
-  p->msg = ns_note (c, "");
-  gtk_widget_set_visible (p->msg, FALSE);
   p->busy = ns_busy_new (c);
   /* the words are what is being loaded: until they are here the card is the spinner alone */
   NsBusyText wait = { .what = "" };
@@ -1557,7 +1560,7 @@ typedef struct {
 
 typedef struct {
   Token             *t;
-  GtkWidget         *row, *msg;
+  GtkWidget         *row;
   char              *key;
 } TokenRow;
 
@@ -1582,11 +1585,11 @@ token_saved (JsonObject *root, const char *err, gpointer data)
 {
   TokenRow *r = data;
   if (err || !ok_of (root)) {
-    say (r->msg, err ? err : str_of (root, "error"), TRUE);
+    ns_fail (r->row, _ ("The token was not saved"), err ? err : str_of (root, "error"));
     return;
   }
   ns_row_value_set (r->row, "");
-  say (r->msg, str_of (obj_of (r->t->ui, "labels"), "token_saved"), FALSE);
+  ns_toast (str_of (obj_of (r->t->ui, "labels"), "token_saved"));
 }
 
 static void
@@ -1619,8 +1622,6 @@ token_channels_done (JsonObject *root, const char *err, gpointer data)
     r->row = ns_row_value (g, str_of (texts, "token_title"), "", TRUE, token_entered, r);
     g_object_set_data_full (G_OBJECT (r->row), "mp-token-row", r, (GDestroyNotify) token_row_free);
     ns_note (t->content, str_of (texts, "token_hint"));
-    r->msg = ns_note (t->content, "");
-    gtk_widget_set_visible (r->msg, FALSE);
   }
 }
 

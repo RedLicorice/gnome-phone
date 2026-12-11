@@ -10,6 +10,7 @@
 #include <grp.h>
 #include <syslog.h>
 #include <unistd.h>
+#include <glib/gi18n.h>
 #include <systemd/sd-journal.h>
 
 #include "ns-mc.h"
@@ -530,7 +531,7 @@ dev_loaded (JsonObject *root, const char *err, gpointer data)
   AdwNavigationPage *page = data;
   GtkWidget *c = g_object_get_data (G_OBJECT (page), "ns-dev-content");
   if (!root) {
-    ns_note (c, err);
+    ns_error (GTK_WIDGET (page), _ ("Could not open the developer options"), err);
     return;
   }
   JsonObject *ui = json_object_ref (root);

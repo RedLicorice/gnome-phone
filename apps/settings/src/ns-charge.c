@@ -74,9 +74,7 @@ ch_saved (JsonObject *root, const char *err, gpointer data)
   Ch *c = data;
   c->saving = FALSE;
   if (err) {
-    g_autofree char *t = g_strdup_printf (_ ("Not saved: %s"), err);
-    ns_row_set_subtitle (c->state, t);
-    gtk_widget_set_visible (c->state, TRUE);
+    ns_fail (GTK_WIDGET (c->page), _ ("The charge limit was not saved"), err);
     return;
   }
   ch_refresh (c);

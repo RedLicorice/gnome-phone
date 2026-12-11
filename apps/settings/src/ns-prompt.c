@@ -7,6 +7,7 @@
 #include "ns-mc.h"
 #include "ns-ui.h"
 
+#include <glib/gi18n.h>
 #include <json-glib/json-glib.h>
 
 #define str_of ns_json_str
@@ -16,7 +17,7 @@
 typedef struct {
   GObject    *owner;       /* the page: kept alive by the running jobs */
   JsonObject *ui;
-  GtkWidget  *sys_msg, *state_msg, *vars_g, *preview;
+  GtkWidget  *vars_g, *preview;
 } Pr;
 
 static void
@@ -30,28 +31,6 @@ static const char *
 ui_str (Pr *p, const char *section, const char *key)
 {
   return str_of (obj_of (p->ui, section), key);
-}
-
-static void
-msg_set (GtkWidget *label, const char *text, gboolean error)
-{
-  gtk_label_set_text (GTK_LABEL (label), text ? text : "");
-  gtk_widget_set_visible (label, text && *text);
-  if (error)
-    gtk_widget_add_css_class (label, "ns-danger");
-  else
-    gtk_widget_remove_css_class (label, "ns-danger");
-}
-
-static GtkWidget *
-msg_new (GtkWidget *group)
-{
-  GtkWidget *l = gtk_label_new ("");
-  gtk_label_set_wrap (GTK_LABEL (l), TRUE);
-  gtk_label_set_xalign (GTK_LABEL (l), 0);
-  gtk_widget_set_visible (l, FALSE);
-  ns_row_widget (group, NULL, l);
-  return l;
 }
 
 /* ---- loading ---- */
@@ -73,12 +52,13 @@ state_loaded (JsonObject *root, const char *err, gpointer data)
 {
   Pr *p = data;
   if (err || !root) {
-    msg_set (p->state_msg, err ? err : "?", TRUE);
+    ns_error (GTK_WIDGET (p->owner), _ ("Could not read the state template"), err);
     return;
   }
   vars_fill (p, arr_of (root, "variables"));
   gtk_label_set_text (GTK_LABEL (p->preview), str_of (root, "text"));
-  msg_set (p->state_msg, str_of (root, "error"), TRUE);
+  if (*str_of (root, "error"))
+    ns_error (GTK_WIDGET (p->owner), _ ("The state template does not render"), str_of (root, "error"));
 }
 
 static void
@@ -93,7 +73,6 @@ state_load (Pr *p)
 typedef struct {
   Pr         *p;
   const char *const *args;   /* static argv */
-  GtkWidget  *msg;
   const char *section, *done_key;
   gboolean    refresh_state, ask;
 } Act;
@@ -102,15 +81,11 @@ static void
 act_done (JsonObject *root, const char *err, gpointer data)
 {
   Act *a = data;
-  if (err) {
-    msg_set (a->msg, err, TRUE);
+  if (err || !json_object_get_boolean_member_with_default (root, "ok", FALSE)) {   /* nothing was written */
+    ns_fail (GTK_WIDGET (a->p->owner), _ ("Not reset"), err ? err : str_of (root, "error"));
     return;
   }
-  if (!json_object_get_boolean_member_with_default (root, "ok", FALSE)) {
-    msg_set (a->msg, str_of (root, "error"), TRUE);   /* refused: nothing was written */
-    return;
-  }
-  msg_set (a->msg, ui_str (a->p, a->section, a->done_key), FALSE);
+  ns_toast (ui_str (a->p, a->section, a->done_key));
   if (a->refresh_state)
     state_load (a->p);
 }
@@ -176,16 +151,14 @@ ns_prompt_build (GtkWidget *content, GObject *owner, JsonObject *ui)
   GtkWidget *g = ns_group (content, ui_str (p, "system", "title"));
   GtkWidget *row = ns_row (g, "document-edit-symbolic", "violet", ui_str (p, "system", "edit"),
                            ui_str (p, "system", "edit_sub"));
-  p->sys_msg = msg_new (g);
   ns_row_on_activate (row, open_system, NULL);
   button (p, g, ui_str (p, "system", "reset"), TRUE,
-          (Act){ p, sys_reset, p->sys_msg, "system", "restored", FALSE, TRUE });
+          (Act){ p, sys_reset, "system", "restored", FALSE, TRUE });
   ns_note (content, ui_str (p, "system", "note"));
 
   g = ns_group (content, ui_str (p, "state", "title"));
   row = ns_row (g, "document-edit-symbolic", "violet", ui_str (p, "state", "edit"),
                 ui_str (p, "state", "edit_sub"));
-  p->state_msg = msg_new (g);
   ns_row_on_activate (row, open_state, NULL);
   ns_note (content, ui_str (p, "state", "note"));
 
@@ -198,7 +171,7 @@ ns_prompt_build (GtkWidget *content, GObject *owner, JsonObject *ui)
   gtk_label_set_xalign (GTK_LABEL (p->preview), 0);
   ns_row_widget (g, NULL, p->preview);
   button (p, g, ui_str (p, "state", "reset"), TRUE,
-          (Act){ p, st_reset, p->state_msg, "state", "restored", TRUE, TRUE });
+          (Act){ p, st_reset, "state", "restored", TRUE, TRUE });
 
   state_load (p);
 }

@@ -24,6 +24,7 @@ typedef struct {
   GtkWidget  *actions, *connect, *disconnect;
   GtkWidget  *web;
   char       *qr_url, *docs;
+  char       *err_shown;   /* the account's error last shown in a popup */
   guint       poll;
   gboolean    busy;        /* connect, cancel or disconnect is running */
   gboolean    reading;     /* a status is on its way */
@@ -72,7 +73,7 @@ kind_label (JsonObject *a)
 static char *
 state_text (JsonObject *a)
 {
-  const char *st = ns_json_str (a, "state"), *login = ns_json_str (a, "login"), *e = ns_json_str (a, "error");
+  const char *st = ns_json_str (a, "state"), *login = ns_json_str (a, "login");
   if (!jbool (a, "installed"))
     return g_strdup (_ ("Not available on this phone"));
   if (!g_strcmp0 (st, "connected"))
@@ -80,21 +81,18 @@ state_text (JsonObject *a)
   if (!g_strcmp0 (st, "pending"))
     return g_strdup (_ ("Waiting for approval"));
   if (!g_strcmp0 (st, "error"))
-    return *e ? g_strdup_printf (_ ("Error: %s"), e) : g_strdup (_ ("Error"));
+    return g_strdup (_ ("Could not connect"));   /* why: a popup on the account's page (det_update) */
   return g_strdup (_ ("Not connected"));
 }
 
 /* ---- an account page ---- */
 
+/* what is being done (an error is a popup, never this line) */
 static void
-say (Det *d, const char *text, gboolean error)
+say (Det *d, const char *text)
 {
   gtk_label_set_text (GTK_LABEL (d->msg), text);
   gtk_widget_set_visible (d->msg, text && *text);
-  if (error)
-    gtk_widget_add_css_class (d->msg, "ns-danger");
-  else
-    gtk_widget_remove_css_class (d->msg, "ns-danger");
 }
 
 static void det_status (Det *d);
@@ -141,6 +139,11 @@ det_update (Det *d)
 
   g_autofree char *s = state_text (a);
   ns_row_set_subtitle (d->status, s);
+  const char *e = inst && !g_strcmp0 (st, "error") ? ns_json_str (a, "error") : "";
+  if (*e && g_strcmp0 (e, d->err_shown))
+    ns_error (GTK_WIDGET (d->page), _ ("The account could not connect"), e);
+  g_free (d->err_shown);
+  d->err_shown = g_strdup (e);
   if (d->row) {
     ns_row_set_subtitle (d->row, s);
     g_object_set_data_full (G_OBJECT (d->row), "ns-acc", json_object_ref (a), (GDestroyNotify) json_object_unref);
@@ -203,8 +206,7 @@ status_done (JsonObject *root, const char *err, gpointer data)
   if (d->busy)   /* an action answers with the newer state */
     return;
   if (err || !root) {
-    g_autofree char *t = g_strdup_printf (_ ("Could not read the account: %s"), err ? err : _ ("no answer"));
-    say (d, t, TRUE);
+    ns_error (GTK_WIDGET (d->page), _ ("Could not read the account"), err ? err : _ ("no answer"));
     g_clear_handle_id (&d->poll, g_source_remove);
     return;
   }
@@ -230,12 +232,11 @@ act_done (JsonObject *root, const char *err, gpointer data)
 {
   Det *d = data;
   d->busy = FALSE;
+  say (d, "");
   if (err || !root) {
-    g_autofree char *t = g_strdup_printf (_ ("Did not work: %s"), err ? err : _ ("no answer"));
-    say (d, t, TRUE);
+    ns_fail (GTK_WIDGET (d->page), _ ("That did not work"), err ? err : _ ("no answer"));
     return;
   }
-  say (d, "", FALSE);
   if (d->acc)
     json_object_unref (d->acc);
   d->acc = json_object_ref (root);
@@ -248,7 +249,7 @@ act_run (Det *d, const char *action, const char *progress)
   if (d->busy || !d->id)
     return;
   d->busy = TRUE;
-  say (d, progress, FALSE);
+  say (d, progress);
   const char *const args[] = { "accounts", action, d->id, "--json", NULL };
   ns_mc_run (G_OBJECT (d->page), args, NULL, act_done, d);
 }
@@ -291,7 +292,7 @@ copy_code (GtkWidget *row, gpointer data)
   const char *code = ns_json_str (d->acc, "code");
   if (*code) {
     gdk_clipboard_set_text (gtk_widget_get_clipboard (row), code);
-    say (d, _ ("Code copied."), FALSE);
+    ns_toast (_ ("Code copied."));
   }
 }
 
@@ -327,6 +328,7 @@ det_free (Det *d)
   g_free (d->id);
   g_free (d->qr_url);
   g_free (d->docs);
+  g_free (d->err_shown);
   g_free (d);
 }
 

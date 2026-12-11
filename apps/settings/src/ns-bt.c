@@ -89,8 +89,7 @@ call_done (GObject *src, GAsyncResult *res, gpointer row)
   g_autoptr (GVariant) v = g_dbus_proxy_call_finish (G_DBUS_PROXY (src), res, &err);
   if (!v && !g_error_matches (err, G_DBUS_ERROR, G_DBUS_ERROR_NO_REPLY)) {
     g_dbus_error_strip_remote_error (err);
-    g_autofree char *t = g_strdup_printf (_ ("Failed: %s"), err->message);
-    ns_row_set_subtitle (row, t);
+    ns_fail (row, _ ("Bluetooth did not do that"), err->message);
   }
   g_object_unref (row);
 }
@@ -293,8 +292,7 @@ paired (GObject *src, GAsyncResult *res, gpointer row)
     g_dbus_proxy_call (G_DBUS_PROXY (src), "Connect", NULL, G_DBUS_CALL_FLAGS_NONE, 30000, NULL, NULL, NULL);
   } else {
     g_dbus_error_strip_remote_error (err);
-    g_autofree char *t = g_strdup_printf (_ ("Not paired: %s"), err->message);
-    ns_row_set_subtitle (row, t);
+    ns_fail (row, _ ("The device was not paired"), err->message);
   }
   g_object_unref (row);
 }

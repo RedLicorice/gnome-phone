@@ -165,10 +165,12 @@ enroll_show (Enroll *e, const char *title, const char *hint, ButtonRole role)
 
 static void enroll_start (Enroll *e);
 
+/* what went wrong is a popup; the page waits for Try again */
 static void
 enroll_fail (Enroll *e, const char *title, const char *hint)
 {
-  enroll_show (e, title, hint, BUTTON_RETRY);
+  ns_error (GTK_WIDGET (e->page), title, hint);
+  enroll_show (e, finger_label (e->finger), "", BUTTON_RETRY);
 }
 
 static void
@@ -240,7 +242,10 @@ started (GObject *source, GAsyncResult *res, gpointer data)
   if (!r) {
     e->enrolling = FALSE;
     g_autofree char *text = fp_error_text (err);
-    enroll_fail (e, _ ("Couldn't start"), text);
+    if (fp_error_is (err, "PermissionDenied"))   /* the password not given: he said no */
+      enroll_show (e, finger_label (e->finger), "", BUTTON_RETRY);
+    else
+      enroll_fail (e, _ ("Couldn't start"), text);
     return;
   }
   g_autofree char *title = sensor_text ("fingerprint-press-title");
@@ -286,7 +291,9 @@ claimed (GObject *source, GAsyncResult *res, gpointer data)
   Enroll *e = data;
   if (!r) {
     g_autofree char *text = fp_error_text (err);
-    enroll_show (e, _ ("Couldn't use the sensor"), text, BUTTON_DONE);
+    if (!fp_error_is (err, "PermissionDenied"))
+      ns_error (GTK_WIDGET (e->page), _ ("Couldn't use the sensor"), text);
+    enroll_show (e, finger_label (e->finger), "", BUTTON_DONE);
     return;
   }
   e->claimed = TRUE;
@@ -373,6 +380,16 @@ typedef struct {
   GtkWidget       *list, *add, *note;
 } Fp;
 
+/* a call of the Fingerprints page that failed: a popup (the password not given: he said no, nothing to show) */
+static void
+fp_failed (Fp *fp, const char *heading, GError *err)
+{
+  if (fp_error_is (err, "PermissionDenied"))
+    return;
+  g_autofree char *text = fp_error_text (err);
+  ns_error (fp->list, heading, text);
+}
+
 static void
 fp_free (Fp *fp)
 {
@@ -419,10 +436,8 @@ deleted (GObject *source, GAsyncResult *res, gpointer data)
   Fp *fp = d->fp;
   device_call (fp->bus, fp->device, "Release", NULL, NULL, NULL, del_released, NULL);
   fp->claimed = FALSE;
-  if (!r) {
-    g_autofree char *text = fp_error_text (err);
-    gtk_label_set_text (GTK_LABEL (fp->note), text);
-  }
+  if (!r)
+    fp_failed (fp, _ ("The fingerprint was not deleted"), err);
   del_free (d);
   fp_fill (fp);
 }
@@ -439,8 +454,7 @@ del_claimed (GObject *source, GAsyncResult *res, gpointer data)
   }
   Fp *fp = d->fp;
   if (!r) {
-    g_autofree char *text = fp_error_text (err);
-    gtk_label_set_text (GTK_LABEL (fp->note), text);
+    fp_failed (fp, _ ("The fingerprint was not deleted"), err);
     del_free (d);
     return;
   }
@@ -517,10 +531,8 @@ listed (GObject *source, GAsyncResult *res, gpointer data)
   g_auto (GStrv) names = NULL;
   if (r)
     g_variant_get (r, "(^as)", &names);
-  else if (!fp_error_is (err, "NoEnrolledPrints")) {
-    g_autofree char *text = fp_error_text (err);
-    gtk_label_set_text (GTK_LABEL (fp->note), text);
-  }
+  else if (!fp_error_is (err, "NoEnrolledPrints"))
+    fp_failed (fp, _ ("Could not read the fingerprints"), err);
   ns_group_clear (fp->list);
   guint n = names ? g_strv_length (names) : 0;
   for (guint i = 0; i < n; i++) {
@@ -567,7 +579,7 @@ got_bus (GObject *source, GAsyncResult *res, gpointer data)
     return;
   Fp *fp = data;
   if (!bus) {
-    gtk_label_set_text (GTK_LABEL (fp->note), err->message);
+    ns_error (fp->list, _ ("Could not reach the fingerprint service"), err->message);
     return;
   }
   fp->bus = bus;

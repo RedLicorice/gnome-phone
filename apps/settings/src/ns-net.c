@@ -57,11 +57,35 @@ set_nm_property (const char *name, gboolean on)
 }
 
 /* the error of an async call, on the row that started it */
+/* a row says what it does while it works ("Connecting…"); its own line comes back when it is over */
+static void
+row_busy (GtkWidget *row, const char *text)
+{
+  if (!g_object_get_data (G_OBJECT (row), "ns-net-was"))
+    g_object_set_data_full (G_OBJECT (row), "ns-net-was", g_strdup (ns_row_get_subtitle (row)), g_free);
+  ns_row_set_subtitle (row, text);
+}
+
+static void
+row_idle (GtkWidget *row)
+{
+  g_autofree char *was = g_object_steal_data (G_OBJECT (row), "ns-net-was");
+  if (was)
+    ns_row_set_subtitle (row, was);
+}
+
+/* what went wrong: a popup, and the row as it was */
+static void
+row_fail (GtkWidget *row, const char *what, const char *why)
+{
+  row_idle (row);
+  ns_fail (row, what, why);
+}
+
 static void
 row_error (GtkWidget *row, const char *what, GError *err)
 {
-  g_autofree char *t = g_strdup_printf ("%s: %s", what, err->message);
-  ns_row_set_subtitle (row, t);
+  row_fail (row, what, err->message);
 }
 
 /* ---- Wi-Fi ---- */
@@ -170,7 +194,7 @@ password_entered (const char *text, gpointer data)
     g_object_set (sec, NM_SETTING_WIRELESS_SECURITY_KEY_MGMT, j->sae ? "sae" : "wpa-psk",
                   NM_SETTING_WIRELESS_SECURITY_PSK, text, NULL);
     nm_connection_add_setting (conn, sec);
-    ns_row_set_subtitle (j->row, _ ("Connecting…"));
+    row_busy (j->row, _ ("Connecting…"));
     nm_client_add_and_activate_connection_async (client, conn, j->dev, j->ap_path, NULL, added_activated,
                                                  g_object_ref (j->row));
     g_object_unref (conn);
@@ -197,7 +221,7 @@ ap_tapped (GtkWidget *row, gpointer data)
     return;
   NMRemoteConnection *saved = ap_saved (w->dev, ap);
   if (saved) {
-    ns_row_set_subtitle (row, _ ("Connecting…"));
+    row_busy (row, _ ("Connecting…"));
     nm_client_activate_connection_async (client, NM_CONNECTION (saved), NM_DEVICE (w->dev), path, NULL, activated,
                                          g_object_ref (row));
     return;
@@ -208,7 +232,7 @@ ap_tapped (GtkWidget *row, gpointer data)
     return;
   }
   if (!ap_secured (ap)) {
-    ns_row_set_subtitle (row, _ ("Connecting…"));
+    row_busy (row, _ ("Connecting…"));
     nm_client_add_and_activate_connection_async (client, NULL, NM_DEVICE (w->dev), path, NULL, added_activated,
                                                  g_object_ref (row));
     return;
@@ -703,12 +727,12 @@ form_connect (GtkWidget *row, gpointer data)
   g_autoptr (GError) err = NULL;
   const char *ssid = f->name ? value_or_null (f->name) : NULL;
   if (f->name && !ssid) {
-    ns_row_set_subtitle (f->status, _ ("The network's name is missing"));
+    ns_error (row, _ ("The network's name is missing"), NULL);
     return;
   }
   const char *pass = value_or_null (f->pass);
   if ((f->sec_i == SEC_PSK || f->sec_i == SEC_SAE) && (!pass || strlen (pass) < 8)) {
-    ns_row_set_subtitle (f->status, _ ("The password has at least 8 characters"));
+    ns_error (row, _ ("The password has at least 8 characters"), NULL);
     return;
   }
 
@@ -754,7 +778,7 @@ form_connect (GtkWidget *row, gpointer data)
     }
     if (f->eap_i == EAP_TLS) {
       if (!f->cert_path || !f->key_path) {
-        ns_row_set_subtitle (f->status, _ ("TLS needs your certificate and its private key"));
+        ns_error (row, _ ("TLS needs your certificate and its private key"), NULL);
         g_object_unref (x);
         g_object_unref (conn);
         return;
@@ -770,7 +794,7 @@ form_connect (GtkWidget *row, gpointer data)
     }
     nm_connection_add_setting (conn, NM_SETTING (x));
   }
-  ns_row_set_subtitle (f->status, _ ("Connecting…"));
+  row_busy (f->status, _ ("Connecting…"));
   nm_client_add_and_activate_connection_async (client, conn, f->dev, f->ap_path, NULL, form_added,
                                                g_object_ref (f->status));
   g_object_unref (conn);
@@ -1006,7 +1030,7 @@ hot_power (GtkSwitch *sw, GParamSpec *ps, gpointer page)
       nm_client_deactivate_connection_async (client, ac, NULL, NULL, NULL);
     return;
   }
-  ns_row_set_subtitle (h->power, _ ("Starting…"));
+  row_busy (h->power, _ ("Starting…"));
   if (h->conn) {
     nm_client_activate_connection_async (client, NM_CONNECTION (h->conn), NM_DEVICE (h->dev), NULL, NULL,
                                          activated, g_object_ref (h->power));
@@ -1066,7 +1090,7 @@ hot_pass_changed (const char *text, gpointer page)
 {
   Hot *h = g_object_get_data (page, "hot");
   if (strlen (text) < 8 || strlen (text) > 63) {
-    ns_row_set_subtitle (h->pass, _ ("8 to 63 characters: not changed"));
+    ns_error (h->pass, _ ("The password was not changed"), _ ("It needs 8 to 63 characters."));
     if (h->conn)
       nm_remote_connection_get_secrets_async (h->conn, NM_SETTING_WIRELESS_SECURITY_SETTING_NAME, NULL,
                                               secrets_got, g_object_ref (h->pass));
@@ -1132,7 +1156,7 @@ static void
 apn_tapped (GtkWidget *row, gpointer conn)
 {
   NMDevice *dev = modem ();
-  ns_row_set_subtitle (row, _ ("Connecting…"));
+  row_busy (row, _ ("Connecting…"));
   nm_client_activate_connection_async (client, conn, dev, NULL, NULL, activated, g_object_ref (row));
 }
 
@@ -1411,9 +1435,11 @@ imported (GObject *src, GAsyncResult *res, gpointer row)
   if (!g_subprocess_communicate_utf8_finish (G_SUBPROCESS (src), res, &out, &err_text, &err))
     row_error (row, _ ("Could not import it"), err);
   else if (!g_subprocess_get_successful (G_SUBPROCESS (src)))
-    ns_row_set_subtitle (row, err_text && *err_text ? g_strstrip (err_text) : _ ("Could not import it"));
-  else
-    ns_row_set_subtitle (row, _ ("Imported"));
+    row_fail (row, _ ("Could not import it"), err_text && *err_text ? g_strstrip (err_text) : NULL);
+  else {
+    row_idle (row);
+    ns_toast (_ ("Imported"));
+  }
   g_object_unref (row);
 }
 
@@ -1429,7 +1455,7 @@ vpn_chosen (GObject *src, GAsyncResult *res, gpointer row)
   }
   const char *type = strstr (t, "[Interface]") ? "wireguard" : has_openvpn () ? "openvpn" : NULL;
   if (!type) {
-    ns_row_set_subtitle (row, _ ("Not a WireGuard file (OpenVPN needs network-manager-openvpn)"));
+    ns_error (row, _ ("Could not import it"), _ ("Not a WireGuard file (OpenVPN needs network-manager-openvpn)"));
     g_object_unref (row);
     return;
   }
@@ -1442,7 +1468,7 @@ vpn_chosen (GObject *src, GAsyncResult *res, gpointer row)
     g_object_unref (row);
     return;
   }
-  ns_row_set_subtitle (row, _ ("Importing…"));
+  row_busy (row, _ ("Importing…"));
   g_subprocess_communicate_utf8_async (p, NULL, NULL, imported, row);
 }
 
@@ -1501,9 +1527,10 @@ pk_done (GObject *src, GAsyncResult *res, gpointer row)
   if (!v)
     row_error (row, _ ("Did not work"), err);
   else if (msg && *msg)
-    ns_row_set_subtitle (row, msg);
+    row_fail (row, _ ("Did not work"), msg);
   else {
-    ns_row_set_subtitle (row, _ ("Done"));
+    row_idle (row);
+    ns_toast (_ ("Done"));
     AdwNavigationPage *page = g_object_get_data (G_OBJECT (row), "ns-list-page");
     if (page)
       ns_later (page);
@@ -1517,7 +1544,7 @@ pk_call (GtkWidget *row, const char *method, GVariant *args)
   g_autoptr (GDBusConnection) bus = g_bus_get_sync (G_BUS_TYPE_SYSTEM, NULL, NULL);
   if (!bus)
     return;
-  ns_row_set_subtitle (row, _ ("Working…"));
+  row_busy (row, _ ("Working…"));
   g_dbus_connection_call (bus, "org.opensuse.CupsPkHelper.Mechanism", "/", "org.opensuse.CupsPkHelper.Mechanism",
                           method, args, G_VARIANT_TYPE ("(s)"), G_DBUS_CALL_FLAGS_ALLOW_INTERACTIVE_AUTHORIZATION,
                           120000, NULL, pk_done, g_object_ref (row));
@@ -1528,10 +1555,12 @@ run_done (GObject *src, GAsyncResult *res, gpointer row)
 {
   g_autofree char *out = NULL, *err_text = NULL;
   if (g_subprocess_communicate_utf8_finish (G_SUBPROCESS (src), res, &out, &err_text, NULL) &&
-      g_subprocess_get_successful (G_SUBPROCESS (src)))
-    ns_row_set_subtitle (row, g_object_get_data (G_OBJECT (row), "ns-ok"));
-  else
-    ns_row_set_subtitle (row, err_text && *err_text ? g_strstrip (err_text) : _ ("Did not work"));
+      g_subprocess_get_successful (G_SUBPROCESS (src))) {
+    row_idle (row);
+    ns_toast (g_object_get_data (G_OBJECT (row), "ns-ok"));
+  } else {
+    row_fail (row, _ ("Did not work"), err_text && *err_text ? g_strstrip (err_text) : NULL);
+  }
   g_object_unref (row);
 }
 
@@ -1699,7 +1728,7 @@ address_entered (const char *text, gpointer row)
   g_autofree char *uri = strstr (text, "://") ? g_strdup (text) : g_strdup_printf ("ipp://%s/ipp/print", text);
   g_autoptr (GUri) u = g_uri_parse (uri, G_URI_FLAGS_NONE, NULL);
   if (!u || !g_uri_get_host (u)) {
-    ns_row_set_subtitle (row, _ ("Not a printer address"));
+    ns_error (row, _ ("Not a printer address"), NULL);
     return;
   }
   g_autofree char *name = g_strcanon (g_strdup (g_uri_get_host (u)),

@@ -11,7 +11,7 @@
 
 typedef struct {
   AdwNavigationPage *page;
-  GtkWidget  *content, *state, *dests, *note, *actions, *msg;
+  GtkWidget  *content, *state, *dests, *note, *actions;
   GPtrArray  *checks;      /* the destinations' check buttons, each with its id ("ns-dest") */
   JsonObject *st;          /* the last status */
   guint       poll_id;     /* reads the status again while a run started here goes on */
@@ -85,8 +85,8 @@ static void
 chosen (JsonObject *root, const char *err, gpointer data)
 {
   Bk *b = data;
-  gtk_label_set_text (GTK_LABEL (b->msg), err ? err : "");
-  gtk_widget_set_visible (b->msg, err != NULL);
+  if (err)
+    ns_fail (GTK_WIDGET (b->page), _ ("The destinations were not changed"), err);
   bk_refresh (b);
 }
 
@@ -174,12 +174,12 @@ static void
 now_started (JsonObject *root, const char *err, gpointer data)
 {
   Bk *b = data;
-  gtk_label_set_text (GTK_LABEL (b->msg), err ? err : text (b, "started"));
-  gtk_widget_set_visible (b->msg, TRUE);
-  if (err && b->poll_id) {   /* it did not start: nothing to wait for */
-    g_source_remove (b->poll_id);
-    b->poll_id = 0;
+  if (!err) {
+    ns_toast (text (b, "started"));
+    return;
   }
+  g_clear_handle_id (&b->poll_id, g_source_remove);   /* it did not start: nothing to wait for */
+  ns_fail (GTK_WIDGET (b->page), _ ("The backup did not start"), err);
 }
 
 static gboolean
@@ -212,8 +212,6 @@ build (Bk *b)
   b->actions = ns_group (b->content, NULL);
   ns_row_button (b->actions, text (b, "link_account"), FALSE, open_accounts, b);
   ns_row_button (b->actions, text (b, "run_now"), FALSE, run_now, b);
-  b->msg = ns_note (b->content, "");
-  gtk_widget_set_visible (b->msg, FALSE);
   b->built = TRUE;
 }
 
@@ -223,7 +221,7 @@ got (JsonObject *root, const char *err, gpointer data)
   Bk *b = data;
   if (!root) {
     if (!b->built)
-      ns_note (b->content, err ? err : "");
+      ns_error (GTK_WIDGET (b->page), _ ("Could not read the backup state"), err);
     return;
   }
   g_clear_pointer (&b->st, json_object_unref);
@@ -231,17 +229,15 @@ got (JsonObject *root, const char *err, gpointer data)
   if (!b->built)
     build (b);
   if (!json_object_get_boolean_member_with_default (root, "ok", FALSE)) {
-    gtk_label_set_text (GTK_LABEL (b->msg), ns_json_str (root, "error"));
-    gtk_widget_set_visible (b->msg, TRUE);
+    g_clear_handle_id (&b->poll_id, g_source_remove);   /* one popup, not one a poll */
+    ns_error (GTK_WIDGET (b->page), _ ("Backup reported a problem"), ns_json_str (root, "error"));
     return;
   }
   show (b);
   /* a run started here: polled until the status has a newer run */
   JsonObject *last = ns_json_obj (root, "last");
   if (b->poll_id && last && json_object_get_int_member_with_default (last, "at", 0) > b->started_at) {
-    g_source_remove (b->poll_id);
-    b->poll_id = 0;
-    gtk_widget_set_visible (b->msg, FALSE);
+    g_clear_handle_id (&b->poll_id, g_source_remove);
   }
 }
 

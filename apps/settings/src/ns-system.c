@@ -115,7 +115,8 @@ system_set (gboolean ok, gpointer data)
   if (!l)
     return;
   if (!ok) {
-    ns_row_set_subtitle (row, _("Could not change the language, try again"));
+    system_state (l);
+    ns_error (row, _("Could not change the language"), NULL);
     return;
   }
   json_object_set_string_member (l->list, "current", g_object_get_data (G_OBJECT (row), "ns-code"));
@@ -138,7 +139,9 @@ system_picked (GtkWidget *row, guint i, gpointer data)
 static void
 voice_set (JsonObject *root, const char *err, gpointer data)
 {
-  ns_row_set_subtitle (GTK_WIDGET (data), err ? _("Could not change the language, try again") : NULL);
+  ns_row_set_subtitle (GTK_WIDGET (data), NULL);
+  if (err)
+    ns_error (GTK_WIDGET (data), _("Could not change the language"), err);
 }
 
 static void
@@ -1020,7 +1023,7 @@ scale_applied (GObject *src, GAsyncResult *res, gpointer row)
   g_autoptr (GVariant) v = g_dbus_connection_call_finish (G_DBUS_CONNECTION (src), res, &err);
   if (!v) {
     g_dbus_error_strip_remote_error (err);
-    ns_row_set_subtitle (row, err->message);
+    ns_error (row, _("The display scale was not changed"), err->message);
   }
   g_object_unref (row);
 }
