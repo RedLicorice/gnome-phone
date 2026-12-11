@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: neo-clock\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-07 11:07+0000\n"
+"POT-Creation-Date: 2026-12-11 03:59+0000\n"
 "PO-Revision-Date: 2026-12-05 03:24+0000\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -34,18 +34,16 @@ msgstr "Oggi"
 msgid "Snoozing until %s"
 msgstr "Posticipata fino alle %s"
 
-#. actions: key, label pairs; "default" is a tap on the notification
 #: src/alarm-card.c:542 src/alarm-notifications.c:60
-#: src/alarm-notifications.c:61 src/settings-page.c:685
+#: src/alarm-notifications.c:61 src/settings-page.c:684
 msgid "Dismiss"
 msgstr "Ignora"
 
-#. the hint "Label" until it has one; on the expired screen no hint, and no label at all without one
 #: src/alarm-card.c:680 src/timer-card.c:136 src/timer-card.c:211
 msgid "Label"
 msgstr "Etichetta"
 
-#: src/alarm-card.c:687 src/clock-dialogs.c:86 src/ringtone-picker.c:205
+#: src/alarm-card.c:687 src/clock-dialogs.c:86 src/ringtone-picker.c:204
 #: src/timer-card.c:143 src/timer-page.c:302
 msgid "Cancel"
 msgstr "Annulla"
@@ -71,13 +69,12 @@ msgstr "Elimina"
 msgid "Every day"
 msgstr "Ogni giorno"
 
-#. getLabelOrDefault
 #: src/alarm-notifications.c:41 src/clock-window.c:50 src/ringing-window.c:621
 #: src/ringing-window.c:826 data/de.yesman.Clock.Ringing.desktop.in:5
 msgid "Alarm"
 msgstr "Sveglia"
 
-#: src/alarm-notifications.c:61 src/settings-page.c:684
+#: src/alarm-notifications.c:61 src/settings-page.c:683
 msgid "Snooze"
 msgstr "Posticipa"
 
@@ -109,7 +106,6 @@ msgstr "Aggiungi sveglia"
 msgid "No Alarms"
 msgstr "Nessuna sveglia"
 
-#. onPrepareOptionsItem: the item names the order it switches to
 #: src/city-picker.c:391
 msgid "Sort by time"
 msgstr "Ordina per ora"
@@ -118,8 +114,8 @@ msgstr "Ordina per ora"
 msgid "Sort by name"
 msgstr "Ordina per nome"
 
-#: src/city-picker.c:393 src/clock-window.c:393 src/settings-page.c:663
-#: src/settings-page.c:743
+#: src/city-picker.c:393 src/clock-window.c:393 src/settings-page.c:662
+#: src/settings-page.c:742
 msgid "Settings"
 msgstr "Impostazioni"
 
@@ -127,8 +123,7 @@ msgstr "Impostazioni"
 msgid "Search"
 msgstr "Cerca"
 
-#. the overflow button: 36 dp (abc_action_button_min_width_overflow_material), 4 dp from the edge
-#: src/city-picker.c:552 src/ringtone-picker.c:280
+#: src/city-picker.c:552 src/ringtone-picker.c:279
 msgid "More options"
 msgstr "Altre opzioni"
 
@@ -163,15 +158,15 @@ msgid_plural "%d days"
 msgstr[0] "%d giorno"
 msgstr[1] "%d giorni"
 
-#: src/clock-format.c:82 src/timer-setup.c:143
+#: src/clock-format.c:82 src/clock-page.c:141 src/timer-setup.c:143
 #, c-format
 msgid "%d hour"
 msgid_plural "%d hours"
 msgstr[0] "%d ora"
 msgstr[1] "%d ore"
 
-#: src/clock-format.c:83 src/settings-page.c:672 src/settings-page.c:677
-#: src/timer-setup.c:144
+#: src/clock-format.c:83 src/clock-page.c:139 src/settings-page.c:671
+#: src/settings-page.c:676 src/timer-setup.c:144
 #, c-format
 msgid "%d minute"
 msgid_plural "%d minutes"
@@ -194,7 +189,7 @@ msgid "Alarm set for %s, %s, and %s from now."
 msgstr "Sveglia impostata tra %s, %s e %s."
 
 #: src/clock-format.c:206 src/clock-format.c:212 src/clock-format.c:230
-#: src/ringtone-picker.c:401
+#: src/ringtone-picker.c:400
 msgid "Silent"
 msgstr "Silenzioso"
 
@@ -203,9 +198,23 @@ msgstr "Silenzioso"
 msgid "Default (%s)"
 msgstr "Predefinito (%s)"
 
-#: src/clock-format.c:228 src/ringtone-picker.c:402
+#: src/clock-format.c:228 src/ringtone-picker.c:401
 msgid "Timer Expired"
 msgstr "Timer scaduto"
+
+#: src/clock-page.c:131
+#, c-format
+msgid "%d hr"
+msgid_plural "%d hr"
+msgstr[0] "%d h"
+msgstr[1] "%d h"
+
+#: src/clock-page.c:132 src/ringing-window.c:357
+#, c-format
+msgid "%d min"
+msgid_plural "%d min"
+msgstr[0] "%d min"
+msgstr[1] "%d min"
 
 #: src/clock-page.c:134
 #, c-format
@@ -254,7 +263,6 @@ msgstr "Orologio"
 msgid "Timer"
 msgstr "Timer"
 
-#. Android's channel is "Stopwatch" at default importance: in the list, no heads-up (alarm-notifications.c)
 #: src/clock-window.c:53 src/stopwatch-service.c:79
 msgid "Stopwatch"
 msgstr "Cronometro"
@@ -271,13 +279,6 @@ msgstr "Scorri a sinistra per posticipare"
 msgid "Swipe right to dismiss"
 msgstr "Scorri a destra per ignorare"
 
-#: src/ringing-window.c:357
-#, c-format
-msgid "%d min"
-msgid_plural "%d min"
-msgstr[0] "%d min"
-msgstr[1] "%d min"
-
 #: src/ringing-window.c:362
 msgid "Snoozed"
 msgstr "Posticipata"
@@ -286,49 +287,47 @@ msgstr "Posticipata"
 msgid "Alarm off"
 msgstr "Sveglia disattivata"
 
-#. KEEP_SCREEN_ON
 #: src/ringing-window.c:831
 msgid "An alarm is ringing"
 msgstr "Una sveglia sta suonando"
 
-#: src/ringtone-picker.c:204
-msgid "Alarms and timers using this sound will play the default sound instead."
-msgstr "Le sveglie e i timer che usano questo suono useranno invece il suono predefinito."
+#: src/ringtone-picker.c:202
+msgid "Remove this sound?"
+msgstr "Rimuovere questo suono?"
 
-#: src/ringtone-picker.c:206 src/ringtone-picker.c:223
+#: src/ringtone-picker.c:205 src/ringtone-picker.c:222
 msgid "Remove"
 msgstr "Rimuovi"
 
-#: src/ringtone-picker.c:340
+#: src/ringtone-picker.c:339
 msgid "Audio"
 msgstr "Audio"
 
-#: src/ringtone-picker.c:355
+#: src/ringtone-picker.c:354
 msgid "Add new"
 msgstr "Aggiungi nuovo"
 
-#: src/ringtone-picker.c:392
+#: src/ringtone-picker.c:391
 msgid "Your sounds"
 msgstr "I tuoi suoni"
 
-#: src/ringtone-picker.c:400
+#: src/ringtone-picker.c:399
 msgid "Device sounds"
 msgstr "Suoni del dispositivo"
 
-#: src/ringtone-picker.c:402
+#: src/ringtone-picker.c:401
 msgid "Default alarm sound"
 msgstr "Suono sveglia predefinito"
 
-#. "Alarm sound" or "Timer sound", in Settings' bar
-#: src/ringtone-picker.c:540
+#: src/ringtone-picker.c:539
 msgid "Alarm sound"
 msgstr "Suono sveglia"
 
-#: src/ringtone-picker.c:540 src/settings-page.c:694
+#: src/ringtone-picker.c:539 src/settings-page.c:693
 msgid "Timer sound"
 msgstr "Suono timer"
 
-#: src/screensaver.c:448 src/screensaver.c:463 src/settings-page.c:661
+#: src/screensaver.c:448 src/screensaver.c:463 src/settings-page.c:660
 msgid "Screen saver"
 msgstr "Salvaschermo"
 
@@ -345,15 +344,15 @@ msgstr "Luminosità"
 msgid "%d%%"
 msgstr "%d%%"
 
-#: src/settings-page.c:649 src/settings-page.c:715
+#: src/settings-page.c:649 src/settings-page.c:714
 msgid "Style"
 msgstr "Stile"
 
-#: src/settings-page.c:650 src/settings-page.c:716
+#: src/settings-page.c:650 src/settings-page.c:715
 msgid "Analog"
 msgstr "Analogico"
 
-#: src/settings-page.c:651 src/settings-page.c:717
+#: src/settings-page.c:651 src/settings-page.c:716
 msgid "Digital"
 msgstr "Digitale"
 
@@ -365,145 +364,138 @@ msgstr "Mostra l'ora con i secondi"
 msgid "Automatic home clock"
 msgstr "Orologio di casa automatico"
 
-#: src/settings-page.c:654
-msgid "While traveling in an area where the time is different, add a clock for home"
-msgstr "Quando viaggi in una zona con un orario diverso, aggiungi un orologio per casa"
-
-#: src/settings-page.c:656
+#: src/settings-page.c:655
 msgid "Home time zone"
 msgstr "Fuso orario di casa"
 
-#: src/settings-page.c:659
+#: src/settings-page.c:658
 msgid "Change date & time"
 msgstr "Modifica data e ora"
 
-#: src/settings-page.c:662
+#: src/settings-page.c:661
 msgid "Preview"
 msgstr "Anteprima"
 
-#: src/settings-page.c:662
+#: src/settings-page.c:661
 msgid "Starts the screen saver immediately"
 msgstr "Avvia subito il salvaschermo"
 
-#: src/settings-page.c:663
+#: src/settings-page.c:662
 msgid "Opens Clock's screen saver settings"
 msgstr "Apre le impostazioni del salvaschermo dell'Orologio"
 
-#. (no "Select/enable screen saver": see the top)
-#: src/settings-page.c:666
+#: src/settings-page.c:665
 msgid "Alarms"
 msgstr "Sveglie"
 
-#: src/settings-page.c:667
+#: src/settings-page.c:666
 msgid "Silence after"
 msgstr "Silenzia dopo"
 
-#: src/settings-page.c:674
+#: src/settings-page.c:673
 msgid "Never"
 msgstr "Mai"
 
-#: src/settings-page.c:675
+#: src/settings-page.c:674
 msgid "Snooze length"
 msgstr "Durata posticipo"
 
-#: src/settings-page.c:679 src/settings-page.c:697
+#: src/settings-page.c:678 src/settings-page.c:696
 msgid "Gradually increase volume"
 msgstr "Aumenta gradualmente il volume"
 
-#: src/settings-page.c:681 src/settings-page.c:699 src/timer-setup.c:145
+#: src/settings-page.c:680 src/settings-page.c:698 src/timer-setup.c:145
 #, c-format
 msgid "%d second"
 msgid_plural "%d seconds"
 msgstr[0] "%d secondo"
 msgstr[1] "%d secondi"
 
-#: src/settings-page.c:681 src/settings-page.c:699
+#: src/settings-page.c:680 src/settings-page.c:698
 msgid "Off"
 msgstr "Disattivato"
 
-#: src/settings-page.c:683
+#: src/settings-page.c:682
 msgid "Volume buttons"
 msgstr "Tasti volume"
 
-#: src/settings-page.c:686
+#: src/settings-page.c:685
 msgid "Control volume"
 msgstr "Regola il volume"
 
-#. (no "Device flip action" or "Device shake action": see the top)
-#: src/settings-page.c:688
+#: src/settings-page.c:687
 msgid "Start week on"
 msgstr "Inizio settimana"
 
-#: src/settings-page.c:689
+#: src/settings-page.c:688
 msgid "Saturday"
 msgstr "Sabato"
 
-#: src/settings-page.c:690
+#: src/settings-page.c:689
 msgid "Sunday"
 msgstr "Domenica"
 
-#: src/settings-page.c:691
+#: src/settings-page.c:690
 msgid "Monday"
 msgstr "Lunedì"
 
-#: src/settings-page.c:693
+#: src/settings-page.c:692
 msgid "Timers"
 msgstr "Timer"
 
-#: src/settings-page.c:701
+#: src/settings-page.c:700
 msgid "Timer vibrate"
 msgstr "Vibrazione timer"
 
-#: src/settings-page.c:711
+#: src/settings-page.c:710
 msgid "White"
 msgstr "Bianco"
 
-#: src/settings-page.c:711
+#: src/settings-page.c:710
 msgid "Red"
 msgstr "Rosso"
 
-#: src/settings-page.c:711
+#: src/settings-page.c:710
 msgid "Green"
 msgstr "Verde"
 
-#: src/settings-page.c:711
+#: src/settings-page.c:710
 msgid "Blue"
 msgstr "Blu"
 
-#: src/settings-page.c:718 src/settings-page.c:728
+#: src/settings-page.c:717 src/settings-page.c:727
 msgid "Color"
 msgstr "Colore"
 
-#: src/settings-page.c:721
+#: src/settings-page.c:720
 msgid "Bold clock text"
 msgstr "Testo orologio in grassetto"
 
-#: src/settings-page.c:722
+#: src/settings-page.c:721
 msgid "Show AM/PM indicator"
 msgstr "Mostra indicatore AM/PM"
 
-#: src/settings-page.c:724
+#: src/settings-page.c:723
 msgid "Night mode"
 msgstr "Modalità notte"
 
-#: src/settings-page.c:725
+#: src/settings-page.c:724
 msgid "Enabled"
 msgstr "Attivata"
 
-#: src/settings-page.c:725
+#: src/settings-page.c:724
 msgid "Very dim display (for dark rooms)"
 msgstr "Schermo molto scuro (per stanze buie)"
 
-#: src/settings-page.c:726
+#: src/settings-page.c:725
 msgid "Follow DND state"
 msgstr "Segui Non disturbare"
 
-#: src/settings-page.c:726
+#: src/settings-page.c:725
 msgid "Night mode follows Do Not Disturb state"
 msgstr "La modalità notte segue lo stato di Non disturbare"
 
-#. the screen saver's page is titled by its activity's label
-#: src/settings-page.c:743
+#: src/settings-page.c:742
 msgid "Screen saver settings"
 msgstr "Impostazioni salvaschermo"
 
@@ -573,7 +565,6 @@ msgstr "In pausa"
 msgid "Stop"
 msgstr "Ferma"
 
-#. "+ 1:00" in colorTertiary, and play/pause in primary under it, as wide as it
 #: src/timer-card.c:525
 msgid "+ 1:00"
 msgstr "+ 1:00"
@@ -2192,8 +2183,15 @@ msgstr ""
 msgid "Tonga"
 msgstr ""
 
-#, c-format
-#~ msgid "%d hr"
-#~ msgid_plural "%d hr"
-#~ msgstr[0] "%d h"
-#~ msgstr[1] "%d h"
+#~ msgid ""
+#~ "Alarms and timers using this sound will play the default sound instead."
+#~ msgstr ""
+#~ "Le sveglie e i timer che usano questo suono useranno invece il suono "
+#~ "predefinito."
+
+#~ msgid ""
+#~ "While traveling in an area where the time is different, add a clock for "
+#~ "home"
+#~ msgstr ""
+#~ "Quando viaggi in una zona con un orario diverso, aggiungi un orologio per "
+#~ "casa"

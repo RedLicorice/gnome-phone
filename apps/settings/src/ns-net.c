@@ -395,9 +395,7 @@ forget_answered (gboolean yes, gpointer row)
 static void
 forget (GtkWidget *row, gpointer data)
 {
-  ns_confirm (row, _ ("Forget this network?"),
-              _ ("Its password is deleted and the phone no longer joins it by itself."),
-              _ ("Forget"), TRUE, forget_answered, row);
+  ns_confirm (row, _ ("Forget this network?"), NULL, _ ("Forget"), TRUE, forget_answered, row);
 }
 
 static void
@@ -1130,7 +1128,6 @@ ns_page_hotspot (GtkWidget *row, gpointer data)
 
   h->clients = ns_group (c, _ ("Connected devices"));
   ns_group_set_visible (h->clients, FALSE);
-  ns_note (c, _ ("Other devices use the phone's mobile data. Wi-Fi is off while the hotspot is on."));
   h->poll = g_timeout_add_seconds (5, hot_clients, page);
   with_client (page, hot_fill);
   ns_push (page);
@@ -1740,10 +1737,7 @@ address_entered (const char *text, gpointer row)
 static void
 printer_add (GtkWidget *row, gpointer data)
 {
-  ns_ask (row, _ ("Add a printer"),
-          _ ("Its address, like printer.local or ipp://192.168.1.20/ipp/print. Network printers "
-             "CUPS finds by itself are listed already."),
-          NULL, FALSE, _ ("Add"), address_entered, row);
+  ns_ask (row, _ ("Add a printer"), NULL, NULL, FALSE, _ ("Add"), address_entered, row);
 }
 
 void

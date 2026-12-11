@@ -1065,7 +1065,6 @@ on_menu_block (gpointer data)
   g_autofree char *title = g_strdup_printf (_("Block %s?"), shown);
   NeoDialog *dialog = neo_dialog_new (title);
 
-  neo_dialog_set_message (dialog, _("You will no longer receive calls or texts from this number."));
   neo_dialog_add_button (dialog, _("Cancel"), NEO_RESPONSE_CANCEL);
   neo_dialog_add_button (dialog, _("BLOCK"), NEO_RESPONSE_OK);
   /* the target lives with the menu, which goes before the dialog answers: the dialog holds its own */

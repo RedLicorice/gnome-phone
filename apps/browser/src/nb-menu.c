@@ -642,12 +642,6 @@ nb_shortcut_sheet (NbTab *t)
   GtkWidget *app = nb_label (_ ("Browser"), 24, "nb-pin-title", FALSE);
   gtk_widget_set_halign (app, GTK_ALIGN_CENTER);
   gtk_box_append (GTK_BOX (box), app);
-  GtkWidget *hint = nb_label (_ ("Touch & hold the shortcut to move it around the home screen"), 14, "nb-pin-hint",
-                              FALSE);
-  gtk_label_set_wrap (GTK_LABEL (hint), TRUE);
-  gtk_label_set_justify (GTK_LABEL (hint), GTK_JUSTIFY_CENTER);
-  gtk_label_set_xalign (GTK_LABEL (hint), 0.5);
-  gtk_box_append (GTK_BOX (box), hint);
 
   GtkWidget *card = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
   gtk_widget_add_css_class (card, "nb-pin-card");

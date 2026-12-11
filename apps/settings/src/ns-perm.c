@@ -288,8 +288,6 @@ add_rule_form (Perm *ak)
   f->tool = ns_row_pick (g, _ ("Tool"), tool_labels, 0, tool_picked, f);
   f->pattern = ns_row_value (g, _ ("Matching pattern"), "", FALSE, NULL, NULL);
   f->note_row = ns_row_value (g, _ ("Note (optional)"), "", FALSE, NULL, NULL);
-  ns_note (c, _ ("A shell pattern covers the whole command line, a file one the path; `*` stands for anything, as in "
-              "`git -C * status*` or `/sdcard/Music/*`. The note is shown with the rule, for you only."));
 
   g = ns_group (c, NULL);
   ns_row_button (g, _ ("Add rule"), FALSE, form_submit, f);
@@ -323,9 +321,7 @@ revoke_clicked (GtkButton *b, gpointer data)
   op->ak = ak;
   op->id = g_strdup (id);
   /* the dialog owns the op: a refresh may rebuild the row while the question is open */
-  g_autofree char *again = msg_assistant_fill (_ ("{assistant} asks again (or the classifier decides) for anything this rule "
-                                               "covered."));
-  AdwDialog *d = ns_confirm (GTK_WIDGET (b), _ ("Revoke this rule?"), again, _ ("Revoke"), TRUE, revoked, op);
+  AdwDialog *d = ns_confirm (GTK_WIDGET (b), _ ("Revoke this rule?"), NULL, _ ("Revoke"), TRUE, revoked, op);
   g_object_set_data_full (G_OBJECT (d), "perm-op", op, (GDestroyNotify) op_free);
 }
 
@@ -740,9 +736,7 @@ ns_page_permissions (GtkWidget *row, gpointer data)
   gtk_widget_set_margin_top (ak->msg, 0);
 
   if (!ns_mc_prog_available ("minerva-perm")) {
-    g_autofree char *none = msg_assistant_fill (_ ("{assistant}'s permissions are not available on this phone: minerva-perm "
-                                                "is not installed."));
-    ns_note (c, none);
+    ns_note (c, _ ("Permissions not available"));
     ns_push (page);
     return;
   }
@@ -759,46 +753,32 @@ ns_page_permissions (GtkWidget *row, gpointer data)
   GtkWidget *r = ns_row (g, NULL, NULL, _ ("Ask every time"), _ ("Every action asks you before it runs"));
   ak->ask_mark = mark_suffix (r);
   ns_row_on_activate (r, ask_clicked, ak);
-  r = ns_row (g, NULL, NULL, _ ("Auto"), _ ("A light model decides from your last message; unclear requests ask you"));
+  r = ns_row (g, NULL, NULL, _ ("Auto"), NULL);
   ak->auto_mark = mark_suffix (r);
   ns_row_on_activate (r, auto_clicked, ak);
-  ns_note (c, _ ("Auto is the default. A rule you add is checked before the model, and the hard gates below before "
-              "everything."));
 
   ak->gates = ns_group (c, _ ("Always refused"));
-  ns_note (c, _ ("Shipped with Minerva and checked first: no rule, mode or model can allow them."));   /* the platform */
 
   ak->base = ns_group (c, _ ("Allowed without asking"));
-  g_autofree char *safe = msg_assistant_fill (_ ("The safe things: ordinary files, {assistant}'s own phone tools, read-only "
-                                              "shell commands."));
-  ns_note (c, safe);
 
   ak->rules = ns_group (c, _ ("Your rules"));
-  ak->rules_none = ns_note (c, _ ("No rules yet. Without a rule, the mode and the classifier decide."));
+  ak->rules_none = ns_note (c, _ ("No rules yet."));
   gtk_widget_set_visible (ak->rules_none, FALSE);
 
   ak->history = ns_group (c, _ ("History"));
   g_autofree char *nothing = msg_assistant_fill (_ ("No decision yet. Every one {assistant} makes is recorded here."));
   ak->history_none = ns_note (c, nothing);
   gtk_widget_set_visible (ak->history_none, FALSE);
-  ns_note (c, _ ("Newest first, the last 30. Tap one for its sentence, its reason and the raw request."));
 
   g = ns_group (c, _ ("Classifier"));
   ak->model_row = ns_row (g, "system-search-symbolic", "violet", _ ("Model"), "");
   ns_row_on_activate (ak->model_row, model_clicked, ak);
   ak->fallbacks = ns_group (c, _ ("Fallbacks"));
-  g_autofree char *classifier = msg_assistant_fill (_ ("The classifier is only used in Auto. When it fails for any reason, "
-                                                    "{assistant} asks you. The fallbacks are tried in this order; change "
-                                                    "them on the Agent page."));   /* the platform's page */
-  ns_note (c, classifier);
 
   g = ns_group (c, _ ("Reminders"));
   ak->rem_count = ns_row_value (g, _ ("Reminders"), "", FALSE, rem_count_entered, ak);
   ak->rem_interval = ns_row_value (g, _ ("Between reminders (s)"), "", FALSE, rem_interval_entered, ak);
   ak->rem_final = ns_row_value (g, _ ("Last wait (s)"), "", FALSE, rem_final_entered, ak);
-  ns_note (c, _ ("A question nobody answers is asked again, not refused: this many reminders (notification, a short line "
-              "in Messages, and by voice only while the screen is on), this many seconds apart; after the last one "
-              "and the last wait it counts as a No."));
 
   g_signal_connect (page, "showing", G_CALLBACK (page_showing), ak);
   perm_refresh (ak);

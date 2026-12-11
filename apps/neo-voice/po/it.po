@@ -46,8 +46,8 @@ msgid "\"%s\""
 msgstr "«%s»"
 
 #: src/neo-voice-ui.json
-msgid "No detections. Turn the log on in Settings > Minerva > Voice."
-msgstr ""
+msgid "No detections"
+msgstr "Nessun rilevamento"
 "Nessun rilevamento. Il registro si accende in Impostazioni > Minerva > Voce."
 
 #: src/neo-voice-ui.json
@@ -55,8 +55,8 @@ msgid "Pick a detection"
 msgstr "Scegli un rilevamento"
 
 #: src/neo-voice-ui.json
-msgid "%.1f triggers/h · false %s · since last training: %d right, %d false"
-msgstr "%.1f scatti/ora · falsi %s · da ultimo training: %d giusti, %d falsi"
+msgid "%.1f triggers/h · false %s · trained: %d right, %d false"
+msgstr "%.1f scatti/ora · falsi %s · training: %d giusti, %d falsi"
 
 #: src/neo-voice-ui.json
 msgid "All"

@@ -260,7 +260,7 @@ night_show (Night *n)
     /* gsd falls back to the custom times while it does not know where the phone is */
     g_autofree char *from = night_time (n->iface, g_settings_get_double (n->color, "night-light-schedule-from"));
     g_autofree char *to = night_time (n->iface, g_settings_get_double (n->color, "night-light-schedule-to"));
-    g_autofree char *line = g_strdup_printf (_ ("The phone's location is not known yet: %s to %s until it is"), from, to);
+    g_autofree char *line = g_strdup_printf (_ ("Location unknown: %s to %s"), from, to);
     ns_row_set_subtitle (n->schedule, line);
   }
 
@@ -368,10 +368,6 @@ ns_page_night_light (GtkWidget *row, gpointer data)
   GtkWidget *c;
   AdwNavigationPage *page = ns_page_new (_ ("Night light"), &c);
   GSettings *color = ns_page_settings (page, "org.gnome.settings-daemon.plugins.color");
-  GtkWidget *intro = ns_note (c, _ ("Night light tints your screen amber. This makes it easier to look at your screen "
-                                    "or read in dim light, and may help you fall asleep more easily."));
-  gtk_widget_remove_css_class (intro, "ns-note");
-  gtk_widget_add_css_class (intro, "ns-intro");
   if (!color || !display_has_gamma ()) {
     ns_note (c, color ? _ ("This screen cannot change its colours.")
                      : _ ("Night light needs GNOME's settings daemon, which is not installed."));
@@ -734,10 +730,7 @@ ns_page_display (GtkWidget *row, gpointer data)
   }
   GSettings *neo = ns_page_settings (page, "de.yesman.neo");
   if (neo && ns_has_key (neo, "aod"))
-    ns_row_switch (g, _ ("Always On Display"),
-                   ns_panel_is_oled () ? _ ("The time, the date and notifications while the screen is off")
-                                       : _ ("Keeps the whole backlight on while the screen is off: it costs battery"),
-                   neo, "aod");
+    ns_row_switch (g, _ ("Always On Display"), NULL, neo, "aod");
   ns_power_rows (c, g);
   if (neo) {
     g = ns_group (c, NULL);
@@ -1099,14 +1092,7 @@ ns_page_wallpaper (GtkWidget *row, gpointer data)
   GSettings *neo = ns_page_settings (page, "de.yesman.neo");
   if (neo) {
     GtkWidget *g = ns_group (c, _ ("Parallax wallpaper"));
-    GtkWidget *hint = gtk_label_new (_ ("Layers that move as you tilt the phone. Off picks a still picture instead."));
-    gtk_label_set_wrap (GTK_LABEL (hint), TRUE);
-    gtk_label_set_xalign (GTK_LABEL (hint), 0);
-    gtk_widget_add_css_class (hint, "ns-sub");
-    GtkWidget *v = gtk_box_new (GTK_ORIENTATION_VERTICAL, 14);
-    gtk_box_append (GTK_BOX (v), hint);
-    gtk_box_append (GTK_BOX (v), ns_parallax_grid (bg, iface));
-    ns_row_widget (g, NULL, v);
+    ns_row_widget (g, NULL, ns_parallax_grid (bg, iface));
   }
 
   GtkWidget *g = ns_group (c, _ ("Picture"));
@@ -1425,12 +1411,6 @@ running_apps_group (AdwNavigationPage *page, GtkWidget *c)
   if (g_strcmp0 (type, "range") == 0)
     g_variant_get (bounds, "(ii)", &lo, &hi);
   GtkWidget *g = ns_group (c, _ ("Running apps"));
-  GtkWidget *hint = gtk_label_new (_ ("Apps that are not pinned beyond this limit close, the least recently used first. "
-                                       "Pull an app's card down to pin it. 0: no limit."));
-  gtk_label_set_wrap (GTK_LABEL (hint), TRUE);
-  gtk_label_set_xalign (GTK_LABEL (hint), 0);
-  gtk_widget_add_css_class (hint, "ns-sub");
-  ns_row_widget (g, NULL, hint);
   ns_row_spin (g, _ ("Running apps not pinned"), shell, "max-unpinned-apps", lo, hi);
 }
 

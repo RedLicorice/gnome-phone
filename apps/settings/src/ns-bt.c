@@ -189,8 +189,7 @@ agent_call (GDBusConnection *bus, const char *sender, const char *path, const ch
     agent_dialog = ns_confirm (agent_parent, head, NULL, _ ("Pair"), FALSE, confirmed, NULL);
   } else if (!g_strcmp0 (method, "RequestPinCode") || !g_strcmp0 (method, "RequestPasskey")) {
     gboolean passkey = !g_strcmp0 (method, "RequestPasskey");
-    ns_ask (agent_parent, head, _ ("Type the PIN shown on the device (often 0000 or 1234)."), NULL, FALSE, _ ("Pair"),
-            pin_entered, GINT_TO_POINTER (passkey));
+    ns_ask (agent_parent, head, NULL, NULL, FALSE, _ ("Pair"), pin_entered, GINT_TO_POINTER (passkey));
   } else if (!g_strcmp0 (method, "DisplayPinCode") || !g_strcmp0 (method, "DisplayPasskey")) {
     g_autofree char *code = NULL;
     if (!g_strcmp0 (method, "DisplayPinCode")) {
@@ -414,7 +413,7 @@ bt_fill (AdwNavigationPage *page)
     bt->scanning = FALSE;
   }
   g_autofree char *alias = prop_string (bt->adapter, "Alias");
-  g_autofree char *vis = g_strdup_printf (_ ("Visible as “%s” to nearby devices while this page is open."),
+  g_autofree char *vis = g_strdup_printf (_ ("Visible as “%s”"),
                                           alias ? alias : _ ("this phone"));
   gtk_label_set_text (GTK_LABEL (bt->visible), vis);
   gtk_widget_set_visible (bt->visible, on);

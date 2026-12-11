@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: neo-files\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 02:25+0000\n"
+"POT-Creation-Date: 2026-12-11 04:06+0000\n"
 "PO-Revision-Date: 2026-12-05 03:30+0000\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -173,12 +173,10 @@ msgstr "Tipo ▲"
 msgid "Type ▼"
 msgstr "Tipo ▼"
 
-#. settings.xml's own categories, with only what applies on a Linux phone (spec §11, §13)
 #: src/fm-dialogs.c:528 src/fm-settings.c:56 src/fm-window.c:1358
 msgid "View"
 msgstr "Visualizza"
 
-#. File Manager+'s view_type: the radios side by side, each with its glyph
 #: src/fm-dialogs.c:538
 msgid "List"
 msgstr "Elenco"
@@ -214,8 +212,8 @@ msgstr "Vuoi davvero eliminare \"%s\"?"
 
 #: src/fm-dialogs.c:597
 #, c-format
-msgid "Are you sure you want to move '%s' to the Recycle Bin?"
-msgstr "Vuoi davvero spostare \"%s\" nel Cestino?"
+msgid "Move '%s' to the Recycle Bin?"
+msgstr "Spostare '%s' nel Cestino?"
 
 #: src/fm-dialogs.c:600
 #, c-format
@@ -226,10 +224,10 @@ msgstr[1] "Vuoi davvero eliminare %d elementi?"
 
 #: src/fm-dialogs.c:604
 #, c-format
-msgid "Are you sure you want to move %d item to the Recycle Bin?"
-msgid_plural "Are you sure you want to move %d items to the Recycle Bin?"
-msgstr[0] "Vuoi davvero spostare %d elemento nel Cestino?"
-msgstr[1] "Vuoi davvero spostare %d elementi nel Cestino?"
+msgid "Move %d item to the Recycle Bin?"
+msgid_plural "Move %d items to the Recycle Bin?"
+msgstr[0] "Spostare %d elemento nel Cestino?"
+msgstr[1] "Spostare %d elementi nel Cestino?"
 
 #: src/fm-dialogs.c:621
 #, c-format
@@ -277,7 +275,6 @@ msgstr "Sistema"
 msgid "Recycle Bin"
 msgstr "Cestino"
 
-#. a smaller ⋮ than the toolbar's: 12 dp of dots, centred 254 dp in (fmplus-5)
 #: src/fm-drawer.c:538 src/fm-window.c:1367
 msgid "More options"
 msgstr "Altre opzioni"
@@ -301,7 +298,6 @@ msgstr "Segnalibro [%s] eliminato"
 msgid "Rename"
 msgstr "Rinomina"
 
-#. selection (action_mode_file_list): ✕, "N selected", Select All, Select a range
 #: src/fm-drawer.c:711 src/fm-window.c:1406
 msgid "Done"
 msgstr "Fine"
@@ -625,12 +621,10 @@ msgstr "Mostra cronologia"
 msgid "Show system storage"
 msgstr "Mostra memoria di sistema"
 
-#. else the window closed meanwhile
 #: src/fm-share.c:71 src/fm-share.c:95
 msgid "Could not share the files"
 msgstr "Impossibile condividere i file"
 
-#. a dialog to the shell's back gesture, which then sends Escape
 #: src/fm-ui.c:484
 msgid "Menu"
 msgstr "Menu"
@@ -646,7 +640,6 @@ msgid_plural "%d items"
 msgstr[0] "%d elemento"
 msgstr[1] "%d elementi"
 
-#. only '/' is forbidden on Linux; File Manager+'s list of characters is Android's FAT rule
 #: src/fm-util.c:81
 msgid "A filename cannot contain the character /"
 msgstr "Un nome di file non può contenere il carattere /"
@@ -754,7 +747,6 @@ msgid_plural "%d selected"
 msgstr[0] "%d selezionato"
 msgstr[1] "%d selezionati"
 
-#. normal: ☰, the title at 72 dp, the actions (48 dp; the overflow 36 dp and 4 dp in)
 #: src/fm-window.c:1350
 msgid "Navigation menu"
 msgstr "Menu di navigazione"
@@ -763,13 +755,10 @@ msgstr "Menu di navigazione"
 msgid "Search"
 msgstr "Cerca"
 
-#. File Manager+'s + is 17.3 dp of ink (fmplus-1): the theme's list-add (14 of its 16) at 20
 #: src/fm-window.c:1365
 msgid "New location"
 msgstr "Nuova posizione"
 
-#. Settings: ← and the title
-#. search (view_search): ←, the field with its hint, the spinner while the folders are searched
 #: src/fm-window.c:1380 src/fm-window.c:1387
 msgid "Back"
 msgstr "Indietro"
@@ -781,3 +770,13 @@ msgstr "Seleziona tutto"
 #: src/fm-window.c:1415
 msgid "Select a range"
 msgstr "Seleziona un intervallo"
+
+#, c-format
+#~ msgid "Are you sure you want to move '%s' to the Recycle Bin?"
+#~ msgstr "Vuoi davvero spostare \"%s\" nel Cestino?"
+
+#, c-format
+#~ msgid "Are you sure you want to move %d item to the Recycle Bin?"
+#~ msgid_plural "Are you sure you want to move %d items to the Recycle Bin?"
+#~ msgstr[0] "Vuoi davvero spostare %d elemento nel Cestino?"
+#~ msgstr[1] "Vuoi davvero spostare %d elementi nel Cestino?"

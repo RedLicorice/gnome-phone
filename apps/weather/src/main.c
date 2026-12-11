@@ -696,8 +696,6 @@ nowhere (Page *p)
     return;
   for (GtkWidget *ch; (ch = gtk_widget_get_first_child (p->body));)
     gtk_box_remove (GTK_BOX (p->body), ch);
-  gtk_box_append (GTK_BOX (p->body),
-                  label (_ ("No location. Choose a city, or turn on Location in Settings and tap reload."), "wx-summary", 0));
   GtkWidget *choose = gtk_button_new_with_label (_ ("Choose a city"));
   gtk_widget_add_css_class (choose, "pill");
   gtk_widget_set_halign (choose, GTK_ALIGN_START);

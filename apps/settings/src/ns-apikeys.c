@@ -199,8 +199,7 @@ key_activated (GtkWidget *row, gpointer data)
   Detail *d = data;
   JsonObject *p = find_provider (d->ak, d->id);
   g_autofree char *heading = g_strdup_printf (_ ("%s key"), ns_json_str (p, "name"));
-  ns_ask (row, heading, _ ("Paste the key. It is stored on this phone, readable by you only, and never shown again."), "",
-          TRUE, _ ("Save"), key_entered, d);
+  ns_ask (row, heading, NULL, "", TRUE, _ ("Save"), key_entered, d);
 }
 
 static void
@@ -219,8 +218,7 @@ key_remove_clicked (GtkWidget *row, gpointer data)
   Detail *d = data;
   JsonObject *p = find_provider (d->ak, d->id);
   g_autofree char *heading = g_strdup_printf (_ ("Remove the %s key?"), ns_json_str (p, "name"));
-  ns_confirm (row, heading, _ ("The key is deleted from this phone. You can enter one again at any time."), _ ("Remove"), TRUE,
-              key_removed, d);
+  ns_confirm (row, heading, NULL, _ ("Remove"), TRUE, key_removed, d);
 }
 
 static void
@@ -256,8 +254,7 @@ delete_clicked (GtkWidget *row, gpointer data)
   Detail *d = data;
   JsonObject *p = find_provider (d->ak, d->id);
   g_autofree char *heading = g_strdup_printf (_ ("Delete %s?"), ns_json_str (p, "name"));
-  ns_confirm (row, heading, _ ("The provider and its key are removed from this phone. Models that use it stop working."),
-              _ ("Delete"), TRUE, deleted, d);
+  ns_confirm (row, heading, NULL, _ ("Delete"), TRUE, deleted, d);
 }
 
 static void
@@ -305,8 +302,6 @@ provider_open (GtkWidget *row, gpointer data)
     g = ns_group (c, NULL);
     ns_row_button (g, _ ("Edit provider"), FALSE, edit_clicked, d);
     ns_row_button (g, _ ("Delete provider"), TRUE, delete_clicked, d);
-  } else {
-    ns_note (c, _ ("A shipped provider: its address cannot be changed here. Only the key is yours."));
   }
   detail_update (d);
   ns_push (page);
@@ -446,11 +441,6 @@ provider_form (Ak *ak, const char *edit_id)
   f->models = ns_row_value (g, _ ("Models"), ms->str, FALSE, NULL, NULL);
   if (!edit_id)
     f->key = ns_row_value (g, _ ("API key (optional)"), "", TRUE, NULL, NULL);
-  g_autofree char *about = msg_assistant_fill (_ ("The address is the API root, for example http://my-pc:8080/v1. Models are "
-                                                 "found by asking the address when the list is left empty. A provider "
-                                                 "that can chat can then be picked as {assistant}'s model. A key can be "
-                                                 "added or changed after saving."));
-  ns_note (c, about);
 
   g = ns_group (c, NULL);
   ns_row_button (g, edit_id ? _ ("Save") : _ ("Add provider"), FALSE, form_submit, f);
@@ -581,13 +571,8 @@ ns_page_api_keys (GtkWidget *row, gpointer data)
   ns_row_on_activate (import, import_clicked, ak);
 
   ak->list = ns_group (c, _ ("Providers"));
-  g_autofree char *tap = msg_assistant_fill (_ ("Tap a provider to set or remove its key. A key is never shown again, only "
-                                               "its last four characters. Providers that can chat offer their models to "
-                                               "{assistant}'s brain and fallbacks."));
-  ns_note (c, tap);
   GtkWidget *g = ns_group (c, NULL);
   ns_row_button (g, _ ("Add provider"), FALSE, add_clicked, ak);
-  ns_note (c, _ ("Add an endpoint of your own, such as a model running on your computer."));
   ak_refresh (ak);
   ns_push (page);
 }

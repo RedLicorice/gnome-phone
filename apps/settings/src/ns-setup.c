@@ -64,8 +64,10 @@ static AdwNavigationPage *
 step_page (const char *title, int step, const char *what, GtkWidget **content)
 {
   AdwNavigationPage *page = ns_page_new (title, content);
-  g_autofree char *note = step ? g_strdup_printf (_ ("Step %d of %d · %s"), step, STEPS, what) : g_strdup (what);
-  ns_note (*content, note);
+  /* the step and what it is for: two short lines, each one hidden while it has no text */
+  g_autofree char *where = step ? g_strdup_printf (_ ("Step %d of %d"), step, STEPS) : NULL;
+  ns_note (*content, where);
+  ns_note (*content, what);
   return page;
 }
 
@@ -102,7 +104,7 @@ language_set (gboolean ok, gpointer data)
   }
   language_done ();
   GtkWidget *c;
-  replace (step_page (_ ("Restarting…"), 0, _ ("The phone restarts in the new language, then the setup goes on."), &c));
+  replace (step_page (_ ("Restarting…"), 0, NULL, &c));
   ns_reboot ();
 }
 
@@ -144,8 +146,7 @@ static void
 show_language (void)
 {
   GtkWidget *content;
-  AdwNavigationPage *page = step_page (_ ("Language"), 1, _ ("The phone's language: the voice speaks it too. Settings "
-                                       "can change both later."), &content);
+  AdwNavigationPage *page = step_page (_ ("Language"), 1, NULL, &content);
   ns_language_list (G_OBJECT (page), languages_listed, content);
   replace (page);
 }
@@ -244,8 +245,7 @@ static void
 show_lock (void)
 {
   GtkWidget *content;
-  AdwNavigationPage *page = step_page (_ ("Screen lock"), 4, _ ("Unlocks the phone and approves important actions. It is also "
-                                       "the phone's password."), &content);
+  AdwNavigationPage *page = step_page (_ ("Screen lock"), 4, NULL, &content);
   GtkWidget *g = ns_group (content, NULL);
   ns_row_on_activate (ns_row (g, "dialpad-symbolic", "blue", _ ("PIN"), _ ("Digits only")), show_pin, NULL);
   if (ns_pattern_pad_available ())
@@ -405,8 +405,7 @@ static void
 show_pattern (GtkWidget *row, gpointer data)
 {
   GtkWidget *content;
-  AdwNavigationPage *page = step_page (_ ("Choose the pattern"), 4, _ ("Join the dots with your finger, then do it again the same way."),
-                                       &content);
+  AdwNavigationPage *page = step_page (_ ("Choose the pattern"), 4, NULL, &content);
   Pattern *p = g_new0 (Pattern, 1);
   g_object_set_data_full (G_OBJECT (page), "ns-setup", p, (GDestroyNotify) pattern_free);
   p->content = content;
@@ -449,8 +448,7 @@ static void
 show_none (GtkWidget *row, gpointer data)
 {
   GtkWidget *content;
-  AdwNavigationPage *page = step_page (_ ("No lock"), 4, _ ("The phone never locks and the keys open by themselves at startup: whoever holds it "
-                                       "uses it and approves important actions with a tap."), &content);
+  AdwNavigationPage *page = step_page (_ ("No lock"), 4, NULL, &content);
   NoLock *n = g_new0 (NoLock, 1);
   g_object_set_data_full (G_OBJECT (page), "ns-setup", n, g_free);
   n->content = content;
@@ -466,8 +464,7 @@ static void
 show_choice (void)
 {
   GtkWidget *content;
-  AdwNavigationPage *page = step_page (_ ("This phone"), 5, _ ("Is it your first phone, or does it join the ones you already have?"),
-                                       &content);
+  AdwNavigationPage *page = step_page (_ ("This phone"), 5, NULL, &content);
   GtkWidget *g = ns_group (content, NULL);
   ns_row_on_activate (ns_row (g, "phone-symbolic", "blue", _ ("New phone"), _ ("It makes your federation: no PC needed")),
                       show_contact, NULL);
@@ -533,8 +530,7 @@ static void
 show_contact (GtkWidget *row, gpointer data)
 {
   GtkWidget *content;
-  AdwNavigationPage *page = step_page (_ ("Who are you?"), 6, _ ("This is your contact card: your assistant will know the phone "
-                                       "is yours."), &content);
+  AdwNavigationPage *page = step_page (_ ("Who are you?"), 6, NULL, &content);
   Contact *c = g_new0 (Contact, 1);
   g_object_set_data_full (G_OBJECT (page), "ns-setup", c, g_free);
   c->content = content;
@@ -697,8 +693,7 @@ show_join (void)
   GtkWidget *steps = ns_group (content, NULL);
   gtk_widget_set_focusable (ns_row (steps, "bluetooth-symbolic", "blue", _ ("1. On your other phone"),
                                     _ ("Tap the notification “A phone wants to join”, then “Admit”.")), FALSE);
-  gtk_widget_set_focusable (ns_row (steps, "emblem-ok-symbolic", "blue", _ ("2. Here, nothing"),
-                                    _ ("Your other phone sets this one up: the setup closes by itself.")), FALSE);
+  gtk_widget_set_focusable (ns_row (steps, "emblem-ok-symbolic", "blue", _ ("2. Here, nothing"), NULL), FALSE);
   a->key = ns_note (content, _ ("Going on the air…"));
   /* the code travels in the frame (the other phone uses it): kept for the watch, not shown */
   a->code = gtk_label_new ("…");
@@ -800,8 +795,7 @@ static void
 show_found (void)
 {
   GtkWidget *content;
-  AdwNavigationPage *page = step_page (_ ("Your federation"), 7, _ ("The phone makes your federation and its keys, "
-                                       "by itself. It takes a minute."), &content);
+  AdwNavigationPage *page = step_page (_ ("Your federation"), 7, NULL, &content);
   Found *f = g_new0 (Found, 1);
   g_object_set_data_full (G_OBJECT (page), "ns-setup", f, g_free);
   f->content = content;
@@ -826,7 +820,7 @@ backup_saved (JsonObject *root, const char *err, gpointer data)
     failed (b->content, err);
     return;
   }
-  g_autofree char *where = g_strdup_printf (_ ("Saved in %s. Keep it somewhere safe, away from the phone."),
+  g_autofree char *where = g_strdup_printf (_ ("Saved in %s"),
                                             ns_json_str (root, "path"));
   gtk_label_set_text (GTK_LABEL (b->saved), where);
   gtk_widget_set_visible (b->save, FALSE);
@@ -859,9 +853,7 @@ static void
 show_backup (void)
 {
   GtkWidget *content;
-  AdwNavigationPage *page = step_page (_ ("Back up the keys"), 8, _ ("Optional. Only this phone holds your federation's "
-                                       "keys: a copy lets you recover it if the phone is lost. The copy is sealed with a "
-                                       "passphrase you choose, at least 12 characters."), &content);
+  AdwNavigationPage *page = step_page (_ ("Back up the keys"), 8, NULL, &content);
   Backup *b = g_new0 (Backup, 1);
   g_object_set_data_full (G_OBJECT (page), "ns-setup", b, g_free);
   b->content = content;
@@ -943,8 +935,7 @@ static void
 show_remote (void)
 {
   GtkWidget *content;
-  AdwNavigationPage *page = step_page (_ ("Remote access"), 9, _ ("Optional. Scan the code with a device logged in to your "
-                                       "Tailscale account to reach this phone's web cockpit from anywhere."), &content);
+  AdwNavigationPage *page = step_page (_ ("Remote access"), 9, NULL, &content);
   Remote *r = g_new0 (Remote, 1);
   g_object_set_data_full (G_OBJECT (page), "ns-setup", r, g_free);
   r->content = content;

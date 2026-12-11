@@ -498,7 +498,7 @@ nb_tab_show_certificate (NbTab *t)
   else if (t->tls_errors & G_TLS_CERTIFICATE_NOT_ACTIVATED)
     trust = _ ("This certificate isn't valid yet.");
   else if (t->tls_errors & G_TLS_CERTIFICATE_BAD_IDENTITY)
-    trust = _ ("The name of the site doesn't match the name on the certificate.");
+    trust = _ ("The certificate's name doesn't match.");
   else if (t->tls_errors & G_TLS_CERTIFICATE_UNKNOWN_CA)
     trust = _ ("This certificate isn't from a trusted authority.");
   else if (t->tls_errors)

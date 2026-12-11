@@ -307,9 +307,7 @@ ns_page_language (GtkWidget *row, gpointer data)
   ns_row_button (l->restart, _("Restart now"), FALSE, restart_now, NULL);
   ns_row_button (l->restart, _("Later"), FALSE, restart_later, NULL);
   ns_group_set_visible (l->restart, FALSE);
-  ns_note (c, _("The voice follows the system language unless you pick another one."));
   l->formats = ns_group (c, NULL);
-  ns_note (c, _("A new format shows in apps after you log out and in again."));
   GtkWidget *g = ns_group (c, NULL);
   l->logout = ns_row_button (g, _("Log out now"), FALSE, logout, NULL);
   gtk_widget_set_visible (l->logout, FALSE);
@@ -714,8 +712,6 @@ ns_power_rows (GtkWidget *c, GtkWidget *g)
     GtkWidget *a = ns_group (c, _("Automatic suspend"));
     sleep_row (a, power, _("On battery"), "battery");
     sleep_row (a, power, _("Plugged in"), "ac");
-    ns_note (c, _("Suspend saves the most power, but calls, messages and alarms can be missed while the phone "
-                  "sleeps."));
   } else
     ns_note (c, _("This phone sleeps as soon as its screen is off."));
 }

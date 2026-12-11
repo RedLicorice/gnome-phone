@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: neo-compass\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 02:25+0000\n"
+"POT-Creation-Date: 2026-12-11 04:03+0000\n"
 "PO-Revision-Date: 2026-12-05 03:24+0000\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -17,7 +17,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: data/de.yesman.Compass.desktop.in:3 main.c:575
+#: data/de.yesman.Compass.desktop.in:3 main.c:576
 msgid "Compass"
 msgstr "Bussola"
 
@@ -25,76 +25,75 @@ msgstr "Bussola"
 msgid "Which way you are facing"
 msgstr "Dove sei rivolto"
 
-#: main.c:30 main.c:486 main.c:542
+#: main.c:30 main.c:487 main.c:543
 msgctxt "compass point"
 msgid "N"
 msgstr "N"
 
-#: main.c:30 main.c:489
+#: main.c:30 main.c:490
 msgctxt "compass point"
 msgid "NE"
 msgstr "NE"
 
-#: main.c:31 main.c:486 main.c:543
+#: main.c:31 main.c:487 main.c:544
 msgctxt "compass point"
 msgid "E"
 msgstr "E"
 
-#: main.c:31 main.c:490
+#: main.c:31 main.c:491
 msgctxt "compass point"
 msgid "SE"
 msgstr "SE"
 
-#: main.c:32 main.c:487 main.c:542
+#: main.c:32 main.c:488 main.c:543
 msgctxt "compass point"
 msgid "S"
 msgstr "S"
 
-#: main.c:32 main.c:491
+#: main.c:32 main.c:492
 msgctxt "compass point"
 msgid "SW"
 msgstr "SO"
 
-#: main.c:33 main.c:488 main.c:543
+#: main.c:33 main.c:489 main.c:544
 msgctxt "compass point"
 msgid "W"
 msgstr "O"
 
-#: main.c:33 main.c:492
+#: main.c:33 main.c:493
 msgctxt "compass point"
 msgid "NW"
 msgstr "NO"
 
-#: main.c:73
+#: main.c:74
 msgid "OK"
 msgstr "OK"
 
-#: main.c:140
+#: main.c:141
 msgid "Could not use the compass"
 msgstr "Impossibile usare la bussola"
 
-#: main.c:143
-msgid ""
-"Hold the phone flat, away from metal. Move it in a figure 8 to calibrate."
-msgstr ""
-"Tieni il telefono in piano, lontano dai metalli. Muovilo disegnando un 8 per "
-"calibrarlo."
-
-#: main.c:164
+#: main.c:165
 msgid "The sensor service does not answer"
 msgstr "Il servizio dei sensori non risponde"
 
-#: main.c:169
+#: main.c:170
 msgid "This phone reports no compass."
 msgstr "Questo telefono non ha una bussola."
 
-#: main.c:539
+#: main.c:540
 msgid "Location"
 msgstr "Posizione"
 
-#: main.c:548
+#: main.c:549
 msgid "Locating…"
 msgstr "Localizzazione…"
+
+#~ msgid ""
+#~ "Hold the phone flat, away from metal. Move it in a figure 8 to calibrate."
+#~ msgstr ""
+#~ "Tieni il telefono in piano, lontano dai metalli. Muovilo disegnando un 8 "
+#~ "per calibrarlo."
 
 #, c-format
 #~ msgid "Could not use the compass: %s"

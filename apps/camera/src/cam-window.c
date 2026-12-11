@@ -418,14 +418,6 @@ update_flash (CamView *self)
 }
 
 static void
-on_torch_help_ok (gpointer data)
-{
-  CamView *self = data;
-
-  g_settings_set_boolean (self->settings, "force-torch-help-shown", TRUE);
-}
-
-static void
 on_flash_clicked (NeoPressable *button, CamView *self)
 {
   CamFlash *flash = mode_flash (self);
@@ -450,11 +442,6 @@ on_flash_clicked (NeoPressable *button, CamView *self)
     }
   save_flash (self);
   update_flash (self);
-  if (is_photo_mode (self) && has_led (self)
-      && !g_settings_get_boolean (self->settings, "force-torch-help-shown"))
-    neo_snackbar_show (NEO_SNACKBAR (self->snackbar),
-                       _("On photo mode, you can long press the flash button to switch into torch mode."), _("OK"),
-                       on_torch_help_ok, self, INDEFINITE);
 }
 
 static void
@@ -463,7 +450,6 @@ on_flash_long_pressed (NeoPressable *button, CamView *self)
   if (!is_photo_mode (self) || !has_led (self) || self->state != ST_IDLE)
     return;
   self->force_torch = !self->force_torch;
-  g_settings_set_boolean (self->settings, "force-torch-help-shown", TRUE);
   neo_snackbar_dismiss (NEO_SNACKBAR (self->snackbar));
   update_flash (self);
 }
@@ -1244,7 +1230,7 @@ bind_camera (CamView *self)
     return;
   if (!stream_size (self, &width, &height))
     {
-      fail (self, _("There was an error while preparing the stream. Please report this to the developers."));
+      fail (self, _("Could not start the camera"));
       return;
     }
   if (!g_strcmp0 (self->bound_id, self->camera->id) && self->bound_w == width && self->bound_h == height
@@ -1319,14 +1305,14 @@ on_pipeline_error (CamPipeline *pipeline, int error, const char *detail, CamView
     {
     case CAM_PIPELINE_ERROR_BUSY:
       if (!go_back (self))
-        fail (self, _("This camera is already in use, try closing the app using it."));
+        fail (self, _("Camera in use by another app"));
       break;
     case CAM_PIPELINE_ERROR_STREAM:
       if (!go_back (self))
-        fail (self, _("There was an error while preparing the stream. Please report this to the developers."));
+        fail (self, _("Could not start the camera"));
       break;
     default:
-      alert (self, _("Error while setting up the session. The app will try to recover."));
+      alert (self, _("Camera session failed, recovering"));
       break;
     }
 }
@@ -2004,7 +1990,7 @@ on_recording_done (const char *path, const GError *error, gpointer data)
   set_state (self, ST_IDLE);
   update_thumbnail (self);
   if (!path && !self->closing)
-    alert (self, _("Error while setting up the session. The app will try to recover."));
+    alert (self, _("Camera session failed, recovering"));
   g_object_unref (self);
 }
 
@@ -2038,7 +2024,7 @@ on_start_recording (gpointer data)
       g_object_unref (self);
       cam_shutter_set_recording (CAM_SHUTTER (self->shutter), FALSE, TRUE);
       set_state (self, ST_IDLE);
-      alert (self, _("There was an error while preparing the stream. Please report this to the developers."));
+      alert (self, _("Could not start the camera"));
       return G_SOURCE_REMOVE;
     }
   /* the app outlives its window until the file is whole: mp4mux writes the index at the end */
@@ -2180,10 +2166,10 @@ on_thermal (CamSensors *sensors, GParamSpec *pspec, CamView *self)
   switch (thermal)
     {
     case CAM_THERMAL_MODERATE:
-      text = _("Moderate thermal throttling, make sure the device isn't under direct sunlight.");
+      text = _("Phone is warm: camera slowed down");
       break;
     case CAM_THERMAL_SEVERE:
-      text = _("Severe thermal throttling, it is recommended to let the device cool down a bit.");
+      text = _("Phone is hot: let it cool down");
       break;
     case CAM_THERMAL_CRITICAL:
       text = _("Critical thermal throttling, the app might be closed soon.");
@@ -3009,7 +2995,7 @@ cam_window_new (GtkApplication *app)
       self->pipeline = NULL;
       self->closing = TRUE;
       gtk_window_fullscreen (window);
-      close_with (self, _("There was an error while preparing the stream. Please report this to the developers."));
+      close_with (self, _("Could not start the camera"));
       return window;
     }
   build (self);
@@ -3045,7 +3031,7 @@ cam_window_new (GtkApplication *app)
   gtk_window_fullscreen (window);
   if (!self->cameras->len)
     {
-      fail (self, _("No cameras were found on the device, cannot start the app."));
+      fail (self, _("No camera found"));
       return window;
     }
   save_location = g_settings_get_string (self->settings, "save-location");

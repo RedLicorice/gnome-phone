@@ -20,7 +20,7 @@ typedef struct {
   GtkWidget  *row;         /* the Accounts page's row, kept current (a weak pointer) */
   GtkWidget  *msg, *missing;
   GtkWidget  *status, *login, *scopes, *host;
-  GtkWidget  *code_group, *how, *code, *url, *qr_box, *expires;
+  GtkWidget  *code_group, *code, *url, *qr_box, *expires;
   GtkWidget  *actions, *connect, *disconnect;
   GtkWidget  *web;
   char       *qr_url, *docs;
@@ -60,13 +60,6 @@ join (JsonArray *a)
       g_string_append_printf (s, "%s%s", s->len ? ", " : "", json_node_get_string (n));
   }
   return g_strdup (s->str);
-}
-
-static const char *
-kind_label (JsonObject *a)
-{
-  const char *l = ns_json_str (a, "kind_label");
-  return *l ? l : ns_json_str (a, "name");
 }
 
 /* what the row and the Status line say */
@@ -130,8 +123,7 @@ det_update (Det *d)
     return;
   if (!d->id && *ns_json_str (a, "id"))
     d->id = g_strdup (ns_json_str (a, "id"));
-  const char *name = ns_json_str (a, "name"), *st = ns_json_str (a, "state"), *login = ns_json_str (a, "login"),
-             *kl = kind_label (a);
+  const char *name = ns_json_str (a, "name"), *st = ns_json_str (a, "state"), *login = ns_json_str (a, "login");
   if (*name)
     adw_navigation_page_set_title (d->page, name);
   gboolean inst = jbool (a, "installed");
@@ -161,18 +153,14 @@ det_update (Det *d)
   if (!inst) {
     const char *hint = ns_json_str (a, "install_hint"), *cli = ns_json_str (a, "cli");
     g_autofree char *t = *hint ? g_strdup (hint)
-                       : *cli ? g_strdup_printf (_ ("%s needs the program “%s”, which is not installed on this phone."), kl, cli)
-                       : g_strdup_printf (_ ("The program %s needs is not installed on this phone, so it cannot be "
-                                          "connected."), kl);
+                       : *cli ? g_strdup_printf (_ ("“%s” is not installed"), cli)
+                       : g_strdup (_ ("Its program is not installed"));
     gtk_label_set_text (GTK_LABEL (d->missing), t);
   }
   gtk_widget_set_visible (d->missing, !inst);
 
   ns_group_set_visible (d->code_group, pending);
   if (pending) {
-    g_autofree char *how = g_strdup_printf (_ ("Enter this code at the address below, on any device where you are "
-                                            "signed in to %s, or scan the address with it."), kl);
-    gtk_label_set_text (GTK_LABEL (d->how), how);
     gtk_label_set_text (GTK_LABEL (d->code), ns_json_str (a, "code"));
     gtk_label_set_text (GTK_LABEL (d->url), ns_json_str (a, "url"));
     qr_set (d, ns_json_str (a, "url"));
@@ -277,12 +265,8 @@ static void
 disconnect_clicked (GtkWidget *row, gpointer data)
 {
   Det *d = data;
-  const char *kl = kind_label (d->acc);
   g_autofree char *heading = g_strdup_printf (_ ("Disconnect %s?"), ns_json_str (d->acc, "name"));
-  g_autofree char *who = msg_assistant_fill ("{assistant}");
-  g_autofree char *body = g_strdup_printf (_ ("This phone signs out of %s. %s's agent can no longer use the account "
-                                           "until you connect it again."), kl, who);
-  ns_confirm (row, heading, body, _ ("Disconnect"), TRUE, disconnected, d);
+  ns_confirm (row, heading, NULL, _ ("Disconnect"), TRUE, disconnected, d);
 }
 
 static void
@@ -378,8 +362,6 @@ det_open (const char *id, JsonObject *acc, GtkWidget *row)
   GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 10);
   gtk_widget_set_margin_top (box, 12);
   gtk_widget_set_margin_bottom (box, 12);
-  d->how = label ("dim-label", NULL);
-  gtk_box_append (GTK_BOX (box), d->how);
   d->code = label ("title-1", "monospace");
   gtk_label_set_selectable (GTK_LABEL (d->code), TRUE);
   gtk_box_append (GTK_BOX (box), d->code);
@@ -408,10 +390,6 @@ det_open (const char *id, JsonObject *acc, GtkWidget *row)
   ns_row_button (d->web, _ ("Manage access on the web…"), FALSE, open_docs, d);
   ns_group_set_visible (d->web, FALSE);
 
-  g_autofree char *kept = msg_assistant_fill (_ ("The sign-in is kept by the account's own program on this phone, readable "
-                                              "by you only; {assistant} never shows it. The agent asks you before it "
-                                              "publishes or changes anything with this account."));
-  ns_note (c, kept);
 
   if (acc) {
     d->acc = json_object_ref (acc);

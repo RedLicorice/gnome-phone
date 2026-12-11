@@ -267,8 +267,7 @@ general_page (GtkWidget *window)
   cal_check_box_set_active (CAL_CHECK_BOX (check), g_settings_get_boolean (settings, "home-tz-enabled"));
   gtk_accessible_update_property (GTK_ACCESSIBLE (check), GTK_ACCESSIBLE_PROPERTY_LABEL, _("Use home time zone"), -1);
   g_signal_connect (check, "notify::active", G_CALLBACK (on_home_tz_check), general);
-  row = cal_pref_row (NULL, 0, _("Use home time zone"),
-                      _("Displays calendars and event times in your home time zone when traveling"), check);
+  row = cal_pref_row (NULL, 0, _("Use home time zone"), NULL, check);
   g_signal_connect (row.row, "clicked", G_CALLBACK (on_check_row), check);
   gtk_box_append (GTK_BOX (list), row.row);
   row = cal_pref_row (NULL, 0, _("Home time zone"), NULL, NULL);

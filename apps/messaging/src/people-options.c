@@ -117,8 +117,6 @@ on_block_clicked (GtkWidget *row, gpointer data)
   shown = phone_number_format (destination, country (self));
   title = g_strdup_printf (_("Block %s?"), shown);
   dialog = neo_dialog_new (title);
-  neo_dialog_set_message (dialog, _("You'll continue to receive messages from this number but won't be notified "
-                                    "anymore. This conversation will be archived."));
   msg_dialog_add_button (dialog, _("Cancel"), NEO_RESPONSE_CANCEL);
   msg_dialog_add_button (dialog, _("OK"), NEO_RESPONSE_OK);
   g_object_set_data_full (G_OBJECT (dialog), "destination", g_strdup (destination), g_free);

@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: neo-camera\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 02:25+0000\n"
+"POT-Creation-Date: 2026-12-11 04:08+0000\n"
 "PO-Revision-Date: 2026-12-05 03:24+0000\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -42,7 +42,7 @@ msgstr "Attiva"
 msgid "Passphrase"
 msgstr "Passphrase"
 
-#: src/cam-dialogs.c:276 src/cam-qr-sheet.c:958
+#: src/cam-dialogs.c:276 src/cam-qr-sheet.c:950
 msgid "Import"
 msgstr "Importa"
 
@@ -58,7 +58,6 @@ msgstr "minerva-config non ha risposto"
 msgid "The code names no provider"
 msgstr "Il codice non indica alcun fornitore"
 
-#. camera_mode_photo / _video / _qr, upper-cased by textAllCaps
 #: src/cam-mode-selector.c:177
 msgctxt "mode"
 msgid "PHOTO"
@@ -80,7 +79,7 @@ msgid "NIGHT"
 msgstr "NOTTE"
 
 #: src/cam-qr-sheet.c:249 src/cam-qr-sheet.c:282 src/cam-qr-sheet.c:296
-#: src/cam-qr-sheet.c:1016
+#: src/cam-qr-sheet.c:1008
 msgid "Not a code this app can import"
 msgstr "Questo codice non può essere importato dall'app"
 
@@ -142,7 +141,7 @@ msgstr "Chiave API di Minerva"
 msgid "Minerva pairing"
 msgstr "Abbinamento Minerva"
 
-#: src/cam-qr-sheet.c:510 src/cam-qr-sheet.c:912
+#: src/cam-qr-sheet.c:510 src/cam-qr-sheet.c:904
 msgid "Text"
 msgstr "Testo"
 
@@ -171,17 +170,11 @@ msgstr "Impossibile usare il codice"
 msgid "Pairing…"
 msgstr "Abbinamento…"
 
-#: src/cam-qr-sheet.c:794
-#, c-format
-msgid "The %s key is protected. Enter the passphrase it was saved with."
-msgstr ""
-"La chiave %s è protetta. Inserisci la passphrase con cui è stata salvata."
-
-#: src/cam-qr-sheet.c:853 src/cam-window.c:1206
+#: src/cam-qr-sheet.c:845 src/cam-window.c:1192
 msgid "No app available to handle this action"
 msgstr "Nessuna app disponibile per questa azione"
 
-#: src/cam-qr-sheet.c:977
+#: src/cam-qr-sheet.c:969
 msgid "Copy to clipboard"
 msgstr "Copia negli appunti"
 
@@ -215,7 +208,7 @@ msgstr "Solo tocco per mettere a fuoco"
 msgid "Manual"
 msgstr "Manuale"
 
-#: src/cam-settings.c:494 src/cam-widgets.c:377 src/cam-window.c:2803
+#: src/cam-settings.c:494 src/cam-widgets.c:377 src/cam-window.c:2789
 msgid "Shutter"
 msgstr "Scatto"
 
@@ -231,7 +224,6 @@ msgstr "Disattiva microfono"
 msgid "Zoom"
 msgstr "Zoom"
 
-#. Android's default: the system's volume change
 #: src/cam-settings.c:499
 msgid "System default"
 msgstr "Predefinito di sistema"
@@ -244,7 +236,6 @@ msgstr "Nulla"
 msgid "Navigate up"
 msgstr "Torna su"
 
-#. the shell's back gesture presses a "Back" button at the window's top over the accessibility bus
 #: src/cam-settings.c:512
 msgid "Back"
 msgstr "Indietro"
@@ -360,177 +351,156 @@ msgstr "Ripristina"
 msgid "Done"
 msgstr "Fatto"
 
-#: src/cam-widgets.c:523 src/cam-window.c:2807
+#: src/cam-widgets.c:523 src/cam-window.c:2793
 msgid "Flip camera"
 msgstr "Cambia fotocamera"
 
-#: src/cam-widgets.c:643 src/cam-window.c:2811
+#: src/cam-widgets.c:643 src/cam-window.c:2797
 msgid "Pause/resume video recording"
 msgstr "Metti in pausa/riprendi la registrazione"
 
-#: src/cam-widgets.c:775 src/cam-window.c:2799
+#: src/cam-widgets.c:775 src/cam-window.c:2785
 msgid "Gallery"
 msgstr "Galleria"
 
-#: src/cam-window.c:194 src/cam-window.c:456 src/cam-window.c:2200
+#: src/cam-window.c:194 src/cam-window.c:2186
 msgid "OK"
 msgstr "OK"
 
-#: src/cam-window.c:456
-msgid ""
-"On photo mode, you can long press the flash button to switch into torch mode."
-msgstr ""
-"In modalità foto, tieni premuto il pulsante del flash per passare alla "
-"torcia."
-
-#: src/cam-window.c:713
+#: src/cam-window.c:699
 msgid "Front"
 msgstr "Anteriore"
 
-#: src/cam-window.c:713
+#: src/cam-window.c:699
 #, c-format
 msgid "Back %s"
 msgstr "Posteriore %s"
 
-#: src/cam-window.c:908
+#: src/cam-window.c:894
 msgid "GRID OFF"
 msgstr "GRIGLIA NO"
 
-#: src/cam-window.c:908
+#: src/cam-window.c:894
 msgid "GRID 3x3"
 msgstr "GRIGLIA 3x3"
 
-#: src/cam-window.c:908
+#: src/cam-window.c:894
 msgid "GRID 4x4"
 msgstr "GRIGLIA 4x4"
 
-#: src/cam-window.c:908
+#: src/cam-window.c:894
 msgid "GRID φ"
 msgstr "GRIGLIA φ"
 
-#: src/cam-window.c:911
+#: src/cam-window.c:897
 msgid "TIMER 3s"
 msgstr "TIMER 3s"
 
-#: src/cam-window.c:911
+#: src/cam-window.c:897
 msgid "TIMER 10s"
 msgstr "TIMER 10s"
 
-#: src/cam-window.c:911
+#: src/cam-window.c:897
 msgid "TIMER OFF"
 msgstr "TIMER NO"
 
-#. the camera's own rate: there is no other to choose, so AUTO and disabled, as Aperture shows a single option
-#: src/cam-window.c:927
+#: src/cam-window.c:913
 msgid "AUTO FPS"
 msgstr "FPS AUTO"
 
-#: src/cam-window.c:930
+#: src/cam-window.c:916
 msgid "MIC ON"
 msgstr "MICROFONO SÌ"
 
-#: src/cam-window.c:930
+#: src/cam-window.c:916
 msgid "MIC OFF"
 msgstr "MICROFONO NO"
 
-#: src/cam-window.c:933
+#: src/cam-window.c:919
 msgid "TUNE"
 msgstr "REGOLA"
 
-#: src/cam-window.c:934
+#: src/cam-window.c:920
 msgid "SETTINGS"
 msgstr "IMPOSTAZIONI"
 
-#: src/cam-window.c:1247 src/cam-window.c:1326 src/cam-window.c:2041
-#: src/cam-window.c:3012
-msgid ""
-"There was an error while preparing the stream. Please report this to the "
-"developers."
-msgstr ""
-"Errore durante la preparazione del flusso video. Segnalalo agli sviluppatori."
+#: src/cam-window.c:1233 src/cam-window.c:1312 src/cam-window.c:2027
+#: src/cam-window.c:2998
+msgid "Could not start the camera"
+msgstr "Impossibile avviare la fotocamera"
 
-#: src/cam-window.c:1309
+#: src/cam-window.c:1295
 msgid "This camera did not start, back to the one before"
 msgstr "Questa fotocamera non si è avviata, torno a quella precedente"
 
-#: src/cam-window.c:1322
-msgid "This camera is already in use, try closing the app using it."
-msgstr "Questa fotocamera è già in uso, prova a chiudere l'app che la usa."
+#: src/cam-window.c:1308
+msgid "Camera in use by another app"
+msgstr "Fotocamera in uso da un'altra app"
 
-#: src/cam-window.c:1329 src/cam-window.c:2007
-msgid "Error while setting up the session. The app will try to recover."
-msgstr ""
-"Errore durante la configurazione della sessione. L'app proverà a "
-"ripristinarla."
+#: src/cam-window.c:1315 src/cam-window.c:1993
+msgid "Camera session failed, recovering"
+msgstr "Sessione della fotocamera non riuscita, ripristino"
 
-#: src/cam-window.c:1397
+#: src/cam-window.c:1383
 msgid "No camera supports video recording."
 msgstr "Nessuna fotocamera supporta la registrazione video."
 
-#: src/cam-window.c:1454
+#: src/cam-window.c:1440
 msgid "Too dark to focus"
 msgstr "Troppo buio per mettere a fuoco"
 
-#: src/cam-window.c:1456
+#: src/cam-window.c:1442
 msgid "Focusing took too long"
 msgstr "La messa a fuoco ha richiesto troppo tempo"
 
-#: src/cam-window.c:1458
+#: src/cam-window.c:1444
 msgid "Nothing to focus on here"
 msgstr "Niente da mettere a fuoco qui"
 
-#: src/cam-window.c:1747 src/cam-window.c:1918
+#: src/cam-window.c:1733 src/cam-window.c:1904
 msgid "The burst could not be saved."
 msgstr "Impossibile salvare la raffica."
 
-#: src/cam-window.c:2183
-msgid ""
-"Moderate thermal throttling, make sure the device isn't under direct "
-"sunlight."
-msgstr ""
-"Limitazione termica moderata, assicurati che il dispositivo non sia alla "
-"luce diretta del sole."
+#: src/cam-window.c:2169
+msgid "Phone is warm: camera slowed down"
+msgstr "Telefono caldo: fotocamera rallentata"
 
-#: src/cam-window.c:2186
-msgid ""
-"Severe thermal throttling, it is recommended to let the device cool down a "
-"bit."
-msgstr ""
-"Limitazione termica grave, è consigliabile lasciar raffreddare il "
-"dispositivo."
+#: src/cam-window.c:2172
+msgid "Phone is hot: let it cool down"
+msgstr "Telefono molto caldo: lascialo raffreddare"
 
-#: src/cam-window.c:2189
+#: src/cam-window.c:2175
 msgid "Critical thermal throttling, the app might be closed soon."
 msgstr "Limitazione termica critica, l'app potrebbe chiudersi a breve."
 
-#: src/cam-window.c:2192
+#: src/cam-window.c:2178
 msgid "Emergency thermal throttling, the app will close now."
 msgstr "Limitazione termica di emergenza, l'app ora si chiude."
 
-#: src/cam-window.c:2195
+#: src/cam-window.c:2181
 msgid "Shutdown thermal throttling, the device will power off."
 msgstr "Limitazione termica di spegnimento, il dispositivo si spegnerà."
 
-#: src/cam-window.c:2227
+#: src/cam-window.c:2213
 msgid "Location permissions not granted by the user."
 msgstr "L'utente non ha concesso i permessi di posizione."
 
-#: src/cam-window.c:2285 src/cam-window.c:2988
+#: src/cam-window.c:2271 src/cam-window.c:2974
 #: data/de.yesman.Camera.desktop.in:3
 msgid "Camera"
 msgstr "Fotocamera"
 
-#: src/cam-window.c:2786
+#: src/cam-window.c:2772
 msgid "Pro settings"
 msgstr "Impostazioni pro"
 
-#: src/cam-window.c:2792
+#: src/cam-window.c:2778
 msgid "Flash mode"
 msgstr "Modalità flash"
 
-#: src/cam-window.c:3048
-msgid "No cameras were found on the device, cannot start the app."
-msgstr "Nessuna fotocamera trovata sul dispositivo, impossibile avviare l'app."
+#: src/cam-window.c:3034
+msgid "No camera found"
+msgstr "Nessuna fotocamera trovata"
 
 #: data/de.yesman.Camera.desktop.in:4
 msgid "Take photos and videos, scan barcodes"
@@ -545,3 +515,48 @@ msgstr ""
 #: data/de.yesman.Camera.desktop.in:16
 msgid "Import key (QR)"
 msgstr "Importa chiave (QR)"
+
+#, c-format
+#~ msgid "The %s key is protected. Enter the passphrase it was saved with."
+#~ msgstr ""
+#~ "La chiave %s è protetta. Inserisci la passphrase con cui è stata salvata."
+
+#~ msgid ""
+#~ "On photo mode, you can long press the flash button to switch into torch "
+#~ "mode."
+#~ msgstr ""
+#~ "In modalità foto, tieni premuto il pulsante del flash per passare alla "
+#~ "torcia."
+
+#~ msgid ""
+#~ "There was an error while preparing the stream. Please report this to the "
+#~ "developers."
+#~ msgstr ""
+#~ "Errore durante la preparazione del flusso video. Segnalalo agli "
+#~ "sviluppatori."
+
+#~ msgid "This camera is already in use, try closing the app using it."
+#~ msgstr "Questa fotocamera è già in uso, prova a chiudere l'app che la usa."
+
+#~ msgid "Error while setting up the session. The app will try to recover."
+#~ msgstr ""
+#~ "Errore durante la configurazione della sessione. L'app proverà a "
+#~ "ripristinarla."
+
+#~ msgid ""
+#~ "Moderate thermal throttling, make sure the device isn't under direct "
+#~ "sunlight."
+#~ msgstr ""
+#~ "Limitazione termica moderata, assicurati che il dispositivo non sia alla "
+#~ "luce diretta del sole."
+
+#~ msgid ""
+#~ "Severe thermal throttling, it is recommended to let the device cool down "
+#~ "a bit."
+#~ msgstr ""
+#~ "Limitazione termica grave, è consigliabile lasciar raffreddare il "
+#~ "dispositivo."
+
+#~ msgid "No cameras were found on the device, cannot start the app."
+#~ msgstr ""
+#~ "Nessuna fotocamera trovata sul dispositivo, impossibile avviare l'app."

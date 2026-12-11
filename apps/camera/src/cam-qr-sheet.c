@@ -787,14 +787,6 @@ on_passphrase (char *passphrase, gpointer data)
 static void
 ask_passphrase (CamQrSheet *self, const char *message)
 {
-  g_autofree char *text = NULL;
-
-  if (!message || !*message)
-    {
-      text = g_strdup_printf (_("The %s key is protected. Enter the passphrase it was saved with."),
-                              self->result->provider);
-      message = text;
-    }
   cam_passphrase_dialog (GTK_WIDGET (self), message, on_passphrase, g_object_ref (self));
 }
 
