@@ -837,6 +837,8 @@ typedef struct {
   NsPicked   picked;
   gpointer   data;
   GtkWidget *row;
+  NsPickHeader header;  /* or NULL: cards above the choices, made each time the page opens */
+  gpointer   header_data;
 } Pick;
 
 static void
@@ -878,6 +880,8 @@ pick_open (GtkWidget *row, gpointer data)
   Pick *p = data;
   GtkWidget *content;
   AdwNavigationPage *page = ns_page_new (g_object_get_data (G_OBJECT (row), "ns-title"), &content);
+  if (p->header)
+    p->header (content, p->header_data);
   GtkWidget *g = ns_group (content, NULL);
   for (guint i = 0; p->labels[i]; i++) {
     GtkWidget *r = mark_row (g, label_text (p->labels[i]), i == p->selected);
@@ -924,6 +928,21 @@ ns_row_pick_select (GtkWidget *row, guint selected)
   Pick *p = g_object_get_data (G_OBJECT (row), "ns-pick");
   p->selected = selected;
   ns_row_set_subtitle (row, selected < g_strv_length (p->labels) ? label_text (p->labels[selected]) : NULL);
+}
+
+guint
+ns_row_pick_selected (GtkWidget *row)
+{
+  Pick *p = g_object_get_data (G_OBJECT (row), "ns-pick");
+  return p->selected;
+}
+
+void
+ns_row_pick_set_header (GtkWidget *row, NsPickHeader header, gpointer data)
+{
+  Pick *p = g_object_get_data (G_OBJECT (row), "ns-pick");
+  p->header = header;
+  p->header_data = data;
 }
 
 void
