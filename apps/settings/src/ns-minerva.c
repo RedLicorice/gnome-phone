@@ -34,7 +34,8 @@ struct Mn {
   GtkWidget *brain_g, *roles_g, *voice_g; /* filled once, with the first status (the pickers need the model list) */
   GtkWidget *chain, *stt, *notes;       /* rebuilt on every refresh (no pickers inside) */
   GtkWidget *stt_timeout;               /* the cloud recognizers' time limit row */
-  GtkWidget *voice_id, *voice_cap, *budget_g, *spent; /* rows updated in place */
+  GtkWidget *voice_id, *voice_cap, *budget_g; /* rows updated in place */
+  GtkWidget *keys_g;                    /* Budget: a row per key in Account, its monthly cap and spend (rebuilt) */
   GtkWidget *events, *bypass;           /* the events' day (the harness's daily cap of them), and the harness's Bypass */
   GtkWidget *sg_box;                    /* the data-driven groups (setting_groups of the status) go in here */
   GtkWidget *status_model, *status_spend; /* the index's status card: the model in use, this month's spend */
@@ -47,7 +48,6 @@ struct Mn {
   guint      poll_s;
   GPtrArray *srows;                     /* their rows: "mn-key", "mn-kind" (and "mn-ids" for a picker) */
   GPtrArray *caps;                      /* the budget rows: each has its brain.conf key in "mn-key" */
-  char      *cap_key;                   /* the budget in money: what the spent line is compared with */
   JsonObject *st;                       /* the last status */
   GStrv      chain_ids;                 /* the configured fallbacks, in order */
   GStrv      stt_ids;                   /* the speech recognizers, in order (voice.stt_chain) */
@@ -1656,38 +1656,137 @@ fill_groups (Mn *m)
   }
 }
 
-/* the budget in money (the first budget row with a price): the index page has no budget rows of its own, so it
- * looks it up in the status instead */
-static const char *
-money_cap_key (Mn *m)
-{
-  JsonArray *br = arr_of (m->st, "budget_rows");
-  for (guint i = 0; br && i < json_array_get_length (br); i++) {
-    JsonObject *o = json_array_get_object_element (br, i);
-    if (json_object_get_boolean_member (o, "money"))
-      return str_of (o, "key");
-  }
-  return NULL;
-}
-
-/* this month's spend, as Budget's row and the index's status card show it */
+/* this month's spend on the paid keys (EUR, every phone's), as the index's status card shows it */
 static char *
 spend_text (Mn *m)
 {
-  JsonObject *b = obj_of (m->st, "budget"), *labels = obj_of (mn_ui (m), "status");
-  const char *cap_key = m->cap_key ? m->cap_key : money_cap_key (m);
-  const char *cap = cap_key ? setting (m, cap_key) : "";
-  if (b && json_object_has_member (b, "usage_usd") && !json_node_is_null (json_object_get_member (b, "usage_usd"))) {
-    gboolean over = json_object_get_boolean_member (b, "over");
-    g_autofree char *usage = g_strdup_printf ("%.2f", json_object_get_double_member (b, "usage_usd"));
-    g_autofree char *line = mn_fill (str_of (labels, *cap ? "spend_of_cap" : "spend_used"), "{usage}", usage,
-                                     "{cap}", cap, NULL);
-    GString *s = g_string_new (line);
-    tag_append (s, over, str_of (labels, "over_cap"));
-    return g_string_free (s, FALSE);
+  JsonObject *labels = obj_of (mn_ui (m), "status");
+  JsonArray *a = arr_of (m->st, "key_budgets");
+  double eur = 0;
+  gboolean any = FALSE, over = FALSE;
+  for (guint i = 0; a && i < json_array_get_length (a); i++) {
+    JsonObject *o = json_array_get_object_element (a, i);
+    if (!json_object_get_boolean_member_with_default (o, "metered", FALSE) || !g_strcmp0 (str_of (o, "unit"), "chars"))
+      continue;
+    any = TRUE;
+    eur += json_object_get_double_member_with_default (o, "used", 0);
+    over = over || json_object_get_boolean_member_with_default (o, "over", FALSE);
   }
-  return g_strdup (*cap && g_ascii_strtod (cap, NULL) > 0 ? str_of (labels, "not_checked")
-                                                          : str_of (labels, "no_cap"));
+  if (!any)
+    return g_strdup (str_of (labels, "no_cap"));
+  g_autofree char *usage = g_strdup_printf ("%.2f", eur);
+  g_autofree char *line = mn_fill (str_of (labels, "spend_used"), "{usage}", usage, NULL);
+  GString *s = g_string_new (line);
+  tag_append (s, over, str_of (labels, "over_cap"));
+  return g_string_free (s, FALSE);
+}
+
+/* ---- Budget: the keys' monthly caps, one row per key in Account (`minerva-config cap ID VALUE`) ---- */
+
+typedef struct {
+  Mn   *m;
+  char *id;
+} CapAsk;
+
+/* an amount in a key's unit: "€{v}" or "{v} characters" */
+static char *
+key_amount (Mn *m, const char *unit, double v)
+{
+  gboolean chars = !g_strcmp0 (unit, "chars");
+  g_autofree char *n = g_strdup_printf (chars ? "%.0f" : "%.2f", v);
+  return mn_fill (mn_label (m, "budget", chars ? "chars" : "money"), "{v}", n, NULL);
+}
+
+static void
+cap_saved (Mn *m, JsonObject *root, const char *err, gpointer data)
+{
+  if (err)
+    ns_fail (GTK_WIDGET (m->page), mn_label (m, "budget", "cap_failed"), err);
+  else
+    ns_toast (mn_label (m, "budget", "cap_saved"));
+  mn_refresh (m);
+}
+
+static void
+cap_entered (const char *text, gpointer data)
+{
+  CapAsk *a = data;
+  if (text) {
+    const char *const args[] = { "cap", a->id, text, "--json", NULL };
+    mn_run (a->m, args, cap_saved, NULL);
+  }
+  g_free (a->id);
+  g_free (a);
+}
+
+static void
+key_row_tapped (GtkWidget *row, gpointer data)
+{
+  Mn *m = data;
+  CapAsk *a = g_new0 (CapAsk, 1);
+  a->m = m;
+  a->id = g_strdup (g_object_get_data (G_OBJECT (row), "mn-id"));
+  const char *unit = g_object_get_data (G_OBJECT (row), "mn-unit");
+  ns_ask (GTK_WIDGET (m->page), g_object_get_data (G_OBJECT (row), "mn-name"),
+          mn_label (m, "budget", !g_strcmp0 (unit, "chars") ? "cap_ask_chars" : "cap_ask_money"),
+          g_object_get_data (G_OBJECT (row), "mn-cap"), FALSE, mn_label (m, "budget", "cap_ok"), cap_entered, a);
+}
+
+/* the rows again, from the status: a key added in Account appears, a key removed goes */
+static void
+keys_fill (Mn *m)
+{
+  if (!m->keys_g)
+    return;
+  ns_group_clear (m->keys_g);
+  JsonArray *a = arr_of (m->st, "key_budgets");
+  if (!a || !json_array_get_length (a)) {
+    GtkWidget *r = ns_row (m->keys_g, NULL, NULL, mn_label (m, "budget", "no_keys"), NULL);
+    gtk_widget_set_sensitive (r, FALSE);
+    return;
+  }
+  for (guint i = 0; i < json_array_get_length (a); i++) {
+    JsonObject *o = json_array_get_object_element (a, i);
+    const char *unit = str_of (o, "unit"), *cap = str_of (o, "cap");
+    gboolean metered = json_object_get_boolean_member_with_default (o, "metered", FALSE);
+    gboolean read = json_object_get_boolean_member_with_default (o, "read", FALSE);
+    double used = json_object_get_double_member_with_default (o, "used", 0), capv = g_ascii_strtod (cap, NULL);
+    g_autofree char *u = key_amount (m, unit, used), *c = key_amount (m, unit, capv), *sub = NULL;
+    if (!metered)
+      sub = g_strdup (mn_label (m, "budget", "key_unmetered"));
+    else if (!read)
+      sub = *cap ? mn_fill (mn_label (m, "budget", "key_cap"), "{cap}", c, NULL)
+                 : g_strdup (mn_label (m, "budget", "key_no_limit"));
+    else if (*cap)
+      sub = mn_fill (mn_label (m, "budget", "key_spent_of"), "{used}", u, "{cap}", c, NULL);
+    else
+      sub = mn_fill (mn_label (m, "budget", "key_spent"), "{used}", u, NULL);
+    GString *line = g_string_new (sub);
+    tag_append (line, json_object_get_boolean_member_with_default (o, "over", FALSE), mn_label (m, "budget", "key_over"));
+    GtkWidget *r = ns_row (m->keys_g, NULL, NULL, str_of (o, "name"), line->str);
+    g_string_free (line, TRUE);
+    if (!metered) {   /* nothing counts its spend: a cap could not hold, so the row is there but greyed */
+      gtk_widget_set_sensitive (r, FALSE);
+      continue;
+    }
+    if (*cap && read) {
+      GtkWidget *bar = gtk_level_bar_new_for_interval (0, 1);
+      gtk_level_bar_remove_offset_value (GTK_LEVEL_BAR (bar), GTK_LEVEL_BAR_OFFSET_LOW);
+      gtk_level_bar_remove_offset_value (GTK_LEVEL_BAR (bar), GTK_LEVEL_BAR_OFFSET_HIGH);
+      gtk_level_bar_remove_offset_value (GTK_LEVEL_BAR (bar), GTK_LEVEL_BAR_OFFSET_FULL);
+      gtk_level_bar_add_offset_value (GTK_LEVEL_BAR (bar), GTK_LEVEL_BAR_OFFSET_HIGH, 0.9);
+      gtk_level_bar_add_offset_value (GTK_LEVEL_BAR (bar), GTK_LEVEL_BAR_OFFSET_LOW, 1.0);
+      gtk_level_bar_set_value (GTK_LEVEL_BAR (bar), capv > 0 ? MIN (used / capv, 1.0) : 1.0);
+      gtk_widget_set_size_request (bar, 64, -1);
+      gtk_widget_set_valign (bar, GTK_ALIGN_CENTER);
+      ns_row_suffix (r, bar);
+    }
+    g_object_set_data_full (G_OBJECT (r), "mn-id", g_strdup (str_of (o, "id")), g_free);
+    g_object_set_data_full (G_OBJECT (r), "mn-name", g_strdup (str_of (o, "name")), g_free);
+    g_object_set_data_full (G_OBJECT (r), "mn-unit", g_strdup (unit), g_free);
+    g_object_set_data_full (G_OBJECT (r), "mn-cap", g_strdup (cap), g_free);
+    ns_row_on_activate (r, key_row_tapped, m);
+  }
 }
 
 /* the model in use, named as the pickers name it: the effective one, else the configured one */
@@ -1731,10 +1830,7 @@ update_fields (Mn *m)
     if (m->bypass)
       ns_switch_quiet (ns_row_get_switch (m->bypass), json_object_get_boolean_member (ev, "bypass"));
   }
-  if (m->spent) {
-    g_autofree char *t = spend_text (m);
-    ns_row_set_subtitle (m->spent, t);
-  }
+  keys_fill (m);
 }
 
 static void
@@ -1798,7 +1894,6 @@ mn_free (Mn *m)
     g_ptr_array_free (m->vp_actions, TRUE);
   for (int i = 0; i < 3; i++)
     g_free (m->vp_text[i]);
-  g_free (m->cap_key);
   g_strfreev (m->chain_ids);
   g_strfreev (m->stt_ids);
   g_clear_pointer (&m->stt_probe, json_object_unref);
@@ -2000,7 +2095,7 @@ budget_build (Mn *m)
 {
   JsonObject *p = mn_ui_page (m, "budget"), *s = obj_of (p, "sections"), *n = obj_of (p, "notes");
   page_title (m, "budget");
-  m->cap_key = g_strdup (money_cap_key (m));   /* the spent line is compared with it, the cap row or not */
+  m->keys_g = ns_group (m->content, ui_title (s, "keys"));
   m->budget_g = ns_group (m->content, ui_title (s, "budget"));
   note_if (n, "budget", m->content);
 }
@@ -2183,14 +2278,11 @@ build_rows (Mn *m)
       GtkWidget *r = field_row (m, m->budget_g, str_of (o, "label"), str_of (o, "key"), *kind ? kind : "float");
       g_object_set_data_full (G_OBJECT (r), "mn-key", g_strdup (str_of (o, "key")), g_free);
       g_ptr_array_add (m->caps, r);
-      if (!m->cap_key && json_object_get_boolean_member (o, "money"))
-        m->cap_key = g_strdup (str_of (o, "key"));
     }
     m->events = ns_row_info (m->budget_g, mn_label (m, "budget", "events_today"), "");
     m->bypass = ns_row_switch (m->budget_g, mn_label (m, "budget", "bypass"), mn_label (m, "budget", "bypass_help"),
                                NULL, NULL);
     g_signal_connect (ns_row_get_switch (m->bypass), "notify::active", G_CALLBACK (bypass_toggled), m);
-    m->spent = ns_row_info (m->budget_g, mn_label (m, "budget", "spent"), "");
   }
 }
 
