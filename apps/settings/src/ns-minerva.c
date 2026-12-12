@@ -271,18 +271,156 @@ mn_set (Mn *m, const char *key, const char *value)
 
 /* ---- pickers (built once) ---- */
 
+/* ---- the voice test (a picker row's "try" data): a text field and a button at the top of the voice picker; a voice
+ * picked, or the button, speaks the field's text with that voice (`minerva-config voice preview`) ---- */
+
+#define TRY_SCHEMA "de.yesman.NeoSettings"
+#define TRY_KEY    "voice-test-text"   /* the owner's test text; empty: the data's own */
+
+typedef struct {
+  Mn         *m;
+  JsonObject *conf;       /* label, text, button, playing, failed */
+  GSettings  *s;          /* where the owner's text is kept (NULL: an older schema, the data's text each time) */
+  char       *text;       /* the text to speak: the owner's, else the data's */
+  GtkWidget  *field;      /* the picker page's text row and button (weak: the page may be gone), the button's looks */
+  GtkWidget  *button, *idle, *busy;
+  guint       running;    /* tests asked and not answered (a newer one cuts the one that plays) */
+} Try;
+
+static void
+try_clear (Try *t)
+{
+  g_clear_object (&t->s);
+  g_free (t->text);
+  json_object_unref (t->conf);
+}
+
+static void
+try_unref (Try *t)
+{
+  g_rc_box_release_full (t, (GDestroyNotify) try_clear);
+}
+
+/* the button: its label, or a spinner and "Speaking…" while a test plays */
+static void
+try_show (Try *t)
+{
+  if (!t->button)
+    return;
+  gtk_widget_set_visible (t->idle, t->running == 0);
+  gtk_widget_set_visible (t->busy, t->running > 0);
+}
+
+static void
+try_done (Mn *m, JsonObject *root, const char *err, gpointer data)
+{
+  Try *t = data;
+  t->running--;
+  try_show (t);
+  if (err)
+    ns_fail (t->button ? t->button : GTK_WIDGET (m->page), str_of (t->conf, "failed"), err);
+  try_unref (t);
+}
+
+/* the field's text kept as the owner's (none when emptied or back to the data's) */
+static void
+try_entered (const char *text, gpointer data)
+{
+  Try *t = data;
+  if (!text)
+    return;
+  g_autofree char *trimmed = g_strstrip (g_strdup (text));
+  gboolean own = *trimmed && g_strcmp0 (trimmed, str_of (t->conf, "text"));
+  g_free (t->text);
+  t->text = g_strdup (*trimmed ? trimmed : str_of (t->conf, "text"));
+  if (t->s)
+    g_settings_set_string (t->s, TRY_KEY, own ? trimmed : "");
+}
+
+static void
+try_speak (Try *t, const char *voice)
+{
+  if (t->field)
+    try_entered (ns_row_value_get (t->field), t);   /* what the field shows now, even before Enter */
+  const char *const args[] = { "voice", "preview", "--json", "--voice", voice, NULL };
+  t->running++;
+  try_show (t);
+  mn_run_in (t->m, args, t->text, try_done, g_rc_box_acquire (t));
+}
+
 typedef struct {
   Mn    *m;
   char  *key;
   GStrv  ids;
   gboolean preview;   /* a sound picker ("preview": "tune"): a pick plays the sound too */
+  Try   *try;         /* a voice picker ("try"): a pick speaks the test text */
+  GtkWidget *row;
 } Choice;
+
+static void
+try_clicked (GtkButton *b, gpointer data)
+{
+  Choice *c = data;
+  guint i = ns_row_pick_selected (c->row);
+  try_speak (c->try, i < g_strv_length (c->ids) ? c->ids[i] : "");
+}
+
+/* the top of the voice picker: the test text, then the button */
+static void
+try_header (GtkWidget *content, gpointer data)
+{
+  Choice *c = data;
+  Try *t = c->try;
+  GtkWidget *g = ns_group (content, NULL);
+  t->field = ns_row_value (g, str_of (t->conf, "label"), t->text, FALSE, try_entered, t);
+  g_object_add_weak_pointer (G_OBJECT (t->field), (gpointer *) &t->field);
+  t->button = gtk_button_new ();
+  gtk_widget_add_css_class (t->button, "suggested-action");
+  gtk_widget_add_css_class (t->button, "pill");
+  gtk_widget_set_halign (t->button, GTK_ALIGN_CENTER);
+  gtk_widget_set_margin_top (t->button, 12);
+  gtk_widget_set_margin_bottom (t->button, 12);
+  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
+  t->idle = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
+  gtk_box_append (GTK_BOX (t->idle), gtk_image_new_from_icon_name ("media-playback-start-symbolic"));
+  gtk_box_append (GTK_BOX (t->idle), gtk_label_new (str_of (t->conf, "button")));
+  t->busy = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
+  GtkWidget *spin = gtk_spinner_new ();
+  gtk_spinner_set_spinning (GTK_SPINNER (spin), TRUE);
+  gtk_box_append (GTK_BOX (t->busy), spin);
+  gtk_box_append (GTK_BOX (t->busy), gtk_label_new (str_of (t->conf, "playing")));
+  gtk_box_append (GTK_BOX (box), t->idle);
+  gtk_box_append (GTK_BOX (box), t->busy);
+  gtk_button_set_child (GTK_BUTTON (t->button), box);
+  g_object_add_weak_pointer (G_OBJECT (t->button), (gpointer *) &t->button);
+  g_signal_connect (t->button, "clicked", G_CALLBACK (try_clicked), c);
+  gtk_box_append (GTK_BOX (content), t->button);
+  try_show (t);
+}
+
+/* a picker with the voice test at the top of its page */
+static void
+choice_try (Choice *c, JsonObject *conf)
+{
+  Try *t = g_rc_box_new0 (Try);
+  t->m = c->m;
+  t->conf = json_object_ref (conf);
+  t->s = ns_settings (TRY_SCHEMA);
+  if (t->s && !ns_has_key (t->s, TRY_KEY))
+    g_clear_object (&t->s);
+  g_autofree char *kept = t->s ? g_settings_get_string (t->s, TRY_KEY) : NULL;
+  t->text = g_strdup (kept && *kept ? kept : str_of (conf, "text"));
+  c->try = t;
+  ns_row_pick_set_header (c->row, try_header, c);
+}
 
 static void
 choice_free (Choice *c)
 {
   g_free (c->key);
   g_strfreev (c->ids);
+  if (c->try)
+    try_unref (c->try);
   g_free (c);
 }
 
@@ -302,6 +440,11 @@ choice_picked (GtkWidget *row, guint index, gpointer data)
   if (c->preview && *id && g_strcmp0 (id, "-")) {
     const char *const args[] = { "sound", "preview", id, "--json", NULL };
     mn_run (c->m, args, preview_done, NULL);
+    if (!g_strcmp0 (id, setting (c->m, c->key)))
+      return;   /* tapped again to hear it: nothing to save */
+  }
+  if (c->try) {
+    try_speak (c->try, id);
     if (!g_strcmp0 (id, setting (c->m, c->key)))
       return;   /* tapped again to hear it: nothing to save */
   }
@@ -1255,6 +1398,9 @@ build_groups (Mn *m, const char *page, gboolean after)
         c->preview = !g_strcmp0 (str_of (r, "preview"), "tune");
         row = ns_row_pick (grp, label, (const char *const *) labels->pdata, 0, choice_picked, c);
         ns_row_pick_set_reasons (row, (const char *const *) reasons->pdata);
+        c->row = row;
+        if (obj_of (r, "try"))
+          choice_try (c, obj_of (r, "try"));
         g_object_set_data_full (G_OBJECT (row), "mn-choice", c, (GDestroyNotify) choice_free);
         if (*help)
           ns_row_set_subtitle (row, help);
