@@ -56,6 +56,13 @@ struct Mn {
   gboolean   entries_built;             /* the index's rows are built once, from minerva_ui.json */
   gboolean   busy;
   gboolean   read_failed;               /* its popup shown: once until a status comes */
+  /* the phone's language models (a group's "llm" data): a switch each, one on at most; the one on shows its server */
+  JsonObject *llm_ui;                   /* its texts */
+  GtkWidget *llm_g, *llm_stats_g;       /* the models' switches; the server card of the one on */
+  GtkWidget *llm_state, *llm_in, *llm_out, *llm_mem, *llm_bat;
+  NsBusy    *llm_busy;                  /* while a model starts or stops */
+  guint      llm_poll;                  /* asks the server's statistics again while one is on */
+  gboolean   llm_switching, llm_asking, llm_read_failed;
 };
 
 /* ---- running minerva-config (ns-mc.c) ---- */
@@ -894,6 +901,202 @@ fill_value (GtkWidget *row, const char *value)
   ns_row_value_set (row, value);
 }
 
+/* ---- the phone's language models (a group's "llm" data, minerva-config llm): a switch per installed model, one on
+ * at most (turning one on serves it and turns the others off); the one on shows its server's state and statistics in a
+ * card of its own, asked again every two seconds while the page is shown. No model installed: one greyed row. ---- */
+
+#define LLM_POLL_S 2
+
+static const char *
+llm_text (Mn *m, const char *key)
+{
+  return str_of (m->llm_ui, key);
+}
+
+/* a model's name (the status's "llm" list), its id when it has none */
+static const char *
+llm_name (Mn *m, const char *id)
+{
+  JsonArray *ms = arr_of (obj_of (m->st, "llm"), "models");
+  for (guint i = 0; ms && i < json_array_get_length (ms); i++) {
+    JsonObject *o = json_array_get_object_element (ms, i);
+    if (!g_strcmp0 (str_of (o, "id"), id) && *str_of (o, "name"))
+      return str_of (o, "name");
+  }
+  return id;
+}
+
+static double
+llm_num (JsonObject *o, const char *key)
+{
+  return o && json_object_has_member (o, key) ? json_object_get_double_member (o, key) : 0;
+}
+
+static void
+llm_stats_done (Mn *m, JsonObject *root, const char *err, gpointer data)
+{
+  m->llm_asking = FALSE;
+  if (err || !root) {
+    if (!m->llm_read_failed)   /* it polls: one popup */
+      ns_error (GTK_WIDGET (m->page), llm_text (m, "state"), err);
+    m->llm_read_failed = TRUE;
+    return;
+  }
+  m->llm_read_failed = FALSE;
+  const char *st = str_of (root, "state");
+  if (!g_strcmp0 (st, "running") && json_object_get_boolean_member_with_default (root, "busy", FALSE))
+    st = "busy";
+  const char *shown = str_of (obj_of (m->llm_ui, "states"), st);
+  ns_row_set_subtitle (m->llm_state, *shown ? shown : st);
+
+  struct { GtkWidget *row; const char *rate, *live; } rates[] = {
+    { m->llm_in, "in_tps", "live_in" }, { m->llm_out, "out_tps", "live_out" } };
+  for (guint i = 0; i < G_N_ELEMENTS (rates); i++) {
+    g_autofree char *v = g_strdup_printf ("%.1f", llm_num (root, rates[i].rate));
+    gboolean live = json_object_get_boolean_member_with_default (root, rates[i].live, FALSE);
+    g_autofree char *t = mn_fill (llm_text (m, live ? "rate_now" : "rate_avg"), "{rate}", v, NULL);
+    ns_row_set_subtitle (rates[i].row, t);
+  }
+
+  double rss = llm_num (root, "rss_kib"), gpu = llm_num (root, "gpu_kib");
+  g_autofree char *total = g_strdup_printf ("%.0f", (rss + gpu) / 1024), *gmb = g_strdup_printf ("%.0f", gpu / 1024);
+  g_autofree char *mem = mn_fill (llm_text (m, "memory_value"), "{total}", total, "{gpu}", gmb, NULL);
+  ns_row_set_subtitle (m->llm_mem, mem);
+
+  JsonObject *b = obj_of (root, "battery");
+  gint64 calls = b ? (gint64) llm_num (b, "calls") : 0;
+  if (calls > 0) {
+    g_autofree char *pct = g_strdup_printf ("%.2f", llm_num (b, "percent"));
+    g_autofree char *mwh = g_strdup_printf ("%.1f", llm_num (b, "mwh"));
+    g_autofree char *n = g_strdup_printf ("%" G_GINT64_FORMAT, calls);
+    g_autofree char *v = mn_fill (llm_text (m, "battery_value"), "{percent}", pct, "{mwh}", mwh, "{calls}", n, NULL);
+    g_autofree char *t = g_strdup_printf ("%s\n%s", v, llm_text (m, "battery_help"));
+    ns_row_set_subtitle (m->llm_bat, t);
+  } else {
+    ns_row_set_subtitle (m->llm_bat, llm_text (m, "battery_none"));
+  }
+}
+
+static void
+llm_ask (Mn *m)
+{
+  if (m->llm_asking || m->llm_switching)
+    return;
+  m->llm_asking = TRUE;
+  const char *const args[] = { "llm", "stats", "--json", NULL };
+  mn_run (m, args, llm_stats_done, NULL);
+}
+
+static gboolean
+llm_tick (gpointer data)
+{
+  Mn *m = data;
+  if (gtk_widget_get_mapped (m->llm_stats_g))
+    llm_ask (m);
+  return G_SOURCE_CONTINUE;
+}
+
+typedef struct {
+  gboolean on;
+  char    *name;
+} LlmOp;
+
+static void
+llm_done (Mn *m, JsonObject *root, const char *err, gpointer data)
+{
+  LlmOp *op = data;
+  m->llm_switching = FALSE;
+  ns_busy_stop (m->llm_busy);
+  if (err) {
+    g_autofree char *h = mn_fill (llm_text (m, op->on ? "not_started" : "not_stopped"), "{model}", op->name, NULL);
+    ns_error (GTK_WIDGET (m->page), h, err);
+  } else {
+    g_autofree char *t = mn_fill (llm_text (m, op->on ? "done_on" : "done_off"), "{model}", op->name, NULL);
+    ns_toast (t);
+  }
+  g_free (op->name);
+  g_free (op);
+  mn_refresh (m);
+}
+
+static void
+llm_toggled (GtkWidget *sw, GParamSpec *pspec, gpointer data)
+{
+  Mn *m = data;
+  if (ns_switch_syncing (sw) || m->llm_switching)
+    return;
+  const char *id = g_object_get_data (G_OBJECT (sw), "mn-llm-id");
+  LlmOp *op = g_new0 (LlmOp, 1);
+  op->on = gtk_switch_get_active (GTK_SWITCH (sw));
+  op->name = g_strdup (llm_name (m, id));
+  m->llm_switching = TRUE;
+  /* one on at most: the others go off at once; nothing can be touched until it is done */
+  for (GtkWidget *row = gtk_widget_get_first_child (m->llm_g); row; row = gtk_widget_get_next_sibling (row)) {
+    GtkWidget *other = ns_row_get_switch (row);
+    if (other && other != sw && op->on)
+      ns_switch_quiet (other, FALSE);
+    gtk_widget_set_sensitive (row, FALSE);
+  }
+  ns_group_set_visible (m->llm_stats_g, FALSE);
+  g_autofree char *what = mn_fill (llm_text (m, op->on ? "starting" : "stopping"), "{model}", op->name, NULL);
+  NsBusyText t = { .what = what, .slow = llm_text (m, "slow"), .slow_s = 5 };
+  ns_busy_start (m->llm_busy, &t);
+  const char *const use[] = { "llm", "use", id, "--json", NULL };
+  const char *const off[] = { "llm", "off", "--json", NULL };
+  mn_run (m, op->on ? use : off, llm_done, op);
+}
+
+static void
+build_llm (Mn *m, JsonObject *lm)
+{
+  m->llm_ui = json_object_ref (lm);
+  m->llm_busy = ns_busy_new (m->sg_box);
+  m->llm_stats_g = ns_group (m->sg_box, "");
+  m->llm_state = ns_row (m->llm_stats_g, NULL, NULL, llm_text (m, "state"), "");
+  m->llm_in = ns_row (m->llm_stats_g, NULL, NULL, llm_text (m, "in"), "");
+  m->llm_out = ns_row (m->llm_stats_g, NULL, NULL, llm_text (m, "out"), "");
+  m->llm_mem = ns_row (m->llm_stats_g, NULL, NULL, llm_text (m, "memory"), "");
+  m->llm_bat = ns_row (m->llm_stats_g, NULL, NULL, llm_text (m, "battery"), "");
+  ns_group_set_visible (m->llm_stats_g, FALSE);
+}
+
+/* the switches anew from the status; the server card for the one on */
+static void
+fill_llm (Mn *m)
+{
+  if (!m->llm_g || m->llm_switching)
+    return;
+  JsonArray *ms = arr_of (obj_of (m->st, "llm"), "models");
+  guint n = ms ? json_array_get_length (ms) : 0;
+  const char *on = NULL;
+  ns_group_clear (m->llm_g);
+  if (!n)
+    gtk_widget_set_sensitive (ns_row (m->llm_g, NULL, NULL, llm_text (m, "none"), NULL), FALSE);
+  for (guint i = 0; i < n; i++) {
+    JsonObject *o = json_array_get_object_element (ms, i);
+    gboolean active = json_object_get_boolean_member_with_default (o, "active", FALSE);
+    GtkWidget *row = ns_row_switch (m->llm_g, llm_name (m, str_of (o, "id")), NULL, NULL, NULL);
+    GtkWidget *sw = ns_row_get_switch (row);
+    gtk_switch_set_active (GTK_SWITCH (sw), active);
+    g_object_set_data_full (G_OBJECT (sw), "mn-llm-id", g_strdup (str_of (o, "id")), g_free);
+    g_signal_connect (sw, "notify::active", G_CALLBACK (llm_toggled), m);
+    if (active)
+      on = str_of (o, "id");
+  }
+  GtkWidget *title = g_object_get_data (G_OBJECT (m->llm_stats_g), "ns-group-title");
+  if (on && title)
+    gtk_label_set_text (GTK_LABEL (title), llm_name (m, on));
+  ns_group_set_visible (m->llm_stats_g, on != NULL);
+  if (on) {
+    llm_ask (m);
+    if (!m->llm_poll)
+      m->llm_poll = g_timeout_add_seconds (LLM_POLL_S, llm_tick, m);
+  } else if (m->llm_poll) {
+    g_source_remove (m->llm_poll);
+    m->llm_poll = 0;
+  }
+}
+
 /* ---- the data-driven groups ----
  * `setting_groups` of the status (minerva-config, settings_ui.json) lists titled groups of rows: a key of brain.conf
  * with its label, kind (bool, choice, text, int, float), choices, and help. The page keeps no list of settings of its
@@ -1411,6 +1614,11 @@ build_groups (Mn *m, const char *page, gboolean after)
       }
       srow_add (m, row, r, kind);
     }
+    JsonObject *lm = obj_of (g, "llm");   /* the phone's language models: a switch each, then the server card */
+    if (lm && !m->llm_g) {
+      m->llm_g = grp;
+      build_llm (m, lm);
+    }
     JsonObject *ap = obj_of (g, "app");   /* a row that opens an app of the group's subject (Neo Voice) */
     if (ap)
       build_app_row (grp, ap);
@@ -1559,6 +1767,7 @@ status_done (Mn *m, JsonObject *root, const char *err, gpointer data)
   update_fields (m);
   fill_groups (m);
   fill_voiceprint (m);
+  fill_llm (m);
   fill_phrase (m);
 }
 
@@ -1582,6 +1791,9 @@ mn_free (Mn *m)
     g_ptr_array_free (m->srows, TRUE);
   if (m->poll_id)
     g_source_remove (m->poll_id);
+  if (m->llm_poll)
+    g_source_remove (m->llm_poll);
+  g_clear_pointer (&m->llm_ui, json_object_unref);
   if (m->vp_actions)
     g_ptr_array_free (m->vp_actions, TRUE);
   for (int i = 0; i < 3; i++)
