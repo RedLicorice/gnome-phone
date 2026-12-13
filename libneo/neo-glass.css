@@ -1,22 +1,23 @@
-/* The glass look («Vetro», the default since 2026-12-13): the cockpit's glass (Minerva cockpit/glass/) in the Neo apps.
- * Loaded after neo.css and the night app overrides while de.yesman.GnomePhone.Theme name is 'glass'. The colours are
- * the glass look's roles and extras (tools/theme/palette.json, defined by neo-style.c before this sheet); the alphas
- * are the recipe. Surfaces are translucent white with a 1 px light stroke over a deep blue-black with lapis and gold
- * washes; active things are gold glass with a touch of light (libneo draws its switches and the main button the same
+/* The glass looks («Vetro», the default since 2026-12-13, and «AMOLED nero»): the cockpit's glass (Minerva
+ * cockpit/glass/) in the Neo apps. Loaded after neo.css and the night app overrides while de.yesman.GnomePhone.Theme
+ * name is 'glass' or 'amoled'. The colours are the look's roles, extras and glass block (@neo_glass_*: base, float,
+ * strokes, washes; tools/theme/palette.json, defined by neo-style.c before this sheet); the alphas are the recipe.
+ * Surfaces are translucent white with a 1 px light stroke over a deep blue-black with lapis and gold washes (AMOLED:
+ * pure black, no washes, stronger strokes); active things are gold glass with a touch of light (libneo draws its switches and the main button the same
  * way: neo_glass_append). Nothing animates at rest; no blur (60 fps on the weaker phone). */
 
 /* --- the window: the base and the two washes */
 window.neo {
-  background-color: @neo_surface;
-  background-image: radial-gradient(circle farthest-side at 0% 0%, alpha(@neo_wall_vein, 0.33), transparent 70%),
-                    radial-gradient(circle farthest-side at 100% 100%, alpha(@neo_gold, 0.20), transparent 70%);
+  background-color: @neo_glass_bg;
+  background-image: radial-gradient(circle farthest-side at 0% 0%, @neo_glass_wash_a, transparent 70%),
+                    radial-gradient(circle farthest-side at 100% 100%, @neo_glass_wash_b, transparent 70%);
   color: @neo_on_surface;
 }
 
 /* --- surfaces: glass */
 .neo-card {
   background-color: alpha(@neo_white, 0.06);
-  border: 1px solid alpha(@neo_white, 0.10);
+  border: 1px solid @neo_glass_stroke;
   border-radius: 16px;
 }
 .neo-app-bar { background-color: transparent; }
@@ -36,14 +37,14 @@ window.neo {
 
 /* --- floating things over the content: the deep float */
 .neo-dialog, .neo-dialog.flush {
-  background-color: alpha(#161824, 0.96);
-  border: 1px solid alpha(@neo_white, 0.10);
+  background-color: alpha(@neo_glass_float, 0.96);
+  border: 1px solid @neo_glass_stroke;
   border-radius: 20px;
   box-shadow: 0 12px 32px alpha(black, 0.35);
 }
 .neo-snackbar {
-  background-color: alpha(#161824, 0.94);
-  border: 1px solid alpha(@neo_white, 0.10);
+  background-color: alpha(@neo_glass_float, 0.94);
+  border: 1px solid @neo_glass_stroke;
   border-radius: 14px;
   color: @neo_on_surface;
 }
@@ -67,7 +68,7 @@ window.neo button.suggested-action {
   color: @neo_white;
   border-radius: 99px;
 }
-window.neo switch { background-color: alpha(@neo_white, 0.05); border: 1px solid alpha(@neo_white, 0.09); }
+window.neo switch { background-color: alpha(@neo_white, 0.05); border: 1px solid @neo_glass_stroke_off; }
 window.neo switch:checked {
   background-color: transparent;
   background-image: linear-gradient(170deg, alpha(@neo_gold, 0.40), alpha(@neo_gold, 0.18) 60%, alpha(@neo_gold, 0.26));

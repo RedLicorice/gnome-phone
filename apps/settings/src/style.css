@@ -156,25 +156,26 @@ window.ns-ren dialog entry:focus-within, window.ns-ren dialog passwordentry:focu
   box-shadow: inset 0 0 0 1px @ns_gold, 0 0 8px alpha(@ns_amber, 0.5); }
 window.ns-ren dialog separator { background-color: alpha(@ns_silver, 0.25); }
 
-/* ---- the glass look («Vetro», the default since 2026-12-13; ns-look.c: ns-glass, ns-look-glass): the cockpit's glass.
- * A deep blue-black with a lapis and a gold wash, cards of translucent white with a 1 px light stroke, round glass
- * badges, and gold glass with a touch of light for what is on (the owner's recipe). The tokens come from
- * looks/ns-look-glass.css (tools/theme/palette.json); the alphas here are the recipe. No blur, no animation at rest. */
+/* ---- the glass looks («Vetro», the default since 2026-12-13, and «AMOLED nero»; ns-look.c: ns-glass, ns-look-<id>): the
+ * cockpit's glass. A deep blue-black with a lapis and a gold wash (AMOLED: pure black, no washes), cards of
+ * translucent white with a 1 px light stroke, round glass badges, and gold glass with a touch of light for what is on
+ * (the owner's recipe). The tokens come from looks/ns-look-<id>.css (tools/theme/palette.json, the strokes and washes
+ * too); the alphas here are the recipe. No blur, no animation at rest. */
 window.ns-glass, window.ns-glass .ns-root, window.ns-glass.ns-dark, window.ns-glass.ns-dark .ns-root {
   background-color: @ns_bg;
-  background-image: radial-gradient(circle farthest-side at 0% 0%, alpha(@ns_wall_vein, 0.33), transparent 70%),
-                    radial-gradient(circle farthest-side at 100% 100%, alpha(@ns_gold, 0.20), transparent 70%);
+  background-image: radial-gradient(circle farthest-side at 0% 0%, @ns_glass_wash_a, transparent 70%),
+                    radial-gradient(circle farthest-side at 100% 100%, @ns_glass_wash_b, transparent 70%);
   color: @ns_parchment; }
 window.ns-glass .ns-root { background: none; }
 window.ns-glass .ns-card, window.ns-glass.ns-dark .ns-card, window.ns-glass .ns-li, window.ns-glass.ns-dark .ns-li {
-  background-color: alpha(@ns_card, 0.06); border: 1px solid alpha(@ns_card, 0.10); border-radius: 18px; }
+  background-color: alpha(@ns_card, 0.06); border: 1px solid @ns_glass_stroke; border-radius: 18px; }
 window.ns-glass .ns-li { border-top-width: 0; border-bottom-width: 0; border-radius: 0; }
 window.ns-glass .ns-li-first { border-top-width: 1px; border-top-left-radius: 18px; border-top-right-radius: 18px; }
 window.ns-glass .ns-li-last { border-bottom-width: 1px; border-bottom-left-radius: 18px; border-bottom-right-radius: 18px; }
 window.ns-glass .ns-title, window.ns-glass label.title, window.ns-glass row { color: @ns_parchment; }
 window.ns-glass .ns-sub, window.ns-glass .ns-note, window.ns-glass .ns-group-title { color: @ns_silver; }
 window.ns-glass .ns-card separator, window.ns-glass .ns-li > separator { background-color: alpha(@ns_card, 0.08); }
-window.ns-window.ns-glass { --sidebar-border-color: alpha(@ns_card, 0.10); }
+window.ns-window.ns-glass { --sidebar-border-color: @ns_glass_stroke; }
 window.ns-glass .ns-card > row:active, window.ns-glass.ns-split .ns-card > row.ns-current { background-color: alpha(@ns_card, 0.07); }
 window.ns-glass .ns-accent { color: @ns_gold; }
 /* the round badges: a glass disc with the row's colour in its glyph */
@@ -185,7 +186,7 @@ window.ns-glass .ns-orange, window.ns-glass .ns-yellow { color: @ns_tertiary; }
 window.ns-glass .ns-red, window.ns-glass .ns-pink { color: @ns_error; }
 window.ns-glass .ns-grey { color: @ns_silver; }
 /* on: gold glass with a touch of light; off: faint glass */
-window.ns-glass switch { background-color: alpha(@ns_card, 0.05); border: 1px solid alpha(@ns_card, 0.09); }
+window.ns-glass switch { background-color: alpha(@ns_card, 0.05); border: 1px solid @ns_glass_stroke_off; }
 window.ns-glass switch:checked, window.ns-glass button.suggested-action, window.ns-glass .ns-fd-bar button.suggested-action {
   background-color: transparent;
   background-image: linear-gradient(170deg, alpha(@ns_gold, 0.40), alpha(@ns_gold, 0.18) 60%, alpha(@ns_gold, 0.26));
@@ -202,7 +203,7 @@ window.ns-glass entry:focus-within { box-shadow: inset 0 0 0 1px alpha(@ns_gold,
 window.ns-glass .ns-parallax-card.ns-picked .ns-parallax-thumb { border-color: alpha(@ns_gold, 0.80); }
 window.ns-glass button.ns-accent-dot:checked { border-color: alpha(@ns_gold, 0.80); }
 window.ns-glass .ns-danger { color: @ns_error; }
-window.ns-glass .ns-chip { background-color: alpha(@ns_card, 0.06); box-shadow: inset 0 0 0 1px alpha(@ns_card, 0.10); }
+window.ns-glass .ns-chip { background-color: alpha(@ns_card, 0.06); box-shadow: inset 0 0 0 1px @ns_glass_stroke; }
 /* liquid: every glass surface is a lens (a lit rim on top, a darker one below); a press squeezes and lights what it
  * touches, the release springs back past its size and settles (GTK 4 on the GPU; nothing moves at rest) */
 window.ns-glass .ns-card, window.ns-glass .ns-li-first, window.ns-glass .ns-li-last, window.ns-glass switch,
@@ -221,14 +222,14 @@ window.ns-glass switch:checked, window.ns-glass button.suggested-action {
   box-shadow: inset 0 1px 0 alpha(white, 0.40), inset 0 -1px 0 alpha(black, 0.25), 0 0 8px alpha(@ns_gold, 0.22); }
 /* dialogs: the deep float, a light stroke, gold glass for the answer */
 window.ns-window.ns-glass, window.ns-window.ns-glass.ns-dark {
-  --dialog-bg-color: alpha(#161824, 0.97); --dialog-fg-color: @ns_parchment;
+  --dialog-bg-color: alpha(@ns_glass_float, 0.97); --dialog-fg-color: @ns_parchment;
   --shade-color: alpha(@ns_scrim, 0.62);
   --accent-bg-color: alpha(@ns_gold, 0.30); --accent-fg-color: white; --accent-color: @ns_gold;
   --destructive-bg-color: alpha(@ns_error, 0.30); --destructive-fg-color: white; --destructive-color: @ns_error; }
 window.ns-glass dialog.alert sheet, window.ns-glass dialog sheet {
-  border-radius: 20px; box-shadow: inset 0 0 0 1px alpha(@ns_card, 0.10), 0 12px 32px alpha(black, 0.35); }
+  border-radius: 20px; box-shadow: inset 0 0 0 1px @ns_glass_stroke, 0 12px 32px alpha(black, 0.35); }
 window.ns-glass dialog entry, window.ns-glass dialog passwordentry {
-  background-color: alpha(@ns_card, 0.06); color: @ns_parchment; box-shadow: inset 0 0 0 1px alpha(@ns_card, 0.10); }
+  background-color: alpha(@ns_card, 0.06); color: @ns_parchment; box-shadow: inset 0 0 0 1px @ns_glass_stroke; }
 window.ns-glass dialog separator { background-color: alpha(@ns_card, 0.10); }
 
 /* the multi-line editors of Minerva > Prompt (system prompt, state template) */

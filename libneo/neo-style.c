@@ -70,7 +70,7 @@ neo_theme_is_renaissance (void)
 gboolean
 neo_theme_is_glass (void)
 {
-  return look != NULL && g_strcmp0 (look->id, "glass") == 0;
+  return look != NULL && look->glass != NULL;   /* glass or amoled: the looks with a glass block */
 }
 
 const char *
@@ -205,6 +205,7 @@ load_css (void)
     {
       /* the glass look: the apps' own colours as at night, then its surfaces (no Renaissance ornament or type) */
       add_sheet (css, "/de/yesman/neo/neo-renaissance-apps-night.css");
+      g_string_append (css, look->glass);   /* @neo_glass_*: the look's glass block (base, float, strokes, washes) */
       add_sheet (css, "/de/yesman/neo/neo-glass.css");
     }
   else if (look)
@@ -233,20 +234,16 @@ theme_string (const char *key)
   return value;
 }
 
-/* The look in force: the glass look while the setting is 'glass' (the default), whatever the system style; none while
- * it is neither that nor 'renaissance' (or its schema is not installed: such a phone stays on the stock look); else the night-look when the system style is dark, the day-look when it is not. An older schema
+/* The look in force: a glass look while the setting names one ('glass', the default, or 'amoled'), whatever the system
+ * style; none while it is neither that nor 'renaissance' (or its schema is not installed: such a phone stays on the stock look); else the night-look when the system style is dark, the day-look when it is not. An older schema
  * without the two keys has the one look of v3, plum, at night, and marble by day. */
 static const NeoLook *
 look_wanted (void)
 {
   g_autofree char *name = theme_settings ? g_settings_get_string (theme_settings, "name") : NULL;
-  if (g_strcmp0 (name, "glass") == 0)
-    {
-      for (guint i = 0; i < G_N_ELEMENTS (neo_looks); i++)
-        if (g_strcmp0 (neo_looks[i].id, "glass") == 0)
-          return &neo_looks[i];
-      return NULL;
-    }
+  for (guint i = 0; i < G_N_ELEMENTS (neo_looks); i++)
+    if (neo_looks[i].glass && g_strcmp0 (name, neo_looks[i].id) == 0)
+      return &neo_looks[i];
   if (g_strcmp0 (name, "renaissance") != 0)
     return NULL;
   gboolean dark = iface_settings && g_settings_get_enum (iface_settings, "color-scheme") == 1;   /* prefer-dark */
@@ -282,7 +279,7 @@ static void
 mark_window (GtkWidget *window)
 {
   static const char *const classes[] = { "neo-look-day", "neo-look-night", "neo-look-marble", "neo-look-sea",
-                                         "neo-look-forest", "neo-look-plum", "neo-look-glass" };
+                                         "neo-look-forest", "neo-look-plum", "neo-look-glass", "neo-look-amoled" };
   for (guint i = 0; i < G_N_ELEMENTS (classes); i++)
     gtk_widget_remove_css_class (window, classes[i]);
   if (!look)
@@ -665,7 +662,8 @@ neo_glass_append (GtkSnapshot *snapshot, const GskRoundedRect *rect, float t)
   }
   gtk_snapshot_pop (snapshot);
   GdkRGBA stroke_off = white, stroke_on = gold;
-  stroke_off.alpha = 0.09f;
+  if (!look || !look->glass_edge || !gdk_rgba_parse (&stroke_off, look->glass_edge))
+    stroke_off.alpha = 0.09f;   /* the look's off edge (white .09, AMOLED .15) */
   stroke_on.alpha = 0.55f;
   GdkRGBA stroke = neo_rgba_mix (&stroke_off, &stroke_on, t);
   float widths[4] = { 1, 1, 1, 1 };
