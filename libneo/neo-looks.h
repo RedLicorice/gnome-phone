@@ -2,12 +2,14 @@
  * file. Included by neo-style.c after the NeoColor enum. */
 
 typedef struct {
-  const char *id;            /* marble, sea, forest, plum, glass */
+  const char *id;            /* marble, sea, forest, plum, glass, amoled */
   gboolean    day;           /* a light scheme */
   guint32     role[NEO_N_COLORS];
   guint32     ink, gold, gold_hi, accent, silver, silver_dim, wall_a, wall_b, wall_vein, card, line, hover, scrim,
               chisel_lit, chisel_dark, glow, lapis;
   const char *card_a, *rim, *cardsh;   /* CSS colours: card at its alpha, inset rim, shadow under a card */
+  const char *glass;         /* a glass look's block as @define-color neo_glass_<key> lines; NULL in others */
+  const char *glass_edge;    /* its stroke_off: the edge of gold glass when off (neo_glass_append); or NULL */
 } NeoLook;
 
 static const NeoLook neo_looks[] = {
@@ -59,7 +61,9 @@ static const NeoLook neo_looks[] = {
     0x3c3e4a, /* chisel_dark */
     0x2f6b4f, /* glow */
     0x23418f, /* lapis */
-    "rgba(250, 250, 247, 0.8)", "rgba(255, 255, 255, 0.9)", "rgba(60, 64, 80, 0.16)" },
+    "rgba(250, 250, 247, 0.8)", "rgba(255, 255, 255, 0.9)", "rgba(60, 64, 80, 0.16)",
+    NULL,
+    NULL },
   { "sea", TRUE,
     { /* roles */
       [NEO_PRIMARY] = 0x9a6f2c,
@@ -108,7 +112,9 @@ static const NeoLook neo_looks[] = {
     0x3c3e4a, /* chisel_dark */
     0x2f7fb8, /* glow */
     0x23418f, /* lapis */
-    "rgba(251, 247, 238, 0.8)", "rgba(255, 255, 255, 0.9)", "rgba(60, 64, 80, 0.16)" },
+    "rgba(251, 247, 238, 0.8)", "rgba(255, 255, 255, 0.9)", "rgba(60, 64, 80, 0.16)",
+    NULL,
+    NULL },
   { "forest", FALSE,
     { /* roles */
       [NEO_PRIMARY] = 0xe3c98a,
@@ -157,7 +163,9 @@ static const NeoLook neo_looks[] = {
     0x000000, /* chisel_dark */
     0x8fc29a, /* glow */
     0x23418f, /* lapis */
-    "rgba(12, 22, 17, 0.8)", "rgba(255, 255, 255, 0.06)", "rgba(0, 0, 0, 0.5)" },
+    "rgba(12, 22, 17, 0.8)", "rgba(255, 255, 255, 0.06)", "rgba(0, 0, 0, 0.5)",
+    NULL,
+    NULL },
   { "plum", FALSE,
     { /* roles */
       [NEO_PRIMARY] = 0xd9b26a,
@@ -206,7 +214,9 @@ static const NeoLook neo_looks[] = {
     0x000000, /* chisel_dark */
     0xff9f2e, /* glow */
     0x23418f, /* lapis */
-    "rgba(22, 18, 30, 0.8)", "rgba(255, 255, 255, 0.06)", "rgba(0, 0, 0, 0.5)" },
+    "rgba(22, 18, 30, 0.8)", "rgba(255, 255, 255, 0.06)", "rgba(0, 0, 0, 0.5)",
+    NULL,
+    NULL },
   { "glass", FALSE,
     { /* roles */
       [NEO_PRIMARY] = 0xd9b26a,
@@ -255,5 +265,58 @@ static const NeoLook neo_looks[] = {
     0x000000, /* chisel_dark */
     0xa9c1ff, /* glow */
     0x23418f, /* lapis */
-    "rgba(255, 255, 255, 0.06)", "rgba(255, 255, 255, 0.06)", "rgba(0, 0, 0, 0.5)" },
+    "rgba(255, 255, 255, 0.06)", "rgba(255, 255, 255, 0.06)", "rgba(0, 0, 0, 0.5)",
+    "@define-color neo_glass_bad #ff7a7a;\n@define-color neo_glass_bg #0c0d14;\n@define-color neo_glass_float #161824;\n@define-color neo_glass_gold #d9b26a;\n@define-color neo_glass_lapis #23418f;\n@define-color neo_glass_link #a9c1ff;\n@define-color neo_glass_ok #5ad08a;\n@define-color neo_glass_on_solid #12131c;\n@define-color neo_glass_stroke rgba(255, 255, 255, 0.10);\n@define-color neo_glass_stroke_off rgba(255, 255, 255, 0.09);\n@define-color neo_glass_text #eeeeff;\n@define-color neo_glass_text_2 #9999aa;\n@define-color neo_glass_warn #f2b94b;\n@define-color neo_glass_wash_a rgba(35, 65, 143, 0.33);\n@define-color neo_glass_wash_b rgba(217, 178, 106, 0.20);\n@define-color neo_glass_white #ffffff;\n",
+    "rgba(255, 255, 255, 0.09)" },
+  { "amoled", FALSE,
+    { /* roles */
+      [NEO_PRIMARY] = 0xd9b26a,
+      [NEO_ON_PRIMARY] = 0x12131c,
+      [NEO_PRIMARY_CONTAINER] = 0x3a3222,
+      [NEO_ON_PRIMARY_CONTAINER] = 0xf0dcb0,
+      [NEO_INVERSE_PRIMARY] = 0x8a6f3a,
+      [NEO_SECONDARY] = 0xa9c1ff,
+      [NEO_ON_SECONDARY] = 0x0c1a3d,
+      [NEO_SECONDARY_CONTAINER] = 0x23345e,
+      [NEO_ON_SECONDARY_CONTAINER] = 0xd3deff,
+      [NEO_TERTIARY] = 0xf2b94b,
+      [NEO_ON_TERTIARY] = 0x3a2600,
+      [NEO_TERTIARY_CONTAINER] = 0x4a3510,
+      [NEO_ON_TERTIARY_CONTAINER] = 0xffdca8,
+      [NEO_ERROR] = 0xff7a7a,
+      [NEO_ERROR_CONTAINER] = 0x5e1b27,
+      [NEO_SURFACE] = 0x000000,
+      [NEO_SURFACE_CONTAINER_LOWEST] = 0x000000,
+      [NEO_SURFACE_CONTAINER_LOW] = 0x101119,
+      [NEO_SURFACE_CONTAINER] = 0x151724,
+      [NEO_SURFACE_CONTAINER_HIGH] = 0x1b1d2b,
+      [NEO_SURFACE_CONTAINER_HIGHEST] = 0x222434,
+      [NEO_SURFACE_BRIGHT] = 0x2a2d3e,
+      [NEO_ON_SURFACE] = 0xeeeeff,
+      [NEO_ON_SURFACE_VARIANT] = 0x9999aa,
+      [NEO_OUTLINE] = 0x7d7d90,
+      [NEO_OUTLINE_VARIANT] = 0x2e3040,
+      [NEO_INVERSE_SURFACE] = 0xeeeeff,
+      [NEO_WHITE] = 0xffffff,
+    },
+    0xeeeeff, /* ink */
+    0xd9b26a, /* gold */
+    0xf0dcb0, /* gold_hi */
+    0xa9c1ff, /* accent */
+    0x9999aa, /* silver */
+    0x7d7d90, /* silver_dim */
+    0x000000, /* wall_a */
+    0x000000, /* wall_b */
+    0x23418f, /* wall_vein */
+    0xffffff, /* card */
+    0xffffff, /* line */
+    0xcbd8ff, /* hover */
+    0x000000, /* scrim */
+    0xffffff, /* chisel_lit */
+    0x000000, /* chisel_dark */
+    0xa9c1ff, /* glow */
+    0x23418f, /* lapis */
+    "rgba(255, 255, 255, 0.06)", "rgba(255, 255, 255, 0.06)", "rgba(0, 0, 0, 0.5)",
+    "@define-color neo_glass_bad #ff7a7a;\n@define-color neo_glass_bg #000000;\n@define-color neo_glass_float #000000;\n@define-color neo_glass_gold #d9b26a;\n@define-color neo_glass_lapis #23418f;\n@define-color neo_glass_link #a9c1ff;\n@define-color neo_glass_ok #5ad08a;\n@define-color neo_glass_on_solid #12131c;\n@define-color neo_glass_stroke rgba(255, 255, 255, 0.15);\n@define-color neo_glass_stroke_off rgba(255, 255, 255, 0.15);\n@define-color neo_glass_text #eeeeff;\n@define-color neo_glass_text_2 #9999aa;\n@define-color neo_glass_warn #f2b94b;\n@define-color neo_glass_wash_a rgba(35, 65, 143, 0);\n@define-color neo_glass_wash_b rgba(217, 178, 106, 0);\n@define-color neo_glass_white #ffffff;\n",
+    "rgba(255, 255, 255, 0.15)" },
 };

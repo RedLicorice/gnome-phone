@@ -1104,8 +1104,9 @@ ns_page_wallpaper (GtkWidget *row, gpointer data)
   g = ns_group (c, _ ("Style"));
   GSettings *look = ns_page_settings (page, "de.yesman.GnomePhone.Theme");
   if (look) {
-    static const char *const looks[] = { "glass", "renaissance", "default", NULL };
-    static const char *const look_labels[] = { N_ ("Glass"), N_ ("Cyberpunk Renaissance"), N_ ("Stock"), NULL };
+    static const char *const looks[] = { "glass", "amoled", "renaissance", "default", NULL };
+    static const char *const look_labels[] = { N_ ("Glass"), N_ ("AMOLED black"), N_ ("Cyberpunk Renaissance"),
+                                                N_ ("Stock"), NULL };
     ns_row_choice (g, _ ("Look"), look, "name", looks, look_labels);
     /* the two variants: the day one is used while Dark mode (below) is off, the night one while it is on. Picking
      * applies at once (the choice writes the setting, libneo, the shell and this window follow it live). Older schemas

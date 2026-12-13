@@ -2357,6 +2357,10 @@ msgstr "Cyberpunk Renaissance"
 msgid "Glass"
 msgstr "Vetro"
 
+#: src/ns-pages.c
+msgid "AMOLED black"
+msgstr "AMOLED nero"
+
 #: src/ns-pages.c:1109 src/ns-shell.c:455
 msgid "Look"
 msgstr "Aspetto"

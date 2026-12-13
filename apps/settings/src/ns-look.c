@@ -7,13 +7,14 @@
 typedef struct {
   const char *id;
   gboolean    day;
+  gboolean    glass;                       /* a glass look: Vetro, or AMOLED nero (pure black) */
 } Look;
 
-static const Look looks[] = { { "marble", TRUE }, { "sea", TRUE }, { "forest", FALSE }, { "plum", FALSE }, { "glass", FALSE } };
-#define GLASS (&looks[4])
+static const Look looks[] = { { "marble", TRUE }, { "sea", TRUE }, { "forest", FALSE }, { "plum", FALSE },
+                              { "glass", FALSE, TRUE }, { "amoled", FALSE, TRUE } };
 
-/* the glass look's wallpaper, made and installed by Minerva's minerva-phosh-theme (phosh/theme/theme.conf) */
-#define GLASS_WALLPAPER "/usr/share/backgrounds/minerva/glass.jpg"
+/* a glass look's wallpaper, made and installed by Minerva's minerva-phosh-theme (phosh/theme/theme.conf) */
+#define GLASS_WALLPAPER_DIR "/usr/share/backgrounds/minerva"
 
 static const Look   *look;                 /* in force, NULL in the stock look */
 static GSettings    *theme, *iface;
@@ -30,14 +31,15 @@ theme_string (const char *key)
   return theme && ns_has_key (theme, key) ? g_settings_get_string (theme, key) : NULL;
 }
 
-/* the same rule as libneo's neo_theme_look (): the glass look for 'glass'; for 'renaissance' the setting's night-look in a
- * dark system style, else its day-look */
+/* the same rule as libneo's neo_theme_look (): the glass look the setting names ('glass', 'amoled'); for 'renaissance'
+ * the setting's night-look in a dark system style, else its day-look */
 static const Look *
 look_wanted (void)
 {
   g_autofree char *name = theme ? g_settings_get_string (theme, "name") : NULL;
-  if (g_strcmp0 (name, "glass") == 0)
-    return GLASS;
+  for (guint i = 0; i < G_N_ELEMENTS (looks); i++)
+    if (looks[i].glass && g_strcmp0 (name, looks[i].id) == 0)
+      return &looks[i];
   if (g_strcmp0 (name, "renaissance") != 0)
     return NULL;
   gboolean dark = iface && g_settings_get_enum (iface, "color-scheme") == 1;   /* prefer-dark */
@@ -85,13 +87,14 @@ static void
 mark_window (void)
 {
   static const char *const classes[] = { "ns-ren", "ns-glass", "ns-look-day", "ns-look-night", "ns-look-marble",
-                                         "ns-look-sea", "ns-look-forest", "ns-look-plum", "ns-look-glass" };
+                                         "ns-look-sea", "ns-look-forest", "ns-look-plum", "ns-look-glass",
+                                         "ns-look-amoled" };
   for (guint i = 0; i < G_N_ELEMENTS (classes); i++)
     gtk_widget_remove_css_class (window, classes[i]);
   if (!look)
     return;
   g_autofree char *id = g_strconcat ("ns-look-", look->id, NULL);
-  gtk_widget_add_css_class (window, look == GLASS ? "ns-glass" : "ns-ren");
+  gtk_widget_add_css_class (window, look->glass ? "ns-glass" : "ns-ren");
   gtk_widget_add_css_class (window, look->day ? "ns-look-day" : "ns-look-night");
   gtk_widget_add_css_class (window, id);
 }
@@ -129,7 +132,7 @@ pack_icons_dir (gboolean day)
 static GdkTexture *
 glyph_for (const char *icon_name)
 {
-  if (!look || look == GLASS || !icon_name)   /* the glass look keeps the icon theme's icons, in glass discs */
+  if (!look || look->glass || !icon_name)   /* the glass looks keep the icon theme's icons, in glass discs */
     return NULL;
   const char *dir = pack_icons_dir (look->day);
   if (!*dir)
@@ -203,9 +206,24 @@ look_changed (GSettings *settings, const char *key, gpointer data)
   }
 }
 
+/* a glass look's wallpaper: <dir>/<look>.jpg */
+static char *
+glass_path (const Look *l)
+{
+  return g_strdup_printf (GLASS_WALLPAPER_DIR "/%s.jpg", l->id);
+}
+
+static gboolean
+is_wallpaper_of (const char *uri, const Look *l)
+{
+  g_autofree char *path = glass_path (l);
+  g_autofree char *own = g_filename_to_uri (path, NULL, NULL);
+  return g_strcmp0 (uri, own) == 0;
+}
+
 /* What a look picked here changes outside Neo Settings: Phosh's sheet (mobi.phosh.shell theme: the minerva-<look> sheets
- * of Minerva's minerva-phosh-theme, Phosh's own for the stock look), and with the glass look its wallpaper and round
- * icons. The wallpaper in use is kept in previous-wallpaper and comes back when another look is picked. Only on a
+ * of Minerva's minerva-phosh-theme, Phosh's own for the stock look), and with a glass look its wallpaper and round
+ * icons. The user's wallpaper is kept in previous-wallpaper and comes back when a look without one is picked. Only on a
  * change: what a phone was set up with stays until then. */
 static void
 apply_outside (GSettings *settings, const char *key, gpointer data)
@@ -221,24 +239,29 @@ apply_outside (GSettings *settings, const char *key, gpointer data)
   g_autoptr (GSettings) bg = ns_settings ("org.gnome.desktop.background");
   g_autoptr (GSettings) icons = ns_settings ("org.gnome.desktop.interface");
   g_autoptr (GSettings) lock = ns_settings ("org.gnome.desktop.screensaver");   /* the lock screen's picture */
-  g_autofree char *glass_uri = g_filename_to_uri (GLASS_WALLPAPER, NULL, NULL);
   g_autofree char *uri = bg ? g_settings_get_string (bg, "picture-uri") : NULL;
   const char *const keys[] = { "picture-uri", "picture-uri-dark" };
-  if (want == GLASS) {
-    if (bg && g_file_test (GLASS_WALLPAPER, G_FILE_TEST_IS_REGULAR) && g_strcmp0 (uri, glass_uri) != 0) {
-      if (ns_has_key (theme, "previous-wallpaper"))
+  gboolean on_glass_wallpaper = FALSE;   /* the one in use is a glass look's own, not the user's */
+  for (guint i = 0; i < G_N_ELEMENTS (looks); i++)
+    if (looks[i].glass && is_wallpaper_of (uri, &looks[i]))
+      on_glass_wallpaper = TRUE;
+  if (want && want->glass) {
+    g_autofree char *path = glass_path (want);
+    g_autofree char *want_uri = g_filename_to_uri (path, NULL, NULL);
+    if (bg && g_file_test (path, G_FILE_TEST_IS_REGULAR) && !is_wallpaper_of (uri, want)) {
+      if (!on_glass_wallpaper && ns_has_key (theme, "previous-wallpaper"))
         g_settings_set_string (theme, "previous-wallpaper", uri);
       for (guint i = 0; i < G_N_ELEMENTS (keys); i++)
-        g_settings_set_string (bg, keys[i], glass_uri);
+        g_settings_set_string (bg, keys[i], want_uri);
       if (lock && ns_has_key (lock, "picture-uri"))
-        g_settings_set_string (lock, "picture-uri", glass_uri);
+        g_settings_set_string (lock, "picture-uri", want_uri);
     }
     if (icons)
       g_settings_set_string (icons, "icon-theme", "neo-round");
     return;
   }
   g_autofree char *previous = theme_string ("previous-wallpaper");
-  if (bg && g_strcmp0 (uri, glass_uri) == 0 && previous && *previous) {
+  if (bg && on_glass_wallpaper && previous && *previous) {
     for (guint i = 0; i < G_N_ELEMENTS (keys); i++)
       g_settings_set_string (bg, keys[i], previous);
     if (lock && ns_has_key (lock, "picture-uri"))
