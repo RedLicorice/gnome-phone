@@ -5,5 +5,6 @@
     <file>neo-renaissance.css</file>
     <file>neo-renaissance-apps-day.css</file>
     <file>neo-renaissance-apps-night.css</file>
+    <file>neo-glass.css</file>
   </gresource>
 </gresources>

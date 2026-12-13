@@ -92,7 +92,8 @@ Description: GNOME as a phone (metapackage)
 
 Package: gnome-shell-extension-gnome-phone
 Architecture: all
-Depends: gnome-shell (>= 51~),
+Depends: libneo-1-0 (>= ${source:Version}),
+         gnome-shell (>= 51~),
          gnome-shell (<< 52~),
          neo-launcher (>= ${source:Version}),
          gnome-phone-daemons (>= ${source:Version}),
@@ -239,6 +240,8 @@ Section: libs
 Depends: fonts-neo-roboto (= ${source:Version}),
          ${shlibs:Depends},
          ${misc:Depends},
+Breaks: gnome-shell-extension-gnome-phone (<< ${source:Version})
+Replaces: gnome-shell-extension-gnome-phone (<< ${source:Version})
 Description: Material 3 widgets of the Neo phone apps
  libneo holds what the Neo apps share: their Material 3 look the way
  LineageOS draws it, ripples, pressable surfaces, switches, the navigation

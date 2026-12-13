@@ -5,11 +5,14 @@
       <choices>
         <choice value="default"/>
         <choice value="renaissance"/>
+        <choice value="glass"/>
       </choices>
-      <default>'default'</default>
+      <default>'glass'</default>
       <summary>Look of the phone</summary>
       <description>'default' is the stock Android 16 look. 'renaissance' is Cyberpunk meets Italian Renaissance: gold
       leaf, lapis and parchment on OLED black, neon cyan edges, Michelangelus capitals where the font is installed.
+      'glass' (the default, owner 2026-12-13) is the cockpit's «Vetro»: deep blue-black with lapis and gold washes,
+      translucent white surfaces, gold glass for what is on.
       The shell and the Neo apps follow it live; the kiosk picks it up on its next start.</description>
     </key>
     <key name="day-look" type="s">

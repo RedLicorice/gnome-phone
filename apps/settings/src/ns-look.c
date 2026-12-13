@@ -9,7 +9,11 @@ typedef struct {
   gboolean    day;
 } Look;
 
-static const Look looks[] = { { "marble", TRUE }, { "sea", TRUE }, { "forest", FALSE }, { "plum", FALSE } };
+static const Look looks[] = { { "marble", TRUE }, { "sea", TRUE }, { "forest", FALSE }, { "plum", FALSE }, { "glass", FALSE } };
+#define GLASS (&looks[4])
+
+/* the glass look's wallpaper, made and installed by Minerva's minerva-phosh-theme (phosh/theme/theme.conf) */
+#define GLASS_WALLPAPER "/usr/share/backgrounds/minerva/glass.jpg"
 
 static const Look   *look;                 /* in force, NULL in the stock look */
 static GSettings    *theme, *iface;
@@ -26,11 +30,14 @@ theme_string (const char *key)
   return theme && ns_has_key (theme, key) ? g_settings_get_string (theme, key) : NULL;
 }
 
-/* the same rule as libneo's neo_theme_look (): the setting's night-look in a dark system style, else its day-look */
+/* the same rule as libneo's neo_theme_look (): the glass look for 'glass'; for 'renaissance' the setting's night-look in a
+ * dark system style, else its day-look */
 static const Look *
 look_wanted (void)
 {
   g_autofree char *name = theme ? g_settings_get_string (theme, "name") : NULL;
+  if (g_strcmp0 (name, "glass") == 0)
+    return GLASS;
   if (g_strcmp0 (name, "renaissance") != 0)
     return NULL;
   gboolean dark = iface && g_settings_get_enum (iface, "color-scheme") == 1;   /* prefer-dark */
@@ -77,14 +84,14 @@ load_css (void)
 static void
 mark_window (void)
 {
-  static const char *const classes[] = { "ns-ren", "ns-look-day", "ns-look-night", "ns-look-marble", "ns-look-sea",
-                                         "ns-look-forest", "ns-look-plum" };
+  static const char *const classes[] = { "ns-ren", "ns-glass", "ns-look-day", "ns-look-night", "ns-look-marble",
+                                         "ns-look-sea", "ns-look-forest", "ns-look-plum", "ns-look-glass" };
   for (guint i = 0; i < G_N_ELEMENTS (classes); i++)
     gtk_widget_remove_css_class (window, classes[i]);
   if (!look)
     return;
   g_autofree char *id = g_strconcat ("ns-look-", look->id, NULL);
-  gtk_widget_add_css_class (window, "ns-ren");
+  gtk_widget_add_css_class (window, look == GLASS ? "ns-glass" : "ns-ren");
   gtk_widget_add_css_class (window, look->day ? "ns-look-day" : "ns-look-night");
   gtk_widget_add_css_class (window, id);
 }
@@ -122,7 +129,7 @@ pack_icons_dir (gboolean day)
 static GdkTexture *
 glyph_for (const char *icon_name)
 {
-  if (!look || !icon_name)
+  if (!look || look == GLASS || !icon_name)   /* the glass look keeps the icon theme's icons, in glass discs */
     return NULL;
   const char *dir = pack_icons_dir (look->day);
   if (!*dir)
@@ -196,6 +203,51 @@ look_changed (GSettings *settings, const char *key, gpointer data)
   }
 }
 
+/* What a look picked here changes outside Neo Settings: Phosh's sheet (mobi.phosh.shell theme: the minerva-<look> sheets
+ * of Minerva's minerva-phosh-theme, Phosh's own for the stock look), and with the glass look its wallpaper and round
+ * icons. The wallpaper in use is kept in previous-wallpaper and comes back when another look is picked. Only on a
+ * change: what a phone was set up with stays until then. */
+static void
+apply_outside (GSettings *settings, const char *key, gpointer data)
+{
+  const Look *want = look_wanted ();
+  g_autoptr (GSettings) shell = ns_settings ("mobi.phosh.shell");
+  if (shell && ns_has_key (shell, "theme")) {
+    g_autofree char *sheet = want ? g_strconcat ("minerva-", want->id, NULL) : g_strdup ("");
+    g_settings_set_string (shell, "theme", sheet);
+  }
+  if (g_strcmp0 (key, "name") != 0)
+    return;
+  g_autoptr (GSettings) bg = ns_settings ("org.gnome.desktop.background");
+  g_autoptr (GSettings) icons = ns_settings ("org.gnome.desktop.interface");
+  g_autoptr (GSettings) lock = ns_settings ("org.gnome.desktop.screensaver");   /* the lock screen's picture */
+  g_autofree char *glass_uri = g_filename_to_uri (GLASS_WALLPAPER, NULL, NULL);
+  g_autofree char *uri = bg ? g_settings_get_string (bg, "picture-uri") : NULL;
+  const char *const keys[] = { "picture-uri", "picture-uri-dark" };
+  if (want == GLASS) {
+    if (bg && g_file_test (GLASS_WALLPAPER, G_FILE_TEST_IS_REGULAR) && g_strcmp0 (uri, glass_uri) != 0) {
+      if (ns_has_key (theme, "previous-wallpaper"))
+        g_settings_set_string (theme, "previous-wallpaper", uri);
+      for (guint i = 0; i < G_N_ELEMENTS (keys); i++)
+        g_settings_set_string (bg, keys[i], glass_uri);
+      if (lock && ns_has_key (lock, "picture-uri"))
+        g_settings_set_string (lock, "picture-uri", glass_uri);
+    }
+    if (icons)
+      g_settings_set_string (icons, "icon-theme", "neo-round");
+    return;
+  }
+  g_autofree char *previous = theme_string ("previous-wallpaper");
+  if (bg && g_strcmp0 (uri, glass_uri) == 0 && previous && *previous) {
+    for (guint i = 0; i < G_N_ELEMENTS (keys); i++)
+      g_settings_set_string (bg, keys[i], previous);
+    if (lock && ns_has_key (lock, "picture-uri"))
+      g_settings_reset (lock, "picture-uri");
+  }
+  if (icons && want)
+    g_settings_set_string (icons, "icon-theme", want->day ? "neo-renaissance-day" : "neo-renaissance-night");
+}
+
 /* the window's ns-dark class follows the system style (style.css's dark rules) */
 static void
 dark_changed (AdwStyleManager *sm, GParamSpec *ps, GtkWidget *win)
@@ -227,7 +279,12 @@ ns_look_init (GtkWidget *win)
     g_signal_connect (theme, "changed::name", G_CALLBACK (look_changed), NULL);
     g_signal_connect (theme, "changed::day-look", G_CALLBACK (look_changed), NULL);
     g_signal_connect (theme, "changed::night-look", G_CALLBACK (look_changed), NULL);
+    g_signal_connect (theme, "changed::name", G_CALLBACK (apply_outside), NULL);
+    g_signal_connect (theme, "changed::day-look", G_CALLBACK (apply_outside), NULL);
+    g_signal_connect (theme, "changed::night-look", G_CALLBACK (apply_outside), NULL);
   }
-  if (iface)
+  if (iface) {
     g_signal_connect (iface, "changed::color-scheme", G_CALLBACK (look_changed), NULL);
+    g_signal_connect (iface, "changed::color-scheme", G_CALLBACK (apply_outside), NULL);
+  }
 }

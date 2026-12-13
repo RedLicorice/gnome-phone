@@ -58,10 +58,19 @@ neo_switch_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
 
   GskRoundedRect rect;
   gsk_rounded_rect_init_from_rect (&rect, &GRAPHENE_RECT_INIT (x, y, TRACK_W, TRACK_H), TRACK_H / 2.0);
-  gtk_snapshot_push_rounded_clip (snapshot, &rect);
-  gtk_snapshot_append_color (snapshot, &track, &rect.bounds);
-  gtk_snapshot_pop (snapshot);
-  if (outline.alpha > 0) {
+  gboolean glass = neo_theme_is_glass ();
+  if (glass) {
+    GdkRGBA thumb_glass_off = neo_color (NEO_ON_SURFACE_VARIANT), white = { 1, 1, 1, 1 };
+    neo_glass_append (snapshot, &rect, t);   /* the thumb: white with a faint glow when on */
+    thumb = neo_rgba_mix (&thumb_glass_off, &white, t);
+    icon_on = neo_color (NEO_ON_PRIMARY);
+    icon = neo_rgba_mix (&icon_off, &icon_on, t);
+  } else {
+    gtk_snapshot_push_rounded_clip (snapshot, &rect);
+    gtk_snapshot_append_color (snapshot, &track, &rect.bounds);
+    gtk_snapshot_pop (snapshot);
+  }
+  if (!glass && outline.alpha > 0) {
     float widths[4] = { TRACK_OUTLINE, TRACK_OUTLINE, TRACK_OUTLINE, TRACK_OUTLINE };
     GdkRGBA colors[4] = { outline, outline, outline, outline };
     gtk_snapshot_append_border (snapshot, &rect, widths, colors);
@@ -73,6 +82,10 @@ neo_switch_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
   double cx = x + THUMB_INSET + THUMB / 2.0 + travel * t, cy = y + TRACK_H / 2.0;
   double tx = cx - size / 2, ty = cy - size / 2;
   gsk_rounded_rect_init_from_rect (&rect, &GRAPHENE_RECT_INIT (tx, ty, size, size), size / 2.0);
+  if (glass && t > 0) {
+    GdkRGBA glow = { 1, 1, 1, 0.45f * t };
+    gtk_snapshot_append_outset_shadow (snapshot, &rect, &glow, 0, 0, 0, 4);
+  }
   gtk_snapshot_push_rounded_clip (snapshot, &rect);
   gtk_snapshot_append_color (snapshot, &thumb, &rect.bounds);
   gtk_snapshot_pop (snapshot);

@@ -1,0 +1,82 @@
+/* The glass look («Vetro», the default since 2026-12-13): the cockpit's glass (Minerva cockpit/glass/) in the Neo apps.
+ * Loaded after neo.css and the night app overrides while de.yesman.GnomePhone.Theme name is 'glass'. The colours are
+ * the glass look's roles and extras (tools/theme/palette.json, defined by neo-style.c before this sheet); the alphas
+ * are the recipe. Surfaces are translucent white with a 1 px light stroke over a deep blue-black with lapis and gold
+ * washes; active things are gold glass with a touch of light (libneo draws its switches and the main button the same
+ * way: neo_glass_append). Nothing animates at rest; no blur (60 fps on the weaker phone). */
+
+/* --- the window: the base and the two washes */
+window.neo {
+  background-color: @neo_surface;
+  background-image: radial-gradient(circle farthest-side at 0% 0%, alpha(@neo_wall_vein, 0.33), transparent 70%),
+                    radial-gradient(circle farthest-side at 100% 100%, alpha(@neo_gold, 0.20), transparent 70%);
+  color: @neo_on_surface;
+}
+
+/* --- surfaces: glass */
+.neo-card {
+  background-color: alpha(@neo_white, 0.06);
+  border: 1px solid alpha(@neo_white, 0.10);
+  border-radius: 16px;
+}
+.neo-app-bar { background-color: transparent; }
+.neo-nav-bar {
+  background-color: alpha(@neo_white, 0.04);
+  border-top: 1px solid alpha(@neo_white, 0.08);
+}
+.neo-nav-item { color: @neo_on_surface_variant; }
+.neo-nav-item.selected { color: @neo_on_surface; }
+.neo-nav-indicator {
+  background-color: transparent;
+  background-image: linear-gradient(170deg, alpha(@neo_gold, 0.40), alpha(@neo_gold, 0.18) 60%, alpha(@neo_gold, 0.26));
+  border: 1px solid alpha(@neo_gold, 0.55);
+  box-shadow: inset 0 1px 0 alpha(@neo_white, 0.33), inset 0 0 8px alpha(@neo_gold, 0.22), 0 0 8px alpha(@neo_gold, 0.22);
+  border-radius: 99px;
+}
+
+/* --- floating things over the content: the deep float */
+.neo-dialog, .neo-dialog.flush {
+  background-color: alpha(#161824, 0.96);
+  border: 1px solid alpha(@neo_white, 0.10);
+  border-radius: 20px;
+  box-shadow: 0 12px 32px alpha(black, 0.35);
+}
+.neo-snackbar {
+  background-color: alpha(#161824, 0.94);
+  border: 1px solid alpha(@neo_white, 0.10);
+  border-radius: 14px;
+  color: @neo_on_surface;
+}
+.neo-scrim { background-color: alpha(@neo_scrim, 0.62); }
+
+/* --- the main button: gold glass (drawn by libneo), white glyph */
+.neo-fab, .neo-fab-small { color: @neo_white; }
+
+/* --- text buttons, fields: gold for what acts, a gold edge on focus */
+.neo-text-button { color: @neo_gold; }
+.neo-entry { border-bottom-color: alpha(@neo_white, 0.25); }
+.neo-entry:focus-within { border-bottom-color: alpha(@neo_gold, 0.80); box-shadow: 0 2px 8px -2px alpha(@neo_gold, 0.45); }
+*:focus-visible { outline: 1px solid alpha(@neo_gold, 0.80); outline-offset: 2px; }
+
+/* --- GTK's own controls inside a Neo window */
+window.neo button.suggested-action {
+  background-color: transparent;
+  background-image: linear-gradient(170deg, alpha(@neo_gold, 0.40), alpha(@neo_gold, 0.18) 60%, alpha(@neo_gold, 0.26));
+  border: 1px solid alpha(@neo_gold, 0.55);
+  box-shadow: inset 0 1px 0 alpha(@neo_white, 0.33), inset 0 0 8px alpha(@neo_gold, 0.22), 0 0 8px alpha(@neo_gold, 0.22);
+  color: @neo_white;
+  border-radius: 99px;
+}
+window.neo switch { background-color: alpha(@neo_white, 0.05); border: 1px solid alpha(@neo_white, 0.09); }
+window.neo switch:checked {
+  background-color: transparent;
+  background-image: linear-gradient(170deg, alpha(@neo_gold, 0.40), alpha(@neo_gold, 0.18) 60%, alpha(@neo_gold, 0.26));
+  border: 1px solid alpha(@neo_gold, 0.55);
+  box-shadow: inset 0 1px 0 alpha(@neo_white, 0.33), inset 0 0 8px alpha(@neo_gold, 0.22), 0 0 8px alpha(@neo_gold, 0.22);
+}
+window.neo switch slider { background-color: @neo_white; }
+window.neo switch:checked slider { box-shadow: 0 0 4px alpha(@neo_white, 0.55); }
+window.neo scale trough { background-color: alpha(@neo_white, 0.10); }
+window.neo scale highlight { background-image: linear-gradient(170deg, alpha(@neo_gold, 0.70), alpha(@neo_gold, 0.45)); }
+window.neo scale slider { background-color: @neo_white; box-shadow: 0 0 4px alpha(@neo_white, 0.45); }
+window.neo progressbar progress { background-color: alpha(@neo_gold, 0.70); }

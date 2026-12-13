@@ -2353,6 +2353,10 @@ msgstr "Di serie"
 msgid "Cyberpunk Renaissance"
 msgstr "Cyberpunk Renaissance"
 
+#: src/ns-pages.c
+msgid "Glass"
+msgstr "Vetro"
+
 #: src/ns-pages.c:1109 src/ns-shell.c:455
 msgid "Look"
 msgstr "Aspetto"
