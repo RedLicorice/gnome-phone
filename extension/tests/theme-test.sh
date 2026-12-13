@@ -16,7 +16,7 @@ cat > "$work/schemas/org.gnome.desktop.gschema.xml" <<'XML'
 <schema id="org.gnome.desktop.background" path="/org/gnome/desktop/background/"><key name="picture-uri" type="s"><default>''</default></key><key name="picture-uri-dark" type="s"><default>''</default></key></schema>
 </schemalist>
 XML
-cp "$here/../schemas/de.yesman.GnomePhone.Theme.gschema.xml" "$work/schemas/"
+cp "$here/../../libneo/schemas/de.yesman.GnomePhone.Theme.gschema.xml" "$work/schemas/"
 cat > "$work/schemas/de.yesman.neo.gschema.xml" <<'XML'
 <schemalist><schema id="de.yesman.neo" path="/de/yesman/neo/"><key name="icon-pack" type="s"><default>''</default></key></schema></schemalist>
 XML

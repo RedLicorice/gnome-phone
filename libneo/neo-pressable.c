@@ -206,7 +206,14 @@ neo_pressable_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
   gboolean ripple = self->shape != NEO_RIPPLE_NONE && neo_ripple_is_active (&self->ripple);
   if (self->fill.alpha > 0 || ripple) {
     gtk_snapshot_push_rounded_clip (snapshot, &shape);
-    if (self->fill.alpha > 0)
+    if (self->fill.alpha > 0 && self->elevated && neo_theme_is_glass ())
+      {
+        /* the main button (a FAB) in the glass look: gold glass, not a solid colour (the owner, 2026-12-13) */
+        gtk_snapshot_pop (snapshot);
+        neo_glass_append (snapshot, &shape, 1);
+        gtk_snapshot_push_rounded_clip (snapshot, &shape);
+      }
+    else if (self->fill.alpha > 0)
     {
       GdkRGBA fill = neo_theme_map_rgba (&self->fill);   /* an app's own colour, in the Renaissance look */
       gtk_snapshot_append_color (snapshot, &fill, &shape.bounds);

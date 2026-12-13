@@ -40,6 +40,4 @@ install_data('schemas/de.yesman.GnomePhone.Keyboard.gschema.xml',
 configure_file(input: 'home.js', output: 'home.js', install_dir: extdir,
   command: ['sed', '-e', 's|/usr/local/bin/neo-launcher|' + bindir + '/neo-launcher|', '@INPUT@'], capture: true)
 
-# the optional look (libneo's apps and Neo Settings read it too)
-install_data('schemas/de.yesman.GnomePhone.Theme.gschema.xml',
-  install_dir: get_option('datadir') / 'glib-2.0' / 'schemas')
+# the look's setting (de.yesman.GnomePhone.Theme) is libneo's: libneo/schemas, in libneo-1-0

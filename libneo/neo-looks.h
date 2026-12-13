@@ -2,7 +2,7 @@
  * file. Included by neo-style.c after the NeoColor enum. */
 
 typedef struct {
-  const char *id;            /* marble, sea, forest, plum */
+  const char *id;            /* marble, sea, forest, plum, glass */
   gboolean    day;           /* a light scheme */
   guint32     role[NEO_N_COLORS];
   guint32     ink, gold, gold_hi, accent, silver, silver_dim, wall_a, wall_b, wall_vein, card, line, hover, scrim,
@@ -207,4 +207,53 @@ static const NeoLook neo_looks[] = {
     0xff9f2e, /* glow */
     0x23418f, /* lapis */
     "rgba(22, 18, 30, 0.8)", "rgba(255, 255, 255, 0.06)", "rgba(0, 0, 0, 0.5)" },
+  { "glass", FALSE,
+    { /* roles */
+      [NEO_PRIMARY] = 0xd9b26a,
+      [NEO_ON_PRIMARY] = 0x12131c,
+      [NEO_PRIMARY_CONTAINER] = 0x3a3222,
+      [NEO_ON_PRIMARY_CONTAINER] = 0xf0dcb0,
+      [NEO_INVERSE_PRIMARY] = 0x8a6f3a,
+      [NEO_SECONDARY] = 0xa9c1ff,
+      [NEO_ON_SECONDARY] = 0x0c1a3d,
+      [NEO_SECONDARY_CONTAINER] = 0x23345e,
+      [NEO_ON_SECONDARY_CONTAINER] = 0xd3deff,
+      [NEO_TERTIARY] = 0xf2b94b,
+      [NEO_ON_TERTIARY] = 0x3a2600,
+      [NEO_TERTIARY_CONTAINER] = 0x4a3510,
+      [NEO_ON_TERTIARY_CONTAINER] = 0xffdca8,
+      [NEO_ERROR] = 0xff7a7a,
+      [NEO_ERROR_CONTAINER] = 0x5e1b27,
+      [NEO_SURFACE] = 0x0c0d14,
+      [NEO_SURFACE_CONTAINER_LOWEST] = 0x07080d,
+      [NEO_SURFACE_CONTAINER_LOW] = 0x101119,
+      [NEO_SURFACE_CONTAINER] = 0x151724,
+      [NEO_SURFACE_CONTAINER_HIGH] = 0x1b1d2b,
+      [NEO_SURFACE_CONTAINER_HIGHEST] = 0x222434,
+      [NEO_SURFACE_BRIGHT] = 0x2a2d3e,
+      [NEO_ON_SURFACE] = 0xeeeeff,
+      [NEO_ON_SURFACE_VARIANT] = 0x9999aa,
+      [NEO_OUTLINE] = 0x7d7d90,
+      [NEO_OUTLINE_VARIANT] = 0x2e3040,
+      [NEO_INVERSE_SURFACE] = 0xeeeeff,
+      [NEO_WHITE] = 0xffffff,
+    },
+    0xeeeeff, /* ink */
+    0xd9b26a, /* gold */
+    0xf0dcb0, /* gold_hi */
+    0xa9c1ff, /* accent */
+    0x9999aa, /* silver */
+    0x7d7d90, /* silver_dim */
+    0x121a33, /* wall_a */
+    0x0c0d14, /* wall_b */
+    0x23418f, /* wall_vein */
+    0xffffff, /* card */
+    0xffffff, /* line */
+    0xcbd8ff, /* hover */
+    0x05060a, /* scrim */
+    0xffffff, /* chisel_lit */
+    0x000000, /* chisel_dark */
+    0xa9c1ff, /* glow */
+    0x23418f, /* lapis */
+    "rgba(255, 255, 255, 0.06)", "rgba(255, 255, 255, 0.06)", "rgba(0, 0, 0, 0.5)" },
 };

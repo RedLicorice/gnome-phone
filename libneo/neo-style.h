@@ -48,8 +48,14 @@ void    neo_init        (void);
 /* Whether the optional Renaissance theme (setting de.yesman.GnomePhone.Theme name) is in force. It follows the setting
  * live: the CSS reloads, drawn widgets recolour on their next draw. */
 gboolean neo_theme_is_renaissance (void);
-/* The look in force: "marble" or "sea" (day), "forest" or "plum" (night); NULL in the stock look. It is the Theme
- * setting's night-look while org.gnome.desktop.interface color-scheme is prefer-dark, else its day-look, and follows
+/* Whether the glass look (name 'glass', the default: the cockpit's «Vetro») is in force; it follows the setting live. */
+gboolean neo_theme_is_glass (void);
+/* The glass look's gold glass (the owner's recipe, 2026-12-13) in `rect`, `t` from 0 (off: a faint glass, white 5 % with a
+ * 9 % stroke) to 1 (on: a 170° gold gradient, a gold stroke, a white top highlight and a faint gold glow, inside and
+ * out); in between the two blend. For what libneo draws itself: switches, the main button. */
+void neo_glass_append (GtkSnapshot *snapshot, const GskRoundedRect *rect, float t);
+/* The look in force: "glass" (whatever the system style), "marble" or "sea" (day), "forest" or "plum" (night); NULL in
+ * the stock look. A Renaissance look is the Theme setting's night-look while org.gnome.desktop.interface color-scheme is prefer-dark, else its day-look, and follows
  * name, day-look, night-look and color-scheme live (like the colours, which come from tools/theme/palette.json via
  * the generated neo-looks.h). Every neo window carries the classes neo-look-day or neo-look-night and neo-look-<id>. */
 const char *neo_theme_look (void);

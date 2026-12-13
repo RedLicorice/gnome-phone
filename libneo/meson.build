@@ -45,6 +45,9 @@ neo_lib = shared_library('neo-1',
   install: true)
 neo_dep = declare_dependency(link_with: neo_lib, include_directories: include_directories('.'),
   dependencies: [gtk4, spongy_dep, spongy_gtk_dep])
+# the look of the phone (de.yesman.GnomePhone.Theme): libneo's apps, Neo Settings and the shell extension read it
+install_data('schemas/de.yesman.GnomePhone.Theme.gschema.xml',
+  install_dir: get_option('datadir') / 'glib-2.0' / 'schemas')
 install_headers(neo_headers, subdir: 'neo-1')
 import('pkgconfig').generate(neo_lib, name: 'neo-1', subdirs: 'neo-1', requires: ['gtk4', 'spongy-1', 'spongy-gtk-1'],
   description: 'The phone apps\' Material 3 widgets')

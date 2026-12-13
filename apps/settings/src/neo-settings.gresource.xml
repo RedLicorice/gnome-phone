@@ -6,5 +6,6 @@
     <file>looks/ns-look-sea.css</file>
     <file>looks/ns-look-forest.css</file>
     <file>looks/ns-look-plum.css</file>
+    <file>looks/ns-look-glass.css</file>
   </gresource>
 </gresources>
