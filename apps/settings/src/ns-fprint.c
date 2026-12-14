@@ -21,6 +21,8 @@
 #define FP_ERROR    "net.reactivated.Fprint.Error."
 /* a call that may wait on the password dialog */
 #define FP_AUTH_TIMEOUT (5 * 60 * 1000)
+/* an enrolment that fails this soon after EnrollStart, with no touch, never started: no-touch timeouts take minutes */
+#define NOT_STARTED_US (10 * G_USEC_PER_SEC)
 
 static const struct {
   const char *id, *label;
@@ -95,7 +97,10 @@ typedef struct {
   GCancellable    *cancel;
   char            *device, *finger;
   guint            sub;            /* the EnrollStatus subscription */
+  guint            props;          /* the device's PropertiesChanged subscription */
   gboolean         claimed, enrolling;
+  gboolean         touched;        /* a finger reached the sensor since EnrollStart (finger-present) */
+  gint64           started_us;     /* EnrollStart answered (after the PIN), monotonic */
   int              stages, passed;
   GtkWidget       *ring, *icon, *title, *hint, *button;
   AdwNavigationPage *page;        /* the enroll page, which owns this */
@@ -115,6 +120,8 @@ enroll_free (Enroll *e)
   g_cancellable_cancel (e->cancel);
   if (e->sub)
     g_dbus_connection_signal_unsubscribe (e->bus, e->sub);
+  if (e->props)
+    g_dbus_connection_signal_unsubscribe (e->bus, e->props);
   if (e->claimed)
     device_forget (e->bus, e->device, e->enrolling);
   g_object_unref (e->cancel);
@@ -219,13 +226,17 @@ status (GDBusConnection *bus, const char *sender, const char *path, const char *
   } else if (g_str_equal (result, "enroll-disconnected")) {
     enroll_fail (e, _ ("Sensor disconnected"), NULL);
   } else if (done) {
-    /* enroll-failed, enroll-unknown-error: the driver gives up after two minutes without a touch */
-    if (e->passed == 0) {
+    /* enroll-failed, enroll-unknown-error (fprintd passes no reason): after a touch, the enrolment failed; with none
+     * and at once, the sensor never started (UMI: the PIN's authorisation did not reach it); with none after a
+     * while, the driver gave up waiting for a touch (a minute or more) */
+    if (e->touched)
+      enroll_fail (e, _ ("That didn't work"), _ ("Start again."));
+    else if (!e->started_us || g_get_monotonic_time () - e->started_us < NOT_STARTED_US)
+      enroll_fail (e, _ ("Sensor didn't start"), _ ("Try again."));
+    else {
       g_autofree char *hint = sensor_text ("fingerprint-no-touch-hint");
       enroll_fail (e, _ ("No touch detected"), hint);
     }
-    else
-      enroll_fail (e, _ ("That didn't work"), _ ("Start again."));
   }
   if (done && e->enrolling == FALSE && !g_str_equal (result, "enroll-completed"))
     gtk_widget_remove_css_class (e->icon, "ns-accent");
@@ -248,6 +259,7 @@ started (GObject *source, GAsyncResult *res, gpointer data)
       enroll_fail (e, _ ("Couldn't start"), text);
     return;
   }
+  e->started_us = g_get_monotonic_time ();
   g_autofree char *title = sensor_text ("fingerprint-press-title");
   g_autofree char *hint = sensor_text ("fingerprint-press-hint");
   enroll_show (e, title, hint, BUTTON_CANCEL);
@@ -257,9 +269,26 @@ static void
 enroll_start (Enroll *e)
 {
   e->passed = 0;
+  e->touched = FALSE;
+  e->started_us = 0;
   e->enrolling = TRUE;
   enroll_show (e, _ ("Getting ready"), "", BUTTON_CANCEL);
   device_call (e->bus, e->device, "EnrollStart", g_variant_new ("(s)", e->finger), NULL, e->cancel, started, e);
+}
+
+/* a finger reached the sensor: fprintd's finger-present went true while enrolling */
+static void
+props_changed (GDBusConnection *bus, const char *sender, const char *path, const char *iface, const char *signal,
+               GVariant *params, gpointer data)
+{
+  Enroll *e = data;
+  g_autoptr (GVariant) changed = NULL;
+  gboolean present = FALSE;
+  if (!e->enrolling || !g_variant_is_of_type (params, G_VARIANT_TYPE ("(sa{sv}as)")))
+    return;
+  g_variant_get (params, "(s@a{sv}as)", NULL, &changed, NULL);
+  if (g_variant_lookup (changed, "finger-present", "b", &present) && present)
+    e->touched = TRUE;
 }
 
 static void
@@ -278,6 +307,9 @@ got_stages (GObject *source, GAsyncResult *res, gpointer data)
   }
   e->sub = g_dbus_connection_signal_subscribe (e->bus, FP_NAME, FP_IDEVICE, "EnrollStatus", e->device, NULL,
                                                G_DBUS_SIGNAL_FLAGS_NONE, status, e, NULL);
+  e->props = g_dbus_connection_signal_subscribe (e->bus, FP_NAME, "org.freedesktop.DBus.Properties",
+                                                 "PropertiesChanged", e->device, FP_IDEVICE,
+                                                 G_DBUS_SIGNAL_FLAGS_NONE, props_changed, e, NULL);
   enroll_start (e);
 }
 

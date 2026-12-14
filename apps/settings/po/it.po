@@ -1451,6 +1451,14 @@ msgstr "Nessun tocco rilevato"
 msgid "That didn't work"
 msgstr "Non ha funzionato"
 
+#: src/ns-fprint.c
+msgid "Sensor didn't start"
+msgstr "Il sensore non è partito"
+
+#: src/ns-fprint.c
+msgid "Try again."
+msgstr "Riprova."
+
 #: src/ns-fprint.c:228
 msgid "Start again."
 msgstr "Ricomincia."
