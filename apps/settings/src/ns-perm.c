@@ -7,6 +7,7 @@
  * or the PIN), not here. */
 #include "msg-assistant.h"
 #include "ns-pages.h"
+#include "ns-model-picker.h"
 #include "ns-mc.h"
 #include "ns-ui.h"
 
@@ -387,11 +388,8 @@ model_clicked (GtkWidget *row, gpointer data)
 {
   Perm *ak = data;
   const char *model = str_of (obj_of (ak->st, "classifier"), "model");
-  if (!ns_minerva_available ()) {
-    ns_error (row, _ ("The model list needs minerva-config, which is not installed."), NULL);
-    return;
-  }
-  ns_model_pick (GTK_WIDGET (ak->page), _ ("Classifier model"), model, classifier_model_picked, ak);
+  NsModelPick o = { _ ("Classifier model"), model, NULL, NULL, FALSE };
+  ns_model_picker_load (GTK_WIDGET (ak->page), &o, classifier_model_picked, ak);
 }
 
 static void
@@ -399,7 +397,7 @@ classifier_fill (Perm *ak)
 {
   JsonObject *c = obj_of (ak->st, "classifier");
   const char *model = str_of (c, "model");
-  ns_row_set_subtitle (ak->model_row, *model ? model : _ ("Not set: unclear requests ask"));
+  ns_model_row_show (ak->model_row, NULL, model, _ ("Not set: unclear requests ask"), NULL);
   ns_group_clear (ak->fallbacks);
   JsonArray *fb = arr_of (c, "fallbacks");
   guint n = fb ? json_array_get_length (fb) : 0;
@@ -771,7 +769,7 @@ ns_page_permissions (GtkWidget *row, gpointer data)
   gtk_widget_set_visible (ak->history_none, FALSE);
 
   g = ns_group (c, _ ("Classifier"));
-  ak->model_row = ns_row (g, "system-search-symbolic", "violet", _ ("Model"), "");
+  ak->model_row = ns_model_row (g, _ ("Model"));
   ns_row_on_activate (ak->model_row, model_clicked, ak);
   ak->fallbacks = ns_group (c, _ ("Fallbacks"));
 

@@ -12,6 +12,7 @@ src/ns-fprint.c
 src/ns-language.c
 src/ns-mc.c
 src/ns-minerva.c
+src/ns-model-picker.c
 src/ns-net.c
 src/ns-pages.c
 src/ns-wallpaper.c

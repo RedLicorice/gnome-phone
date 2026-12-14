@@ -1,0 +1,8 @@
+Provider marks for the model picker (ns-model-picker.c), installed as symbolic icons:
+- Simple Icons 16.41.0 (CC0 1.0, https://simpleicons.org): anthropic, deepseek, elevenlabs, github, gemini (googlegemini),
+  google, mistral (mistralai), openrouter, opencode, huggingface, ollama, perplexity, moonshot (moonshotai), kimi,
+  minimax, qwen, meta, nvidia.
+- LobeHub icons-static-svg 1.107.0 (MIT, https://github.com/lobehub/lobe-icons): openai, vertex (vertexai), xai, groq,
+  cohere, together, fireworks, cerebras, zai, zhipu. Simple Icons has no OpenAI or Vertex mark.
+- Drawn here: generic (a provider with no mark), local (the phone), and the capabilities neo-cap-*.
+The brand marks belong to their owners. neo-provider-<registry id>-symbolic is looked up by the provider's id.
