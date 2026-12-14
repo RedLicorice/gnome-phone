@@ -130,6 +130,7 @@ typedef struct {
   GtkWidget *card, *header, *arrow;
   GPtrArray *rows;        /* its model rows */
   gboolean   available, open;
+  gboolean   derived;     /* made from the items (no providers list): usable when one of its items is */
 } Section;
 
 typedef struct {
@@ -288,6 +289,8 @@ item_row (Picker *p, Section *s, JsonObject *o, const char *id, const char *prov
   g_autofree char *hay = g_strdup_printf ("%s %s %s", o ? item_name (o) : id, id, pname);
   g_object_set_data_full (G_OBJECT (r), "mp-hay", g_utf8_casefold (hay, -1), g_free);
   g_object_set_data_full (G_OBJECT (r), "mp-id", g_strdup (id), g_free);
+  g_object_set_data (G_OBJECT (r), "mp-can", GINT_TO_POINTER (can));
+  g_object_set_data_full (G_OBJECT (r), "mp-why", g_strdup (reason), g_free);
   if (can)
     ns_row_on_activate (r, item_tapped, p);
   else
@@ -344,6 +347,7 @@ ns_model_picker (GtkWidget *from, JsonArray *providers, JsonArray *items, const 
     Section *s = section_find (p, prov);
     if (!s) {
       s = section_new (p, c, prov, item_provider_name (it, prov), TRUE, NULL);
+      s->derived = TRUE;
       g_object_set_data_full (G_OBJECT (s->card), "mp-provider", g_strdup (prov), g_free);
     }
     item_row (p, s, it, id, prov, current, NULL);
@@ -363,12 +367,22 @@ ns_model_picker (GtkWidget *from, JsonArray *providers, JsonArray *items, const 
   /* each header says how many it offers; the card of the one in use starts open */
   for (guint i = 0; i < p->sections->len; i++) {
     Section *s = p->sections->pdata[i];
+    gboolean any = FALSE;
+    for (guint k = 0; k < s->rows->len; k++)
+      any = any || GPOINTER_TO_INT (g_object_get_data (G_OBJECT (s->rows->pdata[k]), "mp-can"));
+    if (s->derived && s->rows->len && !any) {   /* none of its items can be chosen: greyed with the first one's why */
+      const char *why = g_object_get_data (G_OBJECT (s->rows->pdata[0]), "mp-why");
+      s->available = FALSE;
+      ns_row_set_subtitle (s->header, why && *why ? why : _ ("Not available"));
+      gtk_widget_set_visible (s->arrow, FALSE);
+      gtk_widget_set_sensitive (s->header, FALSE);
+    }
     if (s->available) {
       g_autofree char *n = g_strdup_printf (ngettext ("%u model", "%u models", s->rows->len), s->rows->len);
       ns_row_set_subtitle (s->header, s->rows->len ? n : _ ("Nothing to add"));
     }
     gboolean has_current = FALSE;
-    for (guint k = 0; *current && k < s->rows->len; k++)
+    for (guint k = 0; k < s->rows->len; k++)
       has_current = has_current || !g_strcmp0 (g_object_get_data (G_OBJECT (s->rows->pdata[k]), "mp-id"), current);
     section_open (s, has_current);
   }
@@ -441,7 +455,9 @@ ns_model_row_show (GtkWidget *row, JsonArray *items, const char *id, const char 
   GtkWidget *slot = g_object_get_data (G_OBJECT (row), "mp-slot");
   for (GtkWidget *w; slot && (w = gtk_widget_get_first_child (slot));)
     gtk_box_remove (GTK_BOX (slot), w);
-  if (!id || !*id) {   /* "Same as main", or not set: the picker's own mark for it */
+  if ((!id || !*id) && item_of (items, ""))   /* an item of id "" (the voice's "phone only") is a choice like any */
+    id = "";
+  else if (!id || !*id) {   /* "Same as main", or not set: the picker's own mark for it */
     ns_row_set_subtitle (row, empty);
     row_icon (row, "");
     GtkWidget *bubble = g_object_get_data (G_OBJECT (row), "ns-icon");
