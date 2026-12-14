@@ -3,5 +3,7 @@ usr/libexec/neo-keyring-rekey
 usr/share/applications/de.yesman.NeoSettings.desktop
 usr/share/dbus-1/services/de.yesman.NeoSettings.service
 usr/share/icons/hicolor/scalable/apps/de.yesman.NeoSettings.svg
+usr/share/icons/hicolor/scalable/actions/neo-provider-*-symbolic.svg
+usr/share/icons/hicolor/scalable/actions/neo-cap-*-symbolic.svg
 usr/share/glib-2.0/schemas/de.yesman.NeoSettings.gschema.xml
 usr/share/locale/*/LC_MESSAGES/neo-settings.mo

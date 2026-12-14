@@ -5270,3 +5270,38 @@ msgstr "Per mouse, touchpad o tastiera Bluetooth o USB."
 
 #~ msgid "It did not work."
 #~ msgstr "Non ha funzionato."
+
+#: src/ns-model-picker.c
+msgid "Runs on the phone"
+msgstr "Gira sul telefono"
+
+#: src/ns-model-picker.c
+msgid "Free"
+msgstr "Gratis"
+
+#: src/ns-model-picker.c
+msgid "Sees images"
+msgstr "Vede le immagini"
+
+#: src/ns-model-picker.c
+msgid "Uses tools"
+msgstr "Usa gli strumenti"
+
+#: src/ns-model-picker.c
+msgid "Thinks before answering"
+msgstr "Ragiona prima di rispondere"
+
+#: src/ns-model-picker.c
+msgid "Search every provider"
+msgstr "Cerca in tutti i fornitori"
+
+#: src/ns-model-picker.c
+msgid "Nothing to add"
+msgstr "Niente da aggiungere"
+
+#: src/ns-model-picker.c
+#, c-format
+msgid "%u model"
+msgid_plural "%u models"
+msgstr[0] "%u modello"
+msgstr[1] "%u modelli"

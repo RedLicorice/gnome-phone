@@ -7,6 +7,7 @@
 #include <glib/gi18n.h>
 #include "ns-pages.h"
 #include "ns-mc.h"
+#include "ns-model-picker.h"
 #include "ns-ui.h"
 #include "ns-voice-enroll.h"
 
@@ -34,6 +35,8 @@ struct Mn {
   GtkWidget *brain_g, *roles_g, *voice_g; /* filled once, with the first status (the pickers need the model list) */
   GtkWidget *chain, *stt, *notes;       /* rebuilt on every refresh (no pickers inside) */
   GtkWidget *stt_timeout;               /* the cloud recognizers' time limit row */
+  GPtrArray *model_rows;                /* the rows of a model key (model_key_row), shown again with each status */
+  GtkWidget *engine_row;                /* the voice's engine (engine_tapped) */
   GtkWidget *voice_id, *voice_cap, *budget_g; /* rows updated in place */
   GtkWidget *keys_g;                    /* Budget: a row per key in Account, its monthly cap and spend (rebuilt) */
   GtkWidget *events, *bypass;           /* the events' day (the harness's daily cap of them), and the harness's Bypass */
@@ -152,40 +155,6 @@ mn_fill (const char *tmpl, ...)
   return g_string_free (t, FALSE);
 }
 
-/* the tags after a model's name: Minerva's pages take theirs from the data (mn_tags), the model picker of
- * Permissions (an English page, ns-perm.c) has its own */
-typedef struct {
-  const char *sees, *free, *not_listed;
-} ModelTags;
-
-static const ModelTags PICK_TAGS = { N_ ("sees images"), N_ ("free"), N_ ("not listed") };
-
-static ModelTags
-mn_tags (Mn *m)
-{
-  return (ModelTags) { mn_label (m, NULL, "sees_images"), mn_label (m, NULL, "free"),
-                       mn_label (m, NULL, "not_listed") };
-}
-
-/* " • tag" after `s`, when the tag is wanted and has a text */
-static void
-tag_append (GString *s, gboolean on, const char *tag)
-{
-  if (on && tag && *tag)
-    g_string_append_printf (s, " • %s", tag);
-}
-
-/* whether the catalog lists a model of this provider (a group with "needs_provider": the phone's own model) */
-static gboolean
-provider_listed (Mn *m, const char *provider)
-{
-  JsonArray *a = arr_of (m->st, "models");
-  for (guint i = 0; a && i < json_array_get_length (a); i++)
-    if (!g_strcmp0 (str_of (json_array_get_object_element (a, i), "provider"), provider))
-      return TRUE;
-  return FALSE;
-}
-
 /* the catalog entry of a model id, or NULL */
 static JsonObject *
 model_of (Mn *m, const char *id)
@@ -199,31 +168,34 @@ model_of (Mn *m, const char *id)
   return NULL;
 }
 
-static char *
-model_label (JsonObject *o, const ModelTags *tags)
+/* whether the catalog lists a model of this provider (a group with "needs_provider": the phone's own model) */
+static gboolean
+provider_listed (Mn *m, const char *provider)
 {
-  const char *name = str_of (o, "name");
-  GString *s = g_string_new (*name ? name : str_of (o, "id"));
-  gboolean vision = json_object_has_member (o, "vision") && json_object_get_boolean_member (o, "vision");
-  gboolean free = json_object_has_member (o, "free") && json_object_get_boolean_member (o, "free");
-  if (g_strcmp0 (str_of (o, "provider"), "opencode"))   /* the provider tells equal names apart */
-    g_string_append_printf (s, " (%s)", str_of (o, "provider"));
-  tag_append (s, vision, tags->sees);
-  tag_append (s, free, tags->free);
-  return g_string_free (s, FALSE);
+  JsonArray *a = arr_of (m->st, "models");
+  for (guint i = 0; a && i < json_array_get_length (a); i++)
+    if (!g_strcmp0 (str_of (json_array_get_object_element (a, i), "provider"), provider))
+      return TRUE;
+  return FALSE;
 }
 
-/* a label for an id that may be missing from the catalog */
+/* " • tag" after `s`, when the tag is wanted and has a text */
+static void
+tag_append (GString *s, gboolean on, const char *tag)
+{
+  if (on && tag && *tag)
+    g_string_append_printf (s, " • %s", tag);
+}
+
+/* "model • provider" for an id, "id • not listed" when the catalog has none */
 static char *
 id_label (Mn *m, const char *id)
 {
   JsonObject *o = model_of (m, id);
-  ModelTags tags = mn_tags (m);
-  if (o)
-    return model_label (o, &tags);
-  GString *s = g_string_new (id);
-  tag_append (s, TRUE, tags.not_listed);
-  return g_string_free (s, FALSE);
+  if (!o)
+    return g_strdup_printf ("%s • %s", id, mn_label (m, NULL, "not_listed"));
+  const char *name = str_of (o, "name"), *pn = str_of (o, "provider_name");
+  return g_strdup_printf ("%s • %s", *name ? name : id, *pn ? pn : str_of (o, "provider"));
 }
 
 /* ---- writing ---- */
@@ -458,55 +430,117 @@ choice_picked (GtkWidget *row, guint index, gpointer data)
   mn_set (c->m, c->key, id);
 }
 
-/* A picker for `key`: the catalog (only the models that see images when `vision`), with "Same as main" first when
- * `default_label`. A current value the catalog does not list stays selectable as "… • not listed". */
-static GtkWidget *
-choice_row (Mn *m, GtkWidget *group, const char *title, const char *key, const char *default_label, gboolean vision)
+/* ---- the model rows: each shows the model of its key and opens the one model picker (ns-model-picker.c) ---- */
+
+/* a row's title (ns_row's label) */
+static const char *
+row_title (GtkWidget *row)
 {
-  const char *current = setting (m, key);
-  g_autoptr (GPtrArray) ids = g_ptr_array_new_with_free_func (g_free);
-  g_autoptr (GPtrArray) labels = g_ptr_array_new_with_free_func (g_free);
-  if (default_label) {
-    g_ptr_array_add (ids, g_strdup (""));
-    g_ptr_array_add (labels, g_strdup (default_label));
-  }
-  JsonArray *a = arr_of (m->st, "models");
-  ModelTags tags = mn_tags (m);
-  gboolean seen = FALSE;
-  for (guint i = 0; a && i < json_array_get_length (a); i++) {
-    JsonObject *o = json_array_get_object_element (a, i);
-    if (vision && !(json_object_has_member (o, "vision") && json_object_get_boolean_member (o, "vision")))
-      continue;
-    g_ptr_array_add (ids, g_strdup (str_of (o, "id")));
-    g_ptr_array_add (labels, model_label (o, &tags));
-    seen = seen || !g_strcmp0 (str_of (o, "id"), current);
-  }
-  if (*current && !seen) {
-    g_ptr_array_add (ids, g_strdup (current));
-    g_ptr_array_add (labels, id_label (m, current));
-  }
-  g_ptr_array_add (ids, NULL);
-  g_ptr_array_add (labels, NULL);
-  guint selected = default_label ? 0 : G_MAXUINT;
-  for (guint i = 0; ids->pdata[i]; i++)
-    if (!g_strcmp0 (ids->pdata[i], current) && (*current || !default_label))
-      selected = i;
-  Choice *c = g_new0 (Choice, 1);
-  c->m = m;
-  c->key = g_strdup (key);
-  c->ids = g_strdupv ((char **) ids->pdata);
-  GtkWidget *row = ns_row_pick (group, title, (const char *const *) labels->pdata, selected, choice_picked, c);
-  g_object_set_data_full (G_OBJECT (row), "mn-choice", c, (GDestroyNotify) choice_free);
+  return gtk_label_get_text (GTK_LABEL (g_object_get_data (G_OBJECT (row), "ns-title-label")));
+}
+
+typedef struct {
+  Mn       *m;
+  char     *key;
+  char     *same;     /* the first choice "Same as main" (id ""), or NULL */
+  gboolean  vision;   /* only the models that see images */
+} ModelKey;
+
+static void
+model_key_free (ModelKey *k)
+{
+  g_free (k->key);
+  g_free (k->same);
+  g_free (k);
+}
+
+static void
+model_key_chosen (const char *id, gpointer data)
+{
+  ModelKey *k = data;
+  if (g_strcmp0 (id, setting (k->m, k->key)))
+    mn_set (k->m, k->key, id);
+}
+
+static void
+model_key_tapped (GtkWidget *row, gpointer data)
+{
+  ModelKey *k = data;
+  Mn *m = k->m;
+  NsModelPick o = { row_title (row), setting (m, k->key), NULL, k->same, k->vision };
+  ns_model_picker (GTK_WIDGET (m->page), arr_of (m->st, "model_providers"), arr_of (m->st, "models"), &o,
+                   model_key_chosen, k);
+}
+
+/* the model of `key` (the catalog's), with "Same as main" first when `same`; the row follows each status */
+static GtkWidget *
+model_key_row (Mn *m, GtkWidget *group, const char *title, const char *key, const char *same, gboolean vision)
+{
+  ModelKey *k = g_new0 (ModelKey, 1);
+  k->m = m;
+  k->key = g_strdup (key);
+  k->same = g_strdup (same);
+  k->vision = vision;
+  GtkWidget *row = ns_model_row (group, title);
+  g_object_set_data_full (G_OBJECT (row), "mn-model-key", k, (GDestroyNotify) model_key_free);
+  ns_row_on_activate (row, model_key_tapped, k);
+  if (!m->model_rows)
+    m->model_rows = g_ptr_array_new ();
+  g_ptr_array_add (m->model_rows, row);
   return row;
 }
 
 static void
-engine_picked (GtkWidget *row, guint index, gpointer data)
+model_rows_fill (Mn *m)
+{
+  for (guint i = 0; m->model_rows && i < m->model_rows->len; i++) {
+    GtkWidget *row = m->model_rows->pdata[i];
+    ModelKey *k = g_object_get_data (G_OBJECT (row), "mn-model-key");
+    ns_model_row_show (row, arr_of (m->st, "models"), setting (m, k->key), k->same, mn_label (m, NULL, "not_listed"));
+  }
+}
+
+/* the voice's engine: the same picker over the voice engines (the phone's own, every cloud voice); the stored value
+ * may be the id or one of its aliases */
+static const char *
+engine_current (Mn *m)
+{
+  JsonArray *ve = arr_of (m->st, "voice_engines");
+  const char *engine = setting (m, "voice.engine");
+  for (guint i = 0; ve && i < json_array_get_length (ve); i++) {
+    JsonObject *o = json_array_get_object_element (ve, i);
+    if (!g_strcmp0 (str_of (o, "id"), engine))
+      return str_of (o, "id");
+    JsonArray *al = arr_of (o, "aliases");
+    for (guint k = 0; *engine && al && k < json_array_get_length (al); k++)
+      if (!g_strcmp0 (json_array_get_string_element (al, k), engine))
+        return str_of (o, "id");
+  }
+  return engine;
+}
+
+static void
+engine_chosen (const char *id, gpointer data)
 {
   Mn *m = data;
-  JsonArray *a = arr_of (m->st, "voice_engines");
-  if (a && index < json_array_get_length (a))
-    mn_set (m, "voice.engine", str_of (json_array_get_object_element (a, index), "id"));
+  if (g_strcmp0 (id, engine_current (m)))
+    mn_set (m, "voice.engine", id);
+}
+
+static void
+engine_tapped (GtkWidget *row, gpointer data)
+{
+  Mn *m = data;
+  NsModelPick o = { row_title (row), engine_current (m), NULL, NULL, FALSE };
+  ns_model_picker (GTK_WIDGET (m->page), NULL, arr_of (m->st, "voice_engines"), &o, engine_chosen, m);
+}
+
+static void
+engine_fill (Mn *m)
+{
+  if (m->engine_row)
+    ns_model_row_show (m->engine_row, arr_of (m->st, "voice_engines"), engine_current (m), NULL,
+                       mn_label (m, NULL, "not_listed"));
 }
 
 typedef struct {
@@ -644,47 +678,38 @@ icon_button (const char *icon, const char *tip, GCallback cb, gpointer data, int
   return b;
 }
 
+/* appends `id` to the ordered list of `key` (the ids now: `ids`) */
 static void
-add_picked (GtkWidget *row, gpointer data)
+chain_append (Mn *m, const char *key, GStrv ids, const char *id)
 {
-  Mn *m = data;
-  const char *id = g_object_get_data (G_OBJECT (row), "mn-id");
-  g_auto (GStrv) ids = NULL;
-  GPtrArray *a = g_ptr_array_new ();
-  for (guint i = 0; m->chain_ids && m->chain_ids[i]; i++)
-    g_ptr_array_add (a, m->chain_ids[i]);
+  g_autoptr (GPtrArray) a = g_ptr_array_new ();
+  for (guint i = 0; ids && ids[i]; i++)
+    g_ptr_array_add (a, ids[i]);
   g_ptr_array_add (a, (char *) id);
   g_ptr_array_add (a, NULL);
-  g_autofree char *joined = g_strjoinv (", ", (GStrv) a->pdata);
-  g_ptr_array_free (a, TRUE);
-  mn_set (m, "fallback.chain", joined);
-  gtk_widget_activate_action (row, "navigation.pop", NULL);   /* back to Minerva */
+  chain_save (m, key, (GStrv) a->pdata);
 }
 
+static void
+add_chosen (const char *id, gpointer data)
+{
+  Mn *m = data;
+  chain_append (m, "fallback.chain", m->chain_ids, id);
+}
+
+/* the one model picker, without the main model and the ones the chain has */
 static void
 chain_add (GtkWidget *row, gpointer data)
 {
   Mn *m = data;
-  GtkWidget *c;
-  AdwNavigationPage *page = ns_page_new (mn_label (m, "brain", "add_fallback_title"), &c);
-  GtkWidget *g = ns_group (c, NULL);
-  JsonArray *a = arr_of (m->st, "models");
-  ModelTags tags = mn_tags (m);
-  guint shown = 0;
-  for (guint i = 0; a && i < json_array_get_length (a); i++) {
-    JsonObject *o = json_array_get_object_element (a, i);
-    const char *id = str_of (o, "id");
-    if (!g_strcmp0 (id, setting (m, "brain.main")) || g_strv_contains ((const char *const *) m->chain_ids, id))
-      continue;
-    g_autofree char *label = model_label (o, &tags);
-    GtkWidget *r = ns_row (g, NULL, NULL, label, id);
-    g_object_set_data_full (G_OBJECT (r), "mn-id", g_strdup (id), g_free);
-    ns_row_on_activate (r, add_picked, m);
-    shown++;
-  }
-  if (!shown)
-    ns_note (c, mn_label (m, "brain", "none_to_add"));
-  ns_push (page);
+  g_autoptr (GPtrArray) skip = g_ptr_array_new ();
+  g_ptr_array_add (skip, (char *) setting (m, "brain.main"));
+  for (guint i = 0; m->chain_ids && m->chain_ids[i]; i++)
+    g_ptr_array_add (skip, m->chain_ids[i]);
+  g_ptr_array_add (skip, NULL);
+  NsModelPick o = { mn_label (m, "brain", "add_fallback_title"), NULL, (const char *const *) skip->pdata, NULL, FALSE };
+  ns_model_picker (GTK_WIDGET (m->page), arr_of (m->st, "model_providers"), arr_of (m->st, "models"), &o, add_chosen,
+                   m);
 }
 
 static void
@@ -700,18 +725,11 @@ chain_fill (Mn *m)
   g_strfreev (m->chain_ids);
   m->chain_ids = split_ids (setting (m, "fallback.chain"), NULL);
   guint n = g_strv_length (m->chain_ids);
-  ModelTags tags = mn_tags (m);
   const char *up = mn_label (m, NULL, "earlier"), *down = mn_label (m, NULL, "later");
   const char *rm = mn_label (m, NULL, "remove");
   for (guint i = 0; i < n; i++) {
-    JsonObject *o = model_of (m, m->chain_ids[i]);
-    const char *name = o ? str_of (o, "name") : "";
-    g_autofree char *title = g_strdup (*name ? name : m->chain_ids[i]);
-    gboolean vision = o && json_object_has_member (o, "vision") && json_object_get_boolean_member (o, "vision");
-    g_autoptr (GString) sub = g_string_new (m->chain_ids[i]);
-    tag_append (sub, vision, tags.sees);
-    tag_append (sub, !o, tags.not_listed);
-    GtkWidget *row = ns_row (m->chain, NULL, NULL, title, sub->str);
+    GtkWidget *row = ns_model_list_row (m->chain, arr_of (m->st, "models"), m->chain_ids[i],
+                                        model_of (m, m->chain_ids[i]) ? NULL : mn_label (m, NULL, "not_listed"));
     ChainOp *op = g_new0 (ChainOp, 1);
     op->m = m;
     op->index = i;
@@ -765,13 +783,6 @@ stt_addable_count (Mn *m)
   return n;
 }
 
-static const char *
-stt_label (Mn *m, const char *id)
-{
-  const char *n = str_of (stt_engine (m, id), "name");
-  return *n ? n : id;
-}
-
 /* what to say under an engine: its slow check once it came, else the status's hint */
 static const char *
 stt_hint (Mn *m, const char *id)
@@ -783,46 +794,21 @@ stt_hint (Mn *m, const char *id)
 }
 
 static void
-stt_add_picked (GtkWidget *row, gpointer data)
+stt_chosen (const char *id, gpointer data)
 {
   Mn *m = data;
-  const char *id = g_object_get_data (G_OBJECT (row), "mn-id");
-  g_autoptr (GPtrArray) a = g_ptr_array_new ();
-  for (guint i = 0; m->stt_ids && m->stt_ids[i]; i++)
-    g_ptr_array_add (a, m->stt_ids[i]);
-  g_ptr_array_add (a, (char *) id);
-  g_ptr_array_add (a, NULL);
-  chain_save (m, "voice.stt_chain", (GStrv) a->pdata);
-  gtk_widget_activate_action (row, "navigation.pop", NULL);   /* back to Minerva */
+  chain_append (m, "voice.stt_chain", m->stt_ids, id);
 }
 
+/* the one picker over the recognizers, without the ones the chain has; one that cannot be added today is greyed
+ * out with why */
 static void
 stt_add (GtkWidget *row, gpointer data)
 {
   Mn *m = data;
-  GtkWidget *c;
-  AdwNavigationPage *page = ns_page_new (mn_label (m, "voice", "add_recognizer_title"), &c);
-  GtkWidget *g = ns_group (c, NULL);
-  JsonArray *a = arr_of (m->st, "stt_engines");
-  guint shown = 0;
-  for (guint i = 0; a && i < json_array_get_length (a); i++) {
-    JsonObject *o = json_array_get_object_element (a, i);
-    const char *id = str_of (o, "id");
-    if (g_strv_contains ((const char *const *) m->stt_ids, id))
-      continue;
-    shown++;
-    if (!selectable (o)) {   /* listed with why it cannot be added today */
-      GtkWidget *r = ns_row (g, NULL, NULL, stt_label (m, id), str_of (o, "reason"));
-      gtk_widget_set_sensitive (r, FALSE);
-      continue;
-    }
-    GtkWidget *r = ns_row (g, NULL, NULL, stt_label (m, id), stt_hint (m, id));
-    g_object_set_data_full (G_OBJECT (r), "mn-id", g_strdup (id), g_free);
-    ns_row_on_activate (r, stt_add_picked, m);
-  }
-  if (!shown)
-    ns_note (c, mn_label (m, "voice", "none_to_add"));
-  ns_push (page);
+  NsModelPick o = { mn_label (m, "voice", "add_recognizer_title"), NULL, (const char *const *) m->stt_ids, NULL,
+                    FALSE };
+  ns_model_picker (GTK_WIDGET (m->page), NULL, arr_of (m->st, "stt_engines"), &o, stt_chosen, m);
 }
 
 static void
@@ -835,7 +821,7 @@ stt_fill (Mn *m)
   const char *up = mn_label (m, NULL, "earlier"), *down = mn_label (m, NULL, "later");
   const char *rm = mn_label (m, NULL, "remove");
   for (guint i = 0; i < n; i++) {
-    GtkWidget *row = ns_row (m->stt, NULL, NULL, stt_label (m, m->stt_ids[i]), stt_hint (m, m->stt_ids[i]));
+    GtkWidget *row = ns_model_list_row (m->stt, arr_of (m->st, "stt_engines"), m->stt_ids[i], stt_hint (m, m->stt_ids[i]));
     ChainOp *op = g_new0 (ChainOp, 1);
     op->m = m;
     op->index = i;
@@ -1860,6 +1846,8 @@ status_done (Mn *m, JsonObject *root, const char *err, gpointer data)
     stt_fill (m);
   if (m->notes)
     notes_fill (m);
+  model_rows_fill (m);
+  engine_fill (m);
   update_fields (m);
   fill_groups (m);
   fill_voiceprint (m);
@@ -1881,6 +1869,8 @@ mn_free (Mn *m)
 {
   if (m->st)
     json_object_unref (m->st);
+  if (m->model_rows)
+    g_ptr_array_free (m->model_rows, TRUE);
   if (m->caps)
     g_ptr_array_free (m->caps, TRUE);
   if (m->srows)
@@ -2240,32 +2230,16 @@ build_rows (Mn *m)
 {
   m->picks_built = TRUE;
   if (m->brain_g)
-    choice_row (m, m->brain_g, mn_label (m, "brain", "main_model"), "brain.main", NULL, FALSE);
+    model_key_row (m, m->brain_g, mn_label (m, "brain", "main_model"), "brain.main", NULL, FALSE);
   if (m->roles_g) {
     const char *same = mn_label (m, "brain", "same_as_main");
-    choice_row (m, m->roles_g, mn_label (m, "brain", "chat"), "roles.chat", same, FALSE);
-    choice_row (m, m->roles_g, mn_label (m, "brain", "eyes"), "roles.eyes", same, TRUE);
-    choice_row (m, m->roles_g, mn_label (m, "brain", "mailbox"), "roles.mailbox", same, FALSE);
+    model_key_row (m, m->roles_g, mn_label (m, "brain", "chat"), "roles.chat", same, FALSE);
+    model_key_row (m, m->roles_g, mn_label (m, "brain", "eyes"), "roles.eyes", same, TRUE);
+    model_key_row (m, m->roles_g, mn_label (m, "brain", "mailbox"), "roles.mailbox", same, FALSE);
   }
   if (m->voice_g) {
-    /* the phone's own (id ""), then every cloud voice; the stored value may be the id or one of its aliases */
-    JsonArray *ve = arr_of (m->st, "voice_engines");
-    const char *engine = setting (m, "voice.engine");
-    g_autoptr (GPtrArray) labels = g_ptr_array_new ();
-    guint sel = 0;
-    for (guint i = 0; ve && i < json_array_get_length (ve); i++) {
-      JsonObject *o = json_array_get_object_element (ve, i);
-      g_ptr_array_add (labels, (char *) str_of (o, "label"));
-      gboolean match = !g_strcmp0 (str_of (o, "id"), engine);
-      JsonArray *al = arr_of (o, "aliases");
-      for (guint k = 0; !match && *engine && al && k < json_array_get_length (al); k++)
-        match = !g_strcmp0 (json_array_get_string_element (al, k), engine);
-      if (match)
-        sel = i;
-    }
-    g_ptr_array_add (labels, NULL);
-    ns_row_pick (m->voice_g, mn_label (m, "voice", "engine"), (const char *const *) labels->pdata, sel,
-                 engine_picked, m);
+    m->engine_row = ns_model_row (m->voice_g, mn_label (m, "voice", "engine"));
+    ns_row_on_activate (m->engine_row, engine_tapped, m);
     m->voice_id = field_row (m, m->voice_g, mn_label (m, "voice", "cloud_voice"), "voice.voice", NULL);
     m->voice_cap = field_row (m, m->voice_g, mn_label (m, "voice", "daily_chars"), "voice.daily_chars", "int");
   }
@@ -2286,79 +2260,3 @@ build_rows (Mn *m)
   }
 }
 
-/* ---- the model list as a page of its own (Permissions > Classifier) ----
- * The same source as this page's pickers, `minerva-config models --json`, and the same labels; `picked` gets the id
- * of the row that was tapped. */
-
-struct _ModelPick {
-  char         *title, *current;
-  NsModelPicked picked;
-  gpointer      data;
-};
-
-typedef struct _ModelPick ModelPick;
-
-static void
-model_pick_free (ModelPick *p)
-{
-  g_free (p->title);
-  g_free (p->current);
-  g_free (p);
-}
-
-static void
-model_row_tapped (GtkWidget *row, gpointer data)
-{
-  ModelPick *p = data;
-  g_autofree char *id = g_strdup (g_object_get_data (G_OBJECT (row), "mp-id"));
-  NsModelPicked picked = p->picked;
-  gpointer into = p->data;   /* the page, and p with it, may go at once */
-  gtk_widget_activate_action (row, "navigation.pop", NULL);
-  if (picked)
-    picked (id, into);
-}
-
-static void
-model_pick_done (JsonArray *list, const char *err, gpointer data)
-{
-  ModelPick *p = data;
-  GtkWidget *c;
-  AdwNavigationPage *page = ns_page_new (p->title, &c);
-  g_object_set_data_full (G_OBJECT (page), "mp", p, (GDestroyNotify) model_pick_free);
-  GtkWidget *g = ns_group (c, NULL);
-  guint n = 0;
-  for (guint i = 0; list && i < json_array_get_length (list); i++) {
-    JsonObject *o = json_array_get_object_element (list, i);
-    const char *id = str_of (o, "id");
-    ModelTags tags = { _ (PICK_TAGS.sees), _ (PICK_TAGS.free), _ (PICK_TAGS.not_listed) };
-    g_autofree char *label = model_label (o, &tags);
-    gboolean cur = !g_strcmp0 (id, p->current);
-    GtkWidget *r = ns_row (g, NULL, NULL, label, cur ? _ ("In use now") : NULL);
-    g_object_set_data_full (G_OBJECT (r), "mp-id", g_strdup (id), g_free);
-    if (cur) {
-      GtkWidget *mark = gtk_image_new_from_icon_name ("object-select-symbolic");
-      gtk_widget_add_css_class (mark, "ns-accent");
-      ns_row_suffix (r, mark);
-    }
-    ns_row_on_activate (r, model_row_tapped, p);
-    n++;
-  }
-  if (err && *err)
-    ns_error (GTK_WIDGET (page), _ ("Could not read the models"), err);
-  else if (!n) {
-    ns_note (c, _ ("No model is listed. Is the agent server running?"));
-  }
-  ns_push (page);
-}
-
-void
-ns_model_pick (GtkWidget *from, const char *title, const char *current, NsModelPicked picked, gpointer data)
-{
-  static const char *const args[] = { "models", "--json", NULL };
-  ModelPick *p = g_new0 (ModelPick, 1);
-  p->title = g_strdup (title);
-  p->current = g_strdup (current);
-  p->picked = picked;
-  p->data = data;
-  ns_mc_run_list (G_OBJECT (from), "minerva-config", args, model_pick_done, p);
-}
