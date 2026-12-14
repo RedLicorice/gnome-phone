@@ -19,7 +19,7 @@ window.neo {
   color: @neo_ink;
 }
 
-/* --- type: the families come from the settings font-display / font-body / font-mono (neo-style.c writes them
+/* --- type: the families come from the theme's fonts (setting fonts, per theme; neo-style.c writes them
  * into a sheet after this one); only weights and colours are here */
 
 .neo-display-large,

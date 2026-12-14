@@ -113,17 +113,26 @@ home_layout (void)
   H.page = CLAMP (H.page, 0, n_pages () - 1);
   H.scroll = H.page * H.pitch;
   if (!H.time_font) {
-    /* the optional Renaissance look (setting de.yesman.GnomePhone.Theme name) sets the clock in the first installed
-     * family of the font-display chain (any font fontconfig finds, e.g. the owner's in ~/.local/share/fonts); read when the launcher
-     * starts. Without the look, or with none of the chain installed, the stock face. */
+    /* the theme (setting de.yesman.GnomePhone.Theme name) sets the clock in the first installed family of its display
+     * font chain (fonts[theme]["display"], the owner's else the theme's own: any font fontconfig finds, e.g. the
+     * owner's in ~/.local/share/fonts); read when the launcher starts. With none of the chain installed, the stock face. */
     g_autofree char *family = NULL;
     g_autoptr (GSettingsSchema) schema = g_settings_schema_source_lookup (g_settings_schema_source_get_default (),
                                                                          "de.yesman.GnomePhone.Theme", TRUE);
-    if (schema) {
+    if (schema && g_settings_schema_has_key (schema, "fonts")) {
       g_autoptr (GSettings) theme = g_settings_new_full (schema, NULL, NULL);
       g_autofree char *name = g_settings_get_string (theme, "name");
-      if (g_strcmp0 (name, "renaissance") == 0 && g_settings_schema_has_key (schema, "font-display")) {
-        g_autofree char *chain = g_settings_get_string (theme, "font-display");
+      g_autoptr (GSettingsSchemaKey) key = g_settings_schema_get_key (schema, "fonts");
+      g_autoptr (GVariant) own = g_settings_get_user_value (theme, "fonts");
+      g_autoptr (GVariant) def = g_settings_schema_key_get_default_value (key);
+      g_autofree char *chain = NULL;
+      GVariant *dicts[] = { own, def };
+      for (guint d = 0; d < G_N_ELEMENTS (dicts) && !chain; d++) {
+        g_autoptr (GVariant) roles = dicts[d] ? g_variant_lookup_value (dicts[d], name, G_VARIANT_TYPE ("a{ss}")) : NULL;
+        if (roles)
+          g_variant_lookup (roles, "display", "s", &chain);
+      }
+      if (chain && *chain) {
         g_auto (GStrv) names = g_strsplit (chain, ",", -1);
         for (int i = 0; names[i] && !family; i++) {
           g_strstrip (names[i]);

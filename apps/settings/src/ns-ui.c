@@ -565,9 +565,19 @@ typedef struct {
   const char *const  *values, *const *labels;
   GtkWidget          *row;
   gboolean            font;   /* the values are font families: every label is drawn in its own family */
+  NsChoiceGet         get;    /* or NULL: the value is the key's; else get and set (data) hold it */
+  NsChoiceSet         set;
+  gpointer            data;
+  char              **owned[2]; /* values and labels the Choice frees (ns_row_choice_font) */
 } Choice;
 
 #define FONT_SAMPLE N_ ("The quick brown fox 0123")
+
+static char *
+choice_get (Choice *c)
+{
+  return c->get ? c->get (c->data) : g_settings_get_string (c->s, c->key);
+}
 
 /* a choice's label as shown: its translation (gettext of "" would be the catalogue's header) */
 static const char *
@@ -590,7 +600,7 @@ font_preview (GtkWidget *label, const char *family)
 static const char *
 choice_label (Choice *c)
 {
-  g_autofree char *v = g_settings_get_string (c->s, c->key);
+  g_autofree char *v = choice_get (c);
   for (guint i = 0; c->values[i]; i++)
     if (!g_strcmp0 (c->values[i], v))
       return label_text (c->labels[i]);
@@ -601,7 +611,7 @@ choice_label (Choice *c)
 static void
 choice_show (Choice *c)
 {
-  g_autofree char *v = g_settings_get_string (c->s, c->key);
+  g_autofree char *v = choice_get (c);
   if (!c->font) {
     ns_row_set_subtitle (c->row, choice_label (c));
     return;
@@ -615,8 +625,12 @@ static void
 choice_picked (GtkWidget *row, gpointer data)
 {
   Choice *c = g_object_get_data (G_OBJECT (row), "ns-choice");
-  g_settings_set_string (c->s, c->key, data);
-  choice_show (c);
+  if (c->set)
+    c->set (data, c->data);
+  else
+    g_settings_set_string (c->s, c->key, data);
+  if (c->row)
+    choice_show (c);
   GtkWidget *box = gtk_widget_get_parent (row);
   for (GtkWidget *r = gtk_widget_get_first_child (box); r; r = gtk_widget_get_next_sibling (r)) {
     GtkWidget *mark = g_object_get_data (G_OBJECT (r), "ns-mark");
@@ -626,14 +640,33 @@ choice_picked (GtkWidget *row, gpointer data)
 }
 
 static void
+choice_clear (gpointer data)
+{
+  Choice *c = data;
+  g_free (c->key);
+  g_strfreev (c->owned[0]);
+  g_strfreev (c->owned[1]);
+  if (c->row)
+    g_object_remove_weak_pointer (G_OBJECT (c->row), (gpointer *) &c->row);
+}
+
+/* a Choice lives while its row or a picker page of it does (the row may go first: a page rebuilt under the picker) */
+static void
+choice_free (Choice *c)
+{
+  g_rc_box_release_full (c, choice_clear);
+}
+
+static void
 choice_open (GtkWidget *row, gpointer data)
 {
   Choice *c = data;
   GtkWidget *content;
   const char *title = g_object_get_data (G_OBJECT (row), "ns-title");
   AdwNavigationPage *page = ns_page_new (title, &content);
+  g_object_set_data_full (G_OBJECT (page), "ns-choice", g_rc_box_acquire (c), (GDestroyNotify) choice_free);
   GtkWidget *g = ns_group (content, NULL);
-  g_autofree char *v = g_settings_get_string (c->s, c->key);
+  g_autofree char *v = choice_get (c);
   for (guint i = 0; c->values[i]; i++) {
     GtkWidget *r = ns_row (g, NULL, NULL, label_text (c->labels[i]), c->font ? _ (FONT_SAMPLE) : NULL);
     if (c->font) {
@@ -651,24 +684,21 @@ choice_open (GtkWidget *row, gpointer data)
   ns_push (page);
 }
 
-static void
-choice_free (Choice *c)
-{
-  g_free (c->key);
-  g_free (c);
-}
-
 static GtkWidget *
 choice_new (GtkWidget *group, const char *title, GSettings *s, const char *key, const char *const *values,
-            const char *const *labels, gboolean font)
+            const char *const *labels, gboolean font, NsChoiceGet get, NsChoiceSet set, gpointer data)
 {
-  Choice *c = g_new0 (Choice, 1);
+  Choice *c = g_rc_box_new0 (Choice);
   c->font = font;
+  c->get = get;
+  c->set = set;
+  c->data = data;
   c->s = s;
   c->key = g_strdup (key);
   c->values = values;
   c->labels = labels;
   c->row = ns_row (group, NULL, NULL, title, NULL);
+  g_object_add_weak_pointer (G_OBJECT (c->row), (gpointer *) &c->row);
   g_object_set_data_full (G_OBJECT (c->row), "ns-title", g_strdup (title), g_free);
   choice_show (c);
   ns_row_on_activate (c->row, choice_open, c);
@@ -680,14 +710,25 @@ GtkWidget *
 ns_row_choice (GtkWidget *group, const char *title, GSettings *s, const char *key,
                const char *const *values, const char *const *labels)
 {
-  return choice_new (group, title, s, key, values, labels, FALSE);
+  return choice_new (group, title, s, key, values, labels, FALSE, NULL, NULL, NULL);
+}
+
+void
+ns_row_choice_refresh (GtkWidget *row)
+{
+  choice_show (g_object_get_data (G_OBJECT (row), "ns-own"));
 }
 
 GtkWidget *
-ns_row_choice_font (GtkWidget *group, const char *title, GSettings *s, const char *key,
-                    const char *const *values, const char *const *labels)
+ns_row_choice_font (GtkWidget *group, const char *title, NsChoiceGet get, NsChoiceSet set, gpointer data,
+                    char **values, char **labels)
 {
-  return choice_new (group, title, s, key, values, labels, TRUE);
+  GtkWidget *row = choice_new (group, title, NULL, NULL, (const char *const *) values, (const char *const *) labels,
+                               TRUE, get, set, data);
+  Choice *c = g_object_get_data (G_OBJECT (row), "ns-own");
+  c->owned[0] = values;
+  c->owned[1] = labels;
+  return row;
 }
 
 GtkWidget *

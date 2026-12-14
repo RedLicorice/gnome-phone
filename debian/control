@@ -238,6 +238,7 @@ Architecture: any
 Multi-Arch: same
 Section: libs
 Depends: fonts-neo-roboto (= ${source:Version}),
+         fonts-lato,
          ${shlibs:Depends},
          ${misc:Depends},
 Breaks: gnome-shell-extension-gnome-phone (<< ${source:Version})
@@ -375,7 +376,8 @@ Description: web browser for GNOME Phone
 
 Package: neo-settings
 Architecture: any
-Depends: ${shlibs:Depends},
+Depends: libneo-1-0 (>= ${source:Version}),
+         ${shlibs:Depends},
          ${misc:Depends},
 Recommends: accountsservice,
             network-manager,

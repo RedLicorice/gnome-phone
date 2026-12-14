@@ -38,23 +38,34 @@
       'forest' is green-black marble with moss veins, 'plum' is the granite plum look. Only while name is
       'renaissance'.</description>
     </key>
+    <key name="fonts" type="a{sa{ss}}">
+      <default>{'default': {'display': '', 'body': '', 'mono': ''},
+                'renaissance': {'display': 'Michelangelus, Cinzel', 'body': '', 'mono': 'JetBrains Mono, Share Tech Mono'},
+                'glass': {'display': 'Lato', 'body': 'Lato', 'mono': 'JetBrains Mono'},
+                'amoled': {'display': 'Lato', 'body': 'Lato', 'mono': 'JetBrains Mono'}}</default>
+      <summary>Each theme's fonts</summary>
+      <description>Per theme (a value of name), the font chain of each role: 'display' (clocks, titles, dialog
+      titles), 'body' (everything else) and 'mono' (data text: status bar clock, tabular numbers). A chain is families,
+      comma separated, the first one installed wins; '' is the stock face, and the stock face is always appended, so a
+      missing font never blanks text. The default holds every theme's own fonts; the owner's changes are this key's
+      value, only the roles he changed (Neo Settings › Aspetto › Testo e icone, «Ripristina» drops a theme's). The
+      glass themes default to Lato (installed with Phosh), the Renaissance one to the owner's Michelangelus.</description>
+    </key>
     <key name="font-display" type="s">
       <default>'Michelangelus, Cinzel'</default>
-      <summary>Display font chain</summary>
-      <description>Families (comma separated, first one installed wins) for clocks, titles and dialog titles while the
-      Renaissance look is on. The stock face is always appended, so a missing font never blanks text. Fonts are
-      the owner's own, in ~/.local/share/fonts on the phone, and are never part of the repository.</description>
+      <summary>Display font chain (replaced by fonts)</summary>
+      <description>The Renaissance display chain before each theme had its fonts; libneo moves a value set here into
+      fonts['renaissance'] and resets it.</description>
     </key>
     <key name="font-body" type="s">
       <default>''</default>
-      <summary>Body font chain</summary>
-      <description>Families for everything else while the Renaissance look is on; empty keeps the stock face.</description>
+      <summary>Body font chain (replaced by fonts)</summary>
+      <description>See font-display.</description>
     </key>
     <key name="font-mono" type="s">
       <default>'JetBrains Mono, Share Tech Mono'</default>
-      <summary>Mono font chain</summary>
-      <description>Families for data text (status bar clock, tabular numbers, HUD microtext) while the Renaissance
-      look is on.</description>
+      <summary>Mono font chain (replaced by fonts)</summary>
+      <description>See font-display.</description>
     </key>
     <key name="wallpaper-from-theme" type="b">
       <default>true</default>

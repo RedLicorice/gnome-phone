@@ -61,8 +61,6 @@ separator.ns-inset-icon { margin-left: 78px; }
 .ns-theme-default .ns-mini { background-color: alpha(white, 0.92); border: 1px solid alpha(black, 0.06); }
 .ns-theme-default .ns-mini-line { background-color: alpha(#1c1b1f, 0.65); }
 .ns-theme-default .ns-mini-pill { background-color: #3584e4; }
-.ns-wall-badge { margin: 5px; padding: 3px; border-radius: 999px; -gtk-icon-size: 12px; color: white;
-  background-color: alpha(black, 0.45); }
 .ns-wall-mini { border-radius: 8px; margin: 4px 0; }
 flowboxchild { padding: 0; }
 /* accent dots */
@@ -94,8 +92,8 @@ button.ns-uninstall { margin: 8px 16px 24px; min-height: 48px; border-radius: 14
 
 /* ---- the optional Renaissance look, in four variants (classes on the window, ns-look.c: ns-ren, ns-look-day or
  * ns-look-night, ns-look-<id>). The window is the look's marble as a gradient and the cards float on it, translucent,
- * with a lit rim and a soft shadow (the mockup's .card). Michelangelus is installed from the owner's copy, never
- * shipped: the chain falls back. No animation. */
+ * with a lit rim and a soft shadow (the mockup's .card). The families are the theme's fonts (ns-look.c).
+ * No animation. */
 window.ns-ren, window.ns-ren .ns-root, window.ns-ren.ns-dark, window.ns-ren.ns-dark .ns-root {
   background-color: @ns_bg; background-image: linear-gradient(to bottom, @ns_wall_a, @ns_wall_b); color: @ns_parchment; }
 window.ns-ren .ns-card, window.ns-ren.ns-dark .ns-card, window.ns-ren .ns-li, window.ns-ren.ns-dark .ns-li {
@@ -103,8 +101,8 @@ window.ns-ren .ns-card, window.ns-ren.ns-dark .ns-card, window.ns-ren .ns-li, wi
 window.ns-ren .ns-li-first { border-top-left-radius: 20px; border-top-right-radius: 20px; }
 window.ns-ren .ns-li-last { border-bottom-left-radius: 20px; border-bottom-right-radius: 20px; }
 window.ns-ren .ns-big, window.ns-ren .ns-huge, window.ns-ren .ns-head, window.ns-ren .ns-big-title {
-  font-family: "Michelangelus", "Cinzel", serif; font-weight: 700; color: @ns_gold_hi; letter-spacing: 0.5px; }
-window.ns-ren .ns-group-title { color: @ns_gold; font-family: "JetBrains Mono", monospace; font-size: 12px; letter-spacing: 2px; }
+  font-weight: 700; color: @ns_gold_hi; letter-spacing: 0.5px; }
+window.ns-ren .ns-group-title { color: @ns_gold; font-size: 12px; letter-spacing: 2px; }
 window.ns-ren .ns-title, window.ns-ren label.title, window.ns-ren row { color: @ns_parchment; }
 window.ns-ren .ns-sub, window.ns-ren .ns-note { color: alpha(@ns_parchment, 0.6); }
 window.ns-ren .ns-card separator, window.ns-ren .ns-li > separator { background-color: alpha(@ns_line, 0.12); }
@@ -155,7 +153,7 @@ window.ns-ren dialog.alert sheet, window.ns-ren dialog sheet {
   border-radius: 14px;
   box-shadow: inset 0 0 0 1px alpha(@ns_silver, 0.55), inset 0 0 0 4px @ns_granite, inset 0 0 0 5px alpha(@ns_silver, 0.20); }
 window.ns-ren dialog .heading, window.ns-ren dialog .title-2, window.ns-ren dialog .title-4 {
-  font-family: "Michelangelus", "Cinzel", serif; font-weight: 700; color: @ns_gold_hi; letter-spacing: 0.5px; }
+  font-weight: 700; color: @ns_gold_hi; letter-spacing: 0.5px; }
 window.ns-ren dialog.alert .response-area button { border-radius: 10px; box-shadow: inset 0 0 0 1px alpha(@ns_silver, 0.40); }
 window.ns-ren dialog.alert .response-area button.suggested-action,
 window.ns-ren dialog.alert .response-area button.destructive-action { box-shadow: none; }
@@ -215,8 +213,6 @@ window.ns-glass .ns-wall-frame, window.ns-glass .ns-theme-frame { border: 2px so
 window.ns-glass .ns-wall-card.ns-picked .ns-wall-frame, window.ns-glass .ns-theme-card.ns-picked .ns-theme-frame {
   border: 2px solid alpha(@ns_gold, 0.80);
   box-shadow: inset 0 1px 0 alpha(white, 0.33), inset 0 0 8px alpha(@ns_gold, 0.22), 0 0 8px alpha(@ns_gold, 0.22); }
-window.ns-glass .ns-wall-badge { background-color: alpha(@ns_glass_float, 0.70); color: @ns_gold;
-  box-shadow: inset 0 0 0 1px alpha(@ns_gold, 0.45); }
 window.ns-ren .ns-wall-card.ns-picked .ns-wall-frame, window.ns-ren .ns-theme-card.ns-picked .ns-theme-frame {
   border-color: @ns_gold; }
 window.ns-glass button.ns-accent-dot:checked { border-color: alpha(@ns_gold, 0.80); }
