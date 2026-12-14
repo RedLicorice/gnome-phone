@@ -50,7 +50,7 @@ static const Entry entries[] = {
   { NULL },
   { "preferences-desktop-wallpaper-symbolic", "pink", N_ ("Appearance"),
     N_ ("Theme • Wallpaper • Colours • Fonts"),
-    N_ ("dark theme look glass amoled font fonts display body mono renaissance wallpaper parallax accent background icons"),
+    N_ ("dark theme look glass amoled font fonts display body mono renaissance wallpaper accent background icons"),
     ns_page_wallpaper },
   { "view-app-grid-symbolic", "pink", N_ ("Home screen"), N_ ("Grid • Icon size • Icon pack"),
     N_ ("launcher neo grid columns rows layout icon size pack shape app names labels drawer search"), ns_page_home, NULL,

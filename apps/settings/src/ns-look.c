@@ -2,6 +2,7 @@
 #include "ns-look.h"
 #include "ns-ui.h"
 #include "ns-wallpaper.h"
+#include <neo.h>
 
 #define RES "/de/yesman/NeoSettings/"
 
@@ -121,6 +122,21 @@ load_css (void)
       g_string_append_c (sheet, '\n');
       g_bytes_unref (b);
     }
+  }
+  /* the theme's fonts: display for the titles, mono for the data; the body is the system's font (follow_fonts) */
+  g_autofree char *name = theme ? g_settings_get_string (theme, "name") : NULL;
+  g_autofree char *display = theme ? neo_theme_font (theme, name, "display") : NULL;
+  g_autofree char *mono = theme ? neo_theme_font (theme, name, "mono") : NULL;
+  if (display && *display) {
+    g_autofree char *fams = neo_font_css_families (display, look && !look->glass ? "serif" : "sans-serif");
+    g_string_append_printf (sheet, "window.ns-window .ns-big, window.ns-window .ns-huge, window.ns-window .ns-head, "
+                                   "window.ns-window .ns-big-title, window.ns-window dialog .heading, "
+                                   "window.ns-window dialog .title-2, window.ns-window dialog .title-4 "
+                                   "{ font-family: %s; }\n", fams);
+  }
+  if (mono && *mono) {
+    g_autofree char *fams = neo_font_css_families (mono, "monospace");
+    g_string_append_printf (sheet, "window.ns-ren .ns-group-title, .ns-editor { font-family: %s; }\n", fams);
   }
   gtk_css_provider_load_from_string (css, sheet->str);
   g_string_free (sheet, TRUE);
@@ -286,6 +302,46 @@ apply_outside (GSettings *settings, const char *key, gpointer data)
     g_settings_set_string (iface, "icon-theme", want->day ? "neo-renaissance-day" : "neo-renaissance-night");
 }
 
+/* `key` (a Pango font name, "Family 11") with the family `family` and its size kept; reset when family is NULL */
+static void
+set_system_font (const char *key, const char *family)
+{
+  if (!family) {
+    g_autoptr (GVariant) own = g_settings_get_user_value (iface, key);
+    if (own)
+      g_settings_reset (iface, key);
+    return;
+  }
+  g_autofree char *now = g_settings_get_string (iface, key);
+  PangoFontDescription *desc = pango_font_description_from_string (now);
+  pango_font_description_set_family (desc, family);
+  if (!pango_font_description_get_size (desc))
+    pango_font_description_set_size (desc, 11 * PANGO_SCALE);
+  g_autofree char *want = pango_font_description_to_string (desc);
+  pango_font_description_free (desc);
+  if (g_strcmp0 (now, want))
+    g_settings_set_string (iface, key, want);
+}
+
+/* The theme's body and mono fonts are the system's (org.gnome.desktop.interface font-name, monospace-font-name):
+ * Phosh, which reads only its sheets and these, and every GTK app follow them live. The first installed family of
+ * the chain; the stock font when the theme has none, or none of it is installed. */
+static void
+follow_fonts (GSettings *settings, const char *key, gpointer data)
+{
+  if (!theme || !iface || !ns_has_key (iface, "font-name"))
+    return;
+  g_autofree char *name = g_settings_get_string (theme, "name");
+  g_autofree char *body = neo_theme_font (theme, name, "body");
+  g_autofree char *mono = neo_theme_font (theme, name, "mono");
+  g_autofree char *body_family = neo_font_first_installed (body);
+  g_autofree char *mono_family = neo_font_first_installed (mono);
+  set_system_font ("font-name", body_family);
+  set_system_font ("monospace-font-name", mono_family);
+  if (g_strcmp0 (key, "fonts") == 0 || g_strcmp0 (key, "name") == 0)
+    load_css ();
+}
+
 /* the window's ns-dark class follows the system style (style.css's dark rules) */
 static void
 dark_changed (AdwStyleManager *sm, GParamSpec *ps, GtkWidget *win)
@@ -304,6 +360,8 @@ ns_look_init (GtkWidget *win)
   g_signal_connect_object (sm, "notify::dark", G_CALLBACK (dark_changed), win, 0);
   dark_changed (sm, NULL, win);
   theme = ns_settings ("de.yesman.GnomePhone.Theme");
+  if (theme)
+    neo_theme_fonts_migrate (theme);
   iface = ns_settings ("org.gnome.desktop.interface");
   if (iface && !ns_has_key (iface, "color-scheme"))
     g_clear_object (&iface);
@@ -321,9 +379,12 @@ ns_look_init (GtkWidget *win)
     g_signal_connect (theme, "changed::name", G_CALLBACK (apply_outside), NULL);
     g_signal_connect (theme, "changed::day-look", G_CALLBACK (apply_outside), NULL);
     g_signal_connect (theme, "changed::night-look", G_CALLBACK (apply_outside), NULL);
+    g_signal_connect (theme, "changed::name", G_CALLBACK (follow_fonts), NULL);
+    g_signal_connect (theme, "changed::fonts", G_CALLBACK (follow_fonts), NULL);
   }
   if (iface) {
     g_signal_connect (iface, "changed::color-scheme", G_CALLBACK (look_changed), NULL);
     g_signal_connect (iface, "changed::color-scheme", G_CALLBACK (apply_outside), NULL);
   }
+  follow_fonts (NULL, NULL, NULL);
 }

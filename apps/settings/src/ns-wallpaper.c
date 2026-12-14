@@ -277,15 +277,6 @@ set_of (const char *file)
   return g_file_test (json, G_FILE_TEST_EXISTS) ? g_steal_pointer (&dir) : NULL;
 }
 
-gboolean
-ns_wallpaper_is_parallax (void)
-{
-  g_autofree char *uri = current_uri ();
-  g_autofree char *file = g_filename_from_uri (uri, NULL, NULL);
-  g_autofree char *set = set_of (file);
-  return set != NULL;
-}
-
 /* the folders parallax sets are looked for in, the user's first (a set of the user's wins over the system's) */
 static char **
 set_roots (void)
@@ -690,20 +681,12 @@ card_new (GtkWidget *flow, PickKind kind, const char *path, const char *title)
   gtk_widget_set_overflow (frame, GTK_OVERFLOW_HIDDEN);
   gtk_widget_add_css_class (frame, "ns-wall-frame");
   gtk_overlay_set_child (GTK_OVERLAY (frame), ns_wallpaper_thumb (kind == PICK_FILES ? NULL : path, PICK_W, PICK_H));
-  const char *icon = kind == PICK_FILES ? "list-add-symbolic" : kind == PICK_SET ? "view-paged-symbolic" : NULL;
-  if (icon) {
-    GtkWidget *i = gtk_image_new_from_icon_name (icon);
-    if (kind == PICK_FILES) {
-      gtk_image_set_pixel_size (GTK_IMAGE (i), 32);
-      gtk_widget_set_halign (i, GTK_ALIGN_CENTER);
-      gtk_widget_set_valign (i, GTK_ALIGN_CENTER);
-    } else {
-      /* the parallax badge */
-      gtk_widget_set_halign (i, GTK_ALIGN_END);
-      gtk_widget_set_valign (i, GTK_ALIGN_START);
-      gtk_widget_add_css_class (i, "ns-wall-badge");
-      gtk_widget_set_tooltip_text (i, _ ("Parallax"));
-    }
+  /* a set is a still picture on Phosh, like any: no badge */
+  if (kind == PICK_FILES) {
+    GtkWidget *i = gtk_image_new_from_icon_name ("list-add-symbolic");
+    gtk_image_set_pixel_size (GTK_IMAGE (i), 32);
+    gtk_widget_set_halign (i, GTK_ALIGN_CENTER);
+    gtk_widget_set_valign (i, GTK_ALIGN_CENTER);
     gtk_overlay_add_overlay (GTK_OVERLAY (frame), i);
   }
   gtk_box_append (GTK_BOX (v), frame);

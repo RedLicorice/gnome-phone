@@ -4,6 +4,7 @@
 #include <glib-unix.h>
 #include <glib/gi18n-lib.h>
 #include <math.h>
+#include <pango/pangocairo.h>
 #include <signal.h>
 #include <stdlib.h>
 
@@ -147,6 +148,192 @@ palette_css (void)
   return css;
 }
 
+/* ---- the theme's fonts: fonts[theme][role], the owner's (the key's value) over the theme's own (its default) ---- */
+
+static gboolean
+has_fonts_key (GSettings *theme)
+{
+  GSettingsSchema *schema = NULL;
+  g_object_get (theme, "settings-schema", &schema, NULL);
+  gboolean has = schema && g_settings_schema_has_key (schema, "fonts");
+  g_clear_pointer (&schema, g_settings_schema_unref);
+  return has;
+}
+
+/* dict[theme_name][role], or NULL */
+static char *
+fonts_lookup (GVariant *dict, const char *theme_name, const char *role)
+{
+  g_autoptr (GVariant) roles = dict ? g_variant_lookup_value (dict, theme_name, G_VARIANT_TYPE ("a{ss}")) : NULL;
+  char *chain = NULL;
+  if (roles)
+    g_variant_lookup (roles, role, "s", &chain);
+  return chain;
+}
+
+char *
+neo_theme_font_default (GSettings *theme, const char *theme_name, const char *role)
+{
+  GSettingsSchema *schema = NULL;
+  char *chain = NULL;
+  g_object_get (theme, "settings-schema", &schema, NULL);
+  if (schema && g_settings_schema_has_key (schema, "fonts"))
+    {
+      g_autoptr (GSettingsSchemaKey) key = g_settings_schema_get_key (schema, "fonts");
+      g_autoptr (GVariant) def = g_settings_schema_key_get_default_value (key);
+      chain = fonts_lookup (def, theme_name, role);
+    }
+  g_clear_pointer (&schema, g_settings_schema_unref);
+  return chain ? chain : g_strdup ("");
+}
+
+char *
+neo_theme_font (GSettings *theme, const char *theme_name, const char *role)
+{
+  if (!has_fonts_key (theme))
+    return g_strdup ("");
+  g_autoptr (GVariant) own = g_settings_get_user_value (theme, "fonts");
+  char *chain = fonts_lookup (own, theme_name, role);
+  return chain ? chain : neo_theme_font_default (theme, theme_name, role);
+}
+
+/* the owner's fonts with theme_name's role set to `chain` (NULL drops it; role NULL drops the whole theme) */
+static void
+fonts_write (GSettings *theme, const char *theme_name, const char *role, const char *chain)
+{
+  g_autoptr (GVariant) own = g_settings_get_user_value (theme, "fonts");
+  GVariantBuilder out;
+  g_variant_builder_init (&out, G_VARIANT_TYPE ("a{sa{ss}}"));
+  gboolean seen = FALSE, any = FALSE;
+  GVariantIter it;
+  const char *name;
+  GVariant *roles;
+  if (own)
+    {
+      g_variant_iter_init (&it, own);
+      while (g_variant_iter_loop (&it, "{&s@a{ss}}", &name, &roles))
+        {
+          gboolean mine = !g_strcmp0 (name, theme_name);
+          GVariantBuilder r;
+          g_variant_builder_init (&r, G_VARIANT_TYPE ("a{ss}"));
+          gboolean has = FALSE;
+          GVariantIter ri;
+          const char *k, *v;
+          seen |= mine;
+          g_variant_iter_init (&ri, roles);
+          while (g_variant_iter_next (&ri, "{&s&s}", &k, &v))
+            if (!mine || (role && g_strcmp0 (k, role)))
+              {
+                g_variant_builder_add (&r, "{ss}", k, v);
+                has = TRUE;
+              }
+          if (mine && role && chain)
+            {
+              g_variant_builder_add (&r, "{ss}", role, chain);
+              has = TRUE;
+            }
+          if (has)
+            {
+              g_variant_builder_add (&out, "{s@a{ss}}", name, g_variant_builder_end (&r));
+              any = TRUE;
+            }
+          else
+            g_variant_builder_clear (&r);
+        }
+    }
+  if (!seen && role && chain)
+    {
+      GVariantBuilder r;
+      g_variant_builder_init (&r, G_VARIANT_TYPE ("a{ss}"));
+      g_variant_builder_add (&r, "{ss}", role, chain);
+      g_variant_builder_add (&out, "{s@a{ss}}", theme_name, g_variant_builder_end (&r));
+      any = TRUE;
+    }
+  if (any)
+    g_settings_set_value (theme, "fonts", g_variant_builder_end (&out));
+  else
+    {
+      g_variant_builder_clear (&out);
+      g_settings_reset (theme, "fonts");
+    }
+}
+
+void
+neo_theme_font_set (GSettings *theme, const char *theme_name, const char *role, const char *chain)
+{
+  g_return_if_fail (role);
+  if (!has_fonts_key (theme))
+    return;
+  g_autofree char *def = neo_theme_font_default (theme, theme_name, role);
+  /* the theme's own: no override */
+  fonts_write (theme, theme_name, role, chain && g_strcmp0 (chain, def) ? chain : NULL);
+}
+
+gboolean
+neo_theme_fonts_custom (GSettings *theme, const char *theme_name)
+{
+  if (!has_fonts_key (theme))
+    return FALSE;
+  g_autoptr (GVariant) own = g_settings_get_user_value (theme, "fonts");
+  g_autoptr (GVariant) roles = own ? g_variant_lookup_value (own, theme_name, G_VARIANT_TYPE ("a{ss}")) : NULL;
+  return roles && g_variant_n_children (roles) > 0;
+}
+
+void
+neo_theme_fonts_reset (GSettings *theme, const char *theme_name)
+{
+  if (has_fonts_key (theme))
+    fonts_write (theme, theme_name, NULL, NULL);
+}
+
+/* the three keys of the one Renaissance font set, before each theme had its fonts: a value set there moves to
+ * fonts['renaissance'] (unless that theme has fonts of the owner's already), and the key is reset */
+void
+neo_theme_fonts_migrate (GSettings *theme)
+{
+  static const char *const roles[] = { "display", "body", "mono" };
+  GSettingsSchema *schema = NULL;
+  g_object_get (theme, "settings-schema", &schema, NULL);
+  gboolean ok = schema && g_settings_schema_has_key (schema, "fonts") && g_settings_schema_has_key (schema, "font-display");
+  g_clear_pointer (&schema, g_settings_schema_unref);
+  if (!ok)
+    return;
+  gboolean keep = !neo_theme_fonts_custom (theme, "renaissance");
+  for (guint i = 0; i < G_N_ELEMENTS (roles); i++)
+    {
+      g_autofree char *key = g_strconcat ("font-", roles[i], NULL);
+      g_autoptr (GVariant) old = g_settings_get_user_value (theme, key);
+      if (!old)
+        continue;
+      if (keep)
+        neo_theme_font_set (theme, "renaissance", roles[i], g_variant_get_string (old, NULL));
+      g_settings_reset (theme, key);
+    }
+}
+
+char *
+neo_font_first_installed (const char *chain)
+{
+  if (!chain || !*chain)
+    return NULL;
+  g_autoptr (GHashTable) have = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, NULL);
+  PangoFontFamily **fams = NULL;
+  int n = 0;
+  pango_font_map_list_families (pango_cairo_font_map_get_default (), &fams, &n);
+  for (int i = 0; i < n; i++)
+    g_hash_table_add (have, g_utf8_casefold (pango_font_family_get_name (fams[i]), -1));
+  g_free (fams);
+  g_auto (GStrv) names = g_strsplit (chain, ",", -1);
+  for (int i = 0; names[i]; i++)
+    {
+      g_strstrip (names[i]);
+      g_autofree char *folded = g_utf8_casefold (names[i], -1);
+      if (*names[i] && g_hash_table_contains (have, folded))
+        return g_strdup (names[i]);
+    }
+  return NULL;
+}
+
 /* "A, B, C" from the setting, as quoted CSS families, then the stock fallback; the stock fallback alone when empty */
 static void
 append_families (GString *css, const char *chain, const char *fallback)
@@ -166,27 +353,32 @@ append_families (GString *css, const char *chain, const char *fallback)
   g_string_append (css, fallback);
 }
 
-/* the Renaissance type: the families of the three roles (settings font-display, font-body, font-mono) */
+char *
+neo_font_css_families (const char *chain, const char *fallback)
+{
+  GString *css = g_string_new (NULL);
+  append_families (css, chain, fallback);
+  return g_string_free (css, FALSE);
+}
+
+/* the theme's type, in every look: the families of the three roles (setting fonts, the theme in force's) */
 static void
 fonts_css (GString *css)
 {
-  struct { const char *key, *selectors, *fallback; } role[] = {
-    { "font-body", "window.neo", "\"Neo Roboto\", Roboto, sans-serif" },
-    { "font-display", ".neo-display-large, .neo-headline-large, .neo-title-large, .neo-app-bar-title, .neo-dialog-title",
+  struct { const char *role, *selectors, *fallback; } role[] = {
+    { "body", "window.neo", "\"Neo Roboto\", Roboto, sans-serif" },
+    { "display", ".neo-display-large, .neo-headline-large, .neo-title-large, .neo-app-bar-title, .neo-dialog-title",
       "\"Neo Roboto\", serif" },
-    { "font-mono", ".neo-tabular", "monospace" },
+    { "mono", ".neo-tabular", "monospace" },
   };
-  GSettingsSchema *schema = NULL;
-  g_object_get (theme_settings, "settings-schema", &schema, NULL);
+  g_autofree char *name = g_settings_get_string (theme_settings, "name");
   for (guint i = 0; i < G_N_ELEMENTS (role); i++)
     {
-      g_autofree char *chain = schema && g_settings_schema_has_key (schema, role[i].key)
-                                 ? g_settings_get_string (theme_settings, role[i].key) : NULL;
+      g_autofree char *chain = neo_theme_font (theme_settings, name, role[i].role);
       g_string_append_printf (css, "%s { font-family: ", role[i].selectors);
       append_families (css, chain, role[i].fallback);
       g_string_append (css, "; }\n");
     }
-  g_clear_pointer (&schema, g_settings_schema_unref);
 }
 
 /* the palette as @define-color lines, then neo.css. The Renaissance theme is a second sheet above the apps' own (USER
@@ -203,7 +395,7 @@ load_css (void)
   css = palette_css ();
   if (neo_theme_is_glass ())
     {
-      /* the glass look: the apps' own colours as at night, then its surfaces (no Renaissance ornament or type) */
+      /* the glass look: the apps' own colours as at night, then its surfaces (no Renaissance ornament; the type is the theme's fonts, below) */
       add_sheet (css, "/de/yesman/neo/neo-renaissance-apps-night.css");
       g_string_append (css, look->glass);   /* @neo_glass_*: the look's glass block (base, float, strokes, washes) */
       add_sheet (css, "/de/yesman/neo/neo-glass.css");
@@ -213,9 +405,9 @@ load_css (void)
       add_sheet (css, look->day ? "/de/yesman/neo/neo-renaissance-apps-day.css"
                                 : "/de/yesman/neo/neo-renaissance-apps-night.css");
       add_sheet (css, "/de/yesman/neo/neo-renaissance.css");
-      if (theme_settings)
-        fonts_css (css);
     }
+  if (theme_settings)
+    fonts_css (css);   /* every theme has its fonts */
   gtk_css_provider_load_from_string (theme_provider, css->str);
   g_string_free (css, TRUE);
 }
@@ -316,8 +508,8 @@ static void
 on_theme_changed (GSettings *settings, const char *key, gpointer data)
 {
   const NeoLook *want = look_wanted ();
-  /* a font chain changed while the look is on: reload the sheet, the widgets re-lay out on their own */
-  if (want == look && !(look && g_str_has_prefix (key, "font-")))
+  /* the theme (its fonts) or its fonts changed with the same look: reload the sheet, the widgets re-lay out */
+  if (want == look && g_strcmp0 (key, "fonts") && g_strcmp0 (key, "name"))
     return;
   look = want;
   apply_gtk_scheme ();
@@ -476,9 +668,8 @@ neo_init (void)
       g_signal_connect (theme_settings, "changed::name", G_CALLBACK (on_theme_changed), NULL);
       g_signal_connect (theme_settings, "changed::day-look", G_CALLBACK (on_theme_changed), NULL);
       g_signal_connect (theme_settings, "changed::night-look", G_CALLBACK (on_theme_changed), NULL);
-      g_signal_connect (theme_settings, "changed::font-display", G_CALLBACK (on_theme_changed), NULL);
-      g_signal_connect (theme_settings, "changed::font-body", G_CALLBACK (on_theme_changed), NULL);
-      g_signal_connect (theme_settings, "changed::font-mono", G_CALLBACK (on_theme_changed), NULL);
+      g_signal_connect (theme_settings, "changed::fonts", G_CALLBACK (on_theme_changed), NULL);
+      neo_theme_fonts_migrate (theme_settings);
       look = look_wanted ();
     }
 

@@ -10,6 +10,7 @@
 #include <fcntl.h>
 #include <json-glib/json-glib.h>
 #include <math.h>
+#include <neo.h>
 #include <pango/pangocairo.h>
 #include <sys/utsname.h>
 #include <unistd.h>
@@ -635,68 +636,70 @@ name_cmp (gconstpointer a, gconstpointer b)
   return g_ascii_strcasecmp (a, b);
 }
 
-/* A font role of the theme: "Theme default" (the schema's chain), every installed family, and the current chain when it
- * is a custom one set by hand. The picked family is written alone; libneo and the shell append the stock fallback. The
- * lists belong to the row (the choice keeps pointers), so they are leaked with the page: a few kB. */
-static GtkWidget *
-font_row (GtkWidget *g, GSettings *look, const char *title, const char *key, gboolean can_default)
+/* the fonts page's Theme setting, one for the app: a font row's picker may outlive the page */
+static GSettings *
+fonts_theme (void)
 {
-  GSettingsSchema *schema = NULL;
-  g_object_get (look, "settings-schema", &schema, NULL);
-  GSettingsSchemaKey *k = g_settings_schema_get_key (schema, key);
-  GVariant *def = g_settings_schema_key_get_default_value (k);
-  g_autofree char *current = g_settings_get_string (look, key);
+  static GSettings *s;
+  if (!s)
+    s = ns_settings ("de.yesman.GnomePhone.Theme");
+  return s;
+}
 
-  PangoFontMap *map = pango_cairo_font_map_get_default ();
+static char *
+font_get (gpointer role)
+{
+  g_autofree char *name = g_settings_get_string (fonts_theme (), "name");
+  return neo_theme_font (fonts_theme (), name, role);
+}
+
+static void
+font_set (const char *chain, gpointer role)
+{
+  g_autofree char *name = g_settings_get_string (fonts_theme (), "name");
+  g_autofree char *now = neo_theme_font (fonts_theme (), name, role);
+  if (!g_strcmp0 (now, chain))
+    return;
+  neo_theme_font_set (fonts_theme (), name, role, chain);
+  ns_toast (_ ("Font applied"));
+}
+
+/* A font role of the theme in force: "Theme default" (its own chain), every installed family, and the chain in force
+ * when it is neither (set by hand). Only that theme's font changes: each theme keeps its own (setting fonts). */
+static GtkWidget *
+font_row (GtkWidget *g, const char *title, const char *role)
+{
+  g_autofree char *name = g_settings_get_string (fonts_theme (), "name");
+  g_autofree char *def = neo_theme_font_default (fonts_theme (), name, role);
+  g_autofree char *current = neo_theme_font (fonts_theme (), name, role);
+
   PangoFontFamily **fams;
   int n;
-  pango_font_map_list_families (map, &fams, &n);
-  GPtrArray *names = g_ptr_array_new ();
+  pango_font_map_list_families (pango_cairo_font_map_get_default (), &fams, &n);
+  g_autoptr (GPtrArray) names = g_ptr_array_new ();
   for (int i = 0; i < n; i++)
     g_ptr_array_add (names, (gpointer) pango_font_family_get_name (fams[i]));
   g_ptr_array_sort_values (names, name_cmp);
 
-  GPtrArray *values = g_ptr_array_new (), *labels = g_ptr_array_new ();
-  g_ptr_array_add (values, g_variant_dup_string (def, NULL));
-  g_ptr_array_add (labels, g_strdup (can_default ? N_ ("Theme default") : N_ ("Stock face")));
-  gboolean found = !g_strcmp0 (current, values->pdata[0]);
+  g_autoptr (GStrvBuilder) values = g_strv_builder_new (), labels = g_strv_builder_new ();
+  g_strv_builder_add (values, def);
+  g_strv_builder_add (labels, *def ? N_ ("Theme default") : N_ ("Stock face"));
+  gboolean found = !g_strcmp0 (current, def);
   for (guint i = 0; i < names->len; i++) {
-    if (!*(char *) names->pdata[i] || !g_strcmp0 (names->pdata[i], "Sans") || !g_strcmp0 (names->pdata[i], "Serif"))
+    const char *fam = names->pdata[i];
+    if (!*fam || !g_strcmp0 (fam, "Sans") || !g_strcmp0 (fam, "Serif") || !g_strcmp0 (fam, def))
       continue;
-    g_ptr_array_add (values, g_strdup (names->pdata[i]));
-    g_ptr_array_add (labels, g_strdup (names->pdata[i]));
-    if (!g_strcmp0 (current, names->pdata[i]))
-      found = TRUE;
+    g_strv_builder_add (values, fam);
+    g_strv_builder_add (labels, fam);
+    found |= !g_strcmp0 (current, fam);
   }
   if (!found) {
-    g_ptr_array_add (values, g_strdup (current));
-    g_ptr_array_add (labels, g_strdup (*current ? current : N_ ("Stock face")));
+    g_strv_builder_add (values, current);
+    g_strv_builder_add (labels, *current ? current : N_ ("Stock face"));
   }
-  g_ptr_array_add (values, NULL);
-  g_ptr_array_add (labels, NULL);
-  GtkWidget *row = ns_row_choice_font (g, title, look, key, (const char *const *) values->pdata,
-                                       (const char *const *) labels->pdata);
-
   g_free (fams);
-  g_ptr_array_free (names, TRUE);
-  g_variant_unref (def);
-  g_settings_schema_key_unref (k);
-  g_settings_schema_unref (schema);
-  return row;
-}
-
-static gboolean
-renaissance_get (GValue *value, GVariant *v, gpointer data)
-{
-  g_value_set_boolean (value, !g_strcmp0 (g_variant_get_string (v, NULL), "renaissance"));
-  return TRUE;
-}
-
-static gboolean
-not_renaissance_get (GValue *value, GVariant *v, gpointer data)
-{
-  g_value_set_boolean (value, g_strcmp0 (g_variant_get_string (v, NULL), "renaissance") != 0);
-  return TRUE;
+  return ns_row_choice_font (g, title, font_get, font_set, (gpointer) role, g_strv_builder_end (values),
+                             g_strv_builder_end (labels));
 }
 
 void
@@ -1087,8 +1090,8 @@ accent_picker (GSettings *iface)
 static void icon_theme_row (GtkWidget *group, AdwNavigationPage *page, GSettings *iface);
 
 typedef struct {
-  GSettings      *theme, *iface, *bg, *neo;
-  GtkWidget      *themes, *dark, *accent, *accent_pick, *motion;
+  GSettings      *theme, *iface, *bg;
+  GtkWidget      *themes, *dark, *accent, *accent_pick;
   GtkCssProvider *css;
 } Aspect;
 
@@ -1160,19 +1163,10 @@ themes_show (Aspect *a)
 }
 
 static void
-motion_show (Aspect *a)
-{
-  gboolean set = ns_wallpaper_is_parallax ();
-  gtk_widget_set_sensitive (a->motion, set && a->neo && ns_has_key (a->neo, "wallpaper-parallax-motion"));
-  ns_row_set_subtitle (a->motion, set ? NULL : _ ("Only with a parallax wallpaper"));
-}
-
-static void
 aspect_changed (GSettings *s, const char *key, AdwNavigationPage *page)
 {
   Aspect *a = g_object_get_data (G_OBJECT (page), "ns-aspect");
   themes_show (a);
-  motion_show (a);
 }
 
 static void
@@ -1201,6 +1195,18 @@ theme_cmp (gconstpointer x, gconstpointer y)
   const char *a = *(const char **) x, *b = *(const char **) y;
   int d = theme_rank (a) - theme_rank (b);
   return d ? d : g_strcmp0 (a, b);
+}
+
+/* the name a theme shows on the page (theme_order), or its id */
+static char *
+theme_title (const char *id)
+{
+  int rank = theme_rank (id);
+  if (rank < (int) G_N_ELEMENTS (theme_order))
+    return g_strdup (_ (theme_order[rank][1]));
+  char *own = g_strdup (id);
+  own[0] = g_ascii_toupper (own[0]);
+  return own;
 }
 
 static GtkWidget *
@@ -1232,10 +1238,8 @@ theme_card (const char *id)
   gtk_box_append (GTK_BOX (mini), pill);
   gtk_overlay_add_overlay (GTK_OVERLAY (frame), mini);
   gtk_box_append (GTK_BOX (v), frame);
-  int rank = theme_rank (id);
-  g_autofree char *own = g_strdup (id);
-  own[0] = g_ascii_toupper (own[0]);
-  GtkWidget *l = gtk_label_new (rank < (int) G_N_ELEMENTS (theme_order) ? _ (theme_order[rank][1]) : own);
+  g_autofree char *title = theme_title (id);
+  GtkWidget *l = gtk_label_new (title);
   gtk_widget_add_css_class (l, "ns-title");
   gtk_label_set_ellipsize (GTK_LABEL (l), PANGO_ELLIPSIZE_END);
   gtk_box_append (GTK_BOX (v), l);
@@ -1272,8 +1276,52 @@ theme_grid (Aspect *a)
   return flow;
 }
 
-/* Text and icons: the theme's three font roles (only the Renaissance theme sets them: greyed otherwise), the size,
- * the icon theme and the home screen's icon shape */
+static void fonts_fill (GtkWidget *group);
+
+static void
+fonts_reset (GtkWidget *row, gpointer data)
+{
+  g_autofree char *name = g_settings_get_string (fonts_theme (), "name");
+  neo_theme_fonts_reset (fonts_theme (), name);
+  ns_toast (_ ("Theme fonts restored"));
+}
+
+static gboolean
+fonts_refill (gpointer group)
+{
+  g_object_set_data (G_OBJECT (group), "ns-fonts-idle", NULL);
+  fonts_fill (group);
+  return G_SOURCE_REMOVE;
+}
+
+/* the theme or its fonts changed (here or elsewhere): the rows again, after the handler that changed them */
+static void
+fonts_changed (GSettings *s, const char *key, GtkWidget *group)
+{
+  if (g_object_get_data (G_OBJECT (group), "ns-fonts-idle"))
+    return;
+  guint id = g_idle_add_full (G_PRIORITY_DEFAULT, fonts_refill, g_object_ref (group), g_object_unref);
+  g_object_set_data (G_OBJECT (group), "ns-fonts-idle", GUINT_TO_POINTER (id));
+}
+
+/* the theme in force's three fonts, then «Ripristina» (greyed while they are the theme's own) */
+static void
+fonts_fill (GtkWidget *group)
+{
+  static const char *const roles[][2] = { { N_ ("Display font"), "display" }, { N_ ("Body font"), "body" },
+                                          { N_ ("Mono font"), "mono" } };
+  ns_group_clear (group);
+  g_autofree char *name = g_settings_get_string (fonts_theme (), "name");
+  for (guint i = 0; i < G_N_ELEMENTS (roles); i++)
+    font_row (group, _ (roles[i][0]), roles[i][1]);
+  g_autofree char *title = theme_title (name);
+  g_autofree char *label = g_strdup_printf (_ ("Restore %s fonts"), title);
+  GtkWidget *reset = ns_row_button (group, label, FALSE, fonts_reset, NULL);
+  gtk_widget_set_sensitive (reset, neo_theme_fonts_custom (fonts_theme (), name));
+}
+
+/* Text and icons: the theme in force's three fonts (each theme keeps its own) and their reset, the size, the icon
+ * theme and the home screen's icon shape */
 void
 ns_page_text_icons (GtkWidget *row, gpointer data)
 {
@@ -1281,22 +1329,14 @@ ns_page_text_icons (GtkWidget *row, gpointer data)
   AdwNavigationPage *page = ns_page_new (_ ("Text and icons"), &c);
   GSettings *iface = ns_page_settings (page, "org.gnome.desktop.interface");
   GSettings *look = ns_page_settings (page, "de.yesman.GnomePhone.Theme");
-  GtkWidget *g = ns_group (c, _ ("Fonts"));
-  if (look && ns_has_key (look, "font-display")) {
-    const char *const roles[][2] = { { N_ ("Display font"), "font-display" }, { N_ ("Body font"), "font-body" },
-                                     { N_ ("Mono font"), "font-mono" } };
-    for (guint i = 0; i < G_N_ELEMENTS (roles); i++) {
-      GtkWidget *r = font_row (g, look, _ (roles[i][0]), roles[i][1], i != 1);
-      g_settings_bind_with_mapping (look, "name", r, "sensitive", G_SETTINGS_BIND_GET, renaissance_get, NULL, NULL,
-                                    NULL);
-    }
+  if (look && ns_has_key (look, "fonts")) {
+    GtkWidget *fonts = ns_group (c, _ ("Theme fonts"));
+    fonts_fill (fonts);
+    g_signal_connect_object (look, "changed::name", G_CALLBACK (fonts_changed), fonts, 0);
+    g_signal_connect_object (look, "changed::fonts", G_CALLBACK (fonts_changed), fonts, 0);
   }
+  GtkWidget *g = ns_group (c, _ ("Size"));
   font_size_row (g, iface);
-  if (look) {
-    GtkWidget *note = ns_note (c, _ ("Fonts: only with the Renaissance theme"));
-    g_settings_bind_with_mapping (look, "name", note, "visible", G_SETTINGS_BIND_GET, not_renaissance_get, NULL,
-                                  NULL, NULL);
-  }
   g = ns_group (c, _ ("Icons"));
   icon_theme_row (g, page, iface);
   GSettings *neo = ns_page_settings (page, "de.yesman.neo");
@@ -1305,7 +1345,7 @@ ns_page_text_icons (GtkWidget *row, gpointer data)
   ns_push (page);
 }
 
-/* Appearance: Theme (cards), Wallpaper (one row, its picker a page of its own, and the parallax motion), Colours
+/* Appearance: Theme (cards), Wallpaper (one row, its picker a page of its own), Colours
  * (dark mode and the accent, greyed where the theme fixes them) and a row to Text and icons */
 void
 ns_page_wallpaper (GtkWidget *row, gpointer data)
@@ -1320,7 +1360,6 @@ ns_page_wallpaper (GtkWidget *row, gpointer data)
   a->bg = ns_page_settings (page, "org.gnome.desktop.background");
   a->iface = ns_page_settings (page, "org.gnome.desktop.interface");
   a->theme = ns_page_settings (page, "de.yesman.GnomePhone.Theme");
-  a->neo = ns_page_settings (page, "de.yesman.neo");
 
   GtkWidget *g;
   if (a->theme) {
@@ -1331,10 +1370,6 @@ ns_page_wallpaper (GtkWidget *row, gpointer data)
 
   g = ns_group (c, _ ("Wallpaper"));
   ns_wallpaper_row (g);
-  a->motion = ns_row_switch (g, _ ("Parallax motion"), NULL, NULL, NULL);
-  if (a->neo && ns_has_key (a->neo, "wallpaper-parallax-motion"))
-    g_settings_bind (a->neo, "wallpaper-parallax-motion", ns_row_get_switch (a->motion), "active",
-                     G_SETTINGS_BIND_DEFAULT);
 
   g = ns_group (c, _ ("Colours"));
   a->dark = dark_row (g, a->iface);
@@ -1357,7 +1392,6 @@ ns_page_wallpaper (GtkWidget *row, gpointer data)
     /* no theme schema: the colours are the owner's */
     ns_row_set_subtitle (a->dark, _ ("Dark backgrounds for apps and the system"));
   }
-  motion_show (a);
   ns_push (page);
 }
 

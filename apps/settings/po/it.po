@@ -5305,3 +5305,16 @@ msgid "%u model"
 msgid_plural "%u models"
 msgstr[0] "%u modello"
 msgstr[1] "%u modelli"
+
+msgid "Font applied"
+msgstr "Carattere applicato"
+
+msgid "Theme fonts restored"
+msgstr "Caratteri del tema ripristinati"
+
+#, c-format
+msgid "Restore %s fonts"
+msgstr "Ripristina i caratteri di %s"
+
+msgid "Theme fonts"
+msgstr "Caratteri del tema"

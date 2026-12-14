@@ -71,6 +71,26 @@ gboolean neo_theme_is_day (void);
  * See neo-pressable fills. */
 GdkRGBA  neo_theme_map_rgba (const GdkRGBA *color);
 
+/* Each theme's fonts (owner 2026-12-14; setting de.yesman.GnomePhone.Theme fonts): per theme (a value of the setting
+ * name) a chain per role, "display", "body" or "mono"; "" is the stock face. libneo's sheet uses the theme in force's,
+ * in every look. `theme` is a GSettings of that schema. */
+/* the chain in force: the owner's, else the theme's own */
+char    *neo_theme_font         (GSettings *theme, const char *theme_name, const char *role);
+/* the theme's own chain (the setting's default) */
+char    *neo_theme_font_default (GSettings *theme, const char *theme_name, const char *role);
+/* sets the owner's chain; the theme's own (or NULL) drops the role back to it */
+void     neo_theme_font_set     (GSettings *theme, const char *theme_name, const char *role, const char *chain);
+/* whether the owner changed any of the theme's fonts */
+gboolean neo_theme_fonts_custom (GSettings *theme, const char *theme_name);
+/* the theme's own fonts again */
+void     neo_theme_fonts_reset  (GSettings *theme, const char *theme_name);
+/* moves the one Renaissance set of before (keys font-display, font-body, font-mono) into fonts; neo_init does it */
+void     neo_theme_fonts_migrate (GSettings *theme);
+/* the first family of `chain` that is installed, or NULL */
+char    *neo_font_first_installed (const char *chain);
+/* `chain` as a CSS font-family list (quoted families), then `fallback` */
+char    *neo_font_css_families  (const char *chain, const char *fallback);
+
 GdkRGBA neo_color       (NeoColor color);
 GdkRGBA neo_color_alpha (NeoColor color, float alpha);
 /* a + (b - a) * t, per channel: the colour blends Android's animators do (ArgbEvaluator, blendARGB) */
