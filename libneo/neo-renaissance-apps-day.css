@@ -350,7 +350,7 @@ window.ns-dark .ns-card { background-color: #edece9; }
 .ns-blue { background-color: #c59747; }
 .ns-grey { background-color: #5e616a; }
 .ns-accent { color: #7e5f28; }
-.ns-parallax-card.ns-picked .ns-parallax-thumb { border-color: #c59747; }
+.ns-wall-card.ns-picked .ns-wall-frame, .ns-theme-card.ns-picked .ns-theme-frame { border-color: #c59747; }
 .ns-accent-blue { background: #c89c50; }
 .ns-accent-teal { background: #e2d4b4; }
 .ns-accent-slate { background: #caa058; }

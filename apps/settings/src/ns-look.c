@@ -1,6 +1,7 @@
 /* ns-look: the Renaissance look of Neo Settings in its four variants. See ns-look.h. */
 #include "ns-look.h"
 #include "ns-ui.h"
+#include "ns-wallpaper.h"
 
 #define RES "/de/yesman/NeoSettings/"
 
@@ -13,10 +14,9 @@ typedef struct {
 static const Look looks[] = { { "marble", TRUE }, { "sea", TRUE }, { "forest", FALSE }, { "plum", FALSE },
                               { "glass", FALSE, TRUE }, { "amoled", FALSE, TRUE } };
 
-/* a glass look's wallpaper, made and installed by Minerva's minerva-phosh-theme (phosh/theme/theme.conf) */
-#define GLASS_WALLPAPER_DIR "/usr/share/backgrounds/minerva"
 
 static const Look   *look;                 /* in force, NULL in the stock look */
+static char         *shown_theme;          /* the Theme setting's name before its last change */
 static GSettings    *theme, *iface;
 static GtkCssProvider *css;
 static GtkWidget    *window;
@@ -31,23 +31,66 @@ theme_string (const char *key)
   return theme && ns_has_key (theme, key) ? g_settings_get_string (theme, key) : NULL;
 }
 
-/* the same rule as libneo's neo_theme_look (): the glass look the setting names ('glass', 'amoled'); for 'renaissance'
- * the setting's night-look in a dark system style, else its day-look */
+/* the look a theme shows: a glass theme its own; 'renaissance' the setting's night-look in a dark system style,
+ * else its day-look; NULL for the stock theme */
 static const Look *
-look_wanted (void)
+look_of_theme (const char *name, gboolean dark)
 {
-  g_autofree char *name = theme ? g_settings_get_string (theme, "name") : NULL;
   for (guint i = 0; i < G_N_ELEMENTS (looks); i++)
     if (looks[i].glass && g_strcmp0 (name, looks[i].id) == 0)
       return &looks[i];
   if (g_strcmp0 (name, "renaissance") != 0)
     return NULL;
-  gboolean dark = iface && g_settings_get_enum (iface, "color-scheme") == 1;   /* prefer-dark */
   g_autofree char *id = theme_string (dark ? "night-look" : "day-look");
   for (guint i = 0; id && i < G_N_ELEMENTS (looks); i++)
     if (!g_strcmp0 (looks[i].id, id) && looks[i].day == !dark)
       return &looks[i];
   return dark ? &looks[3] : &looks[0];     /* the v3 look at night, marble by day */
+}
+
+static gboolean
+style_dark (void)
+{
+  return iface && g_settings_get_enum (iface, "color-scheme") == 1;   /* prefer-dark */
+}
+
+/* the same rule as libneo's neo_theme_look () */
+static const Look *
+look_wanted (void)
+{
+  g_autofree char *name = theme ? g_settings_get_string (theme, "name") : NULL;
+  return look_of_theme (name, style_dark ());
+}
+
+const char *
+ns_look_of_theme (const char *name)
+{
+  const Look *l = look_of_theme (name, style_dark ());
+  return l ? l->id : NULL;
+}
+
+gboolean
+ns_look_theme_is_glass (const char *name)
+{
+  const Look *l = look_of_theme (name, FALSE);
+  return l && l->glass;
+}
+
+char *
+ns_look_token (const char *look_id, const char *token)
+{
+  g_autofree char *path = g_strconcat (RES "looks/ns-look-", look_id, ".css", NULL);
+  g_autoptr (GBytes) b = g_resources_lookup_data (path, 0, NULL);
+  if (!b)
+    return NULL;
+  g_autofree char *text = g_strndup (g_bytes_get_data (b, NULL), g_bytes_get_size (b));
+  g_autofree char *want = g_strconcat ("@define-color ", token, " ", NULL);
+  const char *at = strstr (text, want);
+  if (!at)
+    return NULL;
+  at += strlen (want);
+  const char *end = strchr (at, ';');
+  return end ? g_strndup (at, end - at) : NULL;
 }
 
 const char *
@@ -206,25 +249,11 @@ look_changed (GSettings *settings, const char *key, gpointer data)
   }
 }
 
-/* a glass look's wallpaper: <dir>/<look>.jpg */
-static char *
-glass_path (const Look *l)
-{
-  return g_strdup_printf (GLASS_WALLPAPER_DIR "/%s.jpg", l->id);
-}
-
-static gboolean
-is_wallpaper_of (const char *uri, const Look *l)
-{
-  g_autofree char *path = glass_path (l);
-  g_autofree char *own = g_filename_to_uri (path, NULL, NULL);
-  return g_strcmp0 (uri, own) == 0;
-}
-
-/* What a look picked here changes outside Neo Settings: Phosh's sheet (mobi.phosh.shell theme: the minerva-<look> sheets
- * of Minerva's minerva-phosh-theme, Phosh's own for the stock look), and with a glass look its wallpaper and round
- * icons. The user's wallpaper is kept in previous-wallpaper and comes back when a look without one is picked. Only on a
- * change: what a phone was set up with stays until then. */
+/* What a theme picked here changes outside Neo Settings: Phosh's sheet (mobi.phosh.shell theme: the minerva-<look>
+ * sheets of Minerva's minerva-phosh-theme, Phosh's own for the stock look); with a glass theme the dark style (it is
+ * always dark) and the round icons, with the Renaissance one its icons; and the wallpaper, when it is the theme's own
+ * («Del tema»): the new theme's own then. A wallpaper the owner picked stays. Only on a change: what a phone was set
+ * up with stays until then. */
 static void
 apply_outside (GSettings *settings, const char *key, gpointer data)
 {
@@ -236,39 +265,25 @@ apply_outside (GSettings *settings, const char *key, gpointer data)
   }
   if (g_strcmp0 (key, "name") != 0)
     return;
+  g_autofree char *name = g_settings_get_string (theme, "name");
   g_autoptr (GSettings) bg = ns_settings ("org.gnome.desktop.background");
-  g_autoptr (GSettings) icons = ns_settings ("org.gnome.desktop.interface");
-  g_autoptr (GSettings) lock = ns_settings ("org.gnome.desktop.screensaver");   /* the lock screen's picture */
   g_autofree char *uri = bg ? g_settings_get_string (bg, "picture-uri") : NULL;
-  const char *const keys[] = { "picture-uri", "picture-uri-dark" };
-  gboolean on_glass_wallpaper = FALSE;   /* the one in use is a glass look's own, not the user's */
-  for (guint i = 0; i < G_N_ELEMENTS (looks); i++)
-    if (looks[i].glass && is_wallpaper_of (uri, &looks[i]))
-      on_glass_wallpaper = TRUE;
+  gboolean own = !ns_has_key (theme, "wallpaper-from-theme") || g_settings_get_boolean (theme, "wallpaper-from-theme");
+  /* the theme's own, of the theme before: it follows the theme; anything else the owner chose stays */
+  gboolean follow = own && ns_wallpaper_is_own_of (shown_theme, uri);
+  g_set_str (&shown_theme, name);
+  if (follow) {
+    g_autofree char *l = NULL, *d = NULL;
+    if (ns_wallpaper_of_theme (name, &l, &d))
+      ns_wallpaper_set (l, d);
+  }
   if (want && want->glass) {
-    g_autofree char *path = glass_path (want);
-    g_autofree char *want_uri = g_filename_to_uri (path, NULL, NULL);
-    if (bg && g_file_test (path, G_FILE_TEST_IS_REGULAR) && !is_wallpaper_of (uri, want)) {
-      if (!on_glass_wallpaper && ns_has_key (theme, "previous-wallpaper"))
-        g_settings_set_string (theme, "previous-wallpaper", uri);
-      for (guint i = 0; i < G_N_ELEMENTS (keys); i++)
-        g_settings_set_string (bg, keys[i], want_uri);
-      if (lock && ns_has_key (lock, "picture-uri"))
-        g_settings_set_string (lock, "picture-uri", want_uri);
-    }
-    if (icons)
-      g_settings_set_string (icons, "icon-theme", "neo-round");
-    return;
-  }
-  g_autofree char *previous = theme_string ("previous-wallpaper");
-  if (bg && on_glass_wallpaper && previous && *previous) {
-    for (guint i = 0; i < G_N_ELEMENTS (keys); i++)
-      g_settings_set_string (bg, keys[i], previous);
-    if (lock && ns_has_key (lock, "picture-uri"))
-      g_settings_reset (lock, "picture-uri");
-  }
-  if (icons && want)
-    g_settings_set_string (icons, "icon-theme", want->day ? "neo-renaissance-day" : "neo-renaissance-night");
+    if (iface)
+      g_settings_set_string (iface, "color-scheme", "prefer-dark");
+    if (iface)
+      g_settings_set_string (iface, "icon-theme", "neo-round");
+  } else if (want && iface)
+    g_settings_set_string (iface, "icon-theme", want->day ? "neo-renaissance-day" : "neo-renaissance-night");
 }
 
 /* the window's ns-dark class follows the system style (style.css's dark rules) */
@@ -293,6 +308,7 @@ ns_look_init (GtkWidget *win)
   if (iface && !ns_has_key (iface, "color-scheme"))
     g_clear_object (&iface);
   look = look_wanted ();
+  shown_theme = theme ? g_settings_get_string (theme, "name") : NULL;
   css = gtk_css_provider_new ();
   load_css ();
   gtk_style_context_add_provider_for_display (gdk_display_get_default (), GTK_STYLE_PROVIDER (css),

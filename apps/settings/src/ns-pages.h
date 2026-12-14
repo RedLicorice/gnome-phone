@@ -11,6 +11,8 @@ void ns_page_night_light (GtkWidget *row, gpointer data);
 void ns_page_battery (GtkWidget *row, gpointer data);
 void ns_page_battery_info (GtkWidget *row, gpointer data);
 void ns_page_wallpaper (GtkWidget *row, gpointer data);
+/* Appearance › Text and icons (`--page fonts`) */
+void ns_page_text_icons (GtkWidget *row, gpointer data);
 void ns_page_home (GtkWidget *row, gpointer data);
 void ns_page_general (GtkWidget *row, gpointer data);
 void ns_page_about (GtkWidget *row, gpointer data);
@@ -67,8 +69,6 @@ void ns_power_rows (GtkWidget *c, GtkWidget *g);
  * nothing to do) */
 gboolean ns_screen_off_sleeper (void);
 void ns_page_mouse (GtkWidget *row, gpointer data);
-void ns_page_wallpapers (GtkWidget *row, gpointer data);
-void ns_wallpaper_ask (GtkWidget *w, const char *path, const char *dark);
 void ns_page_software (GtkWidget *row, gpointer data);
 /* the "Screen scale" row of Display: filled in once the compositor has answered */
 void ns_page_scale_row (GtkWidget *group);

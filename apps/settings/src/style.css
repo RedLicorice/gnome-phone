@@ -50,9 +50,20 @@ separator.ns-inset-icon { margin-left: 78px; }
 .ns-yellow { background-color: #e8a838; }
 .ns-grey { background-color: #6c6c80; }
 .ns-accent { color: #3e7bf0; }
-/* the parallax picker */
-.ns-parallax-thumb { border-radius: 16px; background-color: alpha(currentColor, 0.08); border: 3px solid transparent; }
-.ns-parallax-card.ns-picked .ns-parallax-thumb { border-color: #3e7bf0; }
+/* Appearance: the theme cards (a live preview: the theme's wallpaper, a card of its surfaces, a switch that is on)
+ * and the wallpaper picker; the one in use carries a ring */
+.ns-wall-frame, .ns-theme-frame { border-radius: 16px; background-color: alpha(currentColor, 0.08); border: 2px solid transparent; }
+.ns-wall-card.ns-picked .ns-wall-frame, .ns-theme-card.ns-picked .ns-theme-frame { border-color: #3e7bf0; }
+.ns-theme-card > label { font-size: 15px; }
+.ns-mini { margin: 0 10px 10px 10px; padding: 7px 8px; border-radius: 10px; }
+.ns-mini-line { min-height: 4px; border-radius: 2px; margin-right: 12px; }
+.ns-mini-pill { min-width: 22px; min-height: 12px; border-radius: 999px; }
+.ns-theme-default .ns-mini { background-color: alpha(white, 0.92); border: 1px solid alpha(black, 0.06); }
+.ns-theme-default .ns-mini-line { background-color: alpha(#1c1b1f, 0.65); }
+.ns-theme-default .ns-mini-pill { background-color: #3584e4; }
+.ns-wall-badge { margin: 5px; padding: 3px; border-radius: 999px; -gtk-icon-size: 12px; color: white;
+  background-color: alpha(black, 0.45); }
+.ns-wall-mini { border-radius: 8px; margin: 4px 0; }
 flowboxchild { padding: 0; }
 /* accent dots */
 button.ns-accent-dot { min-width: 34px; min-height: 34px; padding: 0; border-radius: 999px; border: 3px solid transparent; }
@@ -65,8 +76,6 @@ button.ns-accent-dot:checked { border-color: alpha(currentColor, 0.8); }
 .ns-note { font-size: 14px; color: alpha(currentColor, 0.6); margin: -8px 30px 18px 30px; }
 /* a page's opening paragraph, above its first card (Night light) */
 .ns-intro { font-size: 16px; margin: 6px 30px 24px 30px; }
-/* the wallpaper picker */
-.ns-wall-thumb { border-radius: 16px; }
 /* a big head on a page: an app's icon and name, a device */
 .ns-page-head { padding: 10px 0 22px 0; }
 /* a long list (a GtkListBox, or a GtkListView) drawn as cards: each item a slice of one */
@@ -200,7 +209,16 @@ window.ns-glass scale highlight { background-image: linear-gradient(170deg, alph
 window.ns-glass scale slider { background-color: white; box-shadow: 0 0 4px alpha(white, 0.45); }
 window.ns-glass progressbar progress { background-color: alpha(@ns_gold, 0.70); }
 window.ns-glass entry:focus-within { box-shadow: inset 0 0 0 1px alpha(@ns_gold, 0.55), 0 0 8px alpha(@ns_gold, 0.22); }
-window.ns-glass .ns-parallax-card.ns-picked .ns-parallax-thumb { border-color: alpha(@ns_gold, 0.80); }
+/* the card in use: the gold glass ring (the owner's recipe: gold stroke, a lit rim, the soft gold glow) */
+window.ns-glass .ns-wall-frame, window.ns-glass .ns-theme-frame { border: 2px solid @ns_glass_stroke;
+  box-shadow: inset 0 1px 0 alpha(white, 0.16), inset 0 -1px 0 alpha(black, 0.28); }
+window.ns-glass .ns-wall-card.ns-picked .ns-wall-frame, window.ns-glass .ns-theme-card.ns-picked .ns-theme-frame {
+  border: 2px solid alpha(@ns_gold, 0.80);
+  box-shadow: inset 0 1px 0 alpha(white, 0.33), inset 0 0 8px alpha(@ns_gold, 0.22), 0 0 8px alpha(@ns_gold, 0.22); }
+window.ns-glass .ns-wall-badge { background-color: alpha(@ns_glass_float, 0.70); color: @ns_gold;
+  box-shadow: inset 0 0 0 1px alpha(@ns_gold, 0.45); }
+window.ns-ren .ns-wall-card.ns-picked .ns-wall-frame, window.ns-ren .ns-theme-card.ns-picked .ns-theme-frame {
+  border-color: @ns_gold; }
 window.ns-glass button.ns-accent-dot:checked { border-color: alpha(@ns_gold, 0.80); }
 window.ns-glass .ns-danger { color: @ns_error; }
 window.ns-glass .ns-chip { background-color: alpha(@ns_card, 0.06); box-shadow: inset 0 0 0 1px @ns_glass_stroke; }
@@ -211,10 +229,12 @@ window.ns-glass dialog.alert sheet, window.ns-glass dialog sheet {
   box-shadow: inset 0 1px 0 alpha(white, 0.16), inset 0 -1px 0 alpha(black, 0.28); }
 window.ns-glass .ns-li-first { box-shadow: inset 0 1px 0 alpha(white, 0.16); }
 window.ns-glass .ns-li-last { box-shadow: inset 0 -1px 0 alpha(black, 0.28); }
-window.ns-glass button, window.ns-glass switch, window.ns-glass .ns-card > row, window.ns-glass .ns-parallax-thumb {
+window.ns-glass button, window.ns-glass switch, window.ns-glass .ns-card > row, window.ns-glass .ns-wall-frame,
+window.ns-glass .ns-theme-frame {
   transition: transform 380ms cubic-bezier(0.34, 1.56, 0.64, 1), background-color 240ms ease-out,
               box-shadow 240ms ease-out, border-color 240ms ease-out; }
-window.ns-glass button:active, window.ns-glass .ns-parallax-card:active .ns-parallax-thumb {
+window.ns-glass button:active, window.ns-glass flowboxchild:active .ns-wall-frame,
+window.ns-glass flowboxchild:active .ns-theme-frame {
   transform: scale(0.94); transition-duration: 90ms; }
 window.ns-glass .ns-card > row:active {
   background-color: alpha(white, 0.10); box-shadow: inset 0 1px 0 alpha(white, 0.30); transition-duration: 90ms; }

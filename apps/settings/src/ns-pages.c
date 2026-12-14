@@ -2,7 +2,8 @@
  * (ns-net.c, ns-bt.c, ns-sound.c, ns-apps.c, ns-shell.c, ns-privacy.c, ns-system.c). Nothing here blocks: D-Bus
  * answers fill the page when they come. */
 #include "ns-pages.h"
-#include "ns-parallax.h"
+#include "ns-look.h"
+#include "ns-wallpaper.h"
 #include "ns-ui.h"
 #include <glib/gi18n.h>
 
@@ -616,7 +617,7 @@ timeout_picked (GtkWidget *row, guint i, gpointer session)
   g_settings_set_uint (session, "idle-delay", timeouts[i]);
 }
 
-/* The same picker on Display and on Wallpaper and style: one setting, two doors. */
+/* The same picker on Display and on Appearance › Text and icons: one setting, two doors. */
 static void
 font_size_row (GtkWidget *g, GSettings *iface)
 {
@@ -637,7 +638,7 @@ name_cmp (gconstpointer a, gconstpointer b)
 /* A font role of the theme: "Theme default" (the schema's chain), every installed family, and the current chain when it
  * is a custom one set by hand. The picked family is written alone; libneo and the shell append the stock fallback. The
  * lists belong to the row (the choice keeps pointers), so they are leaked with the page: a few kB. */
-static void
+static GtkWidget *
 font_row (GtkWidget *g, GSettings *look, const char *title, const char *key, gboolean can_default)
 {
   GSettingsSchema *schema = NULL;
@@ -673,19 +674,28 @@ font_row (GtkWidget *g, GSettings *look, const char *title, const char *key, gbo
   }
   g_ptr_array_add (values, NULL);
   g_ptr_array_add (labels, NULL);
-  ns_row_choice_font (g, title, look, key, (const char *const *) values->pdata, (const char *const *) labels->pdata);
+  GtkWidget *row = ns_row_choice_font (g, title, look, key, (const char *const *) values->pdata,
+                                       (const char *const *) labels->pdata);
 
   g_free (fams);
   g_ptr_array_free (names, TRUE);
   g_variant_unref (def);
   g_settings_schema_key_unref (k);
   g_settings_schema_unref (schema);
+  return row;
 }
 
 static gboolean
 renaissance_get (GValue *value, GVariant *v, gpointer data)
 {
   g_value_set_boolean (value, !g_strcmp0 (g_variant_get_string (v, NULL), "renaissance"));
+  return TRUE;
+}
+
+static gboolean
+not_renaissance_get (GValue *value, GVariant *v, gpointer data)
+{
+  g_value_set_boolean (value, g_strcmp0 (g_variant_get_string (v, NULL), "renaissance") != 0);
   return TRUE;
 }
 
@@ -696,7 +706,7 @@ ns_page_display (GtkWidget *row, gpointer data)
   AdwNavigationPage *page = ns_page_new (_ ("Display"), &c);
   GSettings *iface = ns_page_settings (page, "org.gnome.desktop.interface");
 
-  /* the look, the fonts and Dark mode live on Wallpaper and style (ns_page_wallpaper); Display keeps the screen */
+  /* the theme, the fonts and Dark mode live on Appearance (ns_page_wallpaper); Display keeps the screen */
   GtkWidget *g;
   GSettings *color = ns_page_settings (page, "org.gnome.settings-daemon.plugins.color");
   if (color && display_has_gamma ()) {
@@ -1016,7 +1026,7 @@ ns_page_battery (GtkWidget *row, gpointer data)
   ns_push (page);
 }
 
-/* ---- Wallpaper and style ---- */
+/* ---- Appearance (Aspetto) ---- */
 
 static const char *const accents[][2] = {
   { "blue", "#3584e4" }, { "teal", "#2190a4" }, { "green", "#3a944a" }, { "yellow", "#c88800" },
@@ -1026,6 +1036,18 @@ static const char *const accents[][2] = {
 /* the accents' names, in the order of `accents`: the tooltip of each dot */
 static const char *const accent_names[] = { N_ ("Blue"), N_ ("Teal"), N_ ("Green"), N_ ("Yellow"), N_ ("Orange"),
                                             N_ ("Red"), N_ ("Pink"), N_ ("Purple"), N_ ("Slate") };
+
+static const char *const shape_values[] = { "system", "circle", "squircle", "rounded", "square", "teardrop",
+                                            "cupertino", "cylinder", "egg", "octagon", "hexagon", "diamond", NULL };
+static const char *const shape_labels[] = { N_ ("Pack / system"), N_ ("Circle"), N_ ("Squircle"), N_ ("Rounded square"), N_ ("Square"),
+                                            N_ ("Teardrop"), N_ ("Cupertino"), N_ ("Cylinder"), N_ ("Egg"), N_ ("Octagon"), N_ ("Hexagon"),
+                                            N_ ("Diamond"), NULL };
+
+/* the themes' names and their order on the page; a theme the schema lists and this does not comes last, by its id */
+static const char *const theme_order[][2] = {
+  { "glass", N_ ("Glass") }, { "amoled", N_ ("AMOLED black") }, { "renaissance", N_ ("Renaissance") },
+  { "default", N_ ("Stock") },
+};
 
 static void
 accent_toggled (GtkToggleButton *b, GSettings *iface)
@@ -1062,94 +1084,286 @@ accent_picker (GSettings *iface)
   return flow;
 }
 
-static void
-picture_changed (GSettings *bg, const char *key, GtkWidget *row)
-{
-  g_autofree char *uri = g_settings_get_string (bg, "picture-uri");
-  g_autoptr (GFile) f = g_file_new_for_uri (uri);
-  g_autofree char *base = g_file_get_basename (f);
-  /* a parallax set's picture is named for its set, as its card is (every set's is wallpaper.jpg) */
-  g_autoptr (GFile) dir = g_file_get_parent (f);
-  g_autoptr (GFile) json = dir ? g_file_get_child (dir, "parallax.json") : NULL;
-  if (json && g_file_query_exists (json, NULL)) {
-    g_free (base);
-    base = g_file_get_basename (dir);
-    base[0] = g_ascii_toupper (base[0]);
-  }
-  ns_row_set_subtitle (row, base);
-}
-
 static void icon_theme_row (GtkWidget *group, AdwNavigationPage *page, GSettings *iface);
 
+typedef struct {
+  GSettings      *theme, *iface, *bg, *neo;
+  GtkWidget      *themes, *dark, *accent, *accent_pick, *motion;
+  GtkCssProvider *css;
+} Aspect;
+
+static void
+aspect_free (Aspect *a)
+{
+  gtk_style_context_remove_provider_for_display (gdk_display_get_default (), GTK_STYLE_PROVIDER (a->css));
+  g_object_unref (a->css);
+  g_free (a);
+}
+
+/* the cards' previews: each theme's surfaces in its own colours (its look's tokens; the stock theme's are
+ * style.css's), over its own wallpaper */
+static void
+previews_css (Aspect *a)
+{
+  GString *css = g_string_new (NULL);
+  for (GtkWidget *c = gtk_widget_get_first_child (a->themes); c; c = gtk_widget_get_next_sibling (c)) {
+    GtkWidget *card = gtk_flow_box_child_get_child (GTK_FLOW_BOX_CHILD (c));
+    const char *id = g_object_get_data (G_OBJECT (card), "ns-theme");
+    const char *look = ns_look_of_theme (id);
+    if (!look)
+      continue;
+    g_autofree char *fill = ns_look_token (look, "ns_card_a"), *gold = ns_look_token (look, "ns_gold");
+    g_autofree char *text = ns_look_token (look, "ns_parchment"), *stroke = ns_look_token (look, "ns_glass_stroke");
+    if (!fill || !gold || !text)
+      continue;
+    g_string_append_printf (css,
+                            ".ns-theme-%s .ns-mini { background-color: %s; border: 1px solid %s; }\n"
+                            ".ns-theme-%s .ns-mini-line { background-color: alpha(%s, 0.75); }\n"
+                            ".ns-theme-%s .ns-mini-pill { background-image: linear-gradient(170deg, alpha(%s, 0.55), "
+                            "alpha(%s, 0.26)); border: 1px solid alpha(%s, 0.65); }\n",
+                            id, fill, stroke ? stroke : "alpha(white, 0.10)", id, text, id, gold, gold, gold);
+  }
+  gtk_css_provider_load_from_string (a->css, css->str);
+  g_string_free (css, TRUE);
+}
+
+static void
+themes_show (Aspect *a)
+{
+  g_autofree char *name = g_settings_get_string (a->theme, "name");
+  for (GtkWidget *c = gtk_widget_get_first_child (a->themes); c; c = gtk_widget_get_next_sibling (c)) {
+    GtkWidget *card = gtk_flow_box_child_get_child (GTK_FLOW_BOX_CHILD (c));
+    const char *id = g_object_get_data (G_OBJECT (card), "ns-theme");
+    if (!g_strcmp0 (id, name))
+      gtk_widget_add_css_class (card, "ns-picked");
+    else
+      gtk_widget_remove_css_class (card, "ns-picked");
+    g_autofree char *thumb = ns_wallpaper_theme_thumb (id);
+    ns_wallpaper_thumb_set (g_object_get_data (G_OBJECT (card), "ns-pic"), thumb);
+  }
+  previews_css (a);
+
+  /* Colours: a glass theme fixes them (always dark, gold), greyed with the reason */
+  gboolean fixed = ns_look_theme_is_glass (name);
+  GtkWidget *sw = ns_row_get_switch (a->dark);
+  g_settings_unbind (sw, "active");
+  if (fixed)
+    ns_switch_quiet (sw, TRUE);          /* the theme is dark, whatever the setting says */
+  else
+    g_settings_bind_with_mapping (a->iface, "color-scheme", sw, "active", G_SETTINGS_BIND_DEFAULT, dark_get, dark_set,
+                                  NULL, NULL);
+  gtk_widget_set_sensitive (a->dark, !fixed);
+  ns_row_set_subtitle (a->dark, fixed ? _ ("Always dark with this theme") : _ ("Dark backgrounds for apps and the system"));
+  gtk_widget_set_sensitive (a->accent, !fixed);
+  gtk_widget_set_sensitive (a->accent_pick, !fixed);
+  ns_row_set_subtitle (a->accent, fixed ? _ ("Gold with this theme") : NULL);
+}
+
+static void
+motion_show (Aspect *a)
+{
+  gboolean set = ns_wallpaper_is_parallax ();
+  gtk_widget_set_sensitive (a->motion, set && a->neo && ns_has_key (a->neo, "wallpaper-parallax-motion"));
+  ns_row_set_subtitle (a->motion, set ? NULL : _ ("Only with a parallax wallpaper"));
+}
+
+static void
+aspect_changed (GSettings *s, const char *key, AdwNavigationPage *page)
+{
+  Aspect *a = g_object_get_data (G_OBJECT (page), "ns-aspect");
+  themes_show (a);
+  motion_show (a);
+}
+
+static void
+theme_picked (GtkFlowBox *flow, GtkFlowBoxChild *child, Aspect *a)
+{
+  const char *id = g_object_get_data (G_OBJECT (gtk_flow_box_child_get_child (child)), "ns-theme");
+  g_autofree char *now = g_settings_get_string (a->theme, "name");
+  if (!g_strcmp0 (id, now))
+    return;
+  g_settings_set_string (a->theme, "name", id);
+  ns_toast (_ ("Theme applied"));
+}
+
+static int
+theme_rank (const char *id)
+{
+  for (guint i = 0; i < G_N_ELEMENTS (theme_order); i++)
+    if (!g_strcmp0 (theme_order[i][0], id))
+      return i;
+  return G_N_ELEMENTS (theme_order);
+}
+
+static int
+theme_cmp (gconstpointer x, gconstpointer y)
+{
+  const char *a = *(const char **) x, *b = *(const char **) y;
+  int d = theme_rank (a) - theme_rank (b);
+  return d ? d : g_strcmp0 (a, b);
+}
+
+static GtkWidget *
+theme_card (const char *id)
+{
+  GtkWidget *v = gtk_box_new (GTK_ORIENTATION_VERTICAL, 6);
+  gtk_widget_add_css_class (v, "ns-theme-card");
+  g_autofree char *cls = g_strconcat ("ns-theme-", id, NULL);
+  gtk_widget_add_css_class (v, cls);
+  g_object_set_data_full (G_OBJECT (v), "ns-theme", g_strdup (id), g_free);
+  GtkWidget *frame = gtk_overlay_new ();
+  gtk_widget_set_overflow (frame, GTK_OVERFLOW_HIDDEN);
+  gtk_widget_add_css_class (frame, "ns-theme-frame");
+  GtkWidget *pic = ns_wallpaper_thumb (NULL, 140, 104);
+  g_object_set_data (G_OBJECT (v), "ns-pic", pic);
+  gtk_overlay_set_child (GTK_OVERLAY (frame), pic);
+  /* the preview: a card of the theme with a line of text and a switch that is on */
+  GtkWidget *mini = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
+  gtk_widget_add_css_class (mini, "ns-mini");
+  gtk_widget_set_valign (mini, GTK_ALIGN_END);
+  GtkWidget *line = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  gtk_widget_add_css_class (line, "ns-mini-line");
+  gtk_widget_set_hexpand (line, TRUE);
+  gtk_widget_set_valign (line, GTK_ALIGN_CENTER);
+  gtk_box_append (GTK_BOX (mini), line);
+  GtkWidget *pill = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
+  gtk_widget_add_css_class (pill, "ns-mini-pill");
+  gtk_widget_set_valign (pill, GTK_ALIGN_CENTER);
+  gtk_box_append (GTK_BOX (mini), pill);
+  gtk_overlay_add_overlay (GTK_OVERLAY (frame), mini);
+  gtk_box_append (GTK_BOX (v), frame);
+  int rank = theme_rank (id);
+  g_autofree char *own = g_strdup (id);
+  own[0] = g_ascii_toupper (own[0]);
+  GtkWidget *l = gtk_label_new (rank < (int) G_N_ELEMENTS (theme_order) ? _ (theme_order[rank][1]) : own);
+  gtk_widget_add_css_class (l, "ns-title");
+  gtk_label_set_ellipsize (GTK_LABEL (l), PANGO_ELLIPSIZE_END);
+  gtk_box_append (GTK_BOX (v), l);
+  return v;
+}
+
+/* Theme: a card per theme the schema lists, a live preview each; a tap applies it at once (ns-look.c follows the
+ * setting: Phosh's sheet, libneo, the wallpaper when it is the theme's own, the icons) */
+static GtkWidget *
+theme_grid (Aspect *a)
+{
+  GtkWidget *flow = gtk_flow_box_new ();
+  gtk_widget_add_css_class (flow, "ns-theme-grid");
+  gtk_flow_box_set_selection_mode (GTK_FLOW_BOX (flow), GTK_SELECTION_NONE);
+  gtk_flow_box_set_homogeneous (GTK_FLOW_BOX (flow), TRUE);
+  gtk_flow_box_set_min_children_per_line (GTK_FLOW_BOX (flow), 2);
+  gtk_flow_box_set_max_children_per_line (GTK_FLOW_BOX (flow), 2);
+  gtk_flow_box_set_column_spacing (GTK_FLOW_BOX (flow), 12);
+  gtk_flow_box_set_row_spacing (GTK_FLOW_BOX (flow), 12);
+  gtk_flow_box_set_activate_on_single_click (GTK_FLOW_BOX (flow), TRUE);
+  GSettingsSchema *schema = NULL;
+  g_object_get (a->theme, "settings-schema", &schema, NULL);
+  g_autoptr (GSettingsSchemaKey) k = g_settings_schema_get_key (schema, "name");
+  g_settings_schema_unref (schema);
+  g_autoptr (GVariant) range = g_settings_schema_key_get_range (k);
+  g_autoptr (GVariant) values = NULL;
+  g_variant_get (range, "(&sv)", NULL, &values);
+  gsize n = 0;
+  g_autofree const char **ids = g_variant_get_strv (values, &n);
+  qsort (ids, n, sizeof *ids, theme_cmp);
+  for (gsize i = 0; i < n; i++)
+    gtk_flow_box_append (GTK_FLOW_BOX (flow), theme_card (ids[i]));
+  g_signal_connect (flow, "child-activated", G_CALLBACK (theme_picked), a);
+  return flow;
+}
+
+/* Text and icons: the theme's three font roles (only the Renaissance theme sets them: greyed otherwise), the size,
+ * the icon theme and the home screen's icon shape */
+void
+ns_page_text_icons (GtkWidget *row, gpointer data)
+{
+  GtkWidget *c;
+  AdwNavigationPage *page = ns_page_new (_ ("Text and icons"), &c);
+  GSettings *iface = ns_page_settings (page, "org.gnome.desktop.interface");
+  GSettings *look = ns_page_settings (page, "de.yesman.GnomePhone.Theme");
+  GtkWidget *g = ns_group (c, _ ("Fonts"));
+  if (look && ns_has_key (look, "font-display")) {
+    const char *const roles[][2] = { { N_ ("Display font"), "font-display" }, { N_ ("Body font"), "font-body" },
+                                     { N_ ("Mono font"), "font-mono" } };
+    for (guint i = 0; i < G_N_ELEMENTS (roles); i++) {
+      GtkWidget *r = font_row (g, look, _ (roles[i][0]), roles[i][1], i != 1);
+      g_settings_bind_with_mapping (look, "name", r, "sensitive", G_SETTINGS_BIND_GET, renaissance_get, NULL, NULL,
+                                    NULL);
+    }
+  }
+  font_size_row (g, iface);
+  if (look) {
+    GtkWidget *note = ns_note (c, _ ("Fonts: only with the Renaissance theme"));
+    g_settings_bind_with_mapping (look, "name", note, "visible", G_SETTINGS_BIND_GET, not_renaissance_get, NULL,
+                                  NULL, NULL);
+  }
+  g = ns_group (c, _ ("Icons"));
+  icon_theme_row (g, page, iface);
+  GSettings *neo = ns_page_settings (page, "de.yesman.neo");
+  if (neo)
+    ns_row_choice (g, _ ("Icon shape"), neo, "icon-shape", shape_values, shape_labels);
+  ns_push (page);
+}
+
+/* Appearance: Theme (cards), Wallpaper (one row, its picker a page of its own, and the parallax motion), Colours
+ * (dark mode and the accent, greyed where the theme fixes them) and a row to Text and icons */
 void
 ns_page_wallpaper (GtkWidget *row, gpointer data)
 {
   GtkWidget *c;
-  AdwNavigationPage *page = ns_page_new (_ ("Wallpaper and style"), &c);
-  GSettings *bg = ns_page_settings (page, "org.gnome.desktop.background");
-  GSettings *iface = ns_page_settings (page, "org.gnome.desktop.interface");
+  AdwNavigationPage *page = ns_page_new (_ ("Appearance"), &c);
+  Aspect *a = g_new0 (Aspect, 1);
+  a->css = gtk_css_provider_new ();
+  gtk_style_context_add_provider_for_display (gdk_display_get_default (), GTK_STYLE_PROVIDER (a->css),
+                                              GTK_STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
+  g_object_set_data_full (G_OBJECT (page), "ns-aspect", a, (GDestroyNotify) aspect_free);
+  a->bg = ns_page_settings (page, "org.gnome.desktop.background");
+  a->iface = ns_page_settings (page, "org.gnome.desktop.interface");
+  a->theme = ns_page_settings (page, "de.yesman.GnomePhone.Theme");
+  a->neo = ns_page_settings (page, "de.yesman.neo");
 
-  GSettings *neo = ns_page_settings (page, "de.yesman.neo");
-  if (neo) {
-    GtkWidget *g = ns_group (c, _ ("Parallax wallpaper"));
-    ns_row_widget (g, NULL, ns_parallax_grid (bg, iface));
+  GtkWidget *g;
+  if (a->theme) {
+    g = ns_group (c, _ ("Theme"));
+    a->themes = theme_grid (a);
+    ns_row_widget (g, NULL, a->themes);
   }
 
-  GtkWidget *g = ns_group (c, _ ("Picture"));
-  GtkWidget *r = page_row (g, "preferences-desktop-wallpaper-symbolic", "pink", _ ("Wallpapers"), NULL,
-                           ns_page_wallpapers);
-  picture_changed (bg, NULL, r);
-  g_signal_connect_object (bg, "changed::picture-uri", G_CALLBACK (picture_changed), r, 0);
+  g = ns_group (c, _ ("Wallpaper"));
+  ns_wallpaper_row (g);
+  a->motion = ns_row_switch (g, _ ("Parallax motion"), NULL, NULL, NULL);
+  if (a->neo && ns_has_key (a->neo, "wallpaper-parallax-motion"))
+    g_settings_bind (a->neo, "wallpaper-parallax-motion", ns_row_get_switch (a->motion), "active",
+                     G_SETTINGS_BIND_DEFAULT);
 
-  g = ns_group (c, _ ("Style"));
-  GSettings *look = ns_page_settings (page, "de.yesman.GnomePhone.Theme");
-  if (look) {
-    static const char *const looks[] = { "glass", "amoled", "renaissance", "default", NULL };
-    static const char *const look_labels[] = { N_ ("Glass"), N_ ("AMOLED black"), N_ ("Cyberpunk Renaissance"),
-                                                N_ ("Stock"), NULL };
-    ns_row_choice (g, _ ("Look"), look, "name", looks, look_labels);
-    /* the two variants: the day one is used while Dark mode (below) is off, the night one while it is on. Picking
-     * applies at once (the choice writes the setting, libneo, the shell and this window follow it live). Older schemas
-     * have no such keys. */
-    if (ns_has_key (look, "day-look") && ns_has_key (look, "night-look")) {
-      static const char *const days[] = { "marble", "sea", NULL };
-      static const char *const day_labels[] = { N_ ("Marble"), N_ ("Sea"), NULL };
-      static const char *const nights[] = { "forest", "plum", NULL };
-      static const char *const night_labels[] = { N_ ("Forest"), N_ ("Plum"), NULL };
-      GtkWidget *day = ns_row_choice (g, _ ("Day look"), look, "day-look", days, day_labels);
-      GtkWidget *night = ns_row_choice (g, _ ("Night look"), look, "night-look", nights, night_labels);
-      /* they only mean something while the Renaissance look is on */
-      g_settings_bind_with_mapping (look, "name", day, "visible", G_SETTINGS_BIND_GET, renaissance_get, NULL, NULL, NULL);
-      g_settings_bind_with_mapping (look, "name", night, "visible", G_SETTINGS_BIND_GET, renaissance_get, NULL, NULL, NULL);
-    }
-  }
-  dark_row (g, iface);
-  ns_row_widget (g, _ ("Accent colour"), accent_picker (iface));
-  icon_theme_row (g, page, iface);
+  g = ns_group (c, _ ("Colours"));
+  a->dark = dark_row (g, a->iface);
+  a->accent = ns_row (g, NULL, NULL, _ ("Accent colour"), NULL);
+  a->accent_pick = ns_row_widget (g, NULL, accent_picker (a->iface));
 
-  /* the font families and the size are one decision: they sit together here, and Font size keeps its Display row too */
-  g = ns_group (c, _ ("Fonts"));
-  if (look) {
-    GSettingsSchema *schema = NULL;
-    g_object_get (look, "settings-schema", &schema, NULL);
-    if (g_settings_schema_has_key (schema, "font-display")) {
-      font_row (g, look, _ ("Display font"), "font-display", TRUE);
-      font_row (g, look, _ ("Body font"), "font-body", FALSE);
-      font_row (g, look, _ ("Mono font"), "font-mono", TRUE);
-    }
-    g_settings_schema_unref (schema);
+  g = ns_group (c, NULL);
+  page_row (g, "preferences-desktop-font-symbolic", "orange", _ ("Text and icons"), _ ("Fonts • Size • Icons"),
+            ns_page_text_icons);
+
+  const char *const keys[] = { "changed::name", "changed::day-look", "changed::night-look" };
+  for (guint i = 0; a->theme && i < G_N_ELEMENTS (keys); i++)
+    g_signal_connect_object (a->theme, keys[i], G_CALLBACK (aspect_changed), page, 0);
+  g_signal_connect_object (a->iface, "changed::color-scheme", G_CALLBACK (aspect_changed), page, 0);
+  if (a->bg)
+    g_signal_connect_object (a->bg, "changed", G_CALLBACK (aspect_changed), page, 0);
+  if (a->themes)
+    themes_show (a);
+  else {
+    /* no theme schema: the colours are the owner's */
+    ns_row_set_subtitle (a->dark, _ ("Dark backgrounds for apps and the system"));
   }
-  font_size_row (g, iface);
+  motion_show (a);
   ns_push (page);
 }
 
 /* ---- Home screen (Neo) ---- */
 
-static const char *const shape_values[] = { "system", "circle", "squircle", "rounded", "square", "teardrop",
-                                            "cupertino", "cylinder", "egg", "octagon", "hexagon", "diamond", NULL };
-static const char *const shape_labels[] = { N_ ("Pack / system"), N_ ("Circle"), N_ ("Squircle"), N_ ("Rounded square"), N_ ("Square"),
-                                            N_ ("Teardrop"), N_ ("Cupertino"), N_ ("Cylinder"), N_ ("Egg"), N_ ("Octagon"), N_ ("Hexagon"),
-                                            N_ ("Diamond"), NULL };
+
 
 typedef struct {
   char *id, *title;
@@ -1460,7 +1674,7 @@ ns_page_home (GtkWidget *row, gpointer data)
                    "icon-shape-legacy");
 
   g = ns_group (c, NULL);
-  page_row (g, "preferences-desktop-wallpaper-symbolic", "pink", _ ("Wallpaper and style"), _ ("Parallax • Picture"),
+  page_row (g, "preferences-desktop-wallpaper-symbolic", "pink", _ ("Appearance"), _ ("Theme • Wallpaper"),
             ns_page_wallpaper);
   ns_push (page);
 }

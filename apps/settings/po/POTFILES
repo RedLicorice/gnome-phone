@@ -14,7 +14,7 @@ src/ns-mc.c
 src/ns-minerva.c
 src/ns-net.c
 src/ns-pages.c
-src/ns-parallax.c
+src/ns-wallpaper.c
 src/ns-pattern.c
 src/ns-perm.c
 src/ns-privacy.c

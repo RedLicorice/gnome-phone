@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: neo-settings\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 04:29+0000\n"
+"POT-Creation-Date: 2026-12-14 12:56+0000\n"
 "PO-Revision-Date: 2026-12-05\n"
 "Language-Team: none\n"
 "Language: it\n"
@@ -12,63 +12,63 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: src/main.c:32 src/ns-pages.c:69
+#: src/main.c:33 src/ns-pages.c:70
 msgid "Connections"
 msgstr "Connessioni"
 
-#: src/main.c:32
+#: src/main.c:33
 msgid "Wi-Fi • Bluetooth • Mobile network"
 msgstr "Wi-Fi • Bluetooth • Rete mobile"
 
-#: src/main.c:33
+#: src/main.c:34
 msgid "wlan wifi internet sim data vpn hotspot flight airplane"
 msgstr "wlan wifi internet sim dati vpn hotspot aereo modalità aereo"
 
-#: src/main.c:34 src/ns-net.c:1129
+#: src/main.c:35 src/ns-net.c:1129
 msgid "Connected devices"
 msgstr "Dispositivi connessi"
 
-#: src/main.c:34
+#: src/main.c:35
 msgid "Bluetooth • Pair headphones and more"
 msgstr "Bluetooth • Associa cuffie e altro"
 
-#: src/main.c:35
+#: src/main.c:36
 msgid "pair headphones speaker watch"
 msgstr "associa cuffie altoparlante orologio"
 
-#: src/main.c:37 src/ns-sound.c:461
+#: src/main.c:38 src/ns-sound.c:461
 msgid "Sounds and vibration"
 msgstr "Suoni e vibrazione"
 
-#: src/main.c:37
+#: src/main.c:38
 msgid "Sound mode • Volume • Ringtone"
 msgstr "Modalità audio • Volume • Suoneria"
 
-#: src/main.c:38
+#: src/main.c:39
 msgid "ringtone speaker microphone vibrate mute silent haptic"
 msgstr "suoneria altoparlante microfono vibrazione muto silenzioso aptico"
 
-#: src/main.c:39 src/ns-apps.c:177 src/ns-apps.c:411 src/ns-shell.c:149
+#: src/main.c:40 src/ns-apps.c:177 src/ns-apps.c:411 src/ns-shell.c:149
 msgid "Notifications"
 msgstr "Notifiche"
 
-#: src/main.c:39
+#: src/main.c:40
 msgid "App notifications • Do not disturb"
 msgstr "Notifiche delle app • Non disturbare"
 
-#: src/main.c:40
+#: src/main.c:41
 msgid "dnd banner pop-up lock screen emergency alerts"
 msgstr "non disturbare banner pop-up schermata di blocco allerte emergenza"
 
-#: src/main.c:42 src/ns-pages.c:696
+#: src/main.c:43 src/ns-pages.c:706
 msgid "Display"
 msgstr "Display"
 
-#: src/main.c:42
+#: src/main.c:43
 msgid "Brightness • Font size • Screen timeout"
 msgstr "Luminosità • Dimensione carattere • Spegnimento schermo"
 
-#: src/main.c:43
+#: src/main.c:44
 msgid ""
 "screen timeout dim suspend power saving rotate scale double tap wake "
 "adaptive brightness night light intensity warm amber aod always on always-on "
@@ -78,44 +78,44 @@ msgstr ""
 "doppio tocco riattiva luminosità adattiva luce notturna intensità caldo "
 "ambra aod sempre attivo always-on dock resta acceso carica"
 
-#: src/main.c:46 src/ns-pages.c:986
+#: src/main.c:47 src/ns-pages.c:996
 msgid "Battery"
 msgstr "Batteria"
 
-#: src/main.c:46
+#: src/main.c:47
 msgid "Charge • Battery health"
 msgstr "Carica • Stato della batteria"
 
-#: src/main.c:47
+#: src/main.c:48
 msgid "charge health temperature voltage capacity max charge limit"
 msgstr ""
 "carica stato salute temperatura tensione capacità limite di carica massima"
 
-#: src/main.c:50 src/ns-pages.c:1088 src/ns-pages.c:1462
-msgid "Wallpaper and style"
-msgstr "Sfondo e stile"
-
-#: src/main.c:51
-msgid "Look • Dark mode • Fonts • Wallpapers"
-msgstr "Aspetto • Modalità scura • Caratteri • Sfondi"
+#: src/main.c:51 src/ns-pages.c:1314 src/ns-pages.c:1677
+msgid "Appearance"
+msgstr "Aspetto"
 
 #: src/main.c:52
-msgid ""
-"dark theme look font fonts display body mono cyberpunk renaissance marble "
-"sea forest plum accent background"
-msgstr ""
-"scuro tema aspetto carattere caratteri titoli testo mono cyberpunk "
-"rinascimento marmo mare foresta prugna accento sfondo"
+msgid "Theme • Wallpaper • Colours • Fonts"
+msgstr "Tema • Sfondo • Colori • Caratteri"
 
-#: src/main.c:54 src/ns-pages.c:1432
+#: src/main.c:53
+msgid ""
+"dark theme look glass amoled font fonts display body mono renaissance "
+"wallpaper parallax accent background icons"
+msgstr ""
+"scuro tema aspetto vetro amoled carattere caratteri titoli testo mono "
+"rinascimento sfondo parallasse accento icone"
+
+#: src/main.c:55 src/ns-pages.c:1647
 msgid "Home screen"
 msgstr "Schermata Home"
 
-#: src/main.c:54
+#: src/main.c:55
 msgid "Grid • Icon size • Icon pack"
 msgstr "Griglia • Dimensione icone • Pacchetto icone"
 
-#: src/main.c:55
+#: src/main.c:56
 msgid ""
 "launcher neo grid columns rows layout icon size pack shape app names labels "
 "drawer search"
@@ -123,15 +123,15 @@ msgstr ""
 "launcher neo griglia colonne righe layout icone dimensione pacchetto forma "
 "nomi app etichette cassetto ricerca"
 
-#: src/main.c:58 src/ns-privacy.c:64
+#: src/main.c:59 src/ns-privacy.c:64
 msgid "Security and privacy"
 msgstr "Sicurezza e privacy"
 
-#: src/main.c:58
+#: src/main.c:59
 msgid "Lock screen • Location • Permissions • History"
 msgstr "Schermata di blocco • Posizione • Permessi • Cronologia"
 
-#: src/main.c:59
+#: src/main.c:60
 msgid ""
 "lock screen lockscreen pattern pin swipe password unlock fingerprint finger "
 "biometrics gps geoclue location camera microphone history trash ssh keys "
@@ -142,15 +142,15 @@ msgstr ""
 "cronologia cestino ssh chiavi permessi agente regole classificatore consenti "
 "nega"
 
-#: src/main.c:62 src/ns-cockpit.c:283 src/ns-cockpit.c:290
+#: src/main.c:63 src/ns-cockpit.c:283 src/ns-cockpit.c:290
 msgid "Web Cockpit"
 msgstr "Web Cockpit"
 
-#: src/main.c:62
+#: src/main.c:63
 msgid "Access • Passkeys • Open sessions"
 msgstr "Accesso • Passkey • Sessioni aperte"
 
-#: src/main.c:63
+#: src/main.c:64
 msgid ""
 "cockpit web browser passkey passkeys access sessions remote tailscale lan "
 "administrative admin"
@@ -158,127 +158,132 @@ msgstr ""
 "cockpit web browser passkey accesso accessi sessioni remoto tailscale lan "
 "amministrativo amministratore"
 
-#: src/main.c:65 src/ns-privacy.c:455
+#: src/main.c:66 src/ns-privacy.c:455
 msgid "Accounts"
 msgstr "Account"
 
-#: src/main.c:65
+#: src/main.c:66
 msgid "Online accounts • API keys"
 msgstr "Account online • Chiavi API"
 
-#: src/main.c:66
+#: src/main.c:67
 msgid "google nextcloud email api key token provider endpoint llm secret"
 msgstr "google nextcloud email api chiave token provider endpoint llm segreto"
 
-#: src/main.c:67 src/ns-backup.c:256
+#: src/main.c:68 src/ns-backup.c:256
 msgid "Backup"
 msgstr "Backup"
 
-#: src/main.c:67
+#: src/main.c:68
 msgid "Destinations • Last backup"
 msgstr "Destinazioni • Ultimo backup"
 
-#: src/main.c:68
+#: src/main.c:69
 msgid ""
 "backup copy restic drive onedrive nextcloud cloud destinations federation"
 msgstr ""
 "backup copia restic drive onedrive nextcloud cloud destinazioni federazione"
 
-#: src/main.c:71
+#: src/main.c:72
 msgid "Agent"
 msgstr "Agente"
 
-#: src/main.c:71
+#: src/main.c:72
 msgid "Model • Voice • Prompt • Budget"
 msgstr "Modello • Voce • Prompt • Budget"
 
-#: src/main.c:72
+#. the platform's page
+#: src/main.c:73
 msgid ""
 "ai agent minerva brain llm opencode piper voice wakeword prompt budget cost"
 msgstr ""
 "ia ai agente minerva cervello llm opencode piper voce parola di attivazione "
 "wakeword prompt budget costo"
 
-#: src/main.c:77
+#. the Minerva index's pages: one row each, hidden in the menu and shown only while a search matches it, so
+#. * "wakeword" or "budget" lands on its own page. The titles are the index's (minerva_ui.json).
+#: src/main.c:78
 msgid "Brain"
 msgstr "Cervello"
 
-#: src/main.c:77
+#: src/main.c:78
 msgid "Model • Fallback chain • Roles"
 msgstr "Modello • Catena di riserva • Ruoli"
 
-#: src/main.c:78
+#: src/main.c:79
 msgid "model brain fallback chain roles"
 msgstr "modello cervello riserva catena ruoli fallback"
 
-#: src/main.c:80 src/ns-shell.c:142
+#. Voice unlock: the switch is the shell's keyguard reading de.yesman.neo voice-unlock; off until the owner turns it
+#. * on, and the window, the threshold and the misses are the Minerva voice service's (voice.conf).
+#: src/main.c:81 src/ns-shell.c:142
 msgid "Voice"
 msgstr "Voce"
 
-#: src/main.c:80
+#: src/main.c:81
 msgid "Wake word • Reply • Recognition"
 msgstr "Parola di attivazione • Risposta • Riconoscimento"
 
-#: src/main.c:81
+#: src/main.c:82
 msgid "voice wake wakeword reply stt recognition voiceprint engine"
 msgstr ""
 "voce parola attivazione wakeword risposta stt riconoscimento impronta vocale "
 "motore"
 
-#: src/main.c:83
+#: src/main.c:84
 msgid "Prompt"
 msgstr "Prompt"
 
-#: src/main.c:83
+#: src/main.c:84
 msgid "System prompt • State template"
 msgstr "System prompt • Template di stato"
 
-#: src/main.c:84
+#: src/main.c:85
 msgid "prompt system state template"
 msgstr "prompt sistema stato template"
 
-#: src/main.c:85
+#: src/main.c:86
 msgid "Events"
 msgstr "Eventi"
 
-#: src/main.c:85
+#: src/main.c:86
 msgid "Apps • Channels • Levels • Alarms"
 msgstr "App • Canali • Livelli • Sveglie"
 
-#: src/main.c:86
+#: src/main.c:87
 msgid ""
 "events app channels channel levels level notifications alarms alarm wake"
 msgstr "eventi app canali canale livelli livello notifiche sveglie sveglia"
 
-#: src/main.c:88
+#: src/main.c:89
 msgid "Messages"
 msgstr "Messaggi"
 
-#: src/main.c:89
+#: src/main.c:90
 msgid "messages messaging chat provider read write whitelist token"
 msgstr "messaggi messaggistica chat provider lettura scrittura whitelist token"
 
-#: src/main.c:91
+#: src/main.c:92
 msgid "Budget"
 msgstr "Budget"
 
-#: src/main.c:91
+#: src/main.c:92
 msgid "Spending caps • Events • Alerts"
 msgstr "Tetti di spesa • Eventi • Avvisi"
 
-#: src/main.c:92
+#: src/main.c:93
 msgid "budget budgets spending cost costs quota caps limits events bypass"
 msgstr "budget spesa costo costi quota tetti limiti eventi bypass"
 
-#: src/main.c:94
+#: src/main.c:95
 msgid "Smart network"
 msgstr "Rete intelligente"
 
-#: src/main.c:94
+#: src/main.c:95
 msgid "Wi-Fi thresholds • Internet check • Recovery"
 msgstr "Soglie del Wi-Fi • Controllo di internet • Ripristino"
 
-#: src/main.c:95
+#: src/main.c:96
 msgid ""
 "smart network wifi mobile data sim internet offline check recovery threshold "
 "weak signal connectivity"
@@ -286,138 +291,138 @@ msgstr ""
 "rete intelligente wifi dati mobili sim internet offline controllo ripristino "
 "soglia segnale debole connettività"
 
-#: src/main.c:97 src/ns-pages.c:1560
+#: src/main.c:98 src/ns-pages.c:1775
 msgid "Memory"
 msgstr "Memoria"
 
-#: src/main.c:97
+#: src/main.c:98
 msgid "Learning • Memories • Notebook"
 msgstr "Impara • Ricordi • Quaderno"
 
-#: src/main.c:98
+#: src/main.c:99
 msgid "memory learning memories recall notebook"
 msgstr "memoria impara ricordi richiamo quaderno"
 
-#: src/main.c:100 src/ns-avatar.c:614
+#: src/main.c:101 src/ns-avatar.c:599
 msgid "Avatar"
 msgstr "Avatar"
 
-#: src/main.c:100
+#: src/main.c:101
 msgid "Size • Animation • Look • Eyes • Gestures"
 msgstr "Dimensioni • Animazione • Aspetto • Occhi • Gesti"
 
-#: src/main.c:101
+#: src/main.c:102
 msgid ""
 "avatar face size animation look color eyes gestures touch button floating fab"
 msgstr ""
 "avatar viso faccia dimensione grandezza animazione aspetto colore occhi "
 "gesti tocco pulsante flottante fab"
 
-#: src/main.c:104 src/ns-apps.c:595
+#: src/main.c:105 src/ns-apps.c:595
 msgid "Apps"
 msgstr "App"
 
-#: src/main.c:104
+#: src/main.c:105
 msgid "Default apps • App settings"
 msgstr "App predefinite • Impostazioni delle app"
 
-#: src/main.c:105
+#: src/main.c:106
 msgid "permissions storage"
 msgstr "permessi archiviazione spazio"
 
-#: src/main.c:106 src/ns-pages.c:1473
+#: src/main.c:107 src/ns-pages.c:1688
 msgid "General management"
 msgstr "Gestione generale"
 
-#: src/main.c:106
+#: src/main.c:107
 msgid "Language and keyboard • Date and time"
 msgstr "Lingua e tastiera • Data e ora"
 
-#: src/main.c:107
+#: src/main.c:108
 msgid "region locale clock users mouse touchpad"
 msgstr "regione lingua orologio utenti mouse touchpad"
 
-#: src/main.c:108 src/ns-privacy.c:491
+#: src/main.c:109 src/ns-privacy.c:491
 msgid "Accessibility"
 msgstr "Accessibilità"
 
-#: src/main.c:108
+#: src/main.c:109
 msgid "Vision • Interaction"
 msgstr "Vista • Interazione"
 
-#: src/main.c:109
+#: src/main.c:110
 msgid "zoom contrast screen reader animations"
 msgstr "zoom contrasto lettore schermo animazioni"
 
-#: src/main.c:111
+#: src/main.c:112
 msgid "Software update"
 msgstr "Aggiornamento software"
 
-#: src/main.c:111
+#: src/main.c:112
 msgid "Download and install"
 msgstr "Scarica e installa"
 
-#: src/main.c:112
+#: src/main.c:113
 msgid "upgrade packages"
 msgstr "aggiornamento pacchetti"
 
-#: src/main.c:113 src/ns-pages.c:1526
+#: src/main.c:114 src/ns-pages.c:1741
 msgid "About phone"
 msgstr "Info sul telefono"
 
-#: src/main.c:113
+#: src/main.c:114
 msgid "Status • Legal information • Phone name"
 msgstr "Stato • Informazioni legali • Nome del telefono"
 
-#: src/main.c:114
+#: src/main.c:115
 msgid "model kernel version memory storage"
 msgstr "modello kernel versione memoria archiviazione"
 
-#: src/main.c:116
+#: src/main.c:117
 msgid "Developer options"
 msgstr "Opzioni sviluppatore"
 
-#: src/main.c:116
+#: src/main.c:117
 msgid "Log • Retries"
 msgstr "Registro • Tentativi"
 
-#: src/main.c:117
+#: src/main.c:118
 msgid ""
 "developer options log journal events retention retries restarts backoff crash"
 msgstr ""
 "opzioni sviluppatore registro log journal eventi conservazione tentativi "
 "riavvii backoff crash"
 
-#: src/main.c:337 src/main.c:396 src/main.c:472 src/main.c:491 src/main.c:530
-#: src/ns-shell.c:433 src/ns-system.c:987
+#: src/main.c:338 src/main.c:397 src/main.c:473 src/main.c:492 src/main.c:531
+#: src/ns-shell.c:433 src/ns-system.c:763
 msgid "Settings"
 msgstr "Impostazioni"
 
-#: src/main.c:342
+#: src/main.c:343
 msgid "Search settings"
 msgstr "Cerca nelle impostazioni"
 
-#: src/main.c:760
+#: src/main.c:761
 msgid "Open a page: home, wallpaper, wifi, hotspot, bluetooth, power…"
 msgstr "Apri una pagina: home, wallpaper, wifi, hotspot, bluetooth, power…"
 
-#: src/main.c:760
+#: src/main.c:761
 msgid "PAGE"
 msgstr "PAGINA"
 
-#: src/main.c:761
+#: src/main.c:762
 msgid "Open an app's page (its desktop file id)"
 msgstr "Apri la pagina di un'app (il suo id del file desktop)"
 
-#: src/main.c:761
+#: src/main.c:762
 msgid "ID"
 msgstr "ID"
 
-#: src/main.c:762
+#: src/main.c:763
 msgid "Print the pages as JSON and exit (handled before the app)"
 msgstr "Stampa le pagine come JSON ed esci (gestito prima dell'app)"
 
-#: src/main.c:763
+#: src/main.c:764
 msgid ""
 "The first run setup: the owner's contact, the PIN, the Wi-Fi, the address to "
 "open on the PC"
@@ -447,6 +452,7 @@ msgstr "In attesa di approvazione"
 msgid "Could not connect"
 msgstr "Impossibile connettersi"
 
+#. why: a popup on the account's page (det_update)
 #: src/ns-account.c:78 src/ns-setup.c:212 src/ns-setup.c:235
 msgid "Not connected"
 msgstr "Non connesso"
@@ -460,8 +466,9 @@ msgstr "L'account non è riuscito a connettersi"
 msgid "%s (asked for)"
 msgstr "%s (richiesti)"
 
-#: src/ns-account.c:147 src/ns-apikeys.c:93 src/ns-net.c:567 src/ns-pages.c:162
-#: src/ns-sound.c:394 src/ns-ssh.c:394 src/ns-ssh.c:773
+#. ---- Joining by hand: a hidden network, or WPA Enterprise (802.1X) ----
+#: src/ns-account.c:147 src/ns-apikeys.c:93 src/ns-net.c:567 src/ns-pages.c:163
+#: src/ns-wallpaper.c:504 src/ns-sound.c:394 src/ns-ssh.c:394 src/ns-ssh.c:773
 msgid "None"
 msgstr "Nessuno"
 
@@ -488,8 +495,8 @@ msgstr "Impossibile leggere l'account"
 msgid "no answer"
 msgstr "nessuna risposta"
 
-#: src/ns-account.c:225 src/ns-minerva.c:762 src/ns-minerva.c:857
-#: src/ns-minerva.c:859 src/ns-setup.c:84
+#: src/ns-account.c:225 src/ns-minerva.c:1126 src/ns-minerva.c:1221
+#: src/ns-minerva.c:1223 src/ns-setup.c:84
 msgid "That did not work"
 msgstr "Non ha funzionato"
 
@@ -539,6 +546,7 @@ msgstr "Permessi"
 msgid "Server"
 msgstr "Server"
 
+#. the one-time code, big, with the address and its QR code
 #: src/ns-account.c:361
 msgid "Sign in"
 msgstr "Accedi"
@@ -552,7 +560,7 @@ msgid "Open the address on this phone"
 msgstr "Apri l'indirizzo su questo telefono"
 
 #: src/ns-account.c:381 src/ns-fprint.c:156 src/ns-fprint.c:362
-#: src/ns-pattern.c:1009 src/ns-ui.c:1356 src/ns-system.c:819
+#: src/ns-pattern.c:1009 src/ns-ui.c:1375
 msgid "Cancel"
 msgstr "Annulla"
 
@@ -585,8 +593,8 @@ msgstr "Voce"
 msgid "Dictation"
 msgstr "Dettatura"
 
-#: src/ns-apikeys.c:130 src/ns-apikeys.c:348 src/ns-minerva.c:237
-#: src/ns-minerva.c:388
+#: src/ns-apikeys.c:130 src/ns-apikeys.c:348 src/ns-minerva.c:242
+#: src/ns-minerva.c:556
 msgid "Not saved"
 msgstr "Non salvato"
 
@@ -757,8 +765,7 @@ msgid "Allowed"
 msgstr "Consentito"
 
 #: src/ns-apps.c:101 src/ns-bt.c:407 src/ns-net.c:298 src/ns-net.c:985
-#: src/ns-net.c:1117 src/ns-net.c:1169 src/ns-net.c:1378 src/ns-pages.c:217
-#: src/ns-parallax.c:255
+#: src/ns-net.c:1117 src/ns-net.c:1169 src/ns-net.c:1378 src/ns-pages.c:218
 msgid "Off"
 msgstr "Disattivato"
 
@@ -822,6 +829,7 @@ msgstr "Nessun pop-up: le notifiche aspettano nell'elenco"
 msgid "Their apps' icons below the clock"
 msgstr "Le icone delle loro app sotto l'orologio"
 
+#. the events that reach the assistant: Minerva > Events
 #: src/ns-apps.c:189
 msgid "App notifications"
 msgstr "Notifiche delle app"
@@ -834,6 +842,7 @@ msgstr "L'app non si è aperta"
 msgid "Version"
 msgstr "Versione"
 
+#. 126: the password was not given (pkexec's "not authorized"), nothing to report
 #: src/ns-apps.c:288 src/ns-apps.c:329 src/ns-apps.c:358
 msgid "Uninstall"
 msgstr "Disinstalla"
@@ -869,7 +878,7 @@ msgstr "Apri"
 msgid "App ID"
 msgstr "ID app"
 
-#: src/ns-apps.c:469 src/ns-apps.c:634 src/ns-pages.c:1484
+#: src/ns-apps.c:469 src/ns-apps.c:634 src/ns-pages.c:1699
 msgid "Default apps"
 msgstr "App predefinite"
 
@@ -909,15 +918,15 @@ msgstr "Nessuna scelta"
 msgid "No app installed"
 msgstr "Nessuna app installata"
 
-#: src/ns-avatar.c:186
+#: src/ns-avatar.c:187
 msgid "The avatar did not take the change"
 msgstr "L'avatar non ha accettato la modifica"
 
-#: src/ns-avatar.c:514
+#: src/ns-avatar.c:502
 msgid "The avatar was not reset"
 msgstr "L'avatar non è stato ripristinato"
 
-#: src/ns-avatar.c:548
+#: src/ns-avatar.c:529
 msgid "Could not read the avatar's settings"
 msgstr "Impossibile leggere le impostazioni dell'avatar"
 
@@ -925,6 +934,7 @@ msgstr "Impossibile leggere le impostazioni dell'avatar"
 msgid "The destinations were not changed"
 msgstr "Le destinazioni non sono state modificate"
 
+#. it did not start: nothing to wait for
 #: src/ns-backup.c:182
 msgid "The backup did not start"
 msgstr "Il backup non è partito"
@@ -933,6 +943,7 @@ msgstr "Il backup non è partito"
 msgid "Could not read the backup state"
 msgstr "Impossibile leggere lo stato del backup"
 
+#. one popup, not one a poll
 #: src/ns-backup.c:233
 msgid "Backup reported a problem"
 msgstr "Il backup ha segnalato un problema"
@@ -976,7 +987,7 @@ msgstr ""
 "\n"
 "%s"
 
-#: src/ns-bt.c:208 src/ns-ssh.c:844 src/ns-ui.c:1407
+#: src/ns-bt.c:208 src/ns-ssh.c:844 src/ns-ui.c:1426
 msgid "OK"
 msgstr "OK"
 
@@ -1022,7 +1033,7 @@ msgid "No Bluetooth adapter"
 msgstr "Nessun adattatore Bluetooth"
 
 #: src/ns-bt.c:407 src/ns-cockpit.c:128 src/ns-net.c:298 src/ns-net.c:984
-#: src/ns-net.c:1169 src/ns-pages.c:227
+#: src/ns-net.c:1169 src/ns-pages.c:228
 msgid "On"
 msgstr "Attivo"
 
@@ -1035,7 +1046,7 @@ msgstr "Visibile come “%s”"
 msgid "this phone"
 msgstr "questo telefono"
 
-#: src/ns-bt.c:488 src/ns-bt.c:494 src/ns-pages.c:72
+#: src/ns-bt.c:488 src/ns-bt.c:494 src/ns-pages.c:73
 msgid "Bluetooth"
 msgstr "Bluetooth"
 
@@ -1060,7 +1071,7 @@ msgstr "Nome del telefono"
 msgid "Shown to Bluetooth devices and on the network."
 msgstr "Mostrato ai dispositivi Bluetooth e sulla rete."
 
-#: src/ns-bt.c:592 src/ns-pages.c:95
+#: src/ns-bt.c:592 src/ns-pages.c:96
 msgid "Sharing"
 msgstr "Condivisione"
 
@@ -1094,7 +1105,7 @@ msgstr "Carica massima"
 msgid "Charge limit"
 msgstr "Limite di carica"
 
-#: src/ns-charge.c:126 src/ns-pages.c:780
+#: src/ns-charge.c:126 src/ns-pages.c:790
 msgid "Charging"
 msgstr "In carica"
 
@@ -1147,7 +1158,7 @@ msgstr "Root, senza chiedere al telefono"
 msgid "Not reachable"
 msgstr "Non raggiungibile"
 
-#: src/ns-cockpit.c:144 src/ns-pages.c:605 src/ns-system.c:660
+#: src/ns-cockpit.c:144 src/ns-pages.c:606 src/ns-system.c:660
 msgid "Never"
 msgstr "Mai"
 
@@ -1460,6 +1471,7 @@ msgstr "Impossibile usare il sensore"
 msgid "The fingerprint was not deleted"
 msgstr "L'impronta non è stata eliminata"
 
+#. the dialog keeps Fp alive no longer than the page: a page that went away cancels the calls that follow
 #: src/ns-fprint.c:487
 msgid "It will no longer be recognised."
 msgstr "Non sarà più riconosciuta."
@@ -1527,35 +1539,32 @@ msgstr "minerva-config non è riuscito"
 msgid "the program ended"
 msgstr "il programma è terminato"
 
-#: src/ns-minerva.c:156
+#: src/ns-minerva.c:161
 msgid "sees images"
 msgstr "vede le immagini"
 
-#: src/ns-minerva.c:156
+#: src/ns-minerva.c:161
 msgid "free"
 msgstr "gratis"
 
-#: src/ns-minerva.c:156
+#: src/ns-minerva.c:161
 msgid "not listed"
 msgstr "non in elenco"
 
-#: src/ns-minerva.c:1081
-msgid "The names were not saved"
-msgstr "I nomi non sono stati salvati"
-
-#: src/ns-minerva.c:1388
+#. a page that polls: one popup
+#: src/ns-minerva.c:1841
 msgid "Could not read Minerva's settings"
 msgstr "Impossibile leggere le impostazioni di Minerva"
 
-#: src/ns-minerva.c:1885
+#: src/ns-minerva.c:2336
 msgid "In use now"
 msgstr "In uso ora"
 
-#: src/ns-minerva.c:1896
+#: src/ns-minerva.c:2347
 msgid "Could not read the models"
 msgstr "Impossibile leggere i modelli"
 
-#: src/ns-minerva.c:1898
+#: src/ns-minerva.c:2349
 msgid "No model is listed. Is the agent server running?"
 msgstr "Nessun modello in elenco. Il server dell'agente è attivo?"
 
@@ -1641,7 +1650,7 @@ msgstr "Reti salvate"
 msgid "No saved networks."
 msgstr "Nessuna rete salvata."
 
-#: src/ns-net.c:538 src/ns-net.c:544 src/ns-pages.c:71 src/ns-setup.c:229
+#: src/ns-net.c:538 src/ns-net.c:544 src/ns-pages.c:72 src/ns-setup.c:229
 #: src/ns-setup.c:640 src/ns-setup.c:701
 msgid "Wi-Fi"
 msgstr "Wi-Fi"
@@ -1670,7 +1679,7 @@ msgstr "Aggiungi rete"
 msgid "A hidden network, or one not in reach"
 msgstr "Una rete nascosta o fuori portata"
 
-#: src/ns-net.c:558 src/ns-net.c:1111 src/ns-net.c:1117 src/ns-pages.c:90
+#: src/ns-net.c:558 src/ns-net.c:1111 src/ns-net.c:1117 src/ns-pages.c:91
 msgid "Mobile hotspot"
 msgstr "Hotspot mobile"
 
@@ -1851,7 +1860,7 @@ msgstr "Modem"
 msgid "None found"
 msgstr "Nessuno trovato"
 
-#: src/ns-net.c:1287 src/ns-pages.c:88
+#: src/ns-net.c:1287 src/ns-pages.c:89
 msgid "Mobile network"
 msgstr "Rete mobile"
 
@@ -1935,7 +1944,7 @@ msgstr "Importazione…"
 msgid "VPN file"
 msgstr "File VPN"
 
-#: src/ns-net.c:1493 src/ns-pages.c:92
+#: src/ns-net.c:1493 src/ns-pages.c:93
 msgid "Network and VPN"
 msgstr "Rete e VPN"
 
@@ -2024,7 +2033,7 @@ msgstr "Aggiungi una stampante"
 msgid "Add"
 msgstr "Aggiungi"
 
-#: src/ns-net.c:1747 src/ns-pages.c:99
+#: src/ns-net.c:1747 src/ns-pages.c:100
 msgid "Printers"
 msgstr "Stampanti"
 
@@ -2036,601 +2045,664 @@ msgstr "Nessuna stampante trovata."
 msgid "Add printer"
 msgstr "Aggiungi stampante"
 
-#: src/ns-pages.c:71
+#: src/ns-pages.c:72
 msgid "Networks • Saved networks"
 msgstr "Reti • Reti salvate"
 
-#: src/ns-pages.c:72
+#: src/ns-pages.c:73
 msgid "Pair • Connected devices"
 msgstr "Associa • Dispositivi connessi"
 
-#: src/ns-pages.c:73
+#: src/ns-pages.c:74
 msgid "Flight mode"
 msgstr "Modalità aereo"
 
-#: src/ns-pages.c:74
+#: src/ns-pages.c:75
 msgid "Turn off calls, messages and mobile data"
 msgstr "Disattiva chiamate, messaggi e dati mobili"
 
-#: src/ns-pages.c:88
+#: src/ns-pages.c:89
 msgid "Mobile data • Access points • SIM"
 msgstr "Dati mobili • Punti di accesso • SIM"
 
-#: src/ns-pages.c:90
+#: src/ns-pages.c:91
 msgid "Share the mobile data"
 msgstr "Condividi i dati mobili"
 
-#: src/ns-pages.c:92
+#: src/ns-pages.c:93
 msgid "VPN • USB • Proxy"
 msgstr "VPN • USB • Proxy"
 
-#: src/ns-pages.c:95
+#: src/ns-pages.c:96
 msgid "Phone name • Visibility"
 msgstr "Nome del telefono • Visibilità"
 
-#: src/ns-pages.c:162
+#: src/ns-pages.c:163
 msgid "Turns on at custom time"
 msgstr "Si attiva a un orario personalizzato"
 
-#: src/ns-pages.c:162
+#: src/ns-pages.c:163
 msgid "Turns on from sunset to sunrise"
 msgstr "Si attiva dal tramonto all'alba"
 
-#: src/ns-pages.c:220
+#: src/ns-pages.c:221
 msgid "On from sunset to sunrise"
 msgstr "Attiva dal tramonto all'alba"
 
-#: src/ns-pages.c:224
+#: src/ns-pages.c:225
 #, c-format
 msgid "On from %s to %s"
 msgstr "Attiva dalle %s alle %s"
 
-#: src/ns-pages.c:257
+#: src/ns-pages.c:258
 #, c-format
 msgid "From sunset (%s) to sunrise (%s)"
 msgstr "Dal tramonto (%s) all'alba (%s)"
 
-#: src/ns-pages.c:263
+#: src/ns-pages.c:264
 #, c-format
 msgid "Location unknown: %s to %s"
 msgstr "Posizione sconosciuta: dalle %s alle %s"
 
-#: src/ns-pages.c:369 src/ns-pages.c:418
+#: src/ns-pages.c:370 src/ns-pages.c:419
 msgid "Night light"
 msgstr "Luce notturna"
 
-#: src/ns-pages.c:372
+#: src/ns-pages.c:373
 msgid "This screen cannot change its colours."
 msgstr "Questo schermo non può cambiare i suoi colori."
 
-#: src/ns-pages.c:373
+#: src/ns-pages.c:374
 msgid "Night light needs GNOME's settings daemon, which is not installed."
 msgstr ""
 "La luce notturna richiede il servizio impostazioni di GNOME, che non è "
 "installato."
 
-#: src/ns-pages.c:383
+#: src/ns-pages.c:384
 msgid "Use night light"
 msgstr "Usa la luce notturna"
 
-#: src/ns-pages.c:386
+#: src/ns-pages.c:387
 msgid "Schedule"
 msgstr "Programmazione"
 
-#: src/ns-pages.c:391
+#: src/ns-pages.c:392
 msgid "Start time"
 msgstr "Ora di inizio"
 
-#: src/ns-pages.c:392
+#: src/ns-pages.c:393
 msgid "End time"
 msgstr "Ora di fine"
 
-#: src/ns-pages.c:395
+#: src/ns-pages.c:396
 msgid "Intensity"
 msgstr "Intensità"
 
-#: src/ns-pages.c:537
+#: src/ns-pages.c:538
 msgid "Brightness"
 msgstr "Luminosità"
 
-#: src/ns-pages.c:569
+#: src/ns-pages.c:570
 msgid "Adaptive brightness"
 msgstr "Luminosità adattiva"
 
-#: src/ns-pages.c:569
+#: src/ns-pages.c:570
 msgid "Follows the light around you"
 msgstr "Segue la luce intorno a te"
 
-#: src/ns-pages.c:595
+#: src/ns-pages.c:596
 msgid "Dark mode"
 msgstr "Modalità scura"
 
-#: src/ns-pages.c:595
+#. no theme schema: the colours are the owner's
+#: src/ns-pages.c:596 src/ns-pages.c:1156 src/ns-pages.c:1358
 msgid "Dark backgrounds for apps and the system"
 msgstr "Sfondi scuri per le app e il sistema"
 
-#: src/ns-pages.c:602
+#: src/ns-pages.c:603
 msgid "Small"
 msgstr "Piccolo"
 
-#: src/ns-pages.c:602 src/ns-privacy.c:484
+#: src/ns-pages.c:603 src/ns-privacy.c:484
 msgid "Default"
 msgstr "Predefinito"
 
-#: src/ns-pages.c:602 src/ns-privacy.c:484
+#: src/ns-pages.c:603 src/ns-privacy.c:484
 msgid "Large"
 msgstr "Grande"
 
-#: src/ns-pages.c:602 src/ns-privacy.c:484
+#: src/ns-pages.c:603 src/ns-privacy.c:484
 msgid "Larger"
 msgstr "Più grande"
 
-#: src/ns-pages.c:604
+#: src/ns-pages.c:605
 msgid "30 seconds"
 msgstr "30 secondi"
 
-#: src/ns-pages.c:604
+#: src/ns-pages.c:605
 msgid "1 minute"
 msgstr "1 minuto"
 
-#: src/ns-pages.c:604
+#: src/ns-pages.c:605
 msgid "2 minutes"
 msgstr "2 minuti"
 
-#: src/ns-pages.c:604
+#: src/ns-pages.c:605
 msgid "5 minutes"
 msgstr "5 minuti"
 
-#: src/ns-pages.c:604
+#: src/ns-pages.c:605
 msgid "10 minutes"
 msgstr "10 minuti"
 
-#: src/ns-pages.c:628 src/ns-privacy.c:503
+#: src/ns-pages.c:629 src/ns-privacy.c:503
 msgid "Font size"
 msgstr "Dimensione del testo"
 
-#: src/ns-pages.c:660
+#: src/ns-pages.c:661
 msgid "Theme default"
 msgstr "Predefinito del tema"
 
-#: src/ns-pages.c:660 src/ns-pages.c:672
+#: src/ns-pages.c:661 src/ns-pages.c:673
 msgid "Stock face"
 msgstr "Carattere di serie"
 
-#: src/ns-pages.c:724
+#: src/ns-pages.c:734
 msgid "Screen"
 msgstr "Schermo"
 
-#: src/ns-pages.c:725
+#: src/ns-pages.c:735
 msgid "Screen timeout"
 msgstr "Spegnimento schermo"
 
-#: src/ns-pages.c:728
+#: src/ns-pages.c:738
 msgid "Auto rotate"
 msgstr "Rotazione automatica"
 
-#: src/ns-pages.c:728
+#: src/ns-pages.c:738
 msgid "Turn the screen with the phone"
 msgstr "Ruota lo schermo con il telefono"
 
-#: src/ns-pages.c:733
+#: src/ns-pages.c:743
 msgid "Always On Display"
 msgstr "Always On Display"
 
-#: src/ns-pages.c:737
+#: src/ns-pages.c:747
 msgid "Double tap to wake"
 msgstr "Doppio tocco per riattivare"
 
-#: src/ns-pages.c:737
+#: src/ns-pages.c:747
 msgid "Wake the screen with a double tap"
 msgstr "Riattiva lo schermo con un doppio tocco"
 
-#: src/ns-pages.c:750
+#: src/ns-pages.c:760
 #, c-format
 msgid "%d h %d min"
 msgstr "%d h %d min"
 
-#: src/ns-pages.c:751
+#: src/ns-pages.c:761
 #, c-format
 msgid "%d min"
 msgstr "%d min"
 
-#: src/ns-pages.c:780
+#: src/ns-pages.c:790
 #, c-format
 msgid "Charging • full in %s"
 msgstr "In carica • carica completa tra %s"
 
-#: src/ns-pages.c:781
+#: src/ns-pages.c:791
 msgid "Fully charged"
 msgstr "Carica completa"
 
-#: src/ns-pages.c:782
+#: src/ns-pages.c:792
 #, c-format
 msgid "About %s left"
 msgstr "Circa %s rimanenti"
 
-#: src/ns-pages.c:782 src/ns-system.c:713
+#: src/ns-pages.c:792 src/ns-system.c:713
 msgid "On battery"
 msgstr "A batteria"
 
-#: src/ns-pages.c:783
+#: src/ns-pages.c:793
 msgid "No battery information"
 msgstr "Nessuna informazione sulla batteria"
 
-#: src/ns-pages.c:810
+#: src/ns-pages.c:820
 msgid "Technology"
 msgstr "Tecnologia"
 
-#: src/ns-pages.c:810
+#: src/ns-pages.c:820
 msgid "Health"
 msgstr "Stato"
 
-#: src/ns-pages.c:810
+#: src/ns-pages.c:820
 msgid "Temperature"
 msgstr "Temperatura"
 
-#: src/ns-pages.c:810
+#: src/ns-pages.c:820
 msgid "Voltage"
 msgstr "Tensione"
 
-#: src/ns-pages.c:811
+#: src/ns-pages.c:821
 msgid "Design capacity"
 msgstr "Capacità di progetto"
 
-#: src/ns-pages.c:811
+#: src/ns-pages.c:821
 msgid "Maximum capacity"
 msgstr "Capacità massima"
 
-#: src/ns-pages.c:964 src/ns-pages.c:1015
+#: src/ns-pages.c:974 src/ns-pages.c:1025
 msgid "Battery information"
 msgstr "Informazioni sulla batteria"
 
-#: src/ns-pages.c:973
+#: src/ns-pages.c:983
 msgid "This phone's battery reports none of these."
 msgstr "La batteria di questo telefono non ne riporta nessuno."
 
-#: src/ns-pages.c:1015
+#: src/ns-pages.c:1025
 msgid "Health • Temperature • Capacity"
 msgstr "Stato • Temperatura • Capacità"
 
-#: src/ns-pages.c:1027
+#. the accents' names, in the order of `accents`: the tooltip of each dot
+#: src/ns-pages.c:1037
 msgid "Blue"
 msgstr "Blu"
 
-#: src/ns-pages.c:1027
+#: src/ns-pages.c:1037
 msgid "Teal"
 msgstr "Verde acqua"
 
-#: src/ns-pages.c:1027
+#: src/ns-pages.c:1037
 msgid "Green"
 msgstr "Verde"
 
-#: src/ns-pages.c:1027
+#: src/ns-pages.c:1037
 msgid "Yellow"
 msgstr "Giallo"
 
-#: src/ns-pages.c:1027
+#: src/ns-pages.c:1037
 msgid "Orange"
 msgstr "Arancione"
 
-#: src/ns-pages.c:1028
+#: src/ns-pages.c:1038
 msgid "Red"
 msgstr "Rosso"
 
-#: src/ns-pages.c:1028
+#: src/ns-pages.c:1038
 msgid "Pink"
 msgstr "Rosa"
 
-#: src/ns-pages.c:1028
+#: src/ns-pages.c:1038
 msgid "Purple"
 msgstr "Viola"
 
-#: src/ns-pages.c:1028
+#: src/ns-pages.c:1038
 msgid "Slate"
 msgstr "Ardesia"
 
-#: src/ns-pages.c:1094
-msgid "Parallax wallpaper"
-msgstr "Sfondo parallasse"
-
-#: src/ns-pages.c:1098
-msgid "Picture"
-msgstr "Immagine"
-
-#: src/ns-pages.c:1099 src/ns-system.c:883
-msgid "Wallpapers"
-msgstr "Sfondi"
-
-#: src/ns-pages.c:1104 src/ns-shell.c:456
-msgid "Style"
-msgstr "Stile"
-
-#: src/ns-pages.c:1108
-msgid "Stock"
-msgstr "Di serie"
-
-#: src/ns-pages.c:1108
-msgid "Cyberpunk Renaissance"
-msgstr "Cyberpunk Renaissance"
-
-#: src/ns-pages.c
-msgid "Glass"
-msgstr "Vetro"
-
-#: src/ns-pages.c
-msgid "AMOLED black"
-msgstr "AMOLED nero"
-
-#: src/ns-pages.c:1109 src/ns-shell.c:455
-msgid "Look"
-msgstr "Aspetto"
-
-#: src/ns-pages.c:1115
-msgid "Marble"
-msgstr "Marmo"
-
-#: src/ns-pages.c:1115
-msgid "Sea"
-msgstr "Marino"
-
-#: src/ns-pages.c:1117
-msgid "Forest"
-msgstr "Bosco"
-
-#: src/ns-pages.c:1117
-msgid "Plum"
-msgstr "Prugna"
-
-#: src/ns-pages.c:1118
-msgid "Day look"
-msgstr "Aspetto di giorno"
-
-#: src/ns-pages.c:1119
-msgid "Night look"
-msgstr "Aspetto di notte"
-
-#: src/ns-pages.c:1126
-msgid "Accent colour"
-msgstr "Colore di risalto"
-
-#: src/ns-pages.c:1130
-msgid "Fonts"
-msgstr "Caratteri"
-
-#: src/ns-pages.c:1135
-msgid "Display font"
-msgstr "Carattere dei titoli"
-
-#: src/ns-pages.c:1136
-msgid "Body font"
-msgstr "Carattere del testo"
-
-#: src/ns-pages.c:1137
-msgid "Mono font"
-msgstr "Carattere monospazio"
-
-#: src/ns-pages.c:1149
+#: src/ns-pages.c:1042
 msgid "Pack / system"
 msgstr "Pacchetto / sistema"
 
-#: src/ns-pages.c:1149
+#: src/ns-pages.c:1042
 msgid "Circle"
 msgstr "Cerchio"
 
-#: src/ns-pages.c:1149
+#: src/ns-pages.c:1042
 msgid "Squircle"
 msgstr "Squircle"
 
-#: src/ns-pages.c:1149
+#: src/ns-pages.c:1042
 msgid "Rounded square"
 msgstr "Quadrato arrotondato"
 
-#: src/ns-pages.c:1149
+#: src/ns-pages.c:1042
 msgid "Square"
 msgstr "Quadrato"
 
-#: src/ns-pages.c:1150
+#: src/ns-pages.c:1043
 msgid "Teardrop"
 msgstr "Goccia"
 
-#: src/ns-pages.c:1150
+#: src/ns-pages.c:1043
 msgid "Cupertino"
 msgstr "Cupertino"
 
-#: src/ns-pages.c:1150
+#: src/ns-pages.c:1043
 msgid "Cylinder"
 msgstr "Cilindro"
 
-#: src/ns-pages.c:1150
+#: src/ns-pages.c:1043
 msgid "Egg"
 msgstr "Uovo"
 
-#: src/ns-pages.c:1150
+#: src/ns-pages.c:1043
 msgid "Octagon"
 msgstr "Ottagono"
 
-#: src/ns-pages.c:1150
+#: src/ns-pages.c:1043
 msgid "Hexagon"
 msgstr "Esagono"
 
-#: src/ns-pages.c:1151
+#: src/ns-pages.c:1044
 msgid "Diamond"
 msgstr "Rombo"
 
-#: src/ns-pages.c:1264
+#: src/ns-pages.c:1048
+msgid "Glass"
+msgstr "Vetro"
+
+#: src/ns-pages.c:1048
+msgid "AMOLED black"
+msgstr "AMOLED nero"
+
+#: src/ns-pages.c:1048
+msgid "Renaissance"
+msgstr "Rinascimento"
+
+#: src/ns-pages.c:1049
+msgid "Stock"
+msgstr "Di serie"
+
+#: src/ns-pages.c:1156
+msgid "Always dark with this theme"
+msgstr "Sempre scura con questo tema"
+
+#: src/ns-pages.c:1159
+msgid "Gold with this theme"
+msgstr "Oro con questo tema"
+
+#: src/ns-pages.c:1167
+msgid "Only with a parallax wallpaper"
+msgstr "Solo con uno sfondo parallasse"
+
+#: src/ns-pages.c:1186
+msgid "Theme applied"
+msgstr "Tema applicato"
+
+#: src/ns-pages.c:1281 src/ns-pages.c:1345
+msgid "Text and icons"
+msgstr "Testo e icone"
+
+#: src/ns-pages.c:1284
+msgid "Fonts"
+msgstr "Caratteri"
+
+#: src/ns-pages.c:1286
+msgid "Display font"
+msgstr "Carattere dei titoli"
+
+#: src/ns-pages.c:1286
+msgid "Body font"
+msgstr "Carattere del testo"
+
+#: src/ns-pages.c:1287
+msgid "Mono font"
+msgstr "Carattere monospazio"
+
+#: src/ns-pages.c:1296
+msgid "Fonts: only with the Renaissance theme"
+msgstr "Caratteri: solo con il tema Rinascimento"
+
+#: src/ns-pages.c:1300 src/ns-pages.c:1667
+msgid "Icons"
+msgstr "Icone"
+
+#: src/ns-pages.c:1304 src/ns-pages.c:1669
+msgid "Icon shape"
+msgstr "Forma delle icone"
+
+#: src/ns-pages.c:1327
+msgid "Theme"
+msgstr "Tema"
+
+#: src/ns-pages.c:1332 src/ns-wallpaper.c:814 src/ns-wallpaper.c:873
+msgid "Wallpaper"
+msgstr "Sfondo"
+
+#: src/ns-pages.c:1334
+msgid "Parallax motion"
+msgstr "Movimento parallasse"
+
+#: src/ns-pages.c:1339
+msgid "Colours"
+msgstr "Colori"
+
+#: src/ns-pages.c:1341
+msgid "Accent colour"
+msgstr "Colore di risalto"
+
+#: src/ns-pages.c:1345
+msgid "Fonts • Size • Icons"
+msgstr "Caratteri • Dimensione • Icone"
+
+#: src/ns-pages.c:1479
 msgid "Icon theme"
 msgstr "Tema delle icone"
 
-#: src/ns-pages.c:1275
+#: src/ns-pages.c:1490
 msgid "4 columns"
 msgstr "4 colonne"
 
-#: src/ns-pages.c:1275
+#: src/ns-pages.c:1490
 msgid "5 columns"
 msgstr "5 colonne"
 
-#: src/ns-pages.c:1324
+#: src/ns-pages.c:1539
 #, c-format
 msgid "%d column"
 msgid_plural "%d columns"
 msgstr[0] "%d colonna"
 msgstr[1] "%d colonne"
 
-#: src/ns-pages.c:1373 src/ns-shell.c:445 src/ns-shell.c:446
+#: src/ns-pages.c:1588 src/ns-shell.c:445 src/ns-shell.c:446
 msgid "Layout"
 msgstr "Disposizione"
 
-#: src/ns-pages.c:1374
+#: src/ns-pages.c:1589
 msgid "Home screen grid"
 msgstr "Griglia della schermata Home"
 
-#: src/ns-pages.c:1376
+#: src/ns-pages.c:1591
 msgid "Home screen icon size"
 msgstr "Dimensione icone della schermata Home"
 
-#: src/ns-pages.c:1377
+#: src/ns-pages.c:1592
 msgid "App names"
 msgstr "Nomi delle app"
 
-#: src/ns-pages.c:1377
+#: src/ns-pages.c:1592
 msgid "Under the home screen's icons"
 msgstr "Sotto le icone della schermata Home"
 
-#: src/ns-pages.c:1380
+#: src/ns-pages.c:1595
 msgid "App drawer grid"
 msgstr "Griglia del cassetto app"
 
-#: src/ns-pages.c:1382
+#: src/ns-pages.c:1597
 msgid "App drawer icon size"
 msgstr "Dimensione icone del cassetto app"
 
-#: src/ns-pages.c:1383
+#: src/ns-pages.c:1598
 msgid "Search bar in the app drawer"
 msgstr "Barra di ricerca nel cassetto app"
 
-#: src/ns-pages.c:1413
+#: src/ns-pages.c:1628
 msgid "Running apps"
 msgstr "App in esecuzione"
 
-#: src/ns-pages.c:1414
+#: src/ns-pages.c:1629
 msgid "Running apps not pinned"
 msgstr "App in esecuzione non fissate"
 
-#: src/ns-pages.c:1438
+#: src/ns-pages.c:1653
 msgid "None (theme icons)"
 msgstr "Nessuno (icone del tema)"
 
-#: src/ns-pages.c:1452
-msgid "Icons"
-msgstr "Icone"
-
-#: src/ns-pages.c:1453
+#: src/ns-pages.c:1668
 msgid "Icon pack"
 msgstr "Pacchetto icone"
 
-#: src/ns-pages.c:1454
-msgid "Icon shape"
-msgstr "Forma delle icone"
-
-#: src/ns-pages.c:1455
+#: src/ns-pages.c:1670
 msgid "Wrap unthemed icons"
 msgstr "Avvolgi le icone non a tema"
 
-#: src/ns-pages.c:1455
+#: src/ns-pages.c:1670
 msgid "Icons the pack does not cover get its background"
 msgstr "Le icone non coperte dal pacchetto ricevono il suo sfondo"
 
-#: src/ns-pages.c:1458
+#: src/ns-pages.c:1673
 msgid "Shape legacy icons"
 msgstr "Forma le icone legacy"
 
-#: src/ns-pages.c:1458
+#: src/ns-pages.c:1673
 msgid "Icons without pack art on a shaped background"
 msgstr "Icone senza grafica del pacchetto su uno sfondo sagomato"
 
-#: src/ns-pages.c:1462
-msgid "Parallax • Picture"
-msgstr "Parallasse • Immagine"
+#: src/ns-pages.c:1677
+msgid "Theme • Wallpaper"
+msgstr "Tema • Sfondo"
 
-#: src/ns-pages.c:1475 src/ns-system.c:300
+#: src/ns-pages.c:1690 src/ns-system.c:300
 msgid "Language and region"
 msgstr "Lingua e area geografica"
 
-#: src/ns-pages.c:1475
+#: src/ns-pages.c:1690
 msgid "Language • Formats"
 msgstr "Lingua • Formati"
 
-#: src/ns-pages.c:1477 src/ns-system.c:473
+#: src/ns-pages.c:1692 src/ns-system.c:473
 msgid "Date and time"
 msgstr "Data e ora"
 
-#: src/ns-pages.c:1477
+#: src/ns-pages.c:1692
 msgid "Automatic time • Time zone"
 msgstr "Ora automatica • Fuso orario"
 
-#: src/ns-pages.c:1479 src/ns-shell.c:392
+#: src/ns-pages.c:1694 src/ns-shell.c:392
 msgid "Keyboard"
 msgstr "Tastiera"
 
-#: src/ns-pages.c:1479
+#: src/ns-pages.c:1694
 msgid "On-screen keyboard • Layouts"
 msgstr "Tastiera su schermo • Layout"
 
-#: src/ns-pages.c:1480 src/ns-system.c:1169
+#: src/ns-pages.c:1695 src/ns-system.c:945
 msgid "Mouse and touchpad"
 msgstr "Mouse e touchpad"
 
-#: src/ns-pages.c:1480
+#: src/ns-pages.c:1695
 msgid "Pointer speed • Hardware keyboard"
 msgstr "Velocità del puntatore • Tastiera fisica"
 
-#: src/ns-pages.c:1483 src/ns-system.c:613
+#: src/ns-pages.c:1698 src/ns-system.c:613
 msgid "Users"
 msgstr "Utenti"
 
-#: src/ns-pages.c:1483
+#: src/ns-pages.c:1698
 msgid "Your account • Password"
 msgstr "Il tuo account • Password"
 
-#: src/ns-pages.c:1484
+#: src/ns-pages.c:1699
 msgid "Browser • Email • Music"
 msgstr "Browser • Email • Musica"
 
-#: src/ns-pages.c:1555
+#: src/ns-pages.c:1770
 msgid "Operating system"
 msgstr "Sistema operativo"
 
-#: src/ns-pages.c:1556 src/ns-system.c:985
+#: src/ns-pages.c:1771 src/ns-system.c:761
 msgid "Kernel"
 msgstr "Kernel"
 
-#: src/ns-pages.c:1568
+#: src/ns-pages.c:1783
 #, c-format
 msgid "%s free of %s"
 msgstr "%s liberi su %s"
 
-#: src/ns-pages.c:1570
+#: src/ns-pages.c:1785
 msgid "Storage"
 msgstr "Archiviazione"
 
-#: src/ns-pages.c:1571
+#: src/ns-pages.c:1786
 #, c-format
 msgid "%u core"
 msgid_plural "%u cores"
 msgstr[0] "%u core"
 msgstr[1] "%u core"
 
-#: src/ns-pages.c:1572
+#: src/ns-pages.c:1787
 msgid "Processor"
 msgstr "Processore"
 
-#: src/ns-pages.c:1575 src/ns-system.c:962
+#: src/ns-pages.c:1790 src/ns-system.c:738
 msgid "Software information"
 msgstr "Informazioni software"
 
-#: src/ns-pages.c:1575
+#: src/ns-pages.c:1790
 msgid "Phone name • Versions"
 msgstr "Nome del telefono • Versioni"
+
+#. the names of the sets the launcher ships, for the translations (a set of another name shows its own)
+#: src/ns-wallpaper.c:473
+msgid "Marble"
+msgstr "Marmo"
+
+#: src/ns-wallpaper.c:473
+msgid "Sea"
+msgstr "Marino"
+
+#: src/ns-wallpaper.c:473
+msgid "Forest"
+msgstr "Bosco"
+
+#: src/ns-wallpaper.c:473
+msgid "Plum"
+msgstr "Prugna"
+
+#: src/ns-wallpaper.c:474
+msgid "Cyber"
+msgstr "Cyber"
+
+#: src/ns-wallpaper.c:474
+msgid "Solar system"
+msgstr "Sistema solare"
+
+#: src/ns-wallpaper.c:500 src/ns-wallpaper.c:829
+msgid "Theme's own"
+msgstr "Del tema"
+
+#: src/ns-wallpaper.c:539
+msgid "Wallpaper applied"
+msgstr "Sfondo applicato"
+
+#: src/ns-wallpaper.c:552
+msgid "This wallpaper cannot be used"
+msgstr "Questo sfondo non si può usare"
+
+#: src/ns-wallpaper.c:595
+msgid "This picture cannot be used"
+msgstr "Questa immagine non si può usare"
+
+#: src/ns-wallpaper.c:612
+msgid "This theme has no wallpaper"
+msgstr "Questo tema non ha uno sfondo"
+
+#: src/ns-wallpaper.c:629
+msgid "The picture could not be opened"
+msgstr "Impossibile aprire l'immagine"
+
+#: src/ns-wallpaper.c:638
+msgid "Pictures"
+msgstr "Immagini"
+
+#: src/ns-wallpaper.c:730
+msgid "Parallax"
+msgstr "Parallasse"
+
+#: src/ns-wallpaper.c:834
+msgid "Your pictures"
+msgstr "Le tue foto"
 
 #: src/ns-pattern.c:149
 msgid "Draw your current pattern."
@@ -2788,6 +2860,7 @@ msgstr "Non modificato"
 msgid "Saved."
 msgstr "Salvato."
 
+#. the plain sentence the tool printed after "error: "; a refusal is only a toast
 #: src/ns-perm.c:170
 msgid "Screen control was not changed"
 msgstr "Il controllo dello schermo non è stato modificato"
@@ -2852,6 +2925,7 @@ msgstr "Modello di corrispondenza"
 msgid "Note (optional)"
 msgstr "Nota (facoltativa)"
 
+#. the dialog owns the op: a refresh may rebuild the row while the question is open
 #: src/ns-perm.c:324
 msgid "Revoke this rule?"
 msgstr "Revocare questa regola?"
@@ -3016,6 +3090,7 @@ msgstr "Non installato"
 msgid "Permissions not available"
 msgstr "Permessi non disponibili"
 
+#. agents of other machines in the chats (ns-agents.c)
 #: src/ns-perm.c:752
 msgid "Mode"
 msgstr "Modalità"
@@ -3284,7 +3359,7 @@ msgstr "Account online"
 msgid "Providers and their keys"
 msgstr "Fornitori e loro chiavi"
 
-#: src/ns-privacy.c:484 src/ns-system.c:1140 src/ns-system.c:1142
+#: src/ns-privacy.c:484 src/ns-system.c:916 src/ns-system.c:918
 msgid "Medium"
 msgstr "Medio"
 
@@ -3292,6 +3367,7 @@ msgstr "Medio"
 msgid "Largest"
 msgstr "Massimo"
 
+#. No "High contrast in bright light" (Phosh's automatic-high-contrast): nothing switches it by the light now
 #: src/ns-privacy.c:498
 msgid "Vision"
 msgstr "Vista"
@@ -3340,7 +3416,7 @@ msgstr "Mostra la tastiera su schermo"
 msgid "Also while a hardware keyboard or a mouse is used"
 msgstr "Anche mentre si usa una tastiera fisica o un mouse"
 
-#: src/ns-privacy.c:520 src/ns-system.c:1187
+#: src/ns-privacy.c:520 src/ns-system.c:963
 msgid "Hardware keyboard"
 msgstr "Tastiera fisica"
 
@@ -3368,6 +3444,7 @@ msgstr "Tasti rimbalzanti"
 msgid "A key pressed again at once counts once"
 msgstr "Un tasto premuto di nuovo subito conta una volta sola"
 
+#. the step and what it is for: two short lines, each one hidden while it has no text
 #: src/ns-setup.c:68
 #, c-format
 msgid "Step %d of %d"
@@ -3639,6 +3716,7 @@ msgstr "Accesso remoto"
 msgid "The setup service does not answer."
 msgstr "Il servizio di setup non risponde."
 
+#. ---- the lock type ----
 #: src/ns-shell.c:19
 msgid "Swipe"
 msgstr "Scorrimento"
@@ -3667,6 +3745,7 @@ msgstr "Sblocca con la voce"
 msgid "A recording of your voice can fool it"
 msgstr "Una registrazione della tua voce può ingannarlo"
 
+#. the owner's window after the PIN, the voiceprint's page
 #: src/ns-shell.c:147
 msgid "On the lock screen"
 msgstr "Sulla schermata di blocco"
@@ -3790,6 +3869,14 @@ msgstr "Altezza della riga dei numeri, layout completo (%)"
 #: src/ns-shell.c:454
 msgid "Bottom padding (px)"
 msgstr "Margine inferiore (px)"
+
+#: src/ns-shell.c:455
+msgid "Look"
+msgstr "Aspetto"
+
+#: src/ns-shell.c:456
+msgid "Style"
+msgstr "Stile"
 
 #: src/ns-shell.c:457
 msgid "Key gap (px)"
@@ -4105,6 +4192,7 @@ msgstr "Mostra codice QR"
 msgid "Save to a file"
 msgstr "Salva in un file"
 
+#. ---- my keys: a new one --------------------------------------------------------------------------------------
 #: src/ns-ssh.c:787
 msgid "Ed25519 (recommended)"
 msgstr "Ed25519 (consigliata)"
@@ -4250,11 +4338,11 @@ msgstr "Le mie chiavi"
 msgid "The quick brown fox 0123"
 msgstr "Ma la volpe col suo balzo 0123"
 
-#: src/ns-ui.c:1044 src/ns-ui.c:1089 src/ns-system.c:562
+#: src/ns-ui.c:1063 src/ns-ui.c:1108 src/ns-system.c:562
 msgid "Not set"
 msgstr "Non impostato"
 
-#: src/ns-ui.c:1429
+#: src/ns-ui.c:1448
 msgid "Left as it was."
 msgstr "Lasciato com'era."
 
@@ -4334,6 +4422,8 @@ msgstr "Dalla posizione del telefono"
 msgid "Clock"
 msgstr "Orologio"
 
+#. clock-format is read by the status bar and the lock screen (statusbar.js, keyguard.js) and by the apps.
+#. * No weekday, date or seconds switches (clock-show-*): the status bar shows the time alone, as Android's does.
 #: src/ns-system.c:489
 msgid "24-hour time"
 msgstr "Formato 24 ore"
@@ -4422,113 +4512,120 @@ msgstr "In carica"
 msgid "This phone sleeps as soon as its screen is off."
 msgstr "Questo telefono dorme appena lo schermo si spegne."
 
-#: src/ns-system.c:818
-msgid "Set as wallpaper"
-msgstr "Imposta come sfondo"
-
-#: src/ns-system.c:818
-msgid "On the home screen and the lock screen"
-msgstr "Nella schermata home e nella schermata di blocco"
-
-#: src/ns-system.c:819
-msgid "Set"
-msgstr "Imposta"
-
-#: src/ns-system.c:854
-msgid "Pictures"
-msgstr "Immagini"
-
-#: src/ns-system.c:885
-msgid "Choose from your pictures"
-msgstr "Scegli tra le tue immagini"
-
-#: src/ns-system.c:986
+#: src/ns-system.c:762
 msgid "Kernel build"
 msgstr "Build del kernel"
 
-#: src/ns-system.c:1022
+#: src/ns-system.c:798
 msgid "The display scale was not changed"
 msgstr "La scala dello schermo non è stata modificata"
 
-#: src/ns-system.c:1114
+#: src/ns-system.c:890
 msgid "Screen scale"
 msgstr "Scala dello schermo"
 
-#: src/ns-system.c:1135
+#: src/ns-system.c:911
 msgid "Pointer speed"
 msgstr "Velocità del puntatore"
 
-#: src/ns-system.c:1140
+#: src/ns-system.c:916
 msgid "Short"
 msgstr "Breve"
 
-#: src/ns-system.c:1140
+#: src/ns-system.c:916
 msgid "Long"
 msgstr "Lungo"
 
-#: src/ns-system.c:1142
+#: src/ns-system.c:918
 msgid "Fast"
 msgstr "Veloce"
 
-#: src/ns-system.c:1142
+#: src/ns-system.c:918
 msgid "Slow"
 msgstr "Lento"
 
-#: src/ns-system.c:1174
+#: src/ns-system.c:950
 msgid "Mouse"
 msgstr "Mouse"
 
-#: src/ns-system.c:1176 src/ns-system.c:1184
+#: src/ns-system.c:952 src/ns-system.c:960
 msgid "Natural scrolling"
 msgstr "Scorrimento naturale"
 
-#: src/ns-system.c:1176
+#: src/ns-system.c:952
 msgid "The content moves with the wheel, like a touchscreen"
 msgstr "Il contenuto si muove con la rotellina, come su un touchscreen"
 
-#: src/ns-system.c:1178
+#: src/ns-system.c:954
 msgid "Left-handed"
 msgstr "Mancino"
 
-#: src/ns-system.c:1178
+#: src/ns-system.c:954
 msgid "The right button is the main one"
 msgstr "Il tasto destro è quello principale"
 
-#: src/ns-system.c:1181
+#: src/ns-system.c:957
 msgid "Touchpad"
 msgstr "Touchpad"
 
-#: src/ns-system.c:1183
+#: src/ns-system.c:959
 msgid "Tap to click"
 msgstr "Tocca per fare clic"
 
-#: src/ns-system.c:1183
+#: src/ns-system.c:959
 msgid "A tap counts as a click"
 msgstr "Un tocco vale come un clic"
 
-#: src/ns-system.c:1184
+#: src/ns-system.c:960
 msgid "The content moves with your fingers"
 msgstr "Il contenuto si muove con le dita"
 
-#: src/ns-system.c:1188
+#: src/ns-system.c:964
 msgid "Repeat keys"
 msgstr "Ripetizione tasti"
 
-#: src/ns-system.c:1188
+#: src/ns-system.c:964
 msgid "A held key types again and again"
 msgstr "Un tasto tenuto premuto scrive più volte"
 
-#: src/ns-system.c:1189
+#: src/ns-system.c:965
 msgid "Delay before repeating"
 msgstr "Ritardo prima della ripetizione"
 
-#: src/ns-system.c:1191
+#: src/ns-system.c:967
 msgid "Repeat speed"
 msgstr "Velocità di ripetizione"
 
-#: src/ns-system.c:1194
+#: src/ns-system.c:970
 msgid "For a Bluetooth or USB mouse, touchpad or keyboard."
 msgstr "Per mouse, touchpad o tastiera Bluetooth o USB."
+
+#~ msgid "Look • Dark mode • Fonts • Wallpapers"
+#~ msgstr "Aspetto • Modalità scura • Caratteri • Sfondi"
+
+#~ msgid "The names were not saved"
+#~ msgstr "I nomi non sono stati salvati"
+
+#~ msgid "Picture"
+#~ msgstr "Immagine"
+
+#~ msgid "Day look"
+#~ msgstr "Aspetto di giorno"
+
+#~ msgid "Night look"
+#~ msgstr "Aspetto di notte"
+
+#~ msgid "Parallax • Picture"
+#~ msgstr "Parallasse • Immagine"
+
+#~ msgid "On the home screen and the lock screen"
+#~ msgstr "Nella schermata home e nella schermata di blocco"
+
+#~ msgid "Set"
+#~ msgstr "Imposta"
+
+#~ msgid "Choose from your pictures"
+#~ msgstr "Scegli tra le tue immagini"
 
 #, c-format
 #~ msgid "%s needs the program “%s”, which is not installed on this phone."
