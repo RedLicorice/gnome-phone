@@ -220,7 +220,8 @@ slideshow_picture (const char *xml, int w, int h)
 /* The wallpaper is GNOME's (org.gnome.desktop.background, its dark picture under the dark style), which Settings'
  * Background panel sets: a picture in a folder with a parallax.json is that parallax set (its picture is the set at
  * rest, for the panel and the lock screen), any other picture a still one. NEO_PARALLAX names a set instead; with no
- * picture at all, the old de.yesman.neo wallpaper-parallax. */
+ * picture at all, the old de.yesman.neo wallpaper-parallax. With wallpaper-parallax-motion off a set is its picture at
+ * rest, still, and no sensor is read. */
 static void
 wallpaper_load (void)
 {
@@ -245,10 +246,11 @@ wallpaper_load (void)
     g_autofree char *base = dir ? g_path_get_basename (dir) : NULL;
     N.day_ink = base && (!g_strcmp0 (base, "renaissance-marble") || !g_strcmp0 (base, "renaissance-sea"));
   }
+  gboolean motion = g_settings_get_boolean (N.settings, "wallpaper-parallax-motion");
   Parallax *p = NULL;
   if (env)
     p = parallax_new (env, wake, NULL);
-  else if (json && g_file_test (json, G_FILE_TEST_EXISTS))
+  else if (json && g_file_test (json, G_FILE_TEST_EXISTS) && motion)
     p = parallax_new (dir, wake, NULL);
   else if (file)
     p = parallax_new_image (file);
@@ -406,6 +408,7 @@ init_gpu (void)
   wallpaper_load ();
   g_signal_connect (A.bg, "changed", G_CALLBACK (wallpaper_changed), NULL);
   g_signal_connect (A.iface, "changed::color-scheme", G_CALLBACK (wallpaper_changed), NULL);
+  g_signal_connect (N.settings, "changed::wallpaper-parallax-motion", G_CALLBACK (wallpaper_changed), NULL);
   int cols, rows;
   layout_forget_old ();
   layout_read (&cols, &rows);

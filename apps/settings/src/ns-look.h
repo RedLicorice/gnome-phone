@@ -20,6 +20,12 @@ void        ns_look_init (GtkWidget *win);
 /* "glass", "amoled", "marble", "sea", "forest" or "plum", NULL in the stock look */
 const char *ns_look (void);
 gboolean    ns_look_is_day (void);
+/* the look a theme (a Theme setting name) shows now, as ns_look () names it; NULL for the stock theme */
+const char *ns_look_of_theme (const char *name);
+/* whether the theme is a glass one (always dark, gold accent) */
+gboolean    ns_look_theme_is_glass (const char *name);
+/* a colour token (@define-color name) of a look's sheet, e.g. ns_gold, or NULL */
+char       *ns_look_token (const char *look_id, const char *token);
 /* Makes `image` show the icon `icon_name`: from the icon theme, or, while a Renaissance look is in force and its glyph
  * pack (neo-launcher/iconpacks/renaissance-glyph-day or -night, found through the data dirs like the launcher does)
  * has <icon_name>.png, that bare glyph. The image keeps following the look until it is destroyed. */

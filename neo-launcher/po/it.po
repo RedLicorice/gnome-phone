@@ -71,8 +71,8 @@ msgid "Add to home screen"
 msgstr "Aggiungi alla schermata Home"
 
 #: src/popup.c:259
-msgid "Wallpaper & style"
-msgstr "Sfondo e stile"
+msgid "Appearance"
+msgstr "Aspetto"
 
 #: src/popup.c:260
 msgid "Apps list"

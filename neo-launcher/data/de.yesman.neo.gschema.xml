@@ -90,6 +90,12 @@
       <default>['de.yesman.Clock.desktop', 'de.yesman.Compass.desktop']</default>
       <summary>Apps removed from the home screen (still in the drawer)</summary>
     </key>
+    <key name="wallpaper-parallax-motion" type="b">
+      <default>true</default>
+      <summary>Parallax motion</summary>
+      <description>A parallax wallpaper follows the phone's tilt. False: the set stays still, its picture at rest,
+      and the accelerometer is not read.</description>
+    </key>
     <key name="wallpaper-parallax" type="s">
       <default>''</default>
       <summary>Parallax wallpaper</summary>

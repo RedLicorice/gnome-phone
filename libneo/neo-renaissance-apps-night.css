@@ -336,7 +336,7 @@ window.ns-dark .ns-card { background-color: #0c0b13; }
 .ns-blue { background-color: #d0ac5e; }
 .ns-grey { background-color: #756e60; }
 .ns-accent { color: #d0ac5e; }
-.ns-parallax-card.ns-picked .ns-parallax-thumb { border-color: #d0ac5e; }
+.ns-wall-card.ns-picked .ns-wall-frame, .ns-theme-card.ns-picked .ns-theme-frame { border-color: #d0ac5e; }
 .ns-accent-blue { background: #cba44e; }
 .ns-accent-teal { background: #283f7f; }
 .ns-accent-slate { background: #c79c3e; }

@@ -56,6 +56,12 @@
       <description>Families for data text (status bar clock, tabular numbers, HUD microtext) while the Renaissance
       look is on.</description>
     </key>
+    <key name="wallpaper-from-theme" type="b">
+      <default>true</default>
+      <summary>Wallpaper is the theme's own</summary>
+      <description>True while the wallpaper is the theme's own («Del tema» in Neo Settings › Aspetto): switching theme
+      then switches the wallpaper too. A wallpaper the owner picks sets it false, and it stays.</description>
+    </key>
     <key name="previous-wallpaper" type="s">
       <default>''</default>
       <summary>Picture to put back</summary>

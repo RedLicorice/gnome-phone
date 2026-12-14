@@ -10,6 +10,7 @@
 #include "ns-mc.h"
 #include "ns-sound.h"
 #include "ns-ui.h"
+#include "ns-wallpaper.h"
 
 #include <glib/gi18n.h>
 #include <locale.h>
@@ -47,9 +48,9 @@ static const Entry entries[] = {
     N_ ("charge health temperature voltage capacity max charge limit"),
     ns_page_battery },
   { NULL },
-  { "preferences-desktop-wallpaper-symbolic", "pink", N_ ("Wallpaper and style"),
-    N_ ("Look • Dark mode • Fonts • Wallpapers"),
-    N_ ("dark theme look font fonts display body mono cyberpunk renaissance marble sea forest plum accent background"),
+  { "preferences-desktop-wallpaper-symbolic", "pink", N_ ("Appearance"),
+    N_ ("Theme • Wallpaper • Colours • Fonts"),
+    N_ ("dark theme look glass amoled font fonts display body mono renaissance wallpaper parallax accent background icons"),
     ns_page_wallpaper },
   { "view-app-grid-symbolic", "pink", N_ ("Home screen"), N_ ("Grid • Icon size • Icon pack"),
     N_ ("launcher neo grid columns rows layout icon size pack shape app names labels drawer search"), ns_page_home, NULL,
@@ -571,7 +572,7 @@ static const struct {
 } direct[] = {
   { "home", ns_page_home }, { "multitasking", ns_page_home },
   { "wallpaper", ns_page_wallpaper }, { "background", ns_page_wallpaper }, { "appearance", ns_page_wallpaper },
-  { "theme", ns_page_wallpaper }, { "fonts", ns_page_wallpaper },
+  { "theme", ns_page_wallpaper }, { "wallpapers", ns_page_wallpaper_picker }, { "fonts", ns_page_text_icons },
   { "wifi", ns_page_wifi }, { "wlan", ns_page_wifi },
   { "hotspot", ns_page_hotspot }, { "wifi-hotspot", ns_page_hotspot },
   { "wwan", ns_page_mobile }, { "mobile-broadband", ns_page_mobile }, { "mobile", ns_page_mobile },

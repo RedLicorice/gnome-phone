@@ -5,7 +5,7 @@
  *               icon, with an arrow at the icon's centre. Above the icon when it fits (its bottom 15 dp clear of the
  *               icon), else 13 dp below it; left-aligned 8 px in from the icon, else right-aligned 7 px in, else
  *               centred and without the arrow.
- *   the home's  OptionsPopupView, on the wallpaper: [Wallpaper & style, Apps list, Home settings], a card a row
+ *   the home's  OptionsPopupView, on the wallpaper: [Appearance, Apps list, Home settings], a card a row
  *               with 28 dp outer and 4 dp inner corners, centred on the finger, its bottom 35 dp above it.
  *
  * Cards (19,27,28), 216 dp wide, rows 52 dp, cards 2 dp apart, 28 dp corners; icons 20 dp at 16 dp, labels Google
@@ -256,7 +256,7 @@ popup_open_options (float x, float y)
 {
   load_icons ();
   clear_rows ();
-  add_row (ACT_WALLPAPER, ICON_PALETTE, _("Wallpaper & style"), NULL);
+  add_row (ACT_WALLPAPER, ICON_PALETTE, _("Appearance"), NULL);
   add_row (ACT_APPS, ICON_APPS, _("Apps list"), NULL);
   add_row (ACT_HOME_SETTINGS, ICON_SETTING, _("Home settings"), NULL);
   for (int i = 0; i < P.n_rows; i++)
