@@ -768,13 +768,19 @@ neo_window_new (GtkApplication *app)
   return window;
 }
 
-void
-neo_window_set_content (GtkWindow *window, GtkWidget *content)
+GtkWidget *
+neo_overlay_new (GtkWindow *window, GtkWidget *content)
 {
   GtkWidget *overlay = gtk_overlay_new ();
   gtk_overlay_set_child (GTK_OVERLAY (overlay), content);
   g_object_set_data (G_OBJECT (window), "neo-overlay", overlay);
-  gtk_window_set_child (window, overlay);
+  return overlay;
+}
+
+void
+neo_window_set_content (GtkWindow *window, GtkWidget *content)
+{
+  gtk_window_set_child (window, neo_overlay_new (window, content));
 }
 
 GtkOverlay *

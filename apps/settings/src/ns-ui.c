@@ -399,7 +399,11 @@ ns_row (GtkWidget *group, const char *icon, const char *color, const char *title
   gtk_widget_set_valign (v, GTK_ALIGN_CENTER);
   GtkWidget *t = gtk_label_new (title);
   gtk_label_set_xalign (GTK_LABEL (t), 0);
+  /* two lines at most, then an ellipsis: a long word (a model id) never widens the row past the screen */
   gtk_label_set_wrap (GTK_LABEL (t), TRUE);
+  gtk_label_set_wrap_mode (GTK_LABEL (t), PANGO_WRAP_WORD_CHAR);
+  gtk_label_set_lines (GTK_LABEL (t), 2);
+  gtk_label_set_ellipsize (GTK_LABEL (t), PANGO_ELLIPSIZE_END);
   gtk_widget_add_css_class (t, "ns-title");
   gtk_box_append (GTK_BOX (v), t);
   g_object_set_data (G_OBJECT (row), "ns-title-label", t);

@@ -14,6 +14,7 @@
 
 #include <glib/gi18n.h>
 #include <locale.h>
+#include <neo.h>
 
 typedef struct {
   const char *icon, *color, *title, *subtitle, *keywords;
@@ -537,7 +538,8 @@ activate (GtkApplication *app, gpointer data)
   GtkWidget *overlay = adw_toast_overlay_new ();
   adw_toast_overlay_set_child (ADW_TOAST_OVERLAY (overlay), split_new (win));
   ns_ui_set_toasts (ADW_TOAST_OVERLAY (overlay));
-  adw_application_window_set_content (ADW_APPLICATION_WINDOW (win), overlay);
+  /* libneo's dialogs (the model picker's temperature) come up over the whole window */
+  adw_application_window_set_content (ADW_APPLICATION_WINDOW (win), neo_overlay_new (GTK_WINDOW (win), overlay));
   add_back (win);
   gtk_window_present (GTK_WINDOW (win));
 }
