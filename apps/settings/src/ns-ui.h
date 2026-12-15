@@ -3,6 +3,7 @@
 #pragma once
 
 #include <adwaita.h>
+#include "ns-gsettings.h"
 
 typedef void (*NsActivate) (GtkWidget *row, gpointer data);
 
@@ -151,15 +152,10 @@ void       ns_later_init (AdwNavigationPage *page, NsFill fill);
 void       ns_later (AdwNavigationPage *page);
 
 void       ns_spawn (const char *const *argv);
-/* a settings schema if it is installed, else NULL */
-GSettings *ns_settings (const char *schema);
 /* a slider a finger scrolling the page cannot change: only a deliberate sideways drag moves it (slider-slop-px) */
 void       ns_scale_guard (GtkWidget *scale);
-gboolean   ns_settings_exists (const char *schema);
 /* the same, owned by the page (freed with it) */
 GSettings *ns_page_settings (AdwNavigationPage *page, const char *schema);
-/* whether the installed schema has `key` (an older one may not) */
-gboolean   ns_has_key (GSettings *s, const char *key);
 /* where the kernel lists the panel's DSI devices */
 #define NS_DSI_DEVICES "/sys/bus/mipi-dsi/devices"
 /* whether the panel is an OLED (it has the low power mode `lpm`) rather than an LCD */

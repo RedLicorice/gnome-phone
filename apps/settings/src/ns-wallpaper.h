@@ -7,17 +7,12 @@
 #pragma once
 
 #include <gtk/gtk.h>
+#include "ns-theme.h"
 
 /* the picker page (`--page wallpapers`) */
 void       ns_page_wallpaper_picker (GtkWidget *row, gpointer data);
 /* the Wallpaper row in `group`, following the settings live */
 GtkWidget *ns_wallpaper_row (GtkWidget *group);
-/* the theme's own wallpaper, as URIs (light and dark style), FALSE when the theme names none */
-gboolean   ns_wallpaper_of_theme (const char *theme, char **uri, char **dark_uri);
-/* whether `uri` is the theme's own wallpaper (an empty one counts: there is none to keep) */
-gboolean   ns_wallpaper_is_own_of (const char *theme, const char *uri);
-/* GNOME's wallpaper for both styles (`dark_uri` NULL: the same) and the lock screen's */
-void       ns_wallpaper_set (const char *uri, const char *dark_uri);
 /* a picture of `path` (a picture, or a parallax set's folder) cut to w × h, read in the background */
 GtkWidget *ns_wallpaper_thumb (const char *path, int w, int h);
 /* the same picture showing another path */

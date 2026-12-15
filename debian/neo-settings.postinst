@@ -1,0 +1,9 @@
+#!/bin/sh
+set -e
+#DEBHELPER#
+# the theme follower (neo-look-follow) runs in the sessions already open too, the new build of it after an upgrade:
+# the theme and its fonts apply at once, not at the next login (--user knows start, restart and stop only)
+if [ "$1" = configure ] && [ -z "${DPKG_ROOT:-}" ] && [ -d /run/systemd/system ]; then
+    deb-systemd-invoke --user restart neo-look-follow.service >/dev/null || true
+fi
+exit 0
