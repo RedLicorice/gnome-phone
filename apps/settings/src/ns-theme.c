@@ -180,8 +180,8 @@ set_string (GSettings *s, const char *key, const char *value)
 static char *shown_theme;                  /* the Theme setting's name before its last change */
 
 /* What a theme changes outside the apps: Phosh's sheet (mobi.phosh.shell theme: the minerva-<look> sheets of Minerva's
- * minerva-phosh-theme, Phosh's own for the stock look), always; on a change of theme or style also, with a glass theme,
- * the dark style (it is always dark) and the round icons, with the Renaissance one its icons; and on a change of theme
+ * minerva-phosh-theme, Phosh's own for the stock look), always, and with a glass theme the dark style (it is always dark);
+ * on a change of theme or style also the glass theme's round icons, with the Renaissance one its icons; and on a change of theme
  * the wallpaper, when it is the theme's own («Del tema»): the new theme's own then. A wallpaper or icons the owner
  * picked stay until the theme changes. */
 static void
@@ -195,6 +195,8 @@ apply_outside (GSettings *settings, const char *key, gpointer data)
     g_autofree char *sheet = want ? g_strconcat ("minerva-", want->id, NULL) : g_strdup ("");
     set_string (shell, "theme", sheet);
   }
+  if (iface && want && want->glass)        /* a glass theme is always dark, at login too */
+    set_string (iface, "color-scheme", "prefer-dark");
   if (!key)                                /* at login: only what follows from the settings as they are */
     return;
   if (g_strcmp0 (key, "name") == 0) {
@@ -213,10 +215,9 @@ apply_outside (GSettings *settings, const char *key, gpointer data)
   }
   if (!iface)
     return;
-  if (want && want->glass) {
-    set_string (iface, "color-scheme", "prefer-dark");
+  if (want && want->glass)
     set_string (iface, "icon-theme", "neo-round");
-  } else if (want)
+  else if (want)
     set_string (iface, "icon-theme", want->day ? "neo-renaissance-day" : "neo-renaissance-night");
 }
 
