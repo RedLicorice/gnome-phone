@@ -16,7 +16,7 @@ add_project_arguments('-DGETTEXT_PACKAGE="neo-settings"',
                       '-DLOCALEDIR="@0@"'.format(get_option('prefix') / get_option('localedir')),
                       '-DMINERVA_LANGUAGE="@0@"'.format(get_option('minerva-language')), language: 'c')
 cc = meson.get_compiler('c')
-deps = [dependency('gtk4', version: '>= 4.14'), dependency('libadwaita-1', version: '>= 1.5'),
+deps = [dependency('gtk4', version: '>= 4.14'), dependency('libadwaita-1', version: '>= 1.7'),   # AdwWrapBox
         dependency('json-glib-1.0'), dependency('goa-backend-1.0'), dependency('gio-unix-2.0'), dependency('gmodule-2.0'),
         dependency('libnm'), dependency('libsystemd'), dependency('libdrm'), dependency('libpulse-mainloop-glib'),
         # the pattern dialog checks the current password the way the lock screen does

@@ -101,6 +101,9 @@ GdkRGBA neo_rgba_mix    (const GdkRGBA *a, const GdkRGBA *b, float t);
  * SIGUSR1: a picture of the UI for testing, made offscreen, so it works behind the lock screen too. */
 GtkWidget  *neo_window_new         (GtkApplication *app);
 void        neo_window_set_content (GtkWindow *window, GtkWidget *content);
+/* the same overlay for a window that is no neo_window_new (an AdwApplicationWindow, which takes its content its own
+ * way): `content` inside it, returned for the caller to set as the window's content */
+GtkWidget  *neo_overlay_new        (GtkWindow *window, GtkWidget *content);
 /* the root overlay of the window `widget` is in, or NULL */
 GtkOverlay *neo_window_get_overlay (GtkWidget *widget);
 

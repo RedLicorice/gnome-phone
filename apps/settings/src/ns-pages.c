@@ -1220,7 +1220,7 @@ theme_card (const char *id)
   GtkWidget *frame = gtk_overlay_new ();
   gtk_widget_set_overflow (frame, GTK_OVERFLOW_HIDDEN);
   gtk_widget_add_css_class (frame, "ns-theme-frame");
-  GtkWidget *pic = ns_wallpaper_thumb (NULL, 140, 104);
+  GtkWidget *pic = ns_wallpaper_thumb (NULL, 128, 96);   /* two a line in a 360 px window, with the card around them */
   g_object_set_data (G_OBJECT (v), "ns-pic", pic);
   gtk_overlay_set_child (GTK_OVERLAY (frame), pic);
   /* the preview: a card of the theme with a line of text and a switch that is on */

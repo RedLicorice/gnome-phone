@@ -58,6 +58,7 @@ struct Mn {
   gboolean   picks_built;               /* the pickers are built once: a refresh must not free what a picker page points to */
   gboolean   entries_built;             /* the index's rows are built once, from minerva_ui.json */
   gboolean   busy;
+  GQueue     queued;                    /* the settings picked while one was being applied (Pending), applied next */
   gboolean   read_failed;               /* its popup shown: once until a status comes */
   /* the phone's language models (a group's "llm" data): a switch each, one on at most; the one on shows its server */
   JsonObject *llm_ui;                   /* its texts */
@@ -201,9 +202,36 @@ id_label (Mn *m, const char *id)
 /* ---- writing ---- */
 
 static void mn_refresh (Mn *m);
+static void fill_values (Mn *m);
+static void set_done (Mn *m, JsonObject *root, const char *err, gpointer data);
 static void build_rows (Mn *m);
 static void build_page (Mn *m);
 static void index_fill (Mn *m);
+
+typedef struct {
+  char     *key, *value;
+  gboolean  apply;
+} Pending;
+
+static void
+pending_free (Pending *p)
+{
+  g_free (p->key);
+  g_free (p->value);
+  g_free (p);
+}
+
+static void
+set_run (Mn *m, Pending *p)
+{
+  m->busy = TRUE;
+  say (m, mn_label (m, NULL, "applying"));
+  g_autofree char *pair = g_strdup_printf ("%s=%s", p->key, p->value);
+  const char *const with[] = { "set", "--apply", "--json", "--quiet", pair, NULL };
+  const char *const without[] = { "set", "--json", "--quiet", pair, NULL };
+  mn_run (m, p->apply ? with : without, set_done, p->apply ? NULL : GINT_TO_POINTER (1));
+  pending_free (p);
+}
 
 static void
 set_done (Mn *m, JsonObject *root, const char *err, gpointer data)
@@ -224,22 +252,48 @@ set_done (Mn *m, JsonObject *root, const char *err, gpointer data)
     }
     ns_toast (s->str);
   }
-  mn_refresh (m);
+  Pending *next = g_queue_pop_head (&m->queued);
+  if (next)
+    set_run (m, next);   /* the status is read once the last one is saved */
+  else
+    mn_refresh (m);
 }
 
+/* a value picked shows at once on the page, before it is saved and applied (seconds): the status read after the save
+ * puts back what the file holds, if the save failed */
+static void
+show_picked (Mn *m, const char *key, const char *value)
+{
+  JsonObject *brain = obj_of (m->st, "brain");
+  if (!brain || m->kind == MN_INDEX)
+    return;
+  json_object_set_string_member (brain, key, value);
+  fill_values (m);
+}
+
+/* one setting saved (and applied: the services that read it restart); one picked while another is being saved waits
+ * for it, a newer pick of the same key replacing it */
 static void
 mn_set_ex (Mn *m, const char *key, const char *value, gboolean apply)
 {
-  if (m->busy) {
-    ns_toast (mn_label (m, NULL, "busy"));
+  Pending *p = g_new0 (Pending, 1);
+  p->key = g_strdup (key);
+  p->value = g_strdup (value);
+  p->apply = apply;
+  show_picked (m, key, value);
+  if (!m->busy) {
+    set_run (m, p);
     return;
   }
-  m->busy = TRUE;
-  say (m, mn_label (m, NULL, "applying"));
-  g_autofree char *pair = g_strdup_printf ("%s=%s", key, value);
-  const char *const with[] = { "set", "--apply", "--json", "--quiet", pair, NULL };
-  const char *const without[] = { "set", "--json", "--quiet", pair, NULL };
-  mn_run (m, apply ? with : without, set_done, apply ? NULL : GINT_TO_POINTER (1));
+  for (GList *l = m->queued.head; l; l = l->next) {
+    Pending *q = l->data;
+    if (!g_strcmp0 (q->key, key)) {
+      g_queue_delete_link (&m->queued, l);
+      pending_free (q);
+      break;
+    }
+  }
+  g_queue_push_tail (&m->queued, p);
 }
 
 static void
@@ -1840,6 +1894,13 @@ status_done (Mn *m, JsonObject *root, const char *err, gpointer data)
     m->picks_built = TRUE;
     build_page (m);
   }
+  fill_values (m);
+}
+
+/* every card shows the values of the status held (m->st) */
+static void
+fill_values (Mn *m)
+{
   if (m->chain)
     chain_fill (m);
   if (m->stt)
@@ -1882,6 +1943,7 @@ mn_free (Mn *m)
   g_clear_pointer (&m->llm_ui, json_object_unref);
   if (m->vp_actions)
     g_ptr_array_free (m->vp_actions, TRUE);
+  g_queue_clear_full (&m->queued, (GDestroyNotify) pending_free);
   for (int i = 0; i < 3; i++)
     g_free (m->vp_text[i]);
   g_strfreev (m->chain_ids);
