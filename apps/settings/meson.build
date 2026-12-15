@@ -35,7 +35,7 @@ resources = gnome.compile_resources('ns-resources', 'src/neo-settings.gresource.
 
 executable('neo-settings',
   'src/main.c', 'src/ns-ui.c', 'src/ns-pages.c', 'src/ns-wallpaper.c', 'src/ns-net.c', 'src/ns-bt.c',
-  'src/ns-sound.c', 'src/ns-apps.c', 'src/ns-shell.c', 'src/ns-fprint.c', 'src/ns-pattern.c', 'src/ns-pattern-pad.c', 'src/ns-privacy.c', 'src/ns-system.c', 'src/ns-look.c',
+  'src/ns-sound.c', 'src/ns-apps.c', 'src/ns-shell.c', 'src/ns-fprint.c', 'src/ns-pattern.c', 'src/ns-pattern-pad.c', 'src/ns-privacy.c', 'src/ns-system.c', 'src/ns-look.c', 'src/ns-theme.c', 'src/ns-gsettings.c',
   'src/ns-minerva.c', 'src/ns-model-picker.c', 'src/ns-avatar.c', 'src/ns-avatar-preview.c', 'src/ns-voice-enroll.c', 'src/ns-backup.c', 'src/ns-developer.c', 'src/ns-prompt.c', 'src/ns-events.c', 'src/ns-federation.c', 'src/ns-provider.c', 'src/ns-mc.c', 'src/ns-charge.c', 'src/ns-apikeys.c', 'src/ns-setup.c', 'src/ns-account.c', 'src/ns-ssh.c', 'src/ns-cockpit.c', 'src/ns-perm.c', 'src/ns-agents.c', 'src/ns-language.c',
   # the node's assistant ({assistant} in a text), read the way Messaging reads it: its sources, not a copy
   '../messaging/src/msg-assistant.c', '../messaging/src/sms-provider.c', '../../common/minerva-layers.c',
@@ -68,3 +68,12 @@ test('language', executable('test-language', 'tests/test-language.c', 'src/ns-la
 # the model picker's marks: the providers' (neo-provider-<id>-symbolic, data/icons/README) and the capabilities'
 install_subdir('data/icons', install_dir: get_option('datadir') / 'icons' / 'hicolor' / 'scalable' / 'actions',
                strip_directory: true, exclude_files: ['README'])
+# the session's side of the theme: the theme and its fonts applied to the system from login and live (ns-theme.h)
+executable('neo-look-follow', 'src/neo-look-follow.c', 'src/ns-theme.c', 'src/ns-gsettings.c',
+           include_directories: include_directories('src'),
+           dependencies: [dependency('gio-unix-2.0'), dependency('neo-1')], install: true,
+           install_dir: get_option('libexecdir'))
+follow = configuration_data()
+follow.set('libexecdir', get_option('prefix') / get_option('libexecdir'))
+configure_file(input: 'data/neo-look-follow.service.in', output: 'neo-look-follow.service',
+               configuration: follow, install_dir: get_option('prefix') / 'lib' / 'systemd' / 'user')

@@ -1,23 +1,14 @@
 /* ns-look: the Renaissance look of Neo Settings in its four variants. See ns-look.h. */
 #include "ns-look.h"
 #include "ns-ui.h"
-#include "ns-wallpaper.h"
+#include "ns-theme.h"
 #include <neo.h>
 
 #define RES "/de/yesman/NeoSettings/"
 
-typedef struct {
-  const char *id;
-  gboolean    day;
-  gboolean    glass;                       /* a glass look: Vetro, or AMOLED nero (pure black) */
-} Look;
-
-static const Look looks[] = { { "marble", TRUE }, { "sea", TRUE }, { "forest", FALSE }, { "plum", FALSE },
-                              { "glass", FALSE, TRUE }, { "amoled", FALSE, TRUE } };
-
+typedef NsLook Look;
 
 static const Look   *look;                 /* in force, NULL in the stock look */
-static char         *shown_theme;          /* the Theme setting's name before its last change */
 static GSettings    *theme, *iface;
 static GtkCssProvider *css;
 static GtkWidget    *window;
@@ -25,55 +16,25 @@ static GHashTable   *tracked;              /* the GtkImages that follow the look
 static GHashTable   *textures;             /* glyph path -> GdkTexture (NULL when unreadable) */
 static char         *pack_dir[2];          /* the glyph packs' icons dirs: [day], [night]; "" when not found */
 
-/* a string key of the theme setting, when the installed schema has it (an older one has no day-look/night-look) */
-static char *
-theme_string (const char *key)
-{
-  return theme && ns_has_key (theme, key) ? g_settings_get_string (theme, key) : NULL;
-}
-
-/* the look a theme shows: a glass theme its own; 'renaissance' the setting's night-look in a dark system style,
- * else its day-look; NULL for the stock theme */
-static const Look *
-look_of_theme (const char *name, gboolean dark)
-{
-  for (guint i = 0; i < G_N_ELEMENTS (looks); i++)
-    if (looks[i].glass && g_strcmp0 (name, looks[i].id) == 0)
-      return &looks[i];
-  if (g_strcmp0 (name, "renaissance") != 0)
-    return NULL;
-  g_autofree char *id = theme_string (dark ? "night-look" : "day-look");
-  for (guint i = 0; id && i < G_N_ELEMENTS (looks); i++)
-    if (!g_strcmp0 (looks[i].id, id) && looks[i].day == !dark)
-      return &looks[i];
-  return dark ? &looks[3] : &looks[0];     /* the v3 look at night, marble by day */
-}
-
-static gboolean
-style_dark (void)
-{
-  return iface && g_settings_get_enum (iface, "color-scheme") == 1;   /* prefer-dark */
-}
-
-/* the same rule as libneo's neo_theme_look () */
+/* the look the Theme setting shows now (ns-theme.c) */
 static const Look *
 look_wanted (void)
 {
   g_autofree char *name = theme ? g_settings_get_string (theme, "name") : NULL;
-  return look_of_theme (name, style_dark ());
+  return ns_theme_look (name, ns_theme_style_dark ());
 }
 
 const char *
 ns_look_of_theme (const char *name)
 {
-  const Look *l = look_of_theme (name, style_dark ());
+  const Look *l = ns_theme_look (name, ns_theme_style_dark ());
   return l ? l->id : NULL;
 }
 
 gboolean
 ns_look_theme_is_glass (const char *name)
 {
-  const Look *l = look_of_theme (name, FALSE);
+  const Look *l = ns_theme_look (name, FALSE);
   return l && l->glass;
 }
 
@@ -123,7 +84,7 @@ load_css (void)
       g_bytes_unref (b);
     }
   }
-  /* the theme's fonts: display for the titles, mono for the data; the body is the system's font (follow_fonts) */
+  /* the theme's fonts: display for the titles, mono for the data; the body is the system's font (ns_theme_follow) */
   g_autofree char *name = theme ? g_settings_get_string (theme, "name") : NULL;
   g_autofree char *display = theme ? neo_theme_font (theme, name, "display") : NULL;
   g_autofree char *mono = theme ? neo_theme_font (theme, name, "mono") : NULL;
@@ -265,81 +226,11 @@ look_changed (GSettings *settings, const char *key, gpointer data)
   }
 }
 
-/* What a theme picked here changes outside Neo Settings: Phosh's sheet (mobi.phosh.shell theme: the minerva-<look>
- * sheets of Minerva's minerva-phosh-theme, Phosh's own for the stock look); with a glass theme the dark style (it is
- * always dark) and the round icons, with the Renaissance one its icons; and the wallpaper, when it is the theme's own
- * («Del tema»): the new theme's own then. A wallpaper the owner picked stays. Only on a change: what a phone was set
- * up with stays until then. */
+/* the theme's fonts in this window's sheet (the system's side is neo-look-follow's, ns_theme_follow) */
 static void
-apply_outside (GSettings *settings, const char *key, gpointer data)
+fonts_changed (GSettings *settings, const char *key, gpointer data)
 {
-  const Look *want = look_wanted ();
-  g_autoptr (GSettings) shell = ns_settings ("mobi.phosh.shell");
-  if (shell && ns_has_key (shell, "theme")) {
-    g_autofree char *sheet = want ? g_strconcat ("minerva-", want->id, NULL) : g_strdup ("");
-    g_settings_set_string (shell, "theme", sheet);
-  }
-  if (g_strcmp0 (key, "name") != 0)
-    return;
-  g_autofree char *name = g_settings_get_string (theme, "name");
-  g_autoptr (GSettings) bg = ns_settings ("org.gnome.desktop.background");
-  g_autofree char *uri = bg ? g_settings_get_string (bg, "picture-uri") : NULL;
-  gboolean own = !ns_has_key (theme, "wallpaper-from-theme") || g_settings_get_boolean (theme, "wallpaper-from-theme");
-  /* the theme's own, of the theme before: it follows the theme; anything else the owner chose stays */
-  gboolean follow = own && ns_wallpaper_is_own_of (shown_theme, uri);
-  g_set_str (&shown_theme, name);
-  if (follow) {
-    g_autofree char *l = NULL, *d = NULL;
-    if (ns_wallpaper_of_theme (name, &l, &d))
-      ns_wallpaper_set (l, d);
-  }
-  if (want && want->glass) {
-    if (iface)
-      g_settings_set_string (iface, "color-scheme", "prefer-dark");
-    if (iface)
-      g_settings_set_string (iface, "icon-theme", "neo-round");
-  } else if (want && iface)
-    g_settings_set_string (iface, "icon-theme", want->day ? "neo-renaissance-day" : "neo-renaissance-night");
-}
-
-/* `key` (a Pango font name, "Family 11") with the family `family` and its size kept; reset when family is NULL */
-static void
-set_system_font (const char *key, const char *family)
-{
-  if (!family) {
-    g_autoptr (GVariant) own = g_settings_get_user_value (iface, key);
-    if (own)
-      g_settings_reset (iface, key);
-    return;
-  }
-  g_autofree char *now = g_settings_get_string (iface, key);
-  PangoFontDescription *desc = pango_font_description_from_string (now);
-  pango_font_description_set_family (desc, family);
-  if (!pango_font_description_get_size (desc))
-    pango_font_description_set_size (desc, 11 * PANGO_SCALE);
-  g_autofree char *want = pango_font_description_to_string (desc);
-  pango_font_description_free (desc);
-  if (g_strcmp0 (now, want))
-    g_settings_set_string (iface, key, want);
-}
-
-/* The theme's body and mono fonts are the system's (org.gnome.desktop.interface font-name, monospace-font-name):
- * Phosh, which reads only its sheets and these, and every GTK app follow them live. The first installed family of
- * the chain; the stock font when the theme has none, or none of it is installed. */
-static void
-follow_fonts (GSettings *settings, const char *key, gpointer data)
-{
-  if (!theme || !iface || !ns_has_key (iface, "font-name"))
-    return;
-  g_autofree char *name = g_settings_get_string (theme, "name");
-  g_autofree char *body = neo_theme_font (theme, name, "body");
-  g_autofree char *mono = neo_theme_font (theme, name, "mono");
-  g_autofree char *body_family = neo_font_first_installed (body);
-  g_autofree char *mono_family = neo_font_first_installed (mono);
-  set_system_font ("font-name", body_family);
-  set_system_font ("monospace-font-name", mono_family);
-  if (g_strcmp0 (key, "fonts") == 0 || g_strcmp0 (key, "name") == 0)
-    load_css ();
+  load_css ();
 }
 
 /* the window's ns-dark class follows the system style (style.css's dark rules) */
@@ -360,13 +251,10 @@ ns_look_init (GtkWidget *win)
   g_signal_connect_object (sm, "notify::dark", G_CALLBACK (dark_changed), win, 0);
   dark_changed (sm, NULL, win);
   theme = ns_settings ("de.yesman.GnomePhone.Theme");
-  if (theme)
-    neo_theme_fonts_migrate (theme);
   iface = ns_settings ("org.gnome.desktop.interface");
   if (iface && !ns_has_key (iface, "color-scheme"))
     g_clear_object (&iface);
   look = look_wanted ();
-  shown_theme = theme ? g_settings_get_string (theme, "name") : NULL;
   css = gtk_css_provider_new ();
   load_css ();
   gtk_style_context_add_provider_for_display (gdk_display_get_default (), GTK_STYLE_PROVIDER (css),
@@ -376,15 +264,11 @@ ns_look_init (GtkWidget *win)
     g_signal_connect (theme, "changed::name", G_CALLBACK (look_changed), NULL);
     g_signal_connect (theme, "changed::day-look", G_CALLBACK (look_changed), NULL);
     g_signal_connect (theme, "changed::night-look", G_CALLBACK (look_changed), NULL);
-    g_signal_connect (theme, "changed::name", G_CALLBACK (apply_outside), NULL);
-    g_signal_connect (theme, "changed::day-look", G_CALLBACK (apply_outside), NULL);
-    g_signal_connect (theme, "changed::night-look", G_CALLBACK (apply_outside), NULL);
-    g_signal_connect (theme, "changed::name", G_CALLBACK (follow_fonts), NULL);
-    g_signal_connect (theme, "changed::fonts", G_CALLBACK (follow_fonts), NULL);
+    g_signal_connect (theme, "changed::name", G_CALLBACK (fonts_changed), NULL);
+    if (ns_has_key (theme, "fonts"))
+      g_signal_connect (theme, "changed::fonts", G_CALLBACK (fonts_changed), NULL);
   }
   if (iface) {
     g_signal_connect (iface, "changed::color-scheme", G_CALLBACK (look_changed), NULL);
-    g_signal_connect (iface, "changed::color-scheme", G_CALLBACK (apply_outside), NULL);
   }
-  follow_fonts (NULL, NULL, NULL);
 }

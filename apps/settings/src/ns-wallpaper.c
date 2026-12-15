@@ -12,12 +12,6 @@
 /* three cards in a row inside a 360 px wide phone's group */
 #define PICK_W 76
 #define PICK_H 152
-/* a glass theme's own wallpaper, made and installed by Minerva's minerva-phosh-theme: <dir>/<theme>.jpg */
-#define THEME_WALLPAPER_DIR "/usr/share/backgrounds/minerva"
-/* the Renaissance look's sets are named for its looks: <prefix><look> */
-#define LOOK_SET_PREFIX "renaissance-"
-#define THEME_SCHEMA "de.yesman.GnomePhone.Theme"
-#define FROM_THEME_KEY "wallpaper-from-theme"
 
 /* ---- thumbnails ---- */
 
@@ -244,13 +238,6 @@ ns_wallpaper_thumb (const char *path, int w, int h)
 
 /* ---- what the wallpaper is ---- */
 
-static gboolean
-is_dark (void)
-{
-  g_autoptr (GSettings) iface = ns_settings ("org.gnome.desktop.interface");
-  return iface && g_settings_get_enum (iface, "color-scheme") == 1;   /* prefer-dark */
-}
-
 /* the picture in use, as the launcher finds it: the dark style's under the dark style */
 static char *
 current_uri (void)
@@ -258,7 +245,7 @@ current_uri (void)
   g_autoptr (GSettings) bg = ns_settings ("org.gnome.desktop.background");
   if (!bg)
     return g_strdup ("");
-  char *uri = g_settings_get_string (bg, is_dark () ? "picture-uri-dark" : "picture-uri");
+  char *uri = g_settings_get_string (bg, ns_theme_style_dark () ? "picture-uri-dark" : "picture-uri");
   if (!*uri) {
     g_free (uri);
     uri = g_settings_get_string (bg, "picture-uri");
@@ -275,51 +262,6 @@ set_of (const char *file)
   g_autofree char *dir = g_path_get_dirname (file);
   g_autofree char *json = g_build_filename (dir, "parallax.json", NULL);
   return g_file_test (json, G_FILE_TEST_EXISTS) ? g_steal_pointer (&dir) : NULL;
-}
-
-/* the folders parallax sets are looked for in, the user's first (a set of the user's wins over the system's) */
-static char **
-set_roots (void)
-{
-  char **roots = g_new0 (char *, 3);
-  roots[0] = g_build_filename (g_get_user_data_dir (), "neo-launcher", "parallax", NULL);
-  roots[1] = g_strdup ("/usr/share/neo-launcher/parallax");
-  return roots;
-}
-
-static char *
-set_dir (const char *name)
-{
-  g_auto (GStrv) roots = set_roots ();
-  for (guint i = 0; roots[i]; i++) {
-    g_autofree char *dir = g_build_filename (roots[i], name, NULL);
-    g_autofree char *json = g_build_filename (dir, "parallax.json", NULL);
-    if (g_file_test (json, G_FILE_TEST_EXISTS))
-      return g_steal_pointer (&dir);
-  }
-  return NULL;
-}
-
-/* the picture that stands for a set: the set at rest */
-static char *
-set_picture (const char *dir)
-{
-  const char *const flat[] = { "wallpaper.jpg", "preview.jpg" };
-  for (guint i = 0; i < G_N_ELEMENTS (flat); i++) {
-    char *f = g_build_filename (dir, flat[i], NULL);
-    if (g_file_test (f, G_FILE_TEST_EXISTS))
-      return f;
-    g_free (f);
-  }
-  return NULL;
-}
-
-static char *
-set_uri (const char *name)
-{
-  g_autofree char *dir = set_dir (name);
-  g_autofree char *pic = dir ? set_picture (dir) : NULL;
-  return pic ? g_filename_to_uri (pic, NULL, NULL) : NULL;
 }
 
 /* the Renaissance look a set gives the theme: its parallax.json's "look", else its name after LOOK_SET_PREFIX */
@@ -351,51 +293,6 @@ key_allows (GSettings *s, const char *key, const char *value)
   return g_settings_schema_key_range_check (k, g_variant_new_string (value));
 }
 
-gboolean
-ns_wallpaper_of_theme (const char *theme, char **uri, char **dark_uri)
-{
-  *uri = *dark_uri = NULL;
-  if (!theme)
-    return FALSE;
-  g_autoptr (GSettings) t = ns_settings (THEME_SCHEMA);
-  if (!g_strcmp0 (theme, "renaissance") && t && ns_has_key (t, "day-look") && ns_has_key (t, "night-look")) {
-    g_autofree char *day = g_settings_get_string (t, "day-look"), *night = g_settings_get_string (t, "night-look");
-    g_autofree char *dn = g_strconcat (LOOK_SET_PREFIX, day, NULL), *nn = g_strconcat (LOOK_SET_PREFIX, night, NULL);
-    *uri = set_uri (dn);
-    *dark_uri = set_uri (nn);
-    if (!*uri || !*dark_uri) {
-      g_clear_pointer (uri, g_free);
-      g_clear_pointer (dark_uri, g_free);
-    }
-    return *uri != NULL;
-  }
-  g_autofree char *file = g_strconcat (theme, ".jpg", NULL);
-  g_autofree char *path = g_build_filename (THEME_WALLPAPER_DIR, file, NULL);
-  if (g_file_test (path, G_FILE_TEST_IS_REGULAR)) {
-    *uri = g_filename_to_uri (path, NULL, NULL);
-    *dark_uri = g_strdup (*uri);
-    return TRUE;
-  }
-  /* the stock look: the background's own defaults */
-  g_autoptr (GSettings) bg = ns_settings ("org.gnome.desktop.background");
-  if (!bg || g_strcmp0 (theme, "default"))
-    return FALSE;
-  g_autoptr (GVariant) l = g_settings_get_default_value (bg, "picture-uri");
-  g_autoptr (GVariant) d = g_settings_get_default_value (bg, "picture-uri-dark");
-  *uri = g_variant_dup_string (l, NULL);
-  *dark_uri = g_variant_dup_string (d, NULL);
-  return TRUE;
-}
-
-gboolean
-ns_wallpaper_is_own_of (const char *theme, const char *uri)
-{
-  g_autofree char *l = NULL, *d = NULL;
-  if (!uri || !*uri)
-    return TRUE;
-  return ns_wallpaper_of_theme (theme, &l, &d) && (!g_strcmp0 (uri, l) || !g_strcmp0 (uri, d));
-}
-
 static void
 from_theme_set (gboolean on)
 {
@@ -416,23 +313,6 @@ is_from_theme (void)
   g_autofree char *name = g_settings_get_string (t, "name");
   g_autofree char *cur = current_uri ();
   return *cur && ns_wallpaper_is_own_of (name, cur);
-}
-
-void
-ns_wallpaper_set (const char *uri, const char *dark_uri)
-{
-  g_autoptr (GSettings) bg = ns_settings ("org.gnome.desktop.background");
-  if (!bg || !uri)
-    return;
-  g_settings_set_string (bg, "picture-uri", uri);
-  g_settings_set_string (bg, "picture-uri-dark", dark_uri ? dark_uri : uri);
-  g_autoptr (GSettings) lock = ns_settings ("org.gnome.desktop.screensaver");
-  if (lock && ns_has_key (lock, "picture-uri"))
-    g_settings_set_string (lock, "picture-uri", uri);
-  /* Neo's own key is read only when there is no picture at all: a picture set here must not be hidden by it */
-  g_autoptr (GSettings) neo = ns_settings ("de.yesman.neo");
-  if (neo && ns_has_key (neo, "wallpaper-parallax"))
-    g_settings_set_string (neo, "wallpaper-parallax", "");
 }
 
 /* the names of the sets the launcher ships, for the translations (a set of another name shows its own) */
@@ -487,7 +367,7 @@ ns_wallpaper_theme_thumb (const char *theme)
   g_autofree char *l = NULL, *d = NULL;
   if (!ns_wallpaper_of_theme (theme, &l, &d))
     return NULL;
-  char *file = g_filename_from_uri (is_dark () && d ? d : l, NULL, NULL);
+  char *file = g_filename_from_uri (ns_theme_style_dark () && d ? d : l, NULL, NULL);
   char *set = set_of (file);
   if (!set)
     return file;
@@ -513,7 +393,7 @@ applied (GtkWidget *w)
 static void
 apply_set (GtkWidget *w, const char *dir)
 {
-  g_autofree char *pic = set_picture (dir);
+  g_autofree char *pic = ns_parallax_picture (dir);
   if (!pic) {
     ns_error (w, _ ("This wallpaper cannot be used"), dir);
     return;
@@ -530,7 +410,7 @@ apply_set (GtkWidget *w, const char *dir)
     if (ren) {
       g_autofree char *night = g_settings_get_string (t, "night-look");
       g_autofree char *nn = g_strconcat (LOOK_SET_PREFIX, night, NULL);
-      g_autofree char *nu = set_uri (nn);
+      g_autofree char *nu = ns_parallax_uri (nn);
       if (nu)
         g_set_str (&dark, nu);
       if (iface)
@@ -541,7 +421,7 @@ apply_set (GtkWidget *w, const char *dir)
     if (ren) {
       g_autofree char *day = g_settings_get_string (t, "day-look");
       g_autofree char *dn = g_strconcat (LOOK_SET_PREFIX, day, NULL);
-      g_autofree char *du = set_uri (dn);
+      g_autofree char *du = ns_parallax_uri (dn);
       if (du)
         g_set_str (&light, du);
       if (iface)
@@ -702,7 +582,7 @@ static void
 add_sets (GtkWidget *flow)
 {
   g_autoptr (GHashTable) seen = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, NULL);
-  g_auto (GStrv) roots = set_roots ();
+  g_auto (GStrv) roots = ns_parallax_roots ();
   for (guint r = 0; roots[r]; r++) {
     g_autoptr (GDir) d = g_dir_open (roots[r], 0, NULL);
     g_autoptr (GPtrArray) names = g_ptr_array_new_with_free_func (g_free);

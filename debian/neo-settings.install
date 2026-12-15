@@ -7,3 +7,5 @@ usr/share/icons/hicolor/scalable/actions/neo-provider-*-symbolic.svg
 usr/share/icons/hicolor/scalable/actions/neo-cap-*-symbolic.svg
 usr/share/glib-2.0/schemas/de.yesman.NeoSettings.gschema.xml
 usr/share/locale/*/LC_MESSAGES/neo-settings.mo
+usr/libexec/neo-look-follow
+usr/lib/systemd/user/neo-look-follow.service
