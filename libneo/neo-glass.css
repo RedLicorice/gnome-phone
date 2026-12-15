@@ -35,9 +35,10 @@ window.neo {
   border-radius: 99px;
 }
 
-/* --- floating things over the content: the deep float */
+/* --- floating things over the content: the deep float; a dialog's card is opaque (at 96 % the rows behind it showed
+ * through its text, 2026-12-16) */
 .neo-dialog, .neo-dialog.flush {
-  background-color: alpha(@neo_glass_float, 0.96);
+  background-color: @neo_glass_float;
   border: 1px solid @neo_glass_stroke;
   border-radius: 20px;
   box-shadow: 0 12px 32px alpha(black, 0.35);
