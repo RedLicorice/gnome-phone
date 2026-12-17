@@ -26,7 +26,9 @@ typedef struct {
   char *op_busy;                /* the busy line of the running action (a key of the data), NULL when none */
   int ops;                      /* actions running */
   gboolean loading, again;      /* a load running, and another wanted after it */
-  gboolean role_busy;           /* a change of the role or its flags is running */
+  guint loads;                  /* loads started */
+  gboolean role_busy;           /* a change of the role or its flags is running, or the card was not read since */
+  guint role_wait;              /* the first load that reads the card as the change left it, 0 while it runs */
   guint poll;
 } M;
 
@@ -38,6 +40,7 @@ typedef struct {
 } Ask;
 
 static void load (M *m);
+static void render (M *m);
 
 /* ---- the data ---- */
 
@@ -176,8 +179,6 @@ op_done (JsonObject *root, const char *err, gpointer data)
   Ask *ask = data;
   M *m = ask->m;
 
-  if (!ask->busy)               /* only a role change has no busy line of its own */
-    m->role_busy = FALSE;
   m->ops--;
   if (m->ops <= 0)
     g_clear_pointer (&m->op_busy, g_free);
@@ -566,6 +567,39 @@ channel_rows (M *m)
 
 /* ---- the body ---- */
 
+/* a role change's answer: what was signed is what the card now says, and the controls wait for a load that starts
+ * after this (one already running may have read the card before the write) */
+static void
+role_done (JsonObject *root, const char *err, gpointer data)
+{
+  static const char *const signed_members[] = { "role", "autonomy" };
+  Ask *ask = data;
+  M *m = ask->m;
+
+  for (guint i = 0; !err && m->role && i < G_N_ELEMENTS (signed_members); i++)
+    if (json_object_has_member (root, signed_members[i]))
+      json_object_set_member (m->role, signed_members[i], json_object_dup_member (root, signed_members[i]));
+  answer (m, NULL, err);
+  busy_update (m);
+  m->role_wait = m->loads + 1;
+  g_clear_pointer (&m->shown, g_free);
+  load (m);
+  ask_free (ask);
+}
+
+/* a load answered for the role: the one waited for gives the controls back, drawn from the role as last known (also
+ * when it, or the notebook after it, failed) */
+static void
+role_read (M *m)
+{
+  if (!m->role_wait || m->loads < m->role_wait)
+    return;
+  m->role_wait = 0;
+  m->role_busy = FALSE;
+  g_clear_pointer (&m->shown, g_free);
+  render (m);
+}
+
 /* A role or a box was changed: all of it, as the widgets now say it, goes to the signer. The widgets wait until the
  * card was read again, which draws them from what it then says (also after a refusal). */
 static void
@@ -597,7 +631,7 @@ role_changed (GtkWidget *controls)
   autonomy = ct_mnv_autonomy_join (read, write, call);
   ct_mnv_role_set (G_OBJECT (m->card), m->uid,
                    ns_json_str (json_array_get_object_element (choices, at), "id"), autonomy,
-                   op_done, op_begin (m, NULL, NULL));
+                   role_done, ask_new (m, NULL, NULL));
 }
 
 static gboolean
@@ -625,7 +659,9 @@ role_controls (M *m)
   pad (controls);
   g_object_set_data (G_OBJECT (controls), "ct-m", m);
   labels = gtk_string_list_new (NULL);
-  selected = n - 1;             /* a role that is not offered: the last choice, the one that gives the least */
+  /* a card that needs confirming preselects nothing, so that any pick signs, also the role it now shows; a role
+   * that is not offered: the last choice, the one that gives the least */
+  selected = n - 1;
   for (guint i = 0; i < n; i++)
     {
       JsonObject *choice = json_array_get_object_element (choices, i);
@@ -633,6 +669,12 @@ role_controls (M *m)
       gtk_string_list_append (labels, ns_json_str (choice, "label"));
       if (!g_strcmp0 (ns_json_str (choice, "id"), ns_json_str (m->role, "role")))
         selected = i;
+    }
+  if (!g_strcmp0 (ns_json_str (m->role, "state"), "invalid"))
+    {
+      /* a GtkDropDown always selects a row: "nothing" is a blank one after the choices, which signs nothing */
+      gtk_string_list_append (labels, "");
+      selected = n;
     }
   pick = gtk_drop_down_new (G_LIST_MODEL (labels), NULL);
   gtk_drop_down_set_selected (GTK_DROP_DOWN (pick), selected);
@@ -646,6 +688,7 @@ role_controls (M *m)
       gtk_check_button_set_child (GTK_CHECK_BUTTON (box),
                                   text_label (ns_json_str (flag, "label"), "ct-qc-entry-sub", CT_QC_SUB_SP));
       gtk_check_button_set_active (GTK_CHECK_BUTTON (box), has_flag (on, ns_json_str (flag, "id")));
+      gtk_widget_set_sensitive (box, selected < n);   /* a box is signed with a role */
       g_object_set_data_full (G_OBJECT (box), "ct-flag", g_strdup (ns_json_str (flag, "id")), g_free);
       g_signal_connect_object (box, "toggled", G_CALLBACK (role_changed), controls, G_CONNECT_SWAPPED);
       gtk_box_append (GTK_BOX (controls), box);
@@ -865,16 +908,22 @@ person_found (JsonObject *root, const char *err, gpointer data)
 
   if (err)
     {
+      role_read (m);
       load_done (m);            /* keeps what it shows (hidden before the first answer) */
       return;
     }
   who = ns_json_obj (root, "person");
-  g_clear_pointer (&m->role, json_object_unref);
-  if (ns_json_obj (root, "role"))
-    m->role = json_object_ref (ns_json_obj (root, "role"));
+  /* a load from before a change's answer does not put the old role back */
+  if (m->loads >= m->role_wait)
+    {
+      g_clear_pointer (&m->role, json_object_unref);
+      if (ns_json_obj (root, "role"))
+        m->role = json_object_ref (ns_json_obj (root, "role"));
+    }
   g_clear_pointer (&m->person, json_object_unref);
   if (who)
     m->person = json_object_ref (who);
+  role_read (m);
   ct_mnv_notebook (G_OBJECT (m->card), m->uid, notebook_loaded, m);
 }
 
@@ -889,6 +938,7 @@ load (M *m)
       return;
     }
   m->loading = TRUE;
+  m->loads++;
   ct_mnv_by_contact (G_OBJECT (m->card), m->uid, person_found, m);
 }
 
