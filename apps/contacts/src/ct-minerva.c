@@ -3,6 +3,7 @@
 #include "ct-contact.h"
 #include "ct-dialogs.h"
 #include "ct-mnv.h"
+#include "ct-mnv-core.h"
 #include "ct-page.h"
 #include "ct-store.h"
 #include "ct-ui.h"
@@ -25,6 +26,7 @@ typedef struct {
   char *op_busy;                /* the busy line of the running action (a key of the data), NULL when none */
   int ops;                      /* actions running */
   gboolean loading, again;      /* a load running, and another wanted after it */
+  gboolean role_busy;           /* a change of the role or its flags is running */
   guint poll;
 } M;
 
@@ -88,6 +90,8 @@ toast (M *m, const char *text)
 static void
 answer (M *m, const char *done, const char *err)
 {
+  if (!err && !done)
+    return;                     /* nothing to say: the card shows it */
   if (!err)
     toast (m, ct_mnv_text (done));
   else
@@ -172,6 +176,8 @@ op_done (JsonObject *root, const char *err, gpointer data)
   Ask *ask = data;
   M *m = ask->m;
 
+  if (!ask->busy)               /* only a role change has no busy line of its own */
+    m->role_busy = FALSE;
   m->ops--;
   if (m->ops <= 0)
     g_clear_pointer (&m->op_busy, g_free);
@@ -560,6 +566,95 @@ channel_rows (M *m)
 
 /* ---- the body ---- */
 
+/* A role or a box was changed: all of it, as the widgets now say it, goes to the signer. The widgets wait until the
+ * card was read again, which draws them from what it then says (also after a refusal). */
+static void
+role_changed (GtkWidget *controls)
+{
+  M *m = g_object_get_data (G_OBJECT (controls), "ct-m");
+  GtkWidget *pick = gtk_widget_get_first_child (controls);
+  JsonArray *choices = ns_json_arr (m->role, "choices");
+  guint at = gtk_drop_down_get_selected (GTK_DROP_DOWN (pick));
+  gboolean read = FALSE, write = FALSE, call = FALSE;
+  g_autofree char *autonomy = NULL;
+
+  if (!choices || at >= json_array_get_length (choices))
+    return;
+  for (GtkWidget *box = gtk_widget_get_next_sibling (pick); box; box = gtk_widget_get_next_sibling (box))
+    {
+      const char *id = g_object_get_data (G_OBJECT (box), "ct-flag");
+      gboolean on = gtk_check_button_get_active (GTK_CHECK_BUTTON (box));
+
+      if (!g_strcmp0 (id, "read"))
+        read = on;
+      else if (!g_strcmp0 (id, "write"))
+        write = on;
+      else if (!g_strcmp0 (id, "call"))
+        call = on;
+    }
+  gtk_widget_set_sensitive (controls, FALSE);
+  m->role_busy = TRUE;
+  autonomy = ct_mnv_autonomy_join (read, write, call);
+  ct_mnv_role_set (G_OBJECT (m->card), m->uid,
+                   ns_json_str (json_array_get_object_element (choices, at), "id"), autonomy,
+                   op_done, op_begin (m, NULL, NULL));
+}
+
+static gboolean
+has_flag (JsonArray *list, const char *id)
+{
+  for (guint i = 0; list && i < json_array_get_length (list); i++)
+    if (!g_strcmp0 (json_array_get_string_element (list, i), id))
+      return TRUE;
+  return FALSE;
+}
+
+/* the role's picker and a box per autonomy flag, for a contact that has them (greyed while they cannot be changed) */
+static void
+role_controls (M *m)
+{
+  JsonArray *choices = ns_json_arr (m->role, "choices"), *flags = ns_json_arr (m->role, "flags");
+  JsonArray *on = ns_json_arr (m->role, "autonomy");
+  GtkStringList *labels;
+  GtkWidget *controls, *pick;
+  guint n = choices ? json_array_get_length (choices) : 0, selected;
+
+  if (!n || !flags || !json_array_get_length (flags))
+    return;
+  controls = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  pad (controls);
+  g_object_set_data (G_OBJECT (controls), "ct-m", m);
+  labels = gtk_string_list_new (NULL);
+  selected = n - 1;             /* a role that is not offered: the last choice, the one that gives the least */
+  for (guint i = 0; i < n; i++)
+    {
+      JsonObject *choice = json_array_get_object_element (choices, i);
+
+      gtk_string_list_append (labels, ns_json_str (choice, "label"));
+      if (!g_strcmp0 (ns_json_str (choice, "id"), ns_json_str (m->role, "role")))
+        selected = i;
+    }
+  pick = gtk_drop_down_new (G_LIST_MODEL (labels), NULL);
+  gtk_drop_down_set_selected (GTK_DROP_DOWN (pick), selected);
+  g_signal_connect_object (pick, "notify::selected", G_CALLBACK (role_changed), controls, G_CONNECT_SWAPPED);
+  gtk_box_append (GTK_BOX (controls), pick);
+  for (guint i = 0; i < json_array_get_length (flags); i++)
+    {
+      JsonObject *flag = json_array_get_object_element (flags, i);
+      GtkWidget *box = gtk_check_button_new ();
+
+      gtk_check_button_set_child (GTK_CHECK_BUTTON (box),
+                                  text_label (ns_json_str (flag, "label"), "ct-qc-entry-sub", CT_QC_SUB_SP));
+      gtk_check_button_set_active (GTK_CHECK_BUTTON (box), has_flag (on, ns_json_str (flag, "id")));
+      g_object_set_data_full (G_OBJECT (box), "ct-flag", g_strdup (ns_json_str (flag, "id")), g_free);
+      g_signal_connect_object (box, "toggled", G_CALLBACK (role_changed), controls, G_CONNECT_SWAPPED);
+      gtk_box_append (GTK_BOX (controls), box);
+    }
+  gtk_widget_set_sensitive (controls, !m->role_busy
+                            && json_object_get_boolean_member_with_default (m->role, "editable", FALSE));
+  gtk_box_append (GTK_BOX (m->body), controls);
+}
+
 /* The contact's role for Minerva (docs/contacts-roles.md): the line minerva-config wrote, and how it is changed. */
 static void
 role_rows (M *m)
@@ -573,6 +668,8 @@ role_rows (M *m)
   pad (label);
   gtk_widget_set_margin_top (label, (int) CT_QC_ENTRY_PAD_TOP_DP);
   gtk_box_append (GTK_BOX (m->body), label);
+  role_controls (m);
+
   if (*ns_json_str (m->role, "note"))
     {
       label = text_label (ns_json_str (m->role, "note"), "ct-qc-entry-sub", CT_QC_SUB_SP);

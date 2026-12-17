@@ -14,3 +14,15 @@ ct_mnv_format (const char *tpl, const char *const *pairs)
     }
   return g_string_free (out, FALSE);
 }
+
+char *
+ct_mnv_autonomy_join (gboolean read, gboolean write, gboolean call)
+{
+  const struct { gboolean on; const char *id; } flags[] = { { read, "read" }, { write, "write" }, { call, "call" } };
+  GString *out = g_string_new (NULL);
+
+  for (guint i = 0; i < G_N_ELEMENTS (flags); i++)
+    if (flags[i].on)
+      g_string_append_printf (out, "%s%s", out->len ? "," : "", flags[i].id);
+  return g_string_free (out, FALSE);
+}

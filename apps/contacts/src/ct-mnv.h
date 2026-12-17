@@ -46,6 +46,10 @@ const char *ct_mnv_channel_scheme (JsonObject *channel);
 
 /* the person of the contact @uid: {"person": {id, voiceprint, faces}, "role": {…}}; every contact is one */
 void ct_mnv_by_contact  (GObject *owner, const char *uid, CtMnvDone done, gpointer data);
+/* signs @role and the @autonomy flags (ct_mnv_autonomy_join) onto the contact's card, once the owner approved it on
+ * the gate sheet: {role, autonomy} */
+void ct_mnv_role_set    (GObject *owner, const char *uid, const char *role, const char *autonomy, CtMnvDone done,
+                         gpointer data);
 /* the notebook's text: {"text"} */
 void ct_mnv_notebook    (GObject *owner, const char *uid, CtMnvDone done, gpointer data);
 /* empties the notebook: {"text": ""} */

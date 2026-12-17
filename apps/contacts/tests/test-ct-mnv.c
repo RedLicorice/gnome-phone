@@ -12,10 +12,23 @@ test_format (void)
   g_assert_cmpstr (b, ==, "");
 }
 
+static void
+test_autonomy (void)
+{
+  g_autofree char *some = ct_mnv_autonomy_join (TRUE, FALSE, TRUE);
+  g_autofree char *none = ct_mnv_autonomy_join (FALSE, FALSE, FALSE);
+  g_autofree char *all = ct_mnv_autonomy_join (TRUE, TRUE, TRUE);
+
+  g_assert_cmpstr (some, ==, "read,call");
+  g_assert_cmpstr (none, ==, "");
+  g_assert_cmpstr (all, ==, "read,write,call");
+}
+
 int
 main (int argc, char **argv)
 {
   g_test_init (&argc, &argv, NULL);
   g_test_add_func ("/mnv/format", test_format);
+  g_test_add_func ("/mnv/autonomy", test_autonomy);
   return g_test_run ();
 }
