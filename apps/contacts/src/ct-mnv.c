@@ -259,6 +259,12 @@ ct_mnv_by_contact (GObject *owner, const char *uid, CtMnvDone done, gpointer dat
 }
 
 void
+ct_mnv_role_set (GObject *owner, const char *uid, const char *role, const char *autonomy, CtMnvDone done, gpointer data)
+{
+  people (owner, NULL, done, data, "role-set", uid, role, autonomy, NULL);
+}
+
+void
 ct_mnv_notebook (GObject *owner, const char *uid, CtMnvDone done, gpointer data)
 {
   people (owner, NULL, done, data, "notebook", uid, "get", NULL);
