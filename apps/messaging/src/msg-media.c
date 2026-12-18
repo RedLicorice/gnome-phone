@@ -332,9 +332,10 @@ msg_media_new (const SmsPart *part, guint box)
   g_autoptr(GdkTexture) texture = part->thumbnail ? gdk_texture_new_from_bytes (part->thumbnail, &error) : NULL;
   gboolean here = msg_media_is_here (part);
   gboolean shown = here && (is_kind (part, "image") || is_kind (part, "sticker") || is_kind (part, "gif"));
-  /* the media's own shape when it is known, the preview's otherwise */
-  double w = part->width && part->height ? (double) part->width : texture ? gdk_texture_get_width (texture) : 0;
-  double h = part->width && part->height ? (double) part->height : texture ? gdk_texture_get_height (texture) : 0;
+  /* the media's own shape when it is known, the preview's otherwise; a picture on the phone with neither (one
+   * attached here) a square, covered */
+  double w = part->width && part->height ? (double) part->width : texture ? gdk_texture_get_width (texture) : shown;
+  double h = part->width && part->height ? (double) part->height : texture ? gdk_texture_get_height (texture) : shown;
   double scale;
   GtkWidget *picture, *frame;
 
