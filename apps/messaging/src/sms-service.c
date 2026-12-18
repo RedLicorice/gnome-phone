@@ -1151,6 +1151,7 @@ send_photo (Service *self, gint64 id, const char *text, const char *path, GError
       return 0;
     }
   part.mime = mime;
+  part.caption = *text ? (char *) text : NULL;   /* an image's bubble shows its caption alone */
   part.size = g_file_info_get_size (info);
   if (!(message = sms_store_add_outgoing (self->store, id, *text ? text : _("Photo"), g_get_real_time () / 1000,
                                           NULL, &part)))
