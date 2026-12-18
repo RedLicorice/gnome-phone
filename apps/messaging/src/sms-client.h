@@ -26,6 +26,10 @@ const char *sms_client_get_country (SmsClient *self);
 /* the conversation with exactly these numbers (as typed), made if new: its id, or 0 (the service did not answer) */
 gint64     sms_client_get_conversation (SmsClient *self, const char * const *numbers);
 void       sms_client_send (SmsClient *self, gint64 conversation, const char *text);
+/* SendMedia: the photo at @path to an agent's conversation, @text its caption; @done gets the answer */
+void       sms_client_send_media (SmsClient *self, gint64 conversation, const char *text, const char *path,
+                                  GAsyncReadyCallback done, gpointer data);
+gboolean   sms_client_send_media_finish (GAsyncResult *result, GError **error);
 void       sms_client_resend (SmsClient *self, gint64 message);
 void       sms_client_mark_read (SmsClient *self, gint64 conversation);
 void       sms_client_set_archived (SmsClient *self, gint64 conversation, gboolean archived);

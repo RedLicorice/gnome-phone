@@ -121,9 +121,10 @@ gint64    sms_store_add_sent (SmsStore *store, const char *destination, const ch
                               const char *sms_uri, const char *origin, const SmsPart *part);
 /* the message whose provider/modem id is @sms_uri (a provider's message id is kept there): its id, or 0 */
 gint64    sms_store_find_by_uri (SmsStore *store, const char *sms_uri);
-/* a message to send, as written now: OUTGOING_YET_TO_SEND, read; the conversation's draft goes. Its id, or 0 */
+/* a message to send, as written now: OUTGOING_YET_TO_SEND, read; the conversation's draft goes; @part what it carries
+ * besides text (an attached photo), or NULL. Its id, or 0 */
 gint64    sms_store_add_outgoing (SmsStore *store, gint64 conversation_id, const char *text, gint64 now,
-                                  const char *origin);
+                                  const char *origin, const SmsPart *part);
 void      sms_store_set_status (SmsStore *store, gint64 message_id, MessageStatus status, int raw_status,
                                 gint64 sent);
 void      sms_store_set_sms_uri (SmsStore *store, gint64 message_id, const char *sms_uri);
@@ -177,6 +178,8 @@ gboolean sms_message_is_owners (const SmsMessage *message);
 /* a part from ReceiveMedia's a{sv} (kind, mime, caption, name, size t, duration u ms, width u, height u, thumbnail ay,
  * animated b, view-once b, latitude d, longitude d, url, waveform ay, quote-ext, quote-text): NULL without a kind */
 SmsPart *sms_part_new_from_dict (GVariant *dict);
+/* its media is on this phone (downloaded, or attached here) */
+gboolean sms_part_is_here (const SmsPart *part);
 void sms_part_free (SmsPart *part);
 
 G_DEFINE_AUTOPTR_CLEANUP_FUNC (SmsConversation, sms_conversation_free)

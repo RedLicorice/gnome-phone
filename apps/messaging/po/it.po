@@ -601,3 +601,35 @@ msgstr "Telefono pubblico"
 #~ msgstr ""
 #~ "Chiama i servizi di emergenza con una chiamata vocale. Al momento non è "
 #~ "stato possibile consegnare il tuo SMS."
+
+#: src/sms-service.c
+msgid "Photo"
+msgstr "Foto"
+
+#: src/conversation-view.c
+msgid "Photo not sent"
+msgstr "Foto non inviata"
+
+#: src/conversation-view.c
+msgid "Camera not available"
+msgstr "Fotocamera non disponibile"
+
+#: src/conversation-view.c
+msgid "Pictures"
+msgstr "Immagini"
+
+#: src/conversation-view.c
+msgid "Choose photo"
+msgstr "Scegli una foto"
+
+#: src/conversation-view.c
+msgid "Send a photo"
+msgstr "Invia una foto"
+
+#: src/conversation-view.c
+msgid "Gallery"
+msgstr "Galleria"
+
+#: src/conversation-view.c
+msgid "Camera"
+msgstr "Fotocamera"

@@ -1568,6 +1568,8 @@ capture_rotation (CamView *self)
   return is_front (self) ? (sensor - device + 360) % 360 : (sensor + device) % 360;
 }
 
+static gboolean capture_once = FALSE;   /* cam_window_set_capture */
+
 static void
 on_photo_saved (GObject *object, GAsyncResult *result, gpointer data)
 {
@@ -1578,6 +1580,14 @@ on_photo_saved (GObject *object, GAsyncResult *result, gpointer data)
     g_warning ("photo: %s", error->message);
   else
     g_message ("photo: %s", path);
+  if (path && capture_once)
+    {
+      /* `--capture`: the caller reads this line, then the window goes and the app with it */
+      g_print ("%s\n", path);
+      fflush (stdout);
+      capture_once = FALSE;
+      gtk_window_destroy (GTK_WINDOW (gtk_widget_get_root (GTK_WIDGET (data))));
+    }
   g_object_unref (data);
 }
 
@@ -2834,6 +2844,12 @@ cam_window_set_start_scan (gboolean scan)
   start_scan = scan;
 }
 
+void
+cam_window_set_capture (gboolean capture)
+{
+  capture_once = capture;
+}
+
 static void
 restore (CamView *self)
 {
@@ -2851,6 +2867,8 @@ restore (CamView *self)
 
   if (start_scan)
     last = CAM_MODE_SCAN;           /* `--scan`: this once; the saved mode stays what it was */
+  if (capture_once)
+    last = CAM_MODE_PHOTO;          /* `--capture`: a photo for another app, whatever was used last */
   self->grid = grid_from_name (grid);
   self->timer = g_settings_get_int (self->settings, "timer-mode");
   self->wide = g_str_equal (aspect, "16:9");

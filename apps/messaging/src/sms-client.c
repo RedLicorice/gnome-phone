@@ -101,6 +101,28 @@ sms_client_send (SmsClient *self, gint64 conversation, const char *text)
 }
 
 void
+sms_client_send_media (SmsClient *self, gint64 conversation, const char *text, const char *path,
+                       GAsyncReadyCallback done, gpointer data)
+{
+  if (!self->bus)
+    return;
+  g_dbus_connection_call (self->bus, SMS_BUS_NAME, SMS_PATH, SMS_INTERFACE, "SendMedia",
+                          g_variant_new ("(xss)", conversation, text, path), G_VARIANT_TYPE ("(x)"),
+                          G_DBUS_CALL_FLAGS_NONE, -1, NULL, done, data);
+}
+
+gboolean
+sms_client_send_media_finish (GAsyncResult *result, GError **error)
+{
+  g_autoptr(GObject) bus = g_async_result_get_source_object (result);
+  g_autoptr(GVariant) reply = g_dbus_connection_call_finish (G_DBUS_CONNECTION (bus), result, error);
+
+  if (!reply && error)
+    g_dbus_error_strip_remote_error (*error);
+  return reply != NULL;
+}
+
+void
 sms_client_resend (SmsClient *self, gint64 message)
 {
   call (self, "Resend", g_variant_new ("(x)", message));

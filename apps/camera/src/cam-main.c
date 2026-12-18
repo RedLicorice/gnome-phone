@@ -9,7 +9,9 @@
  *
  * `neo-camera --scan` starts straight in SCAN (the QR and barcode reader), as Settings' "Import from QR code" does;
  * the saved mode is left as it was. If the Camera is already running, that window switches to SCAN and this process
- * exits at once. */
+ * exits at once.
+ *
+ * `neo-camera --capture` is another app's camera (Messages' attach): one photo, its path on stdout, then it quits. */
 #include "cam-encoder.h"
 #include "cam-window.h"
 
@@ -139,9 +141,11 @@ main (int argc, char **argv)
   };
   static const GOptionEntry options[] = {
     { "scan", 0, 0, G_OPTION_ARG_NONE, NULL, "Start in SCAN, the QR and barcode reader", NULL },
+    { "capture", 0, 0, G_OPTION_ARG_NONE, NULL, "Take one photo, print its path and quit", NULL },
     { NULL }
   };
   g_autoptr(GtkApplication) app = NULL;
+  gboolean capture = FALSE;
 
   if (argc == 3 && g_str_equal (argv[1], "--probe-encoder"))
     return cam_encoder_probe_main (argv[2]);
@@ -152,7 +156,12 @@ main (int argc, char **argv)
   textdomain (GETTEXT_PACKAGE);
   gst_init (&argc, &argv);
 
-  app = gtk_application_new (APP_ID, G_APPLICATION_DEFAULT_FLAGS);
+  /* `--capture`: an instance of its own, so its stdout is the caller's pipe (a running Camera would take it) */
+  for (int i = 1; i < argc; i++)
+    if (g_str_equal (argv[i], "--capture"))
+      capture = TRUE;
+  cam_window_set_capture (capture);
+  app = gtk_application_new (APP_ID, capture ? G_APPLICATION_NON_UNIQUE : G_APPLICATION_DEFAULT_FLAGS);
   g_action_map_add_action_entries (G_ACTION_MAP (app), actions, G_N_ELEMENTS (actions), app);
   g_application_add_main_option_entries (G_APPLICATION (app), options);
   g_signal_connect (app, "handle-local-options", G_CALLBACK (on_local_options), NULL);

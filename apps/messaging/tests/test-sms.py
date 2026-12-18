@@ -99,7 +99,7 @@ class Test:
                                   lambda *a: self.changed.append(a[5].unpack()[0]))
         self.outgoing = []
         self.bus.signal_subscribe(None, IFACE, 'Outgoing', PATH, None, Gio.DBusSignalFlags.NONE,
-                                  lambda *a: self.outgoing.append(a[5].unpack()))
+                                  lambda *a: self.outgoing.append(a[5].unpack()[:5]))  # the part (a photo) aside
 
     def wait(self, what, predicate, timeout=5.0):
         ctx = GLib.MainContext.default()

@@ -55,6 +55,11 @@ static const char introspection[] =
   /* a message written into a conversation: kept, then sent. The message's id */
   "    <method name='Send'><arg name='conversation' type='x' direction='in'/>"
   "      <arg name='text' type='s' direction='in'/><arg name='message' type='x' direction='out'/></method>"
+  /* Send of a photo (the file at @path, copied by the service) to an agent's conversation, @text its caption ('': a
+   * label); its Outgoing carries the photo */
+  "    <method name='SendMedia'><arg name='conversation' type='x' direction='in'/>"
+  "      <arg name='text' type='s' direction='in'/><arg name='path' type='s' direction='in'/>"
+  "      <arg name='message' type='x' direction='out'/></method>"
   /* a failed message tried again (its "Tap to try again") */
   "    <method name='Resend'><arg name='message' type='x' direction='in'/></method>"
   "    <method name='MarkRead'><arg name='conversation' type='x' direction='in'/></method>"
@@ -97,8 +102,10 @@ static const char introspection[] =
   "      <arg name='count' type='u' direction='out'/></method>"
   /* a message written into an agent's conversation (Send, Resend), for the bridge to take; kept as sending until
    * Delivered says it took it (ok) or could not */
+  /* @part: a photo attached here (SendMedia): kind, mime and the path of its copy; empty for a text */
   "    <signal name='Outgoing'><arg name='message' type='x'/><arg name='conversation' type='x'/>"
-  "      <arg name='destination' type='s'/><arg name='text' type='s'/><arg name='origin' type='s'/></signal>"
+  "      <arg name='destination' type='s'/><arg name='text' type='s'/><arg name='origin' type='s'/>"
+  "      <arg name='part' type='a{sv}'/></signal>"
   "    <method name='Delivered'><arg name='message' type='x' direction='in'/>"
   "      <arg name='ok' type='b' direction='in'/></method>"
   /* the agent has it (its turn started): a message Delivered took shows as delivered */
@@ -1096,6 +1103,7 @@ agent_send (Service *self, gint64 id, const char *origin)
   g_autoptr(SmsMessage) message = sms_store_get_message (self->store, id);
   g_autoptr(SmsConversation) conversation = message ? sms_store_get (self->store, message->conversation_id) : NULL;
   AgentWait *wait;
+  GVariantBuilder part;
   guint source;
 
   if (!conversation)
@@ -1106,10 +1114,61 @@ agent_send (Service *self, gint64 id, const char *origin)
   wait->message = id;
   source = g_timeout_add_full (G_PRIORITY_DEFAULT, self->agent_timeout, on_agent_timeout, wait, g_free);
   g_hash_table_replace (self->agent_waits, int64_dup (id), GUINT_TO_POINTER (source));
+  g_variant_builder_init (&part, G_VARIANT_TYPE_VARDICT);
+  if (sms_part_is_here (message->part))
+    {
+      g_variant_builder_add (&part, "{sv}", "kind", g_variant_new_string (message->part->kind));
+      g_variant_builder_add (&part, "{sv}", "mime", g_variant_new_string (message->part->mime ? message->part->mime : ""));
+      g_variant_builder_add (&part, "{sv}", "path", g_variant_new_string (message->part->uri));
+    }
   g_dbus_connection_emit_signal (self->session, NULL, SMS_PATH, SMS_INTERFACE, "Outgoing",
-                                 g_variant_new ("(xxsss)", id, message->conversation_id,
+                                 g_variant_new ("(xxsssa{sv})", id, message->conversation_id,
                                                 conversation->destinations[0], message->text ? message->text : "",
-                                                origin && *origin ? origin : "owner"), NULL);
+                                                origin && *origin ? origin : "owner", &part), NULL);
+}
+
+/* SendMedia: the photo at @path, copied into the service's own folder (a picked file may be the portal's, gone
+ * later), as an outgoing message of conversation @id with @text (its label when empty). Its id, or 0 */
+static gint64
+send_photo (Service *self, gint64 id, const char *text, const char *path, GError **error)
+{
+  g_autoptr(GFile) source = g_file_new_for_path (path);
+  g_autoptr(GFileInfo) info = g_file_query_info (source, G_FILE_ATTRIBUTE_STANDARD_CONTENT_TYPE ","
+                                                 G_FILE_ATTRIBUTE_STANDARD_SIZE, G_FILE_QUERY_INFO_NONE, NULL, error);
+  g_autofree char *mime = info ? g_content_type_get_mime_type (g_file_info_get_content_type (info)) : NULL;
+  g_autofree char *dir = g_build_filename (g_get_user_data_dir (), "neo-messaging", "sent", NULL);
+  g_autofree char *name = NULL, *copy = NULL;
+  g_autoptr(GFile) target = NULL;
+  SmsPart part = { .kind = (char *) "image" };
+  const char *dot = strrchr (path, '.');
+  gint64 message;
+
+  if (!info)
+    return 0;
+  if (!mime || !g_str_has_prefix (mime, "image/"))
+    {
+      g_set_error (error, G_DBUS_ERROR, G_DBUS_ERROR_INVALID_ARGS, "Not a picture: %s", path);
+      return 0;
+    }
+  part.mime = mime;
+  part.size = g_file_info_get_size (info);
+  if (!(message = sms_store_add_outgoing (self->store, id, *text ? text : _("Photo"), g_get_real_time () / 1000,
+                                          NULL, &part)))
+    {
+      g_set_error (error, G_DBUS_ERROR, G_DBUS_ERROR_FAILED, "Not kept");
+      return 0;
+    }
+  name = g_strdup_printf ("%" G_GINT64_FORMAT "%s", message, dot && !strchr (dot, '/') ? dot : ".img");
+  copy = g_build_filename (dir, name, NULL);
+  target = g_file_new_for_path (copy);
+  g_mkdir_with_parents (dir, 0700);
+  if (!g_file_copy (source, target, G_FILE_COPY_OVERWRITE, NULL, NULL, NULL, error))
+    {
+      sms_store_delete_message (self->store, message);
+      return 0;
+    }
+  sms_store_set_media (self->store, message, copy);
+  return message;
 }
 
 /* a message from a provider at @destination: as one that came by SMS (on_received), without a modem. @sent is the
@@ -1305,7 +1364,7 @@ on_method_call (GDBusConnection *bus, const char *sender, const char *path, cons
         }
       /* the origin is kept on the row (an agent's message is marked as such in the thread); the owner's is NULL */
       if (!*text || !(message = sms_store_add_outgoing (self->store, id, text, g_get_real_time () / 1000,
-                                                        g_strcmp0 (origin, "owner") ? origin : NULL)))
+                                                        g_strcmp0 (origin, "owner") ? origin : NULL, NULL)))
         {
           g_dbus_method_invocation_return_error (invocation, G_DBUS_ERROR, G_DBUS_ERROR_FAILED, "Not kept");
           return;
@@ -1321,6 +1380,29 @@ on_method_call (GDBusConnection *bus, const char *sender, const char *path, cons
         {
           queue_message (self, message);
           send_next (self);
+        }
+      return;
+    }
+  if (g_str_equal (method, "SendMedia"))
+    {
+      const char *path;
+      gint64 message;
+
+      g_variant_get (parameters, "(x&s&s)", &id, &text, &path);
+      if (!check_conversation (self, id, &error))
+        g_dbus_method_invocation_return_gerror (invocation, error);
+      else if (!is_agent_conversation (self, id))
+        g_dbus_method_invocation_return_error (invocation, G_DBUS_ERROR, G_DBUS_ERROR_INVALID_ARGS,
+                                               "Only an agent's conversation takes a photo");
+      else if (!(message = send_photo (self, id, text, path, &error)))
+        g_dbus_method_invocation_return_gerror (invocation, error);
+      else
+        {
+          sms_store_mark_read (self->store, id);
+          sms_store_set_archived (self->store, id, FALSE);
+          emit_changed (self, id);
+          g_dbus_method_invocation_return_value (invocation, g_variant_new ("(x)", message));
+          agent_send (self, message, "owner");
         }
       return;
     }
@@ -1351,7 +1433,7 @@ on_method_call (GDBusConnection *bus, const char *sender, const char *path, cons
         g_dbus_method_invocation_return_error (invocation, G_DBUS_ERROR, G_DBUS_ERROR_INVALID_ARGS,
                                                "Not an agent's destination, or no text");
       else if (!(id = sms_store_get_conversation (self->store, one))
-               || !(message = sms_store_add_outgoing (self->store, id, text, now, NULL))
+               || !(message = sms_store_add_outgoing (self->store, id, text, now, NULL, NULL))
                || !(row = sms_store_get_message (self->store, message)))
         g_dbus_method_invocation_return_error (invocation, G_DBUS_ERROR, G_DBUS_ERROR_FAILED, "Not kept");
       else

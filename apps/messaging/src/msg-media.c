@@ -36,7 +36,7 @@ is_kind (const SmsPart *part, const char *kind)
 gboolean
 msg_media_is_here (const SmsPart *part)
 {
-  return part && part->uri && g_file_test (part->uri, G_FILE_TEST_IS_REGULAR);
+  return sms_part_is_here (part);
 }
 
 /* ---- playing only while seen ---------------------------------------------------------------------------------- */

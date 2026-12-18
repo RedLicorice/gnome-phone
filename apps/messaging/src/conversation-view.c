@@ -61,6 +61,7 @@ struct _ConversationView {
   GtkWidget *forward_action, *copy_action, *resend_action, *withdraw_action;
   GtkWidget *scroll, *messages, *shadow;
   GtkWidget *field, *hint, *send, *self_avatar, *counter;
+  GtkWidget *attach;            /* the photo button: an agent's conversation only */
   NeoAnim *reveal;
   NeoSnackbar *snackbar;
   gint64 selected;              /* the message selected, or 0 */
@@ -914,7 +915,10 @@ reload (ConversationView *self)
 
   g_clear_pointer (&self->conversation, sms_conversation_free);
   self->conversation = store ? sms_store_get (store, self->id) : NULL;
-  if (!self->conversation)
+  if (self->conversation)
+    gtk_widget_set_visible (self->attach,
+                            sms_agent_is_conversation ((const char * const *) self->conversation->destinations));
+  else
     {
       /* deleted (here or elsewhere): the conversation closes */
       if (!self->loading)
@@ -1075,6 +1079,117 @@ on_send (ConversationView *self)
   self->at_bottom = TRUE;
 }
 
+/* --- a photo for the agent (its conversation only: SMS has no MMS here). The camera or a picture on the phone goes
+ * with the field's text as its caption; the thread shows it at once, a failure comes as a popup */
+
+enum { RESPONSE_CAMERA = 2, RESPONSE_GALLERY = 3 };
+
+static void
+on_photo_sent (GObject *source, GAsyncResult *result, gpointer data)
+{
+  g_autoptr(ConversationView) self = data;
+  g_autoptr(GError) error = NULL;
+
+  if (!sms_client_send_media_finish (result, &error))
+    neo_dialog_failed (GTK_WIDGET (self), _("Photo not sent"), error->message);
+}
+
+static void
+send_photo (ConversationView *self, const char *path)
+{
+  g_autofree char *text = field_text (self);
+
+  msg_sound_play_sent ();
+  sms_client_send_media (self->client, self->id, g_strstrip (text), path, on_photo_sent, g_object_ref (self));
+  gtk_text_buffer_set_text (gtk_text_view_get_buffer (GTK_TEXT_VIEW (self->field)), "", -1);
+  self->at_bottom = TRUE;
+}
+
+static void
+on_camera_done (GObject *source, GAsyncResult *result, gpointer data)
+{
+  g_autoptr(ConversationView) self = data;
+  g_autoptr(GError) error = NULL;
+  g_autofree char *out = NULL;
+  g_auto(GStrv) lines = NULL;
+  const char *path = NULL;
+
+  if (!g_subprocess_communicate_utf8_finish (G_SUBPROCESS (source), result, &out, NULL, &error))
+    {
+      neo_dialog_failed (GTK_WIDGET (self), _("Camera not available"), error->message);
+      return;
+    }
+  /* its last line is the photo; closed without one, nothing */
+  lines = g_strsplit (out ? g_strstrip (out) : "", "\n", -1);
+  for (guint i = 0; lines[i]; i++)
+    if (*g_strstrip (lines[i]))
+      path = lines[i];
+  if (path)
+    send_photo (self, path);
+}
+
+static void
+open_camera (ConversationView *self)
+{
+  g_autoptr(GError) error = NULL;
+  g_autoptr(GSubprocess) camera = g_subprocess_new (G_SUBPROCESS_FLAGS_STDOUT_PIPE, &error, "neo-camera", "--capture",
+                                                    NULL);
+
+  if (!camera)
+    neo_dialog_failed (GTK_WIDGET (self), _("Camera not available"), error->message);
+  else
+    g_subprocess_communicate_utf8_async (camera, NULL, NULL, on_camera_done, g_object_ref (self));
+}
+
+static void
+on_picture_chosen (GObject *source, GAsyncResult *result, gpointer data)
+{
+  g_autoptr(ConversationView) self = data;
+  g_autoptr(GFile) file = gtk_file_dialog_open_finish (GTK_FILE_DIALOG (source), result, NULL);
+  g_autofree char *path = file ? g_file_get_path (file) : NULL;
+
+  if (path)
+    send_photo (self, path);
+}
+
+static void
+open_gallery (ConversationView *self)
+{
+  g_autoptr(GtkFileDialog) dialog = gtk_file_dialog_new ();
+  g_autoptr(GtkFileFilter) filter = gtk_file_filter_new ();
+  const char *pictures = g_get_user_special_dir (G_USER_DIRECTORY_PICTURES);
+  g_autoptr(GFile) start = g_file_new_for_path (pictures ? pictures : g_get_home_dir ());
+
+  gtk_file_filter_set_name (filter, _("Pictures"));
+  gtk_file_filter_add_mime_type (filter, "image/*");
+  gtk_file_dialog_set_default_filter (dialog, filter);
+  gtk_file_dialog_set_initial_folder (dialog, start);
+  gtk_file_dialog_set_title (dialog, _("Choose photo"));
+  gtk_file_dialog_open (dialog, GTK_WINDOW (gtk_widget_get_root (GTK_WIDGET (self))), NULL, on_picture_chosen,
+                        g_object_ref (self));
+}
+
+static void
+on_attach_response (NeoDialog *dialog, int response, gpointer data)
+{
+  if (response == RESPONSE_CAMERA)
+    open_camera (data);
+  else if (response == RESPONSE_GALLERY)
+    open_gallery (data);
+}
+
+static void
+on_attach (ConversationView *self)
+{
+  NeoDialog *dialog = neo_dialog_new (_("Send a photo"));
+
+  msg_dialog_add_button (dialog, _("Cancel"), NEO_RESPONSE_CANCEL);
+  msg_dialog_add_button (dialog, _("Gallery"), RESPONSE_GALLERY);
+  msg_dialog_add_button (dialog, _("Camera"), RESPONSE_CAMERA);
+  g_signal_connect (dialog, "response", G_CALLBACK (on_attach_response), self);
+  neo_dialog_present (dialog, GTK_WIDGET (self));
+}
+
 void
 conversation_view_set_text (ConversationView *self, const char *text)
 {
@@ -1101,9 +1216,23 @@ make_compose (ConversationView *self)
   GtkWidget *field_scroll = gtk_scrolled_window_new ();
   GtkWidget *right = gtk_overlay_new ();
   GtkWidget *send_icon = gtk_image_new_from_icon_name ("messaging-send-symbolic");
+  GtkWidget *attach_icon;
   GdkRGBA send_color;
 
-  /* no attach button: there is no MMS here yet, so nothing it could attach could be sent */
+  /* the attach button: a photo for an agent (reload shows it there alone; SMS has no MMS here) */
+  attach_icon = gtk_image_new_from_icon_name ("messaging-attachment-symbolic");
+  gtk_image_set_pixel_size (GTK_IMAGE (attach_icon), 24);
+  self->attach = neo_pressable_new (attach_icon);
+  gtk_widget_set_size_request (self->attach, COMPOSE_BUTTON, COMPOSE_BUTTON);
+  neo_pressable_set_ripple (NEO_PRESSABLE (self->attach), NEO_RIPPLE_CIRCLE, COMPOSE_BUTTON / 2.0);
+  gtk_widget_set_valign (self->attach, GTK_ALIGN_END);
+  gtk_widget_set_margin_start (self->attach, ROW_SIDE_PADDING / 2);
+  gtk_widget_set_visible (self->attach, FALSE);
+  gtk_widget_add_css_class (self->attach, "msg-attach");
+  gtk_accessible_update_property (GTK_ACCESSIBLE (self->attach), GTK_ACCESSIBLE_PROPERTY_LABEL, _("Send a photo"), -1);
+  g_signal_connect_swapped (self->attach, "clicked", G_CALLBACK (on_attach), self);
+  gtk_box_append (GTK_BOX (row), self->attach);
+
   self->field = gtk_text_view_new ();
   gtk_text_view_set_wrap_mode (GTK_TEXT_VIEW (self->field), GTK_WRAP_WORD_CHAR);
   gtk_text_view_set_accepts_tab (GTK_TEXT_VIEW (self->field), FALSE);
