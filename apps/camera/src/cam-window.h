@@ -18,5 +18,8 @@ void       cam_window_volume_key (GtkWindow *window, int direction);
 /* `neo-camera --scan`: the next window starts in SCAN, and an open one switches to it */
 void       cam_window_set_start_scan (gboolean scan);
 void       cam_window_show_scan      (GtkWindow *window);
+/* `neo-camera --capture`: the window starts in PHOTO; the first photo saved is printed (its path, one line on stdout)
+ * and the window closes, so the app that started it gets that photo */
+void       cam_window_set_capture    (gboolean capture);
 
 G_END_DECLS

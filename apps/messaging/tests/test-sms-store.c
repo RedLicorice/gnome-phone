@@ -2,6 +2,9 @@
  * order, read and seen, drafts, archiving, and a conversation going with its last message */
 #include "../src/sms-store.h"
 
+#include <glib/gstdio.h>
+#include <unistd.h>
+
 static char *
 temp_path (const char *name)
 {
@@ -113,7 +116,7 @@ test_outgoing (void)
   g_assert_cmpuint (count (sms_store_list_conversations (store, FALSE)), ==, 1);
   g_clear_pointer (&conversation, sms_conversation_free);
 
-  sent = sms_store_add_outgoing (store, id, "Meet at 8?", 5000, NULL);
+  sent = sms_store_add_outgoing (store, id, "Meet at 8?", 5000, NULL, NULL);
   g_assert_cmpint (sent, >, 0);
   conversation = sms_store_get (store, id);
   g_assert_false (conversation->show_draft);
@@ -201,7 +204,7 @@ test_origin (void)
   SmsStore *store = open_store (&path);
   const char *to[] = { "echo:+390001", NULL };
   gint64 conversation = sms_store_get_conversation (store, to);
-  gint64 id = sms_store_add_outgoing (store, conversation, "Arrivo alle 8", 1000, "agent:agent/pc-test");
+  gint64 id = sms_store_add_outgoing (store, conversation, "Arrivo alle 8", 1000, "agent:agent/pc-test", NULL);
   g_autoptr(GError) error = NULL;
   SmsMessage *message = sms_store_get_message (store, id);
 
@@ -280,6 +283,40 @@ test_typed_part (void)
     g_assert_cmpstr (again->text, ==, "vocale 0:12: «ci vediamo»");
     g_assert_cmpstr (again->part->transcript, ==, "ci vediamo");
   }
+  sms_store_free (store);
+}
+
+/* a photo attached to a message for an agent: kept with its typed part, here once its copy is set */
+static void
+test_outgoing_photo (void)
+{
+  g_autofree char *path = NULL;
+  g_autofree char *photo = NULL;
+  SmsStore *store = open_store (&path);
+  const char *agent[] = { "agent:Minerva", NULL };
+  gint64 conversation = sms_store_get_conversation (store, agent);
+  SmsPart part = { .kind = (char *) "image", .mime = (char *) "image/jpeg", .size = 3 };
+  gint64 id = sms_store_add_outgoing (store, conversation, "Cos'è?", 1000, NULL, &part);
+  int fd = g_file_open_tmp ("photo-XXXXXX.jpg", &photo, NULL);
+
+  g_assert_cmpint (fd, >=, 0);
+  close (fd);
+  {
+    g_autoptr(SmsMessage) row = sms_store_get_message (store, id);
+
+    g_assert_cmpint (row->status, ==, MESSAGE_STATUS_OUTGOING_YET_TO_SEND);
+    g_assert_cmpstr (row->part->kind, ==, "image");
+    g_assert_cmpstr (row->part->mime, ==, "image/jpeg");
+    g_assert_false (sms_part_is_here (row->part));
+  }
+  sms_store_set_media (store, id, photo);
+  {
+    g_autoptr(SmsMessage) row = sms_store_get_message (store, id);
+
+    g_assert_cmpstr (row->part->uri, ==, photo);
+    g_assert_true (sms_part_is_here (row->part));
+  }
+  g_unlink (photo);
   sms_store_free (store);
 }
 
@@ -383,6 +420,7 @@ main (int argc, char **argv)
   g_test_add_func ("/sms-store/read-only", test_read_only);
   g_test_add_func ("/sms-store/origin", test_origin);
   g_test_add_func ("/sms-store/typed-part", test_typed_part);
+  g_test_add_func ("/sms-store/outgoing-photo", test_outgoing_photo);
   g_test_add_func ("/sms-store/changes", test_changes);
   g_test_add_func ("/sms-store/live", test_live);
   g_test_add_func ("/sms-store/rename-address", test_rename_address);

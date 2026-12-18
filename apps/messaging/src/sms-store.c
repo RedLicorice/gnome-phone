@@ -177,6 +177,12 @@ sms_part_free (SmsPart *part)
   g_free (part);
 }
 
+gboolean
+sms_part_is_here (const SmsPart *part)
+{
+  return part && part->uri && g_file_test (part->uri, G_FILE_TEST_IS_REGULAR);
+}
+
 SmsPart *
 sms_part_new_from_dict (GVariant *dict)
 {
@@ -681,7 +687,8 @@ sms_store_add_sent (SmsStore *self, const char *destination, const char *text, g
 }
 
 gint64
-sms_store_add_outgoing (SmsStore *self, gint64 conversation_id, const char *text, gint64 now, const char *origin)
+sms_store_add_outgoing (SmsStore *self, gint64 conversation_id, const char *text, gint64 now, const char *origin,
+                        const SmsPart *part)
 {
   sqlite3_stmt *draft;
   gint64 id;
@@ -694,7 +701,7 @@ sms_store_add_outgoing (SmsStore *self, gint64 conversation_id, const char *text
       run (self, draft);
     }
   id = add_message (self, conversation_id, 0, text, now, now, MESSAGE_STATUS_OUTGOING_YET_TO_SEND, TRUE, NULL, origin,
-                    NULL);
+                    part);
   exec (self, id ? "COMMIT" : "ROLLBACK", NULL);
   return id;
 }
