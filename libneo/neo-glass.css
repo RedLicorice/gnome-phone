@@ -14,6 +14,9 @@ window.neo {
   color: @neo_on_surface;
 }
 
+/* GTK's own list and grid views paint the theme's view colour: the window's glass shows through them instead */
+window.neo gridview, window.neo listview, window.neo columnview { background-color: transparent; }
+
 /* --- surfaces: glass */
 .neo-card {
   background-color: alpha(@neo_white, 0.06);
