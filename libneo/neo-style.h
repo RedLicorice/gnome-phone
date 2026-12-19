@@ -70,6 +70,9 @@ gboolean neo_theme_is_day (void);
  * lightness: dark surfaces to light ones, light text to dark ink, dark teal to pale gold, pastel teal to deep gold.
  * In the glass looks a pane of glass: neutral white glass, teal gold glass, other hues tinted. See neo-pressable fills. */
 GdkRGBA  neo_theme_map_rgba (const GdkRGBA *color);
+/* The same for the text and glyphs an app draws in colours of its own: by day light text turns dark ink, in the glass
+ * looks the look's text roles (teal is the gold accent); never lifted to a fill's lightness. */
+GdkRGBA  neo_theme_map_ink  (const GdkRGBA *color);
 
 /* Each theme's fonts (owner 2026-12-14; setting de.yesman.GnomePhone.Theme fonts): per theme (a value of the setting
  * name) a chain per role, "display", "body" or "mono"; "" is the stock face. libneo's sheet uses the theme in force's,

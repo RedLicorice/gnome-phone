@@ -55,16 +55,27 @@ apply_look (GApplication *app)
                   || (g_str_equal (theme, "system") && g_strcmp0 (scheme, "prefer-dark") == 0);
   CalLook look = !dark ? CAL_LOOK_LIGHT : g_settings_get_boolean (settings, "pure-black") ? CAL_LOOK_BLACK
                                                                                             : CAL_LOOK_DARK;
-  gboolean light = g_str_equal (theme, "light");
+  gboolean light = !neo_theme_look () && g_str_equal (theme, "light");
   static gboolean applied;
 
-  if (applied && look == cal_palette_look () && light == cal_theme_light)
+  const char *neo = neo_theme_look ();
+  static const char *applied_neo;
+
+  if (applied && look == cal_palette_look () && light == cal_theme_light && neo == applied_neo)
     return;
   applied = TRUE;
+  applied_neo = neo;
   cal_theme_light = light;
   cal_palette_set (look);
   for (GList *l = gtk_application_get_windows (GTK_APPLICATION (app)); l; l = l->next)
     cal_palette_restyle (l->data);
+}
+
+/* the Neo look changed (libneo): the palette follows it, live */
+static void
+on_neo_look_changed (gpointer app)
+{
+  apply_look (app);
 }
 
 static void
@@ -90,6 +101,7 @@ on_startup (GApplication *app, gpointer data)
     }
   g_signal_connect (settings, "changed::theme", G_CALLBACK (on_look_changed), app);
   g_signal_connect (settings, "changed::pure-black", G_CALLBACK (on_look_changed), app);
+  neo_on_look_changed (on_neo_look_changed, app);
   apply_look (app);
   store = cal_store_new (FALSE);
   cal_store_enable_minerva (store);   /* the harness scheduler as the "Minerva" calendar, when minerva-config is here */

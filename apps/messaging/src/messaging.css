@@ -148,20 +148,39 @@
   font-weight: 700;
 }
 
+/* the bubbles (conversation-view.c): white for the ones sent from here, primary for an incoming one, the selection
+ * blue for a selected one; an incoming one from a contact is drawn in the contact's colour by the bubble. Here, so
+ * every look maps them and solves the text on them against them */
+.msg-in, .msg-out, .msg-sel {
+  border-radius: 28px;
+}
+
+.msg-in {
+  background-color: #33666d;
+}
+
+.msg-out {
+  background-color: #ffffff;
+}
+
+.msg-sel {
+  background-color: #8dafd1;
+}
+
 /* the bubble's subtree is out of force dark: outgoing is dark grey on white */
-.outgoing .msg-message-text {
+.msg-out .msg-message-text {
   color: #323232;
 }
 
-.outgoing .msg-message-status {
+.msg-out .msg-message-status {
   color: rgba(50, 50, 50, 0.6);
 }
 
-.incoming .msg-message-text {
+.msg-in .msg-message-text, .incoming .msg-message-text {
   color: #ffffff;
 }
 
-.incoming .msg-message-status {
+.msg-in .msg-message-status, .incoming .msg-message-status {
   color: rgba(255, 255, 255, 0.6);
 }
 
@@ -169,8 +188,8 @@
   color: rgba(255, 0, 0, 0.6);
 }
 
-.selected .msg-message-text,
-.selected .msg-message-status {
+.msg-sel .msg-message-text,
+.msg-sel .msg-message-status {
   color: #ffffff;
 }
 
@@ -208,7 +227,7 @@
   background-color: rgba(184, 235, 243, 0.4);
 }
 
-.msg-compose-hint {
+.msg-compose-field .msg-compose-hint {
   font-family: "Neo Roboto", Roboto, sans-serif;
   font-size: 16px;
   font-weight: 700;
@@ -516,7 +535,7 @@
   min-height: 2px;
 }
 
-.outgoing .msg-live-progress progress {
+.msg-out .msg-live-progress progress {
   background-color: rgba(50, 50, 50, 0.6);
 }
 

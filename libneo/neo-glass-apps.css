@@ -12,7 +12,7 @@ neo-dialog-scrim.cal-alerts > .neo-dialog.flush { background-color: @neo_glass_f
 .cal-alert-title { color: @neo_on_surface; }
 .cal-alert-when, .cal-alert-where { color: @neo_on_surface_variant; }
 .cal-alert-repeat { color: @neo_on_surface_variant; }
-.cal-alert-row.past .cal-alert-title, .cal-alert-row.past .cal-alert-when, .cal-alert-row.past .cal-alert-where, .cal-alert-row.past .cal-alert-repeat { color: alpha(@neo_on_surface_variant, 0.561); }
+.cal-alert-row.past .cal-alert-title, .cal-alert-row.past .cal-alert-when, .cal-alert-row.past .cal-alert-where, .cal-alert-row.past .cal-alert-repeat { color: alpha(@neo_on_surface_variant, 0.811); }
 .cal-alerts-button { color: @neo_on_surface; }
 /* calendar/src/calendar-pickers.css */
 .cal-tz-dropdown { box-shadow: 0 3px 8px alpha(#000000, 0.35); }
@@ -28,7 +28,7 @@ neo-dialog-scrim.cal-alerts > .neo-dialog.flush { background-color: @neo_glass_f
 .body { color: @neo_on_surface; }
 .alarm-time { color: @neo_on_surface; }
 .ringtone image { color: @neo_on_surface; }
-.no-alarms { color: alpha(@neo_on_surface, 0.3); }
+.no-alarms { color: alpha(@neo_on_surface, 0.5); }
 .main-clock { color: @neo_on_surface; }
 .next-alarm { color: @neo_on_surface; }
 .timer-close { color: @neo_on_surface; }
@@ -86,12 +86,12 @@ ct-page, .ct-ed-content, .ct-filter, .ct-settings, .ct-picker { background-color
 .ct-qc-entry.add .ct-qc-entry-header, .ct-qc-entry.add image { color: @neo_on_surface_variant; }
 .ct-qc-actions .ct-icon-button image { color: @neo_on_surface; }
 .ct-ed-text { color: @neo_on_surface; caret-color: @neo_gold; }
-.ct-ed-text > placeholder, .ct-ed-hint { color: alpha(@neo_on_surface, 0.25); }
+.ct-ed-text > placeholder, .ct-ed-hint { color: alpha(@neo_on_surface, 0.5); }
 .ct-ed-input { border-bottom: 1px solid @neo_glass_stroke; }
 .ct-ed-input:focus-within { border-bottom: 2px solid @neo_gold; }
 .ct-ed-spinner > box { border-bottom: 1px solid @neo_glass_stroke; }
 .ct-ed-spinner-text { color: @neo_on_surface; }
-.ct-ed-spinner.empty .ct-ed-spinner-text, .ct-ed-spinner > box.empty .ct-ed-spinner-text { color: alpha(@neo_on_surface, 0.25); }
+.ct-ed-spinner.empty .ct-ed-spinner-text, .ct-ed-spinner > box.empty .ct-ed-spinner-text { color: alpha(@neo_on_surface, 0.5); }
 .ct-ed-delete image { color: @neo_on_surface_variant; }
 .ct-ed-chevron image { color: @neo_on_surface; }
 .ct-ed-account-type { color: @neo_on_surface; }
@@ -119,7 +119,7 @@ ct-page, .ct-ed-content, .ct-filter, .ct-settings, .ct-picker { background-color
 .ct-filter .ct-radio-off { color: @neo_on_surface; }
 .ct-dialog-entry { color: @neo_on_surface; caret-color: @neo_gold; border-bottom: 1px solid @neo_glass_stroke; }
 .ct-dialog-entry:focus-within { border-bottom: 2px solid @neo_gold; }
-.ct-dialog-entry > placeholder { color: alpha(@neo_on_surface, 0.38); }
+.ct-dialog-entry > placeholder { color: alpha(@neo_on_surface, 0.53); }
 .ct-date-include { color: @neo_on_surface; }
 .ct-snackbar { background-color: @neo_glass_float; }
 /* dialer/src/dialer.css */
@@ -195,15 +195,18 @@ ct-page, .ct-ed-content, .ct-filter, .ct-settings, .ct-picker { background-color
 .msg-fab-label { color: @neo_on_surface; }
 .msg-fab-content { color: @neo_on_surface; }
 .msg-empty-text { color: @neo_on_surface_variant; }
-.outgoing .msg-message-text { color: @neo_on_surface; }
-.outgoing .msg-message-status { color: alpha(@neo_on_surface, 0.6); }
-.incoming .msg-message-text { color: @neo_on_surface; }
-.incoming .msg-message-status { color: alpha(@neo_on_surface, 0.6); }
-.selected .msg-message-text, .selected .msg-message-status { color: @neo_on_surface; }
+.msg-in { background-color: alpha(@neo_gold, 0.28); }
+.msg-out { background-color: alpha(@neo_white, 0.12); }
+.msg-sel { background-color: alpha(@neo_gold, 0.45); }
+.msg-out .msg-message-text { color: @neo_on_surface; }
+.msg-out .msg-message-status { color: alpha(@neo_on_surface, 0.6); }
+.msg-in .msg-message-text, .incoming .msg-message-text { color: @neo_on_surface; }
+.msg-in .msg-message-status, .incoming .msg-message-status { color: alpha(@neo_on_surface, 0.6); }
+.msg-sel .msg-message-text, .msg-sel .msg-message-status { color: @neo_on_surface; }
 .msg-compose-field { background-color: alpha(@neo_white, 0.08); }
 .msg-compose-text { color: @neo_on_surface; caret-color: @neo_on_surface; }
 .msg-compose-text selection { background-color: alpha(@neo_gold, 0.18); }
-.msg-compose-hint { color: alpha(@neo_on_surface, 0.22); }
+.msg-compose-field .msg-compose-hint { color: alpha(@neo_on_surface, 0.52); }
 .msg-send { color: @neo_on_surface; }
 .msg-counter { color: @neo_on_surface_variant; }
 .msg-picker-field { color: @neo_on_surface; caret-color: @neo_on_surface; }
@@ -233,7 +236,7 @@ ct-page, .ct-ed-content, .ct-filter, .ct-settings, .ct-picker { background-color
 .msg-pref-summary { color: alpha(@neo_on_surface, 0.6); }
 .msg-pref-category { color: @neo_gold; }
 .msg-add-contact-name { color: alpha(@neo_on_surface, 0.54); }
-.outgoing .msg-live-progress progress { background-color: alpha(@neo_gold, 0.6); }
+.msg-out .msg-live-progress progress { background-color: alpha(@neo_gold, 0.6); }
 /* browser/src/browser.css */
 entry.nb-url-entry > text > placeholder, entry.nb-find-entry > text > placeholder { color: @neo_on_surface_variant; }
 .nb-pin-hint { color: alpha(@neo_on_surface, 0.7); }
@@ -275,7 +278,7 @@ neo-snackbar-host.cam-snackbar .neo-snackbar-text { color: @neo_gold; }
 .fm-toolbar.fm-cab { background-color: alpha(@neo_white, 0.04); box-shadow: inset 0 -2.67px @neo_gold; }
 .fm-title { color: @neo_on_surface; }
 .fm-icon-button image { color: @neo_on_surface; }
-.fm-icon-button:disabled image { color: alpha(@neo_on_surface, 0.3); }
+.fm-icon-button:disabled image { color: alpha(@neo_on_surface, 0.5); }
 .fm-search-entry { color: @neo_on_surface; caret-color: @neo_gold; }
 .fm-search-entry placeholder, .fm-search-entry text placeholder { color: alpha(@neo_on_surface, 0.5); }
 .fm-search-entry selection { background-color: alpha(@neo_gold, 0.18); }
@@ -321,7 +324,7 @@ fm-drawer > .fm-drawer-scrim { background-color: transparent; }
 .fm-nav-band-text { color: @neo_on_surface; }
 .fm-nav-empty { color: alpha(@neo_on_surface, 0.6); }
 .fm-text-button label { color: @neo_gold; }
-.fm-text-button:disabled label { color: alpha(@neo_gold, 0.4); }
+.fm-text-button:disabled label { color: alpha(@neo_gold, 0.65); }
 .fm-check-text { color: @neo_on_surface; }
 .fm-view-type-icon { color: @neo_on_surface; }
 .fm-entry, .neo-entry.fm-entry { color: @neo_on_surface; caret-color: @neo_gold; border-bottom: 2px solid @neo_glass_stroke; }

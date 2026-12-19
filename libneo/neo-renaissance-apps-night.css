@@ -192,16 +192,19 @@ window.neo.dialer, .dialer-page { background-color: #0c0a13; }
 .msg-fab-label { color: #7a7a7a; }
 .msg-fab-content { color: #7a7a7a; }
 .msg-empty-text { color: #979080; }
-.outgoing .msg-message-text { color: #7b73af; }
-.outgoing .msg-message-status { color: #7b73af; }
-.incoming .msg-message-text { color: #f0e6d0; }
-.incoming .msg-message-status { color: rgba(240, 230, 208, 0.6); }
+.msg-in { background-color: #213367; }
+.msg-out { background-color: #f0e6d0; }
+.msg-sel { background-color: #dbbf83; }
+.msg-out .msg-message-text { color: #161423; }
+.msg-out .msg-message-status { color: rgba(22, 20, 35, 0.65); }
+.msg-in .msg-message-text, .incoming .msg-message-text { color: #f0e6d0; }
+.msg-in .msg-message-status, .incoming .msg-message-status { color: rgba(240, 230, 208, 0.6); }
 .msg-message-status.failed { color: rgba(255, 0, 0, 0.95); }
-.selected .msg-message-text, .selected .msg-message-status { color: #f0e6d0; }
+.msg-sel .msg-message-text, .msg-sel .msg-message-status { color: #5c491d; }
 .msg-compose-field { background-color: #2a2541; }
 .msg-compose-text { color: #f0e6d0; caret-color: #f0e6d0; }
 .msg-compose-text selection { background-color: rgba(230, 210, 168, 0.4); }
-.msg-compose-hint { color: rgba(240, 230, 208, 0.52); }
+.msg-compose-field .msg-compose-hint { color: rgba(240, 230, 208, 0.57); }
 .msg-send { color: #f0e6d0; }
 .msg-counter { color: #aca69a; }
 .msg-picker-field { color: #f0e6d0; caret-color: #f0e6d0; }
@@ -231,7 +234,7 @@ window.neo.dialer, .dialer-page { background-color: #0c0a13; }
 .msg-pref-summary { color: rgba(240, 230, 208, 0.6); }
 .msg-pref-category { color: #e6d2a8; }
 .msg-add-contact-name { color: rgba(240, 230, 208, 0.54); }
-.outgoing .msg-live-progress progress { background-color: rgba(22, 20, 35, 0.6); }
+.msg-out .msg-live-progress progress { background-color: rgba(22, 20, 35, 0.6); }
 /* browser/src/browser.css */
 entry.nb-url-entry > text > placeholder, entry.nb-find-entry > text > placeholder { color: #938c7b; }
 .nb-pin-hint { color: alpha(#ccc3af, 0.7); }
