@@ -144,6 +144,18 @@ ns_page_lock_screen (GtkWidget *row, gpointer data)
 
   ns_minerva_embed (page, c, "lock_screen");   /* the owner's window after the PIN, the voiceprint's page */
 
+  /* Proximity unlock: the shell's mobi.phosh.shell.lockscreen proximity-unlock (agentic-phosh's
+   * org.minerva.ProximityUnlock1), off until the owner turns it on. The companion provider proves the board near over
+   * Bluetooth; the shell keeps the limits: the PIN after every restart, again past proximity-unlock-hours, a lock
+   * when the board goes away. A shell without the key (stock Phosh, GNOME Shell) shows nothing. */
+  GSettings *shell_lock = ns_page_settings (page, "mobi.phosh.shell.lockscreen");
+  if (shell_lock && ns_has_key (shell_lock, "proximity-unlock")) {
+    g = ns_group (c, _ ("Companion board"));
+    ns_row_switch (g, _ ("Unlock when the board is near"),
+                   _ ("The PIN after a restart and every 4 hours; it locks when the board goes away"), shell_lock,
+                   "proximity-unlock");
+  }
+
   g = ns_group (c, _ ("On the lock screen"));
   GSettings *n = ns_page_settings (page, "org.gnome.desktop.notifications");
   ns_row_switch (g, _ ("Notifications"), _ ("Their apps' icons below the clock"), n, "show-in-lock-screen");
