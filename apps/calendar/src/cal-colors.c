@@ -2,6 +2,7 @@
 #include "cal-colors.h"
 
 #include <gtk/gtk.h>
+#include <math.h>
 #include <neo.h>
 
 /* the `_dark` colours over the baseline dark roles (measured on the phone, spec/calendar.md §1) */
@@ -82,6 +83,54 @@ static const CalPalette light = {
   .dark = FALSE,
 };
 
+/* What each colour is for, so a Neo look (de.yesman.GnomePhone.Theme) can take it over: a fill (a surface, a line) or
+ * ink (text, glyphs, the accent drawn as a ring or a label). The shadow is left as it is. */
+#define FILL(field) { G_STRUCT_OFFSET (CalPalette, field), FALSE }
+#define INK(field)  { G_STRUCT_OFFSET (CalPalette, field), TRUE }
+static const struct {
+  gsize    offset;
+  gboolean ink;
+} roles[] = {
+  FILL (surface), FILL (surface_container_low), FILL (surface_container), FILL (surface_container_high),
+  FILL (surface_container_highest), INK (on_surface), INK (on_surface_variant), FILL (outline), INK (primary),
+  INK (on_primary), FILL (primary_container), INK (on_primary_container), FILL (secondary_container),
+  INK (on_secondary_container),
+  FILL (hour_bg), FILL (future_bg), FILL (past_bg), FILL (grid_line), INK (hour_label), INK (day_label),
+  INK (weekend_label), INK (week_today), INK (now_line), FILL (grid_selected), FILL (clicked), INK (new_event_hint),
+  INK (more_events), INK (expand_icon),
+  FILL (month_focus_bg), FILL (month_other_bg), FILL (month_today_bg), INK (month_number), INK (month_other_number),
+  INK (month_day_names), INK (month_weekend_names), INK (month_week_number), INK (month_event_text),
+  INK (month_event_extra), FILL (month_grid_line),
+  FILL (agenda_separator), INK (agenda_past_present), INK (agenda_day_text), INK (agenda_title), INK (agenda_when),
+  INK (agenda_declined_title), INK (agenda_declined_when),
+  INK (selected_number), FILL (switch_thumb_off), FILL (switch_track_off),
+};
+static CalPalette themed;   /* the dark palette in the Neo look in force */
+
+static guint32
+argb_of (const GdkRGBA *c)
+{
+  return (guint32) lround (c->alpha * 255) << 24 | (guint32) lround (c->red * 255) << 16
+         | (guint32) lround (c->green * 255) << 8 | (guint32) lround (c->blue * 255);
+}
+
+/* the dark palette through libneo's mapping, as the generated sheets do for calendar.css's colours */
+static const CalPalette *
+theme_palette (void)
+{
+  themed = dark;
+  for (guint i = 0; i < G_N_ELEMENTS (roles); i++)
+    {
+      guint32 *value = G_STRUCT_MEMBER_P (&themed, roles[i].offset);
+      GdkRGBA c = cal_argb (*value);
+      GdkRGBA mapped = roles[i].ink ? neo_theme_map_ink (&c) : neo_theme_map_rgba (&c);
+
+      *value = argb_of (&mapped);
+    }
+  themed.dark = !neo_theme_is_day ();
+  return &themed;
+}
+
 const CalPalette *cal_palette = &dark;
 gboolean cal_theme_light;
 static CalLook current = CAL_LOOK_DARK;
@@ -144,6 +193,10 @@ cal_palette_set (CalLook look)
     }
   current = look;
   cal_palette = look == CAL_LOOK_LIGHT ? &light : look == CAL_LOOK_BLACK ? &black : &dark;
+  /* a Neo look in force (Vetro, AMOLED nero, Rinascimento) is the app's look, as in every Neo app: Etar's own theme
+   * setting only applies to the stock look */
+  if (neo_theme_look ())
+    cal_palette = theme_palette ();
   if (!display)
     return;
   if (overlay)
@@ -151,7 +204,7 @@ cal_palette_set (CalLook look)
       gtk_style_context_remove_provider_for_display (display, GTK_STYLE_PROVIDER (overlay));
       g_clear_object (&overlay);
     }
-  if (sheets[look])
+  if (sheets[look] && !neo_theme_look ())
     {
       overlay = gtk_css_provider_new ();
       gtk_css_provider_load_from_resource (overlay, sheets[look]);

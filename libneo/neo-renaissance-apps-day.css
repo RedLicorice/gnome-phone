@@ -197,16 +197,19 @@ window.neo.dialer, .dialer-page { background-color: #edece9; }
 .msg-fab-label { color: #656558; }
 .msg-fab-content { color: #656558; }
 .msg-empty-text { color: #646770; }
-.outgoing .msg-message-text { color: #6b6558; }
-.outgoing .msg-message-status { color: #6b6558; }
-.incoming .msg-message-text { color: #2b2c31; }
-.incoming .msg-message-status { color: rgba(43, 44, 49, 0.7); }
+.msg-in { background-color: #e7dbc0; }
+.msg-out { background-color: #2b2c31; }
+.msg-sel { background-color: #b8893a; }
+.msg-out .msg-message-text { color: #e4e2de; }
+.msg-out .msg-message-status { color: #e4e2de; }
+.msg-in .msg-message-text, .incoming .msg-message-text { color: #2b2c31; }
+.msg-in .msg-message-status, .incoming .msg-message-status { color: rgba(43, 44, 49, 0.7); }
 .msg-message-status.failed { color: #cc0000; }
-.selected .msg-message-text, .selected .msg-message-status { color: #2b2c31; }
+.msg-sel .msg-message-text, .msg-sel .msg-message-status { color: #26272c; }
 .msg-compose-field { background-color: #d2cfc9; }
 .msg-compose-text { color: #2b2c31; caret-color: #2b2c31; }
 .msg-compose-text selection { background-color: rgba(164, 123, 52, 0.4); }
-.msg-compose-hint { color: rgba(43, 44, 49, 0.72); }
+.msg-compose-field .msg-compose-hint { color: rgba(43, 44, 49, 0.77); }
 .msg-send { color: #2b2c31; }
 .msg-counter { color: #61646d; }
 .msg-picker-field { color: #2b2c31; caret-color: #2b2c31; }
@@ -237,7 +240,7 @@ window.neo.dialer, .dialer-page { background-color: #edece9; }
 .msg-pref-summary { color: rgba(43, 44, 49, 0.7); }
 .msg-pref-category { color: #7d5e28; }
 .msg-add-contact-name { color: rgba(43, 44, 49, 0.69); }
-.outgoing .msg-live-progress progress { background-color: rgba(228, 226, 222, 0.6); }
+.msg-out .msg-live-progress progress { background-color: rgba(228, 226, 222, 0.6); }
 /* browser/src/browser.css */
 entry.nb-url-entry > text > placeholder, entry.nb-find-entry > text > placeholder { color: #60636d; }
 .nb-pin-hint { color: alpha(#606471, 0.7); }

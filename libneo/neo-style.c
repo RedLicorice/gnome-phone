@@ -579,8 +579,10 @@ hls_to_rgb (double h, double l, double s, GdkRGBA *out)
   out->blue = hue_channel (p, q, h - 1. / 3);
 }
 
-GdkRGBA
-neo_theme_map_rgba (const GdkRGBA *c)
+/* an app's own colour in the look in force: a fill (`ink` FALSE: a surface, a line) or the text and glyphs drawn on
+ * one (`ink` TRUE) */
+static GdkRGBA
+map_rgba (const GdkRGBA *c, gboolean ink)
 {
   if (!look)
     return *c;
@@ -588,6 +590,18 @@ neo_theme_map_rgba (const GdkRGBA *c)
   GdkRGBA out = *c;
   rgb_to_hls (c->red, c->green, c->blue, &h, &l, &s);
   double deg = h * 360;
+  if (look->glass && ink)
+    {
+      /* the glass looks' text, as gen_app_overrides.py's: the look's text roles, teal is the gold accent */
+      gboolean teal = s >= 0.14 && deg >= 140 && deg <= 230;
+      if (teal)
+        out = (GdkRGBA) { ((look->gold >> 16) & 0xff) / 255.f, ((look->gold >> 8) & 0xff) / 255.f,
+                          (look->gold & 0xff) / 255.f, 1 };
+      else if (s < 0.14)
+        out = neo_color (l > 0.45 && l <= 0.75 ? NEO_ON_SURFACE_VARIANT : NEO_ON_SURFACE);
+      out.alpha = c->alpha;
+      return out;
+    }
   if (look->glass)
     {
       /* the glass looks: a fill is a pane of glass over the window's glass, as gen_app_overrides.py makes the apps'
@@ -627,6 +641,8 @@ neo_theme_map_rgba (const GdkRGBA *c)
             hls_to_rgb (38. / 360, 0.62 - (MIN (l, 0.78) - 0.42) * 0.55, 0.52, &out);
         }
       out.alpha = c->alpha;
+      if (ink)
+        return out;
       rgb_to_hls (out.red, out.green, out.blue, &h, &l, &s);
       if (l < 0.80)
         hls_to_rgb (h, 0.80 + (1 - l) * 0.10, s, &out);
@@ -653,6 +669,18 @@ neo_theme_map_rgba (const GdkRGBA *c)
     }
   out.alpha = c->alpha;
   return out;
+}
+
+GdkRGBA
+neo_theme_map_rgba (const GdkRGBA *c)
+{
+  return map_rgba (c, FALSE);
+}
+
+GdkRGBA
+neo_theme_map_ink (const GdkRGBA *c)
+{
+  return map_rgba (c, TRUE);
 }
 
 void

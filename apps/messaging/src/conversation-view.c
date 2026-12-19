@@ -60,7 +60,7 @@ struct _ConversationView {
   GtkWidget *box, *bar, *select_bar, *call_action;
   GtkWidget *forward_action, *copy_action, *resend_action, *withdraw_action;
   GtkWidget *scroll, *messages, *shadow;
-  GtkWidget *field, *hint, *send, *self_avatar, *counter;
+  GtkWidget *field, *hint, *send, *counter;
   GtkWidget *attach;            /* the photo button: an agent's conversation only */
   NeoAnim *reveal;
   NeoSnackbar *snackbar;
@@ -567,19 +567,22 @@ make_message (ConversationView *self, const SmsMessage *message, gboolean cluste
     gtk_widget_add_css_class (content, "selected");
 
   bubble = msg_bubble_new (content);
-  /* white for the ones sent from here; an incoming one in its contact's colour, else primary (§2.3) */
+  /* white for the ones sent from here, primary for an incoming one, blue when selected (§2.3; messaging.css, so the
+   * looks map them); an incoming one from a contact in the contact's colour. A sticker shown on its own is drawn
+   * without a bubble, but a selected one still shows it is selected */
   if (selected)
-    gdk_rgba_parse (&color, "#8dafd1");
+    gtk_widget_add_css_class (bubble, "msg-sel");
+  else if (preview && g_strcmp0 (message->part->kind, "sticker") == 0 && !message->part->caption)
+    ;
   else if (!incoming)
-    gdk_rgba_parse (&color, "#ffffff");
+    gtk_widget_add_css_class (bubble, "msg-out");
   else if (sender && sender->is_contact)
-    color = msg_avatar_color (sender->identifier);
+    {
+      color = msg_avatar_color (sender->identifier);
+      msg_bubble_set_color (MSG_BUBBLE (bubble), &color);
+    }
   else
-    gdk_rgba_parse (&color, "#33666d");
-  /* a sticker shown on its own is drawn without a bubble, but a selected one still shows it is selected */
-  if (preview && !selected && g_strcmp0 (message->part->kind, "sticker") == 0 && !message->part->caption)
-    color.alpha = 0;
-  msg_bubble_set_color (MSG_BUBBLE (bubble), &color);
+    gtk_widget_add_css_class (bubble, "msg-in");
   pressable = neo_pressable_new (bubble);
   neo_pressable_set_ripple (NEO_PRESSABLE (pressable), NEO_RIPPLE_NONE, 0);
   g_object_set_data (G_OBJECT (pressable), "view", self);
@@ -620,6 +623,10 @@ make_message (ConversationView *self, const SmsMessage *message, gboolean cluste
   /* dictated, then called off: there, but dimmed */
   if (g_strcmp0 (live_state (message), "cancelled") == 0)
     gtk_widget_add_css_class (pressable, "msg-live-cancelled");
+  /* a voice turn that heard nothing has nothing to show: no empty bubble (the row stays, hidden, so the rows still
+   * follow the messages one for one) */
+  if (g_strcmp0 (live_state (message), "unheard") == 0 && (!message->text || !*message->text) && !message->part)
+    gtk_widget_set_visible (row, FALSE);
   g_object_set_data_full (G_OBJECT (row), "id", g_memdup2 (&message->id, sizeof message->id), g_free);
   g_object_set_data_full (G_OBJECT (row), "signature",
                           row_signature (self, message, clustered_above, clustered_below), g_free);
@@ -1035,10 +1042,8 @@ on_reveal (NeoAnim *anim, double value, gpointer data)
 {
   ConversationView *self = data;
 
-  /* the send button grows from its centre over the "Me" avatar, which shrinks away the same way */
-  neo_pressable_set_scale (NEO_PRESSABLE (self->send), value);
-  gtk_widget_set_opacity (self->self_avatar, value < 1 ? 1 - value : 0);
-  /* shrunk away, it is not there to tap */
+  /* the send button is always there, greyed while there is nothing to send, and lights up as text comes */
+  gtk_widget_set_opacity (self->send, 0.38 + 0.62 * value);
   gtk_widget_set_can_target (self->send, value > 0.5);
 }
 
@@ -1261,22 +1266,19 @@ make_compose (ConversationView *self)
   gtk_widget_set_margin_end (field_box, FIELD_MARGIN_END);
   gtk_box_append (GTK_BOX (row), field_box);
 
-  /* the right column: the "Me" avatar while the field is empty, else the send button */
-  self->self_avatar = msg_avatar_new (COMPOSE_BUTTON);
-  msg_avatar_set_person (MSG_AVATAR (self->self_avatar), NULL, _("Me"), NULL);
-  gtk_overlay_set_child (GTK_OVERLAY (right), self->self_avatar);
+  /* the right column: the send button, greyed while the field is empty */
   gtk_image_set_pixel_size (GTK_IMAGE (send_icon), 24);
   self->send = neo_pressable_new (send_icon);
   gtk_widget_set_size_request (self->send, COMPOSE_BUTTON, COMPOSE_BUTTON);
   gdk_rgba_parse (&send_color, "#00383f");
   neo_pressable_set_fill (NEO_PRESSABLE (self->send), &send_color, FALSE);
   neo_pressable_set_ripple (NEO_PRESSABLE (self->send), NEO_RIPPLE_CIRCLE, COMPOSE_BUTTON / 2.0);
-  neo_pressable_set_scale (NEO_PRESSABLE (self->send), 0);
+  gtk_widget_set_opacity (self->send, 0.38);
   gtk_widget_set_can_target (self->send, FALSE);
   gtk_widget_add_css_class (self->send, "msg-send");
   gtk_accessible_update_property (GTK_ACCESSIBLE (self->send), GTK_ACCESSIBLE_PROPERTY_LABEL, _("Send"), -1);
   g_signal_connect_swapped (self->send, "clicked", G_CALLBACK (on_send), self);
-  gtk_overlay_add_overlay (GTK_OVERLAY (right), self->send);
+  gtk_overlay_set_child (GTK_OVERLAY (right), self->send);
   gtk_widget_set_valign (right, GTK_ALIGN_END);
   gtk_widget_set_margin_end (right, SEND_PAD_END);
   gtk_box_append (GTK_BOX (row), right);
