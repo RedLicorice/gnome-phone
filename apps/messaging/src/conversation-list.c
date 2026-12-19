@@ -24,6 +24,7 @@
 #define LIST_TOP_PADDING 8
 #define ROW_PADDING 16          /* conversation_list_item_view_padding */
 #define AVATAR 56               /* conversation_list_contact_icon_size */
+#define AVATAR_THEMED 40        /* a theme look: Neo Settings' row icon (.neo-badge, 40 px) */
 #define TEXT_PADDING 16         /* ConversationListItemViewPaddingStyle */
 #define FAILED_BADGE 24
 #define SNIPPET_LINES_UNREAD 3
@@ -479,7 +480,7 @@ make_row (ConversationList *self, const SmsConversation *conversation, gint64 no
   gboolean failed, unread = !conversation->read;
   GtkWidget *content = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
   GtkWidget *avatar_box = gtk_overlay_new ();
-  GtkWidget *avatar = msg_avatar_new (AVATAR);
+  GtkWidget *avatar = msg_avatar_new (neo_theme_look () ? AVATAR_THEMED : AVATAR);
   GtkWidget *column = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
   GtkWidget *name_label, *snippet, *time_label, *pressable, *avatar_pressable;
   g_autofree char *preview = NULL;
@@ -751,6 +752,8 @@ sort_agents (ConversationList *self, GPtrArray *shown)
   order = g_settings_get_strv (self->settings, "agents-order");
   g_ptr_array_sort_with_data (shown, by_agents_order, order);
 }
+
+static void on_look_changed (gpointer data);
 
 static void
 reload (ConversationList *self)
@@ -1101,11 +1104,27 @@ build (SmsClient *client, Contacts *contacts, gboolean archived, gboolean forwar
    * (before the country, a number is formatted for the locale's, and its avatar colour changes with it) */
   g_signal_connect_swapped (client, "notify::country", G_CALLBACK (reload), self);
   g_signal_connect_swapped (self->contacts, "changed", G_CALLBACK (reload), self);
+  {
+    GWeakRef *ref = g_new0 (GWeakRef, 1);   /* kept as long as libneo keeps the handler: the app's life */
+
+    g_weak_ref_init (ref, self);
+    neo_on_look_changed (on_look_changed, ref);
+  }
   /* a provider names a chat later, or renames a group: the titles read again */
   g_signal_connect_object (msg_directory_get_default (), "changed", G_CALLBACK (reload), self, G_CONNECT_SWAPPED);
   self->refresh_id = g_timeout_add (REFRESH_MS, on_refresh, self);
   reload (self);
   return GTK_WIDGET (self);
+}
+
+/* the look changed: the rows are made again, at the look's avatar size (a weak reference: the list may be gone) */
+static void
+on_look_changed (gpointer data)
+{
+  g_autoptr(GObject) self = g_weak_ref_get (data);
+
+  if (self)
+    reload (MSG_CONVERSATION_LIST (self));
 }
 
 GtkWidget *
