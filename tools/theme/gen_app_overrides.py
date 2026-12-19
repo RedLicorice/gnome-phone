@@ -1,23 +1,28 @@
 #!/usr/bin/python3 -I
-"""gen_app_overrides.py OUTDIR APPDIR...: the Renaissance look for the apps that carry their own palette
-(Messaging, Dialer, Contacts, Calendar ...), as two sheets in OUTDIR: neo-renaissance-apps-night.css (for Bosco and
-Prugna) and neo-renaissance-apps-day.css (for Marmo and Marino). For every CSS rule of the given apps that names a
-colour, emit the same selector with the colour moved into the theme.
-  night: teal becomes lapis (dark) or gold (light), dark neutrals take the night's violet cast, white becomes parchment.
-         The polarity of the app's own palette is kept, so a pair that read in the app reads here too.
-  day:   the lightness is turned over for neutrals (dark surfaces light, light text dark ink), dark teal becomes pale
-         gold, pastel teal deep gold; other hues stay in both. A day look is light: an opaque surface is never allowed
-         to stay dark and a text colour is never allowed to stay light, or a pair the app drew light-on-dark would come
-         out dark-on-dark (and the other way round) after the two ends were moved one at a time.
+"""gen_app_overrides.py OUTDIR APPDIR...: the theme looks for the apps that carry their own palette (Messaging,
+Dialer, Contacts, Calendar ...), as one sheet, OUTDIR/neo-look-apps.css, for every look (Vetro, AMOLED nero and the
+four Rinascimento variants).
+
+A Neo app in a theme look reads like Neo Settings in that look: its pages show the window's look (the glass and its
+washes, the Renaissance marble), the parts libneo's look language names (neo-look.css: cards, list slices, badges,
+titles) are styled there, and this sheet takes over the colours, families and weights the apps' own sheets still
+write. For every CSS rule of the given apps that names a colour, a family or a weight, the same selector with:
+  colours  the look's tokens (defined by neo-style.c before this sheet, so one sheet serves every look):
+           a dark page is transparent, a lighter surface the look's pane (@neo_t_pane), what floats over the content
+           (menus, dialogs, drawers, toasts) the look's float (@neo_t_float), a teal container gold glass, bars
+           transparent (as Settings' headers), dividers the look's stroke; text is Settings' ink and silver
+           (@neo_ink, @neo_silver), teal the gold accent; other hues stay. Text is then checked at 4.5:1 on its
+           surface in every look (alpha gives way first, then the dim role becomes the full one); a pair that cannot
+           reach it is reported.
+  families inherit: the theme's body font (libneo writes it on the window), as Settings' rows
+  weights  the apps' "Bold text" weights (Android's +300: 700 for regular, 800 for medium, 900 for bold) back to
+           the type's own (400, 500, 700), as Settings sets them
 Colours are read in every syntax the apps use: #rrggbb, rgb(), rgba() and the CSS named colours. Alpha is kept.
 
-A third sheet, neo-glass-apps.css, is the glass looks («Vetro», «AMOLED nero») for the same rules: the look's named
-colours (@neo_*), so the apps' pages show the window's glass (see glass_colour).
+The looks' values for the contrast check are read from OUTDIR/neo-looks.h (gen_looks.py, from palette.json).
+libneo's neo_theme_map_rgba and neo_theme_map_ink (neo-style.c) map the colours apps draw in C the same way.
 
-Run by debian/rules before libneo is built, so the sheets follow every change to an app's CSS.
-Loaded by libneo above the apps' own sheets (priority USER), the one of the look's scheme. libneo's neo_theme_map_rgba
-(neo-style.c) is the same mapping for the colours drawn in C: keep them in step.
-
+Run by debian/rules before libneo is built, so the sheet follows every change to an app's CSS.
 Generated: change the mapping here, not in the output."""
 import colorsys
 import glob
@@ -37,206 +42,17 @@ NAMED = {
 }
 NAMED_RE = re.compile(r"(?<![\w-])(%s)(?![\w-])" % "|".join(NAMED), re.I)
 SKIP = ("-light.css", "-black.css")
-# a day look is light: these bounds keep a pair readable after both of its ends were moved
 SURFACE_PROPS = ("background", "background-color", "background-image")
+FLOATING = re.compile(r"popup|dialog|menu|drawer|sheet|toast|snackbar|disambig", re.I)
+BARS = re.compile(r"bar\b|bar[-.:\s]|tabs|toolbar|header|band", re.I)
+WEIGHTS = {"700": "400", "800": "500", "900": "700", "bold": "normal", "bolder": "normal"}
+TARGET = 4.5                                     # WCAG AA for body text
+RULE = re.compile(r"([^{}@]+)\{([^{}]*)\}", re.S)
+TOKEN = re.compile(r"^(?:alpha\(@(\w+), ([\d.]+)\)|@(\w+))$")
 
 
 def to_hls(rgb):
     return colorsys.rgb_to_hls(*(c / 255 for c in rgb))
-
-
-def from_hls(h, l, s):
-    r, g, b = colorsys.hls_to_rgb(h % 1, max(0, min(1, l)), max(0, min(1, s)))
-    return "#%02x%02x%02x" % (round(r * 255), round(g * 255), round(b * 255))
-
-
-def remap_night(h):                                # a "#rrggbb" string, like remap_day
-    hue, l, s = to_hls(parse_hex(h))
-    deg = hue * 360
-    if s < 0.14:                                  # neutrals
-        if l > 0.93:
-            return "#f0e6d0"                      # white text -> parchment
-        if l > 0.75:
-            return from_hls(41 / 360, l * 0.97, 0.22)    # light greys -> warm parchment greys
-        if l < 0.45:
-            return from_hls(250 / 360, l * 0.55, 0.28)   # dark greys -> the night
-        return from_hls(41 / 360, l * 0.9, 0.10)
-    if 140 <= deg <= 230:                         # teal and cyan family
-        if l < 0.42:
-            return from_hls(224 / 360, l * 0.85, 0.52)   # dark teal -> lapis
-        return from_hls(41 / 360, min(l, 0.78), 0.55)    # light teal -> gold
-    return "#" + h                               # other hues (red, orange, calendar colours) stay
-
-
-def remap_day(h):
-    hue, l, s = to_hls(parse_hex(h))
-    deg = hue * 360
-    if s < 0.14:                                  # neutrals: the lightness turned over
-        if l > 0.93:
-            return "#2b2c31"                      # white text -> ink
-        if l > 0.75:
-            return from_hls(225 / 360, 0.2 + (1 - l) * 0.9, 0.08)   # light greys -> dark greys
-        if l < 0.45:
-            return from_hls(40 / 360, 0.97 - l * 0.45, 0.10)        # dark surfaces -> pale warm marble
-        return from_hls(225 / 360, l * 0.85, 0.06)                  # mid greys stay mid, a little darker
-    if 140 <= deg <= 230:                         # teal and cyan family
-        if l < 0.42:
-            return from_hls(41 / 360, 0.97 - l * 0.45, 0.45)        # dark teal (bars, containers) -> pale gold
-        return from_hls(38 / 360, 0.62 - (min(l, 0.78) - 0.42) * 0.55, 0.52)   # pastel teal -> deep gold
-    return "#" + h
-
-
-# The glass looks («Vetro», «AMOLED nero»): the apps' own colours become the look's named colours (defined by
-# neo-style.c before this sheet, so one sheet serves both looks). The window's glass base (neo-glass.css, window.neo)
-# shows through the apps' pages: their dark surfaces turn transparent, a lighter one is a pane of white glass, a teal
-# one gold glass; what floats over the content (menus, dialogs, drawers, toasts) is the look's deep float.
-FLOATING = re.compile(r"popup|dialog|menu|drawer|sheet|toast|snackbar|disambig", re.I)
-BARS = re.compile(r"bar\b|bar[-.:\s]|tabs|toolbar|header|band", re.I)
-
-
-def named(name, alpha):
-    return "@%s" % name if alpha >= 0.999 else "alpha(@%s, %s)" % (name, ("%.3f" % alpha).rstrip("0").rstrip("."))
-
-
-def glass_colour(rgb, alpha, role, sel, prop):
-    """one colour of a glass look, as CSS: the look's named colours, alpha kept"""
-    hue, l, s = to_hls(rgb)
-    teal = s >= 0.14 and 140 <= hue * 360 <= 230
-    neutral = s < 0.14
-    if role == "text":
-        if teal:
-            return named("neo_gold", alpha)                          # the accent
-        if neutral:
-            return named("neo_on_surface_variant" if 0.45 < l <= 0.75 else "neo_on_surface", alpha)
-        return fmt(rgb, alpha)                                   # other hues (red, calendar colours) stay
-    if role == "surface":
-        if re.search(r"divider|separator", sel, re.I):
-            return named("neo_glass_stroke", 1)
-        if re.search(r"underline|indicator|-dot\b|progress", sel, re.I):
-            return named("neo_gold", alpha)
-        if neutral and l < 0.02 and alpha >= 0.999:
-            return "#000000"                                     # black stays black (a screensaver, a viewfinder)
-        if FLOATING.search(sel) and alpha >= 0.999:
-            return named("neo_glass_float", 1)
-        if neutral:
-            if l < 0.2:
-                return "transparent"                             # the page: the window's glass shows
-            return named("neo_white", (0.08 if l < 0.75 else 0.12) * alpha)
-        if teal:
-            if l < 0.42:
-                return named("neo_white", 0.04 * alpha) if BARS.search(sel) else named("neo_gold", 0.28 * alpha)
-            return named("neo_gold", 0.45 * alpha)
-        return fmt(rgb, alpha)
-    # borders, outlines, shadows: a teal edge is gold, a neutral border the glass stroke; shadows stay
-    if teal:
-        return named("neo_gold", alpha)
-    if neutral and prop.startswith("border"):
-        return named("neo_glass_stroke", 1)
-    return fmt(rgb, alpha)
-
-
-def convert_glass(value, role, sel, prop):
-    def sub(m):
-        tok = parse_token(m.group(0))
-        return glass_colour(tok[0], tok[1], role, sel, prop) if tok else m.group(0)
-
-    if role == "surface" and "gradient" in value:
-        role = "other"                                           # a gradient's stops are shades, not a surface
-    return NAMED_RE.sub(sub, COLOR.sub(sub, value))
-
-
-def window_parts_dropped(sel):
-    """the selector without its parts that are the window itself: a transparent window would show the desktop,
-    and the glass base (window.neo, same priority) has to win there"""
-    parts = [p for p in sel.split(",") if not tokens(p)[-1].startswith("window")]
-    return ", ".join(p.strip() for p in parts)
-
-
-# the glass looks' colours text is measured on (palette.json: glass and amoled share their roles, not their base)
-GLASS_BASES = [(0x0c, 0x0d, 0x14), (0, 0, 0)]
-GLASS_RGB = {"neo_white": (255, 255, 255), "neo_gold": (0xd9, 0xb2, 0x6a), "neo_glass_float": (0x16, 0x18, 0x24),
-             "neo_on_surface": (0xee, 0xee, 0xff), "neo_on_surface_variant": (0x99, 0x99, 0xaa),
-             "neo_glass_stroke": (255, 255, 255)}
-NAMED_ALPHA = re.compile(r"^(?:alpha\(@(\w+), ([\d.]+)\)|@(\w+))$")
-
-
-def glass_parse(css):
-    """(rgb, alpha) of one glass colour as glass_colour writes it, or None (transparent, or not a colour)"""
-    m = NAMED_ALPHA.match(css)
-    if m:
-        name = m.group(1) or m.group(3)
-        return (GLASS_RGB[name], float(m.group(2) or 1)) if name in GLASS_RGB else None
-    return parse_token(css)
-
-
-def glass_text(css, bg, warn):
-    """a glass text colour that reads at 4.5:1 on its surface (`bg`: (rgb, alpha) or None, the window) in both glass
-    looks: its alpha gives way first, then the dim role becomes the full one"""
-    tok = glass_parse(css)
-    m = NAMED_ALPHA.match(css)
-    if not tok or not m:
-        return css
-    rgb, alpha = tok
-    name = m.group(1) or m.group(3)
-    plates = [over(bg[0], bg[1], b) if bg else b for b in GLASS_BASES]
-    for cand in ([name, "neo_on_surface"] if name == "neo_on_surface_variant" else [name]):
-        c, a = GLASS_RGB[cand], alpha
-        ok = lambda a: all(contrast(over(c, a, p), p) >= TARGET for p in plates)
-        while a < 0.999 and not ok(a):
-            a = min(1.0, a + 0.05)
-        if ok(a):
-            return named(cand, round(a, 3))
-    warn(css)
-    return css
-
-
-def glass_sheet(dirs):
-    lines = ["/* GENERATED by tools/theme/gen_app_overrides.py: the glass looks for the apps' own palettes. */"]
-    for d in dirs:
-        for path in sorted(glob.glob(os.path.join(d, "src", "*.css"))):
-            if path.endswith(SKIP):
-                continue
-            text = re.sub(r"/\*.*?\*/", "", open(path).read(), flags=re.S)
-            if re.search(r"\.[\w-]+-glass\b", text):
-                continue                                         # an app that draws the glass looks itself
-            lines.append(f"/* {os.path.relpath(path, os.path.dirname(d))} */")
-            rules = [(" ".join(sel.split()), decls_of(body)) for sel, body in RULE.findall(text)]
-            # the glass surface each rule draws on: its own, else the nearest ancestor's in this file
-            bgs = []
-            for sel, decls in rules:
-                c = None
-                for prop, value in decls:
-                    if role_of(prop) == "surface" and "gradient" not in value:
-                        c = glass_parse(convert_glass(value, "surface", sel, prop))
-                        if c:
-                            break
-                bgs.append(c)
-            for i, (sel, decls) in enumerate(rules):
-                keep, window_keep = [], []
-                for prop, value in decls:
-                    new = convert_glass(value, role_of(prop), sel, prop)
-                    if new == value:
-                        continue
-                    if role_of(prop) == "text":
-                        bg = bgs[i]
-                        for order in (range(i - 1, -1, -1), range(i + 1, len(rules))):
-                            for j in order:
-                                if not bg and bgs[j] and is_ancestor(rules[j][0], sel):
-                                    bg = bgs[j]
-                        warn = lambda c, sel=sel: print("glass: %s: %s below 4.5:1" % (sel, c), file=sys.stderr)
-                        new = glass_text(new, bg, warn)
-                    if role_of(prop) == "surface" and new == "transparent":
-                        window_keep.append("%s: %s;" % (prop, new))
-                    else:
-                        keep.append("%s: %s;" % (prop, new))
-                rest = window_parts_dropped(sel)
-                if rest == sel:
-                    keep, window_keep = keep + window_keep, []
-                if keep:
-                    lines.append(sel + " { " + " ".join(keep) + " }")
-                if window_keep and rest:
-                    lines.append(rest + " { " + " ".join(window_keep) + " }")
-    return lines
 
 
 def parse_hex(h):
@@ -259,55 +75,6 @@ def over(fg, alpha, bg):
     return tuple(round(f * alpha + b * (1 - alpha)) for f, b in zip(fg, bg))
 
 
-WINDOW = {"day": (246, 246, 244), "night": (8, 7, 13)}   # the window the apps draw on, per scheme
-TARGET = 4.5                                     # WCAG AA for body text
-
-
-DAY_PLATE = (235, 229, 221)                     # the lightest plate a day fill can be (neo_theme_map_rgba lifts to 0.9)
-
-
-def _walk(rgb, alpha, bgs, dark):
-    """the nearest lightness toward `dark` that reads on every surface in bgs, or None"""
-    hue, l, s = to_hls(rgb)
-    ok = lambda c: all(contrast(over(c, alpha, b), b) >= TARGET for b in bgs)
-    if ok(rgb):
-        return rgb
-    step = -0.02 if dark else 0.02
-    while 0 <= l + step <= 1:
-        l += step
-        c = parse_hex(from_hls(hue, l, s))
-        if ok(c):
-            return c
-    return None
-
-
-def solve(rgb, alpha, bgs, prefer_dark):
-    """the same hue and saturation at a lightness that reads on every surface in `bgs` (the rule's own or its
-    ancestor's, plus — by day — the lightest plate a fill can be). Alpha gives way first: a dim label is a label."""
-    hue, l, s = to_hls(rgb)
-    while alpha < 0.999 and any(contrast(over(rgb, alpha, b), b) < TARGET for b in bgs):
-        alpha = min(1.0, alpha + 0.05)
-    for pool in (bgs, bgs[:1]):
-        for dark in (prefer_dark, not prefer_dark):
-            c = _walk(rgb, alpha, pool, dark)
-            if c:
-                return c, round(alpha, 3)
-    print("%s at %.2f below 4.5:1 on %s" % (fmt(rgb, 1), alpha, bgs), file=sys.stderr)
-    return rgb, round(alpha, 3)
-
-
-def map_rgb(rgb, alpha, role, scheme, bg=None):
-    """one colour, by scheme and by what it is for: text, a surface, or anything else (shadows, borders).
-    Text is resolved against the surface it sits on (`bg`, the rule's own or its ancestor's, else the window)."""
-    h = "%02x%02x%02x" % rgb
-    new = remap_day(h) if scheme == "day" else remap_night(h)
-    if role == "text":
-        ref = bg or WINDOW[scheme]
-        pool = [ref, DAY_PLATE] if scheme == "day" else [ref]
-        return solve(parse_hex(new.lstrip("#")), alpha, pool, scheme == "day")
-    return parse_hex(new.lstrip("#")), alpha
-
-
 def parse_token(tok):
     """(rgb, alpha) of one colour token, or None (a named colour is looked up, rgb() is parsed)"""
     m = HEX.match(tok)
@@ -327,23 +94,72 @@ def fmt(rgb, alpha):
     return "rgba(%d, %d, %d, %s)" % (rgb[0], rgb[1], rgb[2], ("%.3f" % alpha).rstrip("0").rstrip("."))
 
 
-def convert(value, role, scheme, bg=None):
-    def sub_hex(m):
-        rgb, a = parse_token(m.group(0))
-        return fmt(*map_rgb(rgb, a, role, scheme, bg))
-
-    def sub_named(m):
-        rgb, a = parse_token(m.group(0))
-        return fmt(*map_rgb(rgb, a, role, scheme, bg))
-
-    # a shadow, a border or a gradient's stop is left as it was, unless it is a hex colour (as it always was):
-    # turning a scrim light would paint a glow, not a day look
-    if role == "other" or (role == "surface" and value.lstrip().startswith("linear-gradient")):
-        return HEX.sub(lambda m: remap_day(m.group(1)) if scheme == "day" else remap_night(m.group(1)), value)
-    return NAMED_RE.sub(sub_named, COLOR.sub(sub_hex, value))
+def named(name, alpha):
+    return "@%s" % name if alpha >= 0.999 else "alpha(@%s, %s)" % (name, ("%.3f" % alpha).rstrip("0").rstrip("."))
 
 
-RULE = re.compile(r"([^{}@]+)\{([^{}]*)\}", re.S)
+# ---- the looks, for the contrast check: each look's tokens as (rgb, alpha), and the plates its pages sit on
+
+def read_looks(path):
+    text = open(path).read()
+    looks = {}
+    for m in re.finditer(r'\{ "(\w+)", (TRUE|FALSE),(.*?)\n    (NULL|"[^\n]*") \},', text, re.S):
+        lid, body = m.group(1), m.group(3)
+        roles = {k.lower(): parse_hex(v) for k, v in re.findall(r"\[NEO_(\w+)\] = 0x([0-9a-f]{6})", body)}
+        extras = {k: parse_hex(v) for v, k in re.findall(r"0x([0-9a-f]{6}), /\* (\w+) \*/", body)}
+        card_a = parse_token(re.search(r'\n    "([^"]*)", "', body).group(1))
+        glass = {k: parse_token(v) for k, v in re.findall(r"neo_glass_(\w+) (#[0-9a-f]{6}|rgba\([^)]*\))", body)}
+        t = {"neo_ink": (extras["ink"], 1), "neo_silver": (extras["silver"], 1), "neo_gold": (extras["gold"], 1),
+             "neo_white": ((255, 255, 255), 1)}
+        if glass:
+            t.update({"neo_t_pane": ((255, 255, 255), 0.08), "neo_t_float": glass["float"],
+                      "neo_t_stroke": glass["stroke"]})
+            plates = [glass["bg"][0]]
+        else:
+            t.update({"neo_t_pane": card_a, "neo_t_float": (roles["surface_container_highest"], 1),
+                      "neo_t_stroke": (extras["silver"], 0.30)})
+            plates = [extras["wall_a"], extras["wall_b"]]
+        looks[lid] = (t, plates)
+    if not looks:
+        sys.exit("gen_app_overrides: no looks in %s" % path)
+    return looks
+
+
+# ---- the mapping
+
+def look_colour(rgb, alpha, role, sel, prop):
+    """one colour in the theme looks, as CSS: the looks' tokens, alpha kept"""
+    hue, l, s = to_hls(rgb)
+    neutral = s < 0.14 or (max(rgb) - min(rgb)) / 255 < 0.08    # a light tint (#f6f7fb) has next to no colour
+    teal = not neutral and 140 <= hue * 360 <= 230
+    if role == "text":
+        if teal:
+            return named("neo_gold", alpha)                      # the accent
+        if neutral:
+            return named("neo_silver" if 0.45 < l <= 0.75 else "neo_ink", alpha)
+        return fmt(rgb, alpha)                                   # other hues (red, calendar colours) stay
+    if role == "surface":
+        if re.search(r"divider|separator", sel, re.I):
+            return named("neo_t_stroke", 1)
+        if re.search(r"underline|indicator|-dot\b|progress", sel, re.I):
+            return named("neo_gold", alpha)
+        if neutral and l < 0.02 and alpha >= 0.999:
+            return "#000000"                                     # black stays black (a screensaver, a viewfinder)
+        if FLOATING.search(sel) and alpha >= 0.999:
+            return named("neo_t_float", 1)
+        if neutral:
+            return "transparent" if l < 0.2 else named("neo_t_pane", alpha)
+        if teal:
+            if l < 0.42:
+                return "transparent" if BARS.search(sel) else named("neo_gold", 0.28 * alpha)
+            return named("neo_gold", 0.45 * alpha)
+        return fmt(rgb, alpha)
+    # borders, outlines, shadows: a teal edge is gold, a neutral border the look's stroke; shadows stay
+    if teal:
+        return named("neo_gold", alpha)
+    if neutral and prop.startswith("border"):
+        return named("neo_t_stroke", 1)
+    return fmt(rgb, alpha)
 
 
 def role_of(prop):
@@ -352,6 +168,68 @@ def role_of(prop):
     if prop in SURFACE_PROPS:
         return "surface"
     return "other"
+
+
+def convert(value, role, sel, prop):
+    def sub(m):
+        tok = parse_token(m.group(0))
+        return look_colour(tok[0], tok[1], role, sel, prop) if tok else m.group(0)
+
+    def sub_role(m):
+        """libneo's Material roles an app names (Calendar): its surfaces and their text, as its literal colours"""
+        name = m.group(1)
+        if name.startswith("on_surface"):
+            return "@neo_silver" if name.endswith("variant") else "@neo_ink"
+        if role != "surface":
+            return m.group(0)
+        if FLOATING.search(sel):
+            return "@neo_t_float"
+        return "transparent" if name in ("surface", "surface_container_lowest", "surface_container_low") \
+            else "@neo_t_pane"
+
+    if role == "surface" and "gradient" in value:
+        role = "other"                                           # a gradient's stops are shades, not a surface
+    value = re.sub(r"@neo_((?:on_)?surface(?:_container(?:_lowest|_low|_high|_highest)?|_variant)?)\b", sub_role, value)
+    return NAMED_RE.sub(sub, COLOR.sub(sub, value))
+
+
+def token_value(css, t):
+    """(rgb, alpha) of a colour this sheet writes, in one look's tokens; None for transparent or not a colour"""
+    m = TOKEN.match(css)
+    if m:
+        name = m.group(1) or m.group(3)
+        if name not in t:
+            return None
+        rgb, a = t[name]
+        return rgb, a * float(m.group(2) or 1)
+    return parse_token(css)
+
+
+def solve_text(css, bg, looks, warn):
+    """a text colour that reads at 4.5:1 on its surface (`bg`, a colour this sheet writes, or None: the page) in every
+    look: its alpha gives way first, then silver becomes ink"""
+    m = TOKEN.match(css)
+    if not m:
+        return css
+    name, alpha = m.group(1) or m.group(3), float(m.group(2) or 1)
+
+    def reads(cand, a):
+        for t, plates in looks.values():
+            surface = token_value(bg, t) if bg else None
+            for p in plates:
+                plate = over(surface[0], surface[1], p) if surface else p
+                if contrast(over(t[cand][0], a, plate), plate) < TARGET:
+                    return False
+        return True
+
+    for cand in ([name, "neo_ink"] if name == "neo_silver" else [name]):
+        a = alpha
+        while a < 0.999 and not reads(cand, a):
+            a = min(1.0, a + 0.05)
+        if reads(cand, a):
+            return named(cand, round(a, 3))
+    warn(css)
+    return css
 
 
 def decls_of(body):
@@ -373,65 +251,71 @@ def is_ancestor(anc, sel):
     return any(len(ta) < len(tb) and tb[:len(ta)] == ta for tb in (tokens(s) for s in sel.split(",")))
 
 
-def first_colour(value):
-    m = COLOR.search(value) or NAMED_RE.search(value)
-    return parse_token(m.group(0)) if m else None
+def window_parts_dropped(sel):
+    """the selector without its parts that are the window itself: a transparent window would show the desktop,
+    and the look's window (neo-look.css) has to win there"""
+    return ", ".join(p.strip() for p in sel.split(",") if not tokens(p)[-1].startswith("window"))
 
 
-def sheet(dirs, scheme):
-    lines = ["/* GENERATED by tools/theme/gen_app_overrides.py: the Renaissance look for the apps' own palettes, "
-             "%s looks. */" % scheme]
+def sheet(dirs, looks):
+    lines = ["/* GENERATED by tools/theme/gen_app_overrides.py: the theme looks for the apps' own palettes. */"]
     for d in dirs:
         for path in sorted(glob.glob(os.path.join(d, "src", "*.css"))):
             if path.endswith(SKIP):
                 continue
             text = re.sub(r"/\*.*?\*/", "", open(path).read(), flags=re.S)
+            if re.search(r"\.[\w-]+-glass\b", text):
+                continue                                         # an app that draws the theme looks itself
             lines.append(f"/* {os.path.relpath(path, os.path.dirname(d))} */")
             rules = [(" ".join(sel.split()), decls_of(body)) for sel, body in RULE.findall(text)]
-            # the surface each rule draws on: its own background, else the nearest ancestor's in this file
+            # the surface each rule draws on: its own, else the nearest ancestor's in this file
             bgs = []
             for sel, decls in rules:
                 c = None
                 for prop, value in decls:
-                    if prop in SURFACE_PROPS:
-                        c = first_colour(convert(value, "surface", scheme))
-                        if c:
+                    if role_of(prop) == "surface" and "gradient" not in value:
+                        new = convert(value, "surface", sel, prop)
+                        if new != value and new != "transparent":
+                            c = new
                             break
                 bgs.append(c)
             for i, (sel, decls) in enumerate(rules):
-                keep = []
+                keep, window_keep = [], []
                 for prop, value in decls:
-                    bg = None
-                    if role_of(prop) == "text":
-                        bg = bgs[i]
-                        for order in (range(i - 1, -1, -1), range(i + 1, len(rules))):
-                            for j in order:
-                                if bgs[j] and is_ancestor(rules[j][0], sel):
+                    if prop == "font-family":
+                        new = "inherit"
+                    elif prop == "font-weight":
+                        new = WEIGHTS.get(value, value)
+                    else:
+                        new = convert(value, role_of(prop), sel, prop)
+                        if new != value and role_of(prop) == "text":
+                            bg = bgs[i]
+                            for j in list(range(i - 1, -1, -1)) + list(range(i + 1, len(rules))):
+                                if not bg and bgs[j] and is_ancestor(rules[j][0], sel):
                                     bg = bgs[j]
-                                    break
-                            if bg:
-                                break
-                        bg = bg or (WINDOW[scheme], 1.0)
-                        if bg[1] < 0.999:                       # an overlay: what shows through is the window
-                            bg = (over(bg[0], bg[1], WINDOW[scheme]), 1.0)
-                    new = convert(value, role_of(prop), scheme, bg[0] if bg else None)
-                    if new != value:
+                            warn = lambda c, sel=sel: print("%s: %s below 4.5:1" % (sel, c), file=sys.stderr)
+                            new = solve_text(new, bg, looks, warn)
+                    if new == value:
+                        continue
+                    if role_of(prop) == "surface" and new == "transparent":
+                        window_keep.append("%s: %s;" % (prop, new))
+                    else:
                         keep.append("%s: %s;" % (prop, new))
+                rest = window_parts_dropped(sel)
+                if rest == sel:
+                    keep, window_keep = keep + window_keep, []
                 if keep:
                     lines.append(sel + " { " + " ".join(keep) + " }")
+                if window_keep and rest:
+                    lines.append(rest + " { " + " ".join(window_keep) + " }")
     return lines
 
 
 def main():
     out, dirs = sys.argv[1], sys.argv[2:]
-    os.makedirs(out, exist_ok=True)
-    for scheme in ("night", "day"):
-        path = os.path.join(out, f"neo-renaissance-apps-{scheme}.css")
-        lines = sheet(dirs, scheme)
-        open(path, "w").write("\n".join(lines) + "\n")
-        print(path, len(lines), "lines")
-    path = os.path.join(out, "neo-glass-apps.css")
-    lines = glass_sheet(dirs)
+    looks = read_looks(os.path.join(out, "neo-looks.h"))
+    path = os.path.join(out, "neo-look-apps.css")
+    lines = sheet(dirs, looks)
     open(path, "w").write("\n".join(lines) + "\n")
     print(path, len(lines), "lines")
 

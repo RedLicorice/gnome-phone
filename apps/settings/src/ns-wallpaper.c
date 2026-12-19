@@ -571,7 +571,7 @@ card_new (GtkWidget *flow, PickKind kind, const char *path, const char *title)
   }
   gtk_box_append (GTK_BOX (v), frame);
   GtkWidget *l = gtk_label_new (title);
-  gtk_widget_add_css_class (l, "ns-sub");
+  gtk_widget_add_css_class (l, "neo-row-sub");
   gtk_label_set_ellipsize (GTK_LABEL (l), PANGO_ELLIPSIZE_END);
   gtk_box_append (GTK_BOX (v), l);
   gtk_flow_box_append (GTK_FLOW_BOX (flow), v);

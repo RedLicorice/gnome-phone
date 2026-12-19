@@ -84,24 +84,25 @@ static const CalPalette light = {
 };
 
 /* What each colour is for, so a Neo look (de.yesman.GnomePhone.Theme) can take it over: a fill (a surface, a line) or
- * ink (text, glyphs, the accent drawn as a ring or a label). The shadow is left as it is. */
-#define FILL(field) { G_STRUCT_OFFSET (CalPalette, field), FALSE }
-#define INK(field)  { G_STRUCT_OFFSET (CalPalette, field), TRUE }
+ * ink (text, glyphs, the accent drawn as a ring or a label) or a line. The shadow is left as it is. */
+#define FILL(field) { G_STRUCT_OFFSET (CalPalette, field), neo_theme_map_rgba }
+#define INK(field)  { G_STRUCT_OFFSET (CalPalette, field), neo_theme_map_ink }
+#define LINE(field) { G_STRUCT_OFFSET (CalPalette, field), neo_theme_map_line }
 static const struct {
-  gsize    offset;
-  gboolean ink;
+  gsize   offset;
+  GdkRGBA (*map) (const GdkRGBA *);
 } roles[] = {
   FILL (surface), FILL (surface_container_low), FILL (surface_container), FILL (surface_container_high),
-  FILL (surface_container_highest), INK (on_surface), INK (on_surface_variant), FILL (outline), INK (primary),
+  FILL (surface_container_highest), INK (on_surface), INK (on_surface_variant), LINE (outline), INK (primary),
   INK (on_primary), FILL (primary_container), INK (on_primary_container), FILL (secondary_container),
   INK (on_secondary_container),
-  FILL (hour_bg), FILL (future_bg), FILL (past_bg), FILL (grid_line), INK (hour_label), INK (day_label),
+  FILL (hour_bg), FILL (future_bg), FILL (past_bg), LINE (grid_line), INK (hour_label), INK (day_label),
   INK (weekend_label), INK (week_today), INK (now_line), FILL (grid_selected), FILL (clicked), INK (new_event_hint),
   INK (more_events), INK (expand_icon),
   FILL (month_focus_bg), FILL (month_other_bg), FILL (month_today_bg), INK (month_number), INK (month_other_number),
   INK (month_day_names), INK (month_weekend_names), INK (month_week_number), INK (month_event_text),
-  INK (month_event_extra), FILL (month_grid_line),
-  FILL (agenda_separator), INK (agenda_past_present), INK (agenda_day_text), INK (agenda_title), INK (agenda_when),
+  INK (month_event_extra), LINE (month_grid_line),
+  LINE (agenda_separator), INK (agenda_past_present), INK (agenda_day_text), INK (agenda_title), INK (agenda_when),
   INK (agenda_declined_title), INK (agenda_declined_when),
   INK (selected_number), FILL (switch_thumb_off), FILL (switch_track_off),
 };
@@ -123,7 +124,7 @@ theme_palette (void)
     {
       guint32 *value = G_STRUCT_MEMBER_P (&themed, roles[i].offset);
       GdkRGBA c = cal_argb (*value);
-      GdkRGBA mapped = roles[i].ink ? neo_theme_map_ink (&c) : neo_theme_map_rgba (&c);
+      GdkRGBA mapped = roles[i].map (&c);
 
       *value = argb_of (&mapped);
     }

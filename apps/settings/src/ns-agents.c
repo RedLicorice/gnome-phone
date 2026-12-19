@@ -339,7 +339,7 @@ agents_done (JsonObject *root, const char *err, gpointer data)
                                               str_of (obj_of (obj_of (root, "levels"), "labels"), "off"));
       add_row (ag, b, "action-unavailable-symbolic", "red", sub, blocked_tapped);
     }
-  gtk_label_set_text (GTK_LABEL (g_object_get_data (G_OBJECT (ag->group), "ns-group-title")), ui (ag, "title"));
+  gtk_label_set_text (GTK_LABEL (g_object_get_data (G_OBJECT (ag->group), "neo-group-title")), ui (ag, "title"));
   ns_group_set_visible (ag->group, TRUE);
   gtk_label_set_text (GTK_LABEL (ag->none), n ? ui (ag, "description") : ui (ag, "none"));
   gtk_widget_set_visible (ag->none, TRUE);

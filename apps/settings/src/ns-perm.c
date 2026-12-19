@@ -136,7 +136,7 @@ static GtkWidget *
 mark_suffix (GtkWidget *row)
 {
   GtkWidget *mark = gtk_image_new_from_icon_name ("object-select-symbolic");
-  gtk_widget_add_css_class (mark, "ns-accent");
+  gtk_widget_add_css_class (mark, "neo-accent");
   gtk_widget_set_opacity (mark, 0);
   ns_row_suffix (row, mark);
   return mark;
@@ -605,7 +605,7 @@ detail_open (GtkWidget *row, gpointer data)
     gtk_label_set_wrap (GTK_LABEL (l), TRUE);
     gtk_label_set_selectable (GTK_LABEL (l), TRUE);
     gtk_widget_add_css_class (l, "monospace");
-    gtk_widget_add_css_class (l, "ns-sub");
+    gtk_widget_add_css_class (l, "neo-row-sub");
     ns_row_widget (g, NULL, l);
   }
   ns_push (page);

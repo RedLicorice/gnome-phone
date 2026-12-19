@@ -352,6 +352,7 @@ make_bar (CallHistory *self)
   gtk_widget_set_hexpand (title, TRUE);
   gtk_widget_set_margin_start (title, TITLE_START - UP_SIZE);
   gtk_widget_add_css_class (title, "dialer-history-title");
+  gtk_widget_add_css_class (title, "neo-head");
   gtk_box_append (GTK_BOX (bar), title);
 
   self->overflow = neo_icon_button_new ("dialer-more-symbolic");

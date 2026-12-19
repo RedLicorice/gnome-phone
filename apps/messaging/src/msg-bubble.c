@@ -83,20 +83,14 @@ msg_bubble_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
 
   gsk_rounded_rect_init_from_rect (&shape, &GRAPHENE_RECT_INIT (0, 0, gtk_widget_get_width (widget),
                                                                 gtk_widget_get_height (widget)), RADIUS);
-  /* the CSS background (messaging.css's bubbles) is drawn already; a colour of its own (a contact's) over it, in
-   * the look in force, worked out at every draw so a theme change shows at once */
-  if (self->color.alpha > 0)
+  /* the CSS background is drawn already: messaging.css's bubbles in the stock look, a card of the shared look language
+   * in a theme look (neo-look.css). A contact's own colour is the stock look's alone */
+  if (self->color.alpha > 0 && !neo_theme_look ())
     {
-      GdkRGBA color = neo_theme_map_rgba (&self->color);
-
       gtk_snapshot_push_rounded_clip (snapshot, &shape);
-      gtk_snapshot_append_color (snapshot, &color, &shape.bounds);
+      gtk_snapshot_append_color (snapshot, &self->color, &shape.bounds);
       gtk_snapshot_pop (snapshot);
     }
-  if (neo_theme_is_glass () && (self->color.alpha > 0 || gtk_widget_has_css_class (widget, "msg-in")
-                                || gtk_widget_has_css_class (widget, "msg-out")
-                                || gtk_widget_has_css_class (widget, "msg-sel")))
-    neo_glass_append (snapshot, &shape, 0);   /* a pane of glass: its edge and lit rim */
   gtk_widget_snapshot_child (widget, self->child, snapshot);
 }
 

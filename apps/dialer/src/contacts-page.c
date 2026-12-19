@@ -9,6 +9,7 @@
 
 #include <glib/gi18n.h>
 #include <math.h>
+#include <neo.h>
 #include <spongy-gtk.h>
 
 #define LIST_PAD_BOTTOM 88      /* floating_action_button_list_bottom_padding */
@@ -124,7 +125,7 @@ contacts_content_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
   const Entry *entry = self->entry;
   double width = gtk_widget_get_width (widget), height = gtk_widget_get_height (widget);
   double x = TARGET_START + PHOTO + NAME_START;
-  GdkRGBA color = text_rgb (COLOR_TEXT_PRIMARY);
+  GdkRGBA raw = text_rgb (COLOR_TEXT_PRIMARY), color = neo_theme_map_ink (&raw);
   GdkTexture *photo = entry->photo ? avatar_photo (widget, entry->uid, entry->photo) : NULL;
 
   if (self->laid_out != width)
@@ -199,7 +200,7 @@ contacts_row_size_allocate (GtkWidget *widget, int width, int height, int baseli
 static void
 draw_section (GtkSnapshot *snapshot, PangoLayout *layout, double top)
 {
-  GdkRGBA color = text_rgb (COLOR_ACCENT_TEXT);
+  GdkRGBA raw = text_rgb (COLOR_ACCENT_TEXT), color = neo_theme_map_ink (&raw);
   PangoRectangle ink, logical;
 
   /* centred in the 56 dp square, by its line box as the TextView centres it */
@@ -534,7 +535,12 @@ build_rows (gpointer data)
           child = gtk_widget_get_next_sibling (child);
         }
       else
-        gtk_box_append (GTK_BOX (self->list), GTK_WIDGET (contacts_row_new (self, entry, first)));
+        {
+          GtkWidget *row = GTK_WIDGET (contacts_row_new (self, entry, first));
+
+          gtk_widget_add_css_class (row, "neo-li");   /* a slice of the list's card in a theme look */
+          gtk_box_append (GTK_BOX (self->list), row);
+        }
     }
   self->n_rows = i;
   if (i < self->entries->len)
@@ -709,6 +715,7 @@ contacts_page_init (ContactsPage *self)
 
   /* the RecyclerView: no side padding, 88 dp of room at the foot */
   self->list = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  gtk_widget_add_css_class (self->list, "neo-list");   /* one card in a theme look (neo-look.css) */
   gtk_widget_set_margin_bottom (self->list, LIST_PAD_BOTTOM);
   gtk_widget_set_valign (self->list, GTK_ALIGN_START);
   self->add = add_contact_row (self);

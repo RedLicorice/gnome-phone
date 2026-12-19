@@ -16,6 +16,7 @@
 #define COLUMN          CT_ROW_HEADER_COL_DP
 #define PHOTO           CT_ROW_PHOTO_DP
 #define CHECKBOX        32.0                    /* AppCompatCheckBox: abc_btn_check_material's 32 dp */
+#define CARD_MARGIN     14.0                    /* a theme look's card, inset as Settings' cards */
 #define NAME_STYLE      CT_TEXT (CT_ROW_NAME_SP, CT_WEIGHT_REGULAR)
 #define SNIPPET_STYLE   CT_TEXT (CT_ROW_SECONDARY_SP, CT_WEIGHT_REGULAR)
 /* SectionHeaderStyle: 16 sp bold, which Bold text takes past Roboto's heaviest; it renders at 900 */
@@ -219,7 +220,7 @@ draw_header (CtList *self, GtkWidget *widget, GtkSnapshot *snapshot, const char 
 {
   PangoLayout *layout = header_layout (self, widget, label);
   PangoRectangle logical;
-  GdkRGBA color = ct_rgba (CT_C_SECTION_HEADER);
+  GdkRGBA header = ct_rgba (CT_C_SECTION_HEADER), color = neo_theme_map_ink (&header);
 
   pango_layout_get_extents (layout, NULL, &logical);
   text_draw (snapshot, layout, HEADER_STYLE, (COLUMN - logical.width / (double) PANGO_SCALE) / 2,
@@ -241,7 +242,8 @@ draw_row (CtList *self, GtkWidget *widget, GtkSnapshot *snapshot, guint index, d
   CtRow *row = &g_array_index (self->rows->rows, CtRow, index);
   double left = (self->search ? 0 : COLUMN) + CT_ROW_GAP_HEADER_PHOTO_DP;
   double x, text_width, text_height, text_top;
-  GdkRGBA name_color = ct_rgba (CT_C_LIST_NAME), snippet_color = ct_rgba (CT_C_LIST_SECONDARY);
+  GdkRGBA name = ct_rgba (CT_C_LIST_NAME), secondary = ct_rgba (CT_C_LIST_SECONDARY);
+  GdkRGBA name_color = neo_theme_map_ink (&name), snippet_color = neo_theme_map_ink (&secondary);
   Press *press = press_of (self, (int) index);
   RowText *text;
   GdkTexture *photo;
@@ -260,7 +262,8 @@ draw_row (CtList *self, GtkWidget *widget, GtkSnapshot *snapshot, guint index, d
     }
 
   /* the section's first row shows its letter, or the star for the favourites (ContactListItemView.setSectionHeader) */
-  if (!self->search && row->first && row->section >= 0)
+  /* (a theme look shows the window under the pinned letter: a row's own letter under it would show twice) */
+  if (!self->search && row->first && row->section >= 0 && !(neo_theme_look () && top < ROW))
     {
       const CtSection *section = &g_array_index (self->rows->sections, CtSection, row->section);
 
@@ -309,7 +312,7 @@ draw_pinned_header (CtList *self, GtkWidget *widget, GtkSnapshot *snapshot, doub
   const CtSection *section = index >= 0 ? ct_rows_section_at (self->rows, (guint) index) : NULL;
   double y = 0, alpha = 1;
   const CtSection *next;
-  GdkRGBA background = ct_rgba (CT_C_WINDOW_BG);
+  GdkRGBA window_bg = ct_rgba (CT_C_WINDOW_BG), background = neo_theme_map_rgba (&window_bg);   /* a theme look: the window shows */
 
   if (!section || section->rank == CT_BUCKET_FAVOURITES)
     return;
@@ -344,6 +347,18 @@ ct_list_content_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
     return;
   first = MAX (0, (int) floor ((scrolled - self->top_padding) / ROW));
   last = MIN ((int) n_rows (self) - 1, (int) floor ((scrolled + height - self->top_padding) / ROW));
+  /* a theme look: the rows on one card of the shared look language, as Settings' lists (its letter column outside) */
+  if (neo_theme_look ())
+    {
+      GskRoundedRect card;
+      double left = self->search ? CARD_MARGIN : COLUMN - CARD_MARGIN;
+
+      gsk_rounded_rect_init_from_rect (&card, &GRAPHENE_RECT_INIT ((float) left, (float) (self->top_padding - scrolled),
+                                                                   (float) (width - left - CARD_MARGIN),
+                                                                   (float) (n_rows (self) * ROW)),
+                                       neo_card_radius ());
+      neo_card_append (snapshot, &card);
+    }
   /* the texts of rows that went off screen go */
   {
     GHashTableIter iter;

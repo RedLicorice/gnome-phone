@@ -200,7 +200,7 @@ status (GDBusConnection *bus, const char *sender, const char *path, const char *
     e->passed = MAX (e->passed, e->stages);
     device_call (e->bus, e->device, "Release", NULL, NULL, NULL, NULL, NULL);
     e->claimed = FALSE;
-    gtk_widget_add_css_class (e->icon, "ns-accent");
+    gtk_widget_add_css_class (e->icon, "neo-accent");
     g_autofree char *hint = g_strdup_printf (_ ("%s is ready."), finger_label (e->finger));
     enroll_show (e, _ ("Fingerprint added"), hint, BUTTON_DONE);
     return;
@@ -239,7 +239,7 @@ status (GDBusConnection *bus, const char *sender, const char *path, const char *
     }
   }
   if (done && e->enrolling == FALSE && !g_str_equal (result, "enroll-completed"))
-    gtk_widget_remove_css_class (e->icon, "ns-accent");
+    gtk_widget_remove_css_class (e->icon, "neo-accent");
 }
 
 static void
@@ -369,7 +369,7 @@ enroll_page (GDBusConnection *bus, const char *device, const char *finger)
   gtk_drawing_area_set_content_width (GTK_DRAWING_AREA (e->ring), 200);
   gtk_drawing_area_set_content_height (GTK_DRAWING_AREA (e->ring), 200);
   gtk_drawing_area_set_draw_func (GTK_DRAWING_AREA (e->ring), ring_draw, e, NULL);
-  gtk_widget_add_css_class (e->ring, "ns-accent");
+  gtk_widget_add_css_class (e->ring, "neo-accent");
   gtk_overlay_set_child (GTK_OVERLAY (overlay), e->ring);
   e->icon = gtk_image_new_from_icon_name ("auth-fingerprint-symbolic");
   gtk_image_set_pixel_size (GTK_IMAGE (e->icon), 96);

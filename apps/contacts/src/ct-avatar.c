@@ -4,6 +4,7 @@
 #include "ct-ui.h"
 
 #include "avatar.h"
+#include <neo.h>
 
 #include <math.h>
 
@@ -81,11 +82,18 @@ ct_avatar_snapshot (GtkSnapshot *snapshot, GtkWidget *widget, double cx, double 
       return;
     }
   index = ct_avatar_color_index (uid);
-  {
-    GdkRGBA fill = ct_rgba (index < 0 ? CT_TILE_DEFAULT : CT_TILE_COLORS[index]);
-
+  GdkRGBA fill = ct_rgba (index < 0 ? CT_TILE_DEFAULT : CT_TILE_COLORS[index]);
+  /* a theme look: a badge as Settings draws it (the look's disc, the tile's colour as the look's tint in its letter);
+   * the stock look: the coloured tile with a white letter */
+  gboolean themed = neo_theme_look () != NULL;
+  if (themed)
+    {
+      gtk_snapshot_pop (snapshot);
+      neo_badge_append (snapshot, &circle);
+      gtk_snapshot_push_rounded_clip (snapshot, &circle);
+    }
+  else
     gtk_snapshot_append_color (snapshot, &fill, &box);
-  }
   /* no lookup key: the display name picks the colour and no letter is drawn (ContactPhotoManager :397-405) */
   letter = uid && *uid ? ct_tile_letter (display_name) : 0;
   if (letter)
@@ -93,7 +101,7 @@ ct_avatar_snapshot (GtkSnapshot *snapshot, GtkWidget *widget, double cx, double 
       char text[8] = { 0 };
       g_autoptr(PangoLayout) layout = NULL;
       PangoRectangle ink, logical;
-      GdkRGBA white = ct_rgba (CT_TILE_LETTER);
+      GdkRGBA white = themed ? neo_theme_tint (&fill) : ct_rgba (CT_TILE_LETTER);
 
       g_unichar_to_utf8 (letter, text);
       /* Paint text is not touched by Bold text: sans-serif 400 at 67 % of the tile */

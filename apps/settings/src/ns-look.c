@@ -84,21 +84,11 @@ load_css (void)
       g_bytes_unref (b);
     }
   }
-  /* the theme's fonts: display for the titles, mono for the data; the body is the system's font (ns_theme_follow) */
-  g_autofree char *name = theme ? g_settings_get_string (theme, "name") : NULL;
-  g_autofree char *display = theme ? neo_theme_font (theme, name, "display") : NULL;
-  g_autofree char *mono = theme ? neo_theme_font (theme, name, "mono") : NULL;
-  if (display && *display) {
-    g_autofree char *fams = neo_font_css_families (display, look && !look->glass ? "serif" : "sans-serif");
-    g_string_append_printf (sheet, "window.ns-window .ns-big, window.ns-window .ns-huge, window.ns-window .ns-head, "
-                                   "window.ns-window .ns-big-title, window.ns-window dialog .heading, "
-                                   "window.ns-window dialog .title-2, window.ns-window dialog .title-4 "
-                                   "{ font-family: %s; }\n", fams);
-  }
-  if (mono && *mono) {
-    g_autofree char *fams = neo_font_css_families (mono, "monospace");
-    g_string_append_printf (sheet, "window.ns-ren .ns-group-title, .ns-editor { font-family: %s; }\n", fams);
-  }
+  /* the look language every Neo app shares (libneo's neo-look.css: cards, rows, badges, titles, switches), with the
+   * look's colours and the theme's fonts (display for the titles, mono for the data; the body is the system's font,
+   * ns_theme_follow) */
+  g_autofree char *shared = neo_look_css ();
+  g_string_append (sheet, shared);
   gtk_css_provider_load_from_string (css, sheet->str);
   g_string_free (sheet, TRUE);
 }
@@ -111,6 +101,7 @@ mark_window (void)
                                          "ns-look-amoled" };
   for (guint i = 0; i < G_N_ELEMENTS (classes); i++)
     gtk_widget_remove_css_class (window, classes[i]);
+  neo_window_mark_look (window);   /* libneo's classes: its shared look sheet matches them */
   if (!look)
     return;
   g_autofree char *id = g_strconcat ("ns-look-", look->id, NULL);

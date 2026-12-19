@@ -570,12 +570,22 @@ make_message (ConversationView *self, const SmsMessage *message, gboolean cluste
   /* white for the ones sent from here, primary for an incoming one, blue when selected (§2.3; messaging.css, so the
    * looks map them); an incoming one from a contact in the contact's colour. A sticker shown on its own is drawn
    * without a bubble, but a selected one still shows it is selected */
+  /* a theme look draws every bubble as a card of the shared look language (neo-look.css); the owner's own and a
+   * selected one are "on" (gold glass, a gold rule) */
+  if (selected || !preview || g_strcmp0 (message->part->kind, "sticker") != 0 || message->part->caption)
+    gtk_widget_add_css_class (bubble, "neo-card");   /* a sticker alone has no bubble */
   if (selected)
-    gtk_widget_add_css_class (bubble, "msg-sel");
+    {
+      gtk_widget_add_css_class (bubble, "msg-sel");
+      gtk_widget_add_css_class (bubble, "neo-picked");
+    }
   else if (preview && g_strcmp0 (message->part->kind, "sticker") == 0 && !message->part->caption)
     ;
   else if (!incoming)
-    gtk_widget_add_css_class (bubble, "msg-out");
+    {
+      gtk_widget_add_css_class (bubble, "msg-out");
+      gtk_widget_add_css_class (bubble, "neo-on");
+    }
   else if (sender && sender->is_contact)
     {
       color = msg_avatar_color (sender->identifier);
@@ -1260,6 +1270,8 @@ make_compose (ConversationView *self)
   gtk_widget_add_css_class (self->hint, "msg-compose-hint");
   gtk_overlay_add_overlay (GTK_OVERLAY (field_box), self->hint);
   gtk_widget_add_css_class (field_box, "msg-compose-field");
+  gtk_widget_add_css_class (field_box, "neo-card");   /* a field is a card of the shared look language */
+  gtk_widget_add_css_class (field_box, "neo-field");
   gtk_widget_set_hexpand (field_box, TRUE);
   gtk_widget_set_valign (field_box, GTK_ALIGN_END);
   gtk_widget_set_margin_start (field_box, ROW_SIDE_PADDING);

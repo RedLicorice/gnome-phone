@@ -144,6 +144,16 @@ palette_css (void)
       g_string_append_printf (css, "@define-color neo_card_a %s;\n@define-color neo_rim %s;\n"
                                    "@define-color neo_cardsh %s;\n",
                               look->card_a, look->rim, look->cardsh);
+      if (look->glass)
+        g_string_append (css, look->glass);   /* @neo_glass_*: the look's glass block (base, float, strokes, washes) */
+      /* the look's tokens for the apps' own colours (neo-look-apps.css, gen_app_overrides.py): a pane, what floats
+       * over the content, a stroke */
+      g_string_append (css, look->glass
+                       ? "@define-color neo_t_pane alpha(@neo_card, 0.08);\n@define-color neo_t_float @neo_glass_float;\n"
+                         "@define-color neo_t_stroke @neo_glass_stroke;\n"
+                       : "@define-color neo_t_pane @neo_card_a;\n"
+                         "@define-color neo_t_float @neo_surface_container_highest;\n"
+                         "@define-color neo_t_stroke alpha(@neo_silver, 0.30);\n");
     }
   return css;
 }
@@ -367,9 +377,10 @@ fonts_css (GString *css)
 {
   struct { const char *role, *selectors, *fallback; } role[] = {
     { "body", "window.neo", "\"Neo Roboto\", Roboto, sans-serif" },
-    { "display", ".neo-display-large, .neo-headline-large, .neo-title-large, .neo-app-bar-title, .neo-dialog-title",
+    { "display", ".neo-display-large, .neo-headline-large, .neo-title-large, .neo-app-bar-title, .neo-dialog-title, "
+                ".neo-large-title, .neo-head, .neo-big-title",
       "\"Neo Roboto\", serif" },
-    { "mono", ".neo-tabular", "monospace" },
+    { "mono", ".neo-tabular, window.neo-ren .neo-group-title", "monospace" },
   };
   g_autofree char *name = g_settings_get_string (theme_settings, "name");
   for (guint i = 0; i < G_N_ELEMENTS (role); i++)
@@ -381,9 +392,8 @@ fonts_css (GString *css)
     }
 }
 
-/* the palette as @define-color lines, then neo.css. The Renaissance theme is a second sheet above the apps' own (USER
- * priority, with the palette again: colour names are per sheet): the ornament, and the recoloured palettes of the
- * apps that carry their own (neo-renaissance-apps-day.css or -night.css, generated, by the look's scheme) */
+/* the palette as @define-color lines, then neo.css. A theme look is a second sheet above the apps' own (USER priority,
+ * with the palette again): the apps' own colours in the look, the look's sheet and the shared look language */
 static void
 load_css (void)
 {
@@ -393,24 +403,44 @@ load_css (void)
   g_string_free (css, TRUE);
 
   css = palette_css ();
-  if (neo_theme_is_glass ())
+  if (look)
     {
-      /* the glass look: its glass block, the apps' own colours made glass (their pages show the window's glass), then
-       * its surfaces (no Renaissance ornament; the type is the theme's fonts, below) */
-      g_string_append (css, look->glass);   /* @neo_glass_*: the look's glass block (base, float, strokes, washes) */
-      add_sheet (css, "/de/yesman/neo/neo-glass-apps.css");
-      add_sheet (css, "/de/yesman/neo/neo-glass.css");
-    }
-  else if (look)
-    {
-      add_sheet (css, look->day ? "/de/yesman/neo/neo-renaissance-apps-day.css"
-                                : "/de/yesman/neo/neo-renaissance-apps-night.css");
-      add_sheet (css, "/de/yesman/neo/neo-renaissance.css");
+      /* a theme look: the apps' own colours in the look's tokens (their pages show the look's window), the look's own
+       * sheet for libneo's widgets (glass, or the Renaissance type and ornament), then the look language Neo Settings
+       * shares (neo-look.css: the window, cards, rows, badges, titles) */
+      add_sheet (css, "/de/yesman/neo/neo-look-apps.css");
+      add_sheet (css, look->glass ? "/de/yesman/neo/neo-glass.css" : "/de/yesman/neo/neo-renaissance.css");
+      add_sheet (css, "/de/yesman/neo/neo-look.css");
     }
   if (theme_settings)
     fonts_css (css);   /* every theme has its fonts */
   gtk_css_provider_load_from_string (theme_provider, css->str);
   g_string_free (css, TRUE);
+}
+
+static const NeoLook *look_wanted (void);
+static void           look_setup  (void);
+static void           mark_window (GtkWidget *window);
+
+char *
+neo_look_css (void)
+{
+  look_setup ();
+  look = look_wanted ();   /* read now: an app without neo_init has no handler keeping it */
+  GString *css = palette_css ();
+  if (look)
+    add_sheet (css, "/de/yesman/neo/neo-look.css");
+  if (theme_settings)
+    fonts_css (css);
+  return g_string_free (css, FALSE);
+}
+
+void
+neo_window_mark_look (GtkWidget *window)
+{
+  look_setup ();
+  look = look_wanted ();
+  mark_window (window);
 }
 
 /* a key of the theme setting, when the schema has it (a phone with an older schema has no day-look and night-look) */
@@ -472,7 +502,8 @@ static void
 mark_window (GtkWidget *window)
 {
   static const char *const classes[] = { "neo-look-day", "neo-look-night", "neo-look-marble", "neo-look-sea",
-                                         "neo-look-forest", "neo-look-plum", "neo-look-glass", "neo-look-amoled" };
+                                         "neo-look-forest", "neo-look-plum", "neo-look-glass", "neo-look-amoled",
+                                         "neo-glass", "neo-ren" };
   for (guint i = 0; i < G_N_ELEMENTS (classes); i++)
     gtk_widget_remove_css_class (window, classes[i]);
   if (!look)
@@ -480,6 +511,7 @@ mark_window (GtkWidget *window)
   g_autofree char *id = g_strconcat ("neo-look-", look->id, NULL);
   gtk_widget_add_css_class (window, look->day ? "neo-look-day" : "neo-look-night");
   gtk_widget_add_css_class (window, id);
+  gtk_widget_add_css_class (window, look->glass ? "neo-glass" : "neo-ren");   /* neo-look.css */
 }
 
 /* who wants to hear that the look changed (the widgets that draw with colours of their own, not through CSS) */
@@ -504,6 +536,15 @@ neo_on_look_changed (void (*cb) (gpointer), gpointer data)
   look_handlers = g_slist_append (look_handlers, handler);
 }
 
+/* every widget under @w draws again: those that draw in C (avatars, bubbles, grids) take the new look */
+static void
+redraw_all (GtkWidget *w)
+{
+  gtk_widget_queue_draw (w);
+  for (GtkWidget *c = gtk_widget_get_first_child (w); c; c = gtk_widget_get_next_sibling (c))
+    redraw_all (c);
+}
+
 /* the theme setting or the system style changed: the look is worked out again, and everything follows it, live */
 static void
 on_theme_changed (GSettings *settings, const char *key, gpointer data)
@@ -522,7 +563,7 @@ on_theme_changed (GSettings *settings, const char *key, gpointer data)
       GtkWidget *w = g_list_model_get_item (windows, i);
       if (gtk_widget_has_css_class (w, "neo"))
         mark_window (w);
-      gtk_widget_queue_draw (w);
+      redraw_all (w);
       g_object_unref (w);
     }
   for (GSList *l = look_handlers; l; l = l->next)
@@ -533,9 +574,8 @@ on_theme_changed (GSettings *settings, const char *key, gpointer data)
     }
 }
 
-/* The Renaissance look for the apps that carry colours of their own (Messaging's #b8ebf3 FAB, Dialer's teal ...): the
- * same mapping as tools/theme/gen_app_overrides.py does for their CSS. Teal and cyan pastels go gold, dark teal goes
- * lapis, neutrals take the night's violet cast, white goes to parchment; other hues stay. Identity in the stock look. */
+/* The theme looks for the colours an app draws itself (Messaging's bubbles and FAB, Calendar's grid ...): the same
+ * mapping as tools/theme/gen_app_overrides.py does for their CSS, in the look's tokens. Identity in the stock look. */
 static void
 rgb_to_hls (double r, double g, double b, double *h, double *l, double *s)
 {
@@ -554,133 +594,103 @@ rgb_to_hls (double r, double g, double b, double *h, double *l, double *s)
     *h = ((r - g) / d + 4) / 6;
 }
 
-static double
-hue_channel (double p, double q, double t)
-{
-  if (t < 0) t += 1;
-  if (t > 1) t -= 1;
-  if (t < 1. / 6) return p + (q - p) * 6 * t;
-  if (t < 1. / 2) return q;
-  if (t < 2. / 3) return p + (q - p) * (2. / 3 - t) * 6;
-  return p;
-}
-
-static void
-hls_to_rgb (double h, double l, double s, GdkRGBA *out)
-{
-  if (s == 0)
-    {
-      out->red = out->green = out->blue = l;
-      return;
-    }
-  double q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
-  out->red = hue_channel (p, q, h + 1. / 3);
-  out->green = hue_channel (p, q, h);
-  out->blue = hue_channel (p, q, h - 1. / 3);
-}
-
-/* an app's own colour in the look in force: a fill (`ink` FALSE: a surface, a line) or the text and glyphs drawn on
- * one (`ink` TRUE) */
 static GdkRGBA
-map_rgba (const GdkRGBA *c, gboolean ink)
+rgba_of (guint32 rgb, float alpha)
+{
+  return (GdkRGBA) { ((rgb >> 16) & 0xff) / 255.f, ((rgb >> 8) & 0xff) / 255.f, (rgb & 0xff) / 255.f, alpha };
+}
+
+typedef enum { MAP_FILL, MAP_INK, MAP_LINE } MapRole;
+
+/* the look's pane (a lighter surface): white glass, or the Renaissance card at its alpha */
+static GdkRGBA
+pane (float alpha)
+{
+  GdkRGBA out = { 1, 1, 1, 0.08f };
+  if (!look->glass && !gdk_rgba_parse (&out, look->card_a))
+    out = rgba_of (look->card, 0.8f);
+  out.alpha *= alpha;
+  return out;
+}
+
+static GdkRGBA
+map_rgba (const GdkRGBA *c, MapRole role)
 {
   if (!look)
     return *c;
   double h, l, s;
-  GdkRGBA out = *c;
   rgb_to_hls (c->red, c->green, c->blue, &h, &l, &s);
-  double deg = h * 360;
-  if (look->glass && ink)
+  /* grey when it has next to no colour: a light tint (#f6f7fb) has a high HLS saturation and almost no chroma */
+  double chroma = MAX (c->red, MAX (c->green, c->blue)) - MIN (c->red, MIN (c->green, c->blue));
+  gboolean neutral = s < 0.14 || chroma < 0.08;
+  gboolean teal = !neutral && h * 360 >= 140 && h * 360 <= 230;
+  GdkRGBA out = *c;
+  switch (role)
     {
-      /* the glass looks' text, as gen_app_overrides.py's: the look's text roles, teal is the gold accent */
-      gboolean teal = s >= 0.14 && deg >= 140 && deg <= 230;
+    case MAP_INK:   /* text and glyphs: Settings' ink and silver, teal the gold accent */
       if (teal)
-        out = (GdkRGBA) { ((look->gold >> 16) & 0xff) / 255.f, ((look->gold >> 8) & 0xff) / 255.f,
-                          (look->gold & 0xff) / 255.f, 1 };
-      else if (s < 0.14)
-        out = neo_color (l > 0.45 && l <= 0.75 ? NEO_ON_SURFACE_VARIANT : NEO_ON_SURFACE);
-      out.alpha = c->alpha;
+        out = rgba_of (look->gold, c->alpha);
+      else if (neutral)
+        out = rgba_of (l > 0.45 && l <= 0.75 ? look->silver : look->ink, c->alpha);
+      return out;
+    case MAP_LINE:  /* grid lines, separators: the look's stroke */
+      if (teal)
+        return rgba_of (look->gold, 0.55f * c->alpha);
+      if (!look->glass || !look->glass_edge || !gdk_rgba_parse (&out, look->glass_edge))
+        out = rgba_of (look->glass ? 0xffffff : look->silver, look->glass ? 0.10f : 0.30f);
+      out.alpha *= c->alpha;
+      return out;
+    case MAP_FILL:  /* surfaces: a dark one shows the window's look, a lighter one is a pane, teal is gold glass */
+      if (neutral)
+        return l < 0.2 ? (GdkRGBA) { 0, 0, 0, 0 } : pane (c->alpha);
+      if (teal)
+        return rgba_of (look->gold, (l < 0.42 ? 0.28f : 0.45f) * c->alpha);
+      out.alpha = 0.35f * c->alpha;   /* other hues (a contact's colour): tinted glass */
       return out;
     }
-  if (look->glass)
-    {
-      /* the glass looks: a fill is a pane of glass over the window's glass, as gen_app_overrides.py makes the apps'
-       * surfaces: neutral is white glass, teal gold glass, other hues keep their colour, tinted */
-      gboolean teal = s >= 0.14 && deg >= 140 && deg <= 230;
-      if (s < 0.14)
-        out = (GdkRGBA) { 1, 1, 1, (l < 0.2 ? 0.06f : 0.10f) * c->alpha };
-      else if (teal)
-        out = (GdkRGBA) { ((look->gold >> 16) & 0xff) / 255.f, ((look->gold >> 8) & 0xff) / 255.f,
-                          (look->gold & 0xff) / 255.f, (l < 0.42 ? 0.28f : 0.45f) * c->alpha };
-      else
-        out.alpha = 0.35f * c->alpha;
-      return out;
-    }
-  if (look->day)
-    {
-      /* by day the apps' dark surfaces turn light and their light text dark (same hue families): neutrals invert
-       * their lightness, dark teal (bars, containers) turns pale gold, pastel teal (FABs, accents) turns deep gold.
-       * A fill is the surface of the label or the glyph drawn on it, so whatever shade the app gave it, by day it
-       * ends light: the labels are day ink (gen_app_overrides.py solves them against this). */
-      if (s < 0.14)
-        {
-          if (l > 0.93)
-            out = (GdkRGBA) { 0x2b / 255., 0x2c / 255., 0x31 / 255., c->alpha };
-          else if (l > 0.75)
-            hls_to_rgb (225. / 360, 0.2 + (1 - l) * 0.9, 0.08, &out);
-          else if (l < 0.45)
-            hls_to_rgb (40. / 360, 0.97 - l * 0.45, 0.10, &out);
-          else
-            hls_to_rgb (225. / 360, l * 0.85, 0.06, &out);
-        }
-      else if (deg >= 140 && deg <= 230)
-        {
-          if (l < 0.42)
-            hls_to_rgb (41. / 360, 0.97 - l * 0.45, 0.45, &out);
-          else
-            hls_to_rgb (38. / 360, 0.62 - (MIN (l, 0.78) - 0.42) * 0.55, 0.52, &out);
-        }
-      out.alpha = c->alpha;
-      if (ink)
-        return out;
-      rgb_to_hls (out.red, out.green, out.blue, &h, &l, &s);
-      if (l < 0.80)
-        hls_to_rgb (h, 0.80 + (1 - l) * 0.10, s, &out);
-      out.alpha = c->alpha;
-      return out;
-    }
-  if (s < 0.14)
-    {
-      if (l > 0.93)
-        out = (GdkRGBA) { 0xf0 / 255., 0xe6 / 255., 0xd0 / 255., c->alpha };
-      else if (l > 0.75)
-        hls_to_rgb (41. / 360, l * 0.97, 0.22, &out);
-      else if (l < 0.45)
-        hls_to_rgb (250. / 360, l * 0.55, 0.28, &out);
-      else
-        hls_to_rgb (41. / 360, l * 0.9, 0.10, &out);
-    }
-  else if (deg >= 140 && deg <= 230)
-    {
-      if (l < 0.42)
-        hls_to_rgb (224. / 360, l * 0.85, 0.52, &out);
-      else
-        hls_to_rgb (41. / 360, MIN (l, 0.78), 0.55, &out);
-    }
-  out.alpha = c->alpha;
   return out;
 }
 
 GdkRGBA
 neo_theme_map_rgba (const GdkRGBA *c)
 {
-  return map_rgba (c, FALSE);
+  return map_rgba (c, MAP_FILL);
 }
 
 GdkRGBA
 neo_theme_map_ink (const GdkRGBA *c)
 {
-  return map_rgba (c, TRUE);
+  return map_rgba (c, MAP_INK);
+}
+
+GdkRGBA
+neo_theme_map_line (const GdkRGBA *c)
+{
+  return map_rgba (c, MAP_LINE);
+}
+
+/* the theme setting and the system style, read: the look in force. Neo Settings, which lays no libneo stylesheet on
+ * the display, needs only this (neo_look_css, neo_window_mark_look) */
+static void
+look_setup (void)
+{
+  static gboolean done;
+  if (done)
+    return;
+  done = TRUE;
+
+  GSettingsSchemaSource *source = g_settings_schema_source_get_default ();
+  GSettingsSchema *schema = source ? g_settings_schema_source_lookup (source, "de.yesman.GnomePhone.Theme", TRUE) : NULL;
+  GSettingsSchema *iface = source ? g_settings_schema_source_lookup (source, "org.gnome.desktop.interface", TRUE) : NULL;
+  if (iface && g_settings_schema_has_key (iface, "color-scheme"))
+    iface_settings = g_settings_new_full (iface, NULL, NULL);
+  g_clear_pointer (&iface, g_settings_schema_unref);
+  if (schema)
+    {
+      theme_settings = g_settings_new_full (schema, NULL, NULL);
+      g_settings_schema_unref (schema);
+      look = look_wanted ();
+    }
 }
 
 void
@@ -695,19 +705,11 @@ neo_init (void)
   bindtextdomain (GETTEXT_PACKAGE, LOCALEDIR);
   bind_textdomain_codeset (GETTEXT_PACKAGE, "UTF-8");
 
-  GSettingsSchemaSource *source = g_settings_schema_source_get_default ();
-  GSettingsSchema *schema = source ? g_settings_schema_source_lookup (source, "de.yesman.GnomePhone.Theme", TRUE) : NULL;
-  GSettingsSchema *iface = source ? g_settings_schema_source_lookup (source, "org.gnome.desktop.interface", TRUE) : NULL;
-  if (iface && g_settings_schema_has_key (iface, "color-scheme"))
+  look_setup ();
+  if (iface_settings)
+    g_signal_connect (iface_settings, "changed::color-scheme", G_CALLBACK (on_theme_changed), NULL);
+  if (theme_settings)
     {
-      iface_settings = g_settings_new_full (iface, NULL, NULL);
-      g_signal_connect (iface_settings, "changed::color-scheme", G_CALLBACK (on_theme_changed), NULL);
-    }
-  g_clear_pointer (&iface, g_settings_schema_unref);
-  if (schema)
-    {
-      theme_settings = g_settings_new_full (schema, NULL, NULL);
-      g_settings_schema_unref (schema);
       g_signal_connect (theme_settings, "changed::name", G_CALLBACK (on_theme_changed), NULL);
       g_signal_connect (theme_settings, "changed::day-look", G_CALLBACK (on_theme_changed), NULL);
       g_signal_connect (theme_settings, "changed::night-look", G_CALLBACK (on_theme_changed), NULL);
@@ -909,4 +911,86 @@ neo_glass_append (GtkSnapshot *snapshot, const GskRoundedRect *rect, float t)
   float widths[4] = { 1, 1, 1, 1 };
   GdkRGBA colors[4] = { stroke, stroke, stroke, stroke };
   gtk_snapshot_append_border (snapshot, rect, widths, colors);
+}
+/* ---- a row's round badge in a theme look (neo-look.css's .neo-badge, for what is drawn in C: an avatar's disc) -- */
+
+void
+neo_badge_append (GtkSnapshot *snapshot, const GskRoundedRect *disc)
+{
+  if (!look)
+    return;
+  GdkRGBA fill = look->glass ? (GdkRGBA) { 1, 1, 1, 0.06f } : rgba_of (look->role[NEO_SURFACE_CONTAINER_HIGH], 1);
+  GdkRGBA ring = look->glass ? (GdkRGBA) { 1, 1, 1, 0.12f } : rgba_of (look->silver, 0.45f);
+  float widths[4] = { 1, 1, 1, 1 };
+  GdkRGBA rings[4] = { ring, ring, ring, ring };
+
+  gtk_snapshot_push_rounded_clip (snapshot, disc);
+  gtk_snapshot_append_color (snapshot, &fill, &disc->bounds);
+  gtk_snapshot_pop (snapshot);
+  gtk_snapshot_append_border (snapshot, disc, widths, rings);
+}
+
+GdkRGBA
+neo_theme_tint (const GdkRGBA *c)
+{
+  if (!look)
+    return *c;
+  double h, l, s;
+  rgb_to_hls (c->red, c->green, c->blue, &h, &l, &s);
+  double deg = h * 360;
+  guint32 ok = 0x5ad08a;   /* the glass looks' ok green (palette.json glass.ok) */
+  if (s < 0.14 || MAX (c->red, MAX (c->green, c->blue)) - MIN (c->red, MIN (c->green, c->blue)) < 0.08)
+    return rgba_of (look->silver, c->alpha);
+  if (deg >= 200 && deg < 300)                              /* blue, violet, purple */
+    return rgba_of (look->accent, c->alpha);
+  if (deg >= 140)                                           /* teal and cyan: the gold accent */
+    return rgba_of (look->gold, c->alpha);
+  if (deg >= 75)                                            /* green, lime */
+    return rgba_of (look->glass ? ok : look->gold, c->alpha);
+  if (deg >= 20 && deg < 75)                                /* orange, yellow */
+    return rgba_of (look->role[NEO_TERTIARY], c->alpha);
+  return rgba_of (look->role[NEO_ERROR], c->alpha);         /* red, pink */
+}
+
+void
+neo_card_append (GtkSnapshot *snapshot, const GskRoundedRect *card)
+{
+  if (!look)
+    return;
+  float widths[4] = { 1, 1, 1, 1 };
+  if (look->glass)
+    {
+      /* white glass, the look's stroke, and the lens: a lit rim on top, a darker one below */
+      GdkRGBA fill = { 1, 1, 1, 0.06f }, stroke = { 1, 1, 1, 0.10f };
+      GdkRGBA lit = { 1, 1, 1, 0.16f }, dark = { 0, 0, 0, 0.28f };
+      if (look->glass_edge)
+        gdk_rgba_parse (&stroke, look->glass_edge);   /* the look's edge (AMOLED: stronger) */
+      GdkRGBA strokes[4] = { stroke, stroke, stroke, stroke };
+      gtk_snapshot_push_rounded_clip (snapshot, card);
+      gtk_snapshot_append_color (snapshot, &fill, &card->bounds);
+      gtk_snapshot_append_inset_shadow (snapshot, card, &lit, 0, 1, 0, 0);
+      gtk_snapshot_append_inset_shadow (snapshot, card, &dark, 0, -1, 0, 0);
+      gtk_snapshot_pop (snapshot);
+      gtk_snapshot_append_border (snapshot, card, widths, strokes);
+      return;
+    }
+  /* the Renaissance card: the look's card at its alpha, a lit rim on top and a soft shadow under it */
+  GdkRGBA fill, rim, shadow;
+  if (!gdk_rgba_parse (&fill, look->card_a))
+    fill = rgba_of (look->card, 0.8f);
+  if (!gdk_rgba_parse (&rim, look->rim))
+    rim = (GdkRGBA) { 1, 1, 1, 0.06f };
+  if (!gdk_rgba_parse (&shadow, look->cardsh))
+    shadow = (GdkRGBA) { 0, 0, 0, 0.5f };
+  gtk_snapshot_append_outset_shadow (snapshot, card, &shadow, 0, 6, 0, 20);
+  gtk_snapshot_push_rounded_clip (snapshot, card);
+  gtk_snapshot_append_color (snapshot, &fill, &card->bounds);
+  gtk_snapshot_append_inset_shadow (snapshot, card, &rim, 0, 1, 0, 0);
+  gtk_snapshot_pop (snapshot);
+}
+
+float
+neo_card_radius (void)
+{
+  return look && !look->glass ? 20 : 18;
 }

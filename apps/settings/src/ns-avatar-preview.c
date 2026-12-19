@@ -331,7 +331,7 @@ preview_new (JsonObject *conf, gboolean poses_strip)
   p->area = gtk_drawing_area_new ();
   /* on a card, as the kiosk's pictures of her have a backdrop: on the page's bare black a black coat and her black
    * outline vanished (the Tortoiseshell looked half a face) */
-  gtk_widget_add_css_class (p->area, "ns-card");
+  gtk_widget_add_css_class (p->area, "neo-card");
   gtk_widget_add_css_class (p->area, "ns-avatar-face");
   gtk_widget_set_hexpand (p->area, TRUE);
   gtk_drawing_area_set_draw_func (GTK_DRAWING_AREA (p->area), draw, p, NULL);

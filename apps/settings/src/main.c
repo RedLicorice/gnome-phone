@@ -339,7 +339,7 @@ main_page (void)
   title_box = gtk_label_new (_ ("Settings"));
   gtk_label_set_xalign (GTK_LABEL (title_box), 0);
   gtk_widget_set_hexpand (title_box, TRUE);
-  gtk_widget_add_css_class (title_box, "ns-big");
+  gtk_widget_add_css_class (title_box, "neo-large-title");
   search_entry = gtk_search_entry_new ();
   gtk_search_entry_set_placeholder_text (GTK_SEARCH_ENTRY (search_entry), _ ("Search settings"));
   gtk_widget_set_hexpand (search_entry, TRUE);

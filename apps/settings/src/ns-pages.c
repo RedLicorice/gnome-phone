@@ -1010,7 +1010,7 @@ ns_page_battery (GtkWidget *row, gpointer data)
   gtk_box_append (GTK_BOX (v), ch->bar);
   ch->state = gtk_label_new ("");
   gtk_label_set_xalign (GTK_LABEL (ch->state), 0);
-  gtk_widget_add_css_class (ch->state, "ns-sub");
+  gtk_widget_add_css_class (ch->state, "neo-row-sub");
   gtk_box_append (GTK_BOX (v), ch->state);
   ns_row_widget (g, NULL, v);
   ns_charge_limit_add (page, c);
@@ -1056,7 +1056,7 @@ static void
 accent_toggled (GtkToggleButton *b, GSettings *iface)
 {
   if (gtk_toggle_button_get_active (b))
-    g_settings_set_enum (iface, "accent-color", GPOINTER_TO_INT (g_object_get_data (G_OBJECT (b), "ns-accent")));
+    g_settings_set_enum (iface, "accent-color", GPOINTER_TO_INT (g_object_get_data (G_OBJECT (b), "neo-accent")));
 }
 
 static GtkWidget *
@@ -1080,7 +1080,7 @@ accent_picker (GSettings *iface)
     else
       first = b;
     gtk_toggle_button_set_active (GTK_TOGGLE_BUTTON (b), (int) i == cur);
-    g_object_set_data (G_OBJECT (b), "ns-accent", GINT_TO_POINTER (i));
+    g_object_set_data (G_OBJECT (b), "neo-accent", GINT_TO_POINTER (i));
     g_signal_connect (b, "toggled", G_CALLBACK (accent_toggled), iface);
     gtk_flow_box_append (GTK_FLOW_BOX (flow), b);
   }
@@ -1240,7 +1240,7 @@ theme_card (const char *id)
   gtk_box_append (GTK_BOX (v), frame);
   g_autofree char *title = theme_title (id);
   GtkWidget *l = gtk_label_new (title);
-  gtk_widget_add_css_class (l, "ns-title");
+  gtk_widget_add_css_class (l, "neo-row-title");
   gtk_label_set_ellipsize (GTK_LABEL (l), PANGO_ELLIPSIZE_END);
   gtk_box_append (GTK_BOX (v), l);
   return v;
@@ -1783,9 +1783,9 @@ ns_page_about (GtkWidget *row, gpointer data)
   GtkWidget *head = gtk_box_new (GTK_ORIENTATION_VERTICAL, 4);
   gtk_widget_add_css_class (head, "ns-about-head");
   GtkWidget *name = gtk_label_new (g_get_host_name ());
-  gtk_widget_add_css_class (name, "ns-big");
+  gtk_widget_add_css_class (name, "neo-large-title");
   GtkWidget *ml = gtk_label_new (model ? model : "");
-  gtk_widget_add_css_class (ml, "ns-sub");
+  gtk_widget_add_css_class (ml, "neo-row-sub");
   gtk_box_append (GTK_BOX (head), name);
   gtk_box_append (GTK_BOX (head), ml);
   gtk_box_append (GTK_BOX (c), head);
