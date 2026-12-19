@@ -395,9 +395,10 @@ load_css (void)
   css = palette_css ();
   if (neo_theme_is_glass ())
     {
-      /* the glass look: the apps' own colours as at night, then its surfaces (no Renaissance ornament; the type is the theme's fonts, below) */
-      add_sheet (css, "/de/yesman/neo/neo-renaissance-apps-night.css");
+      /* the glass look: its glass block, the apps' own colours made glass (their pages show the window's glass), then
+       * its surfaces (no Renaissance ornament; the type is the theme's fonts, below) */
       g_string_append (css, look->glass);   /* @neo_glass_*: the look's glass block (base, float, strokes, washes) */
+      add_sheet (css, "/de/yesman/neo/neo-glass-apps.css");
       add_sheet (css, "/de/yesman/neo/neo-glass.css");
     }
   else if (look)
@@ -587,6 +588,20 @@ neo_theme_map_rgba (const GdkRGBA *c)
   GdkRGBA out = *c;
   rgb_to_hls (c->red, c->green, c->blue, &h, &l, &s);
   double deg = h * 360;
+  if (look->glass)
+    {
+      /* the glass looks: a fill is a pane of glass over the window's glass, as gen_app_overrides.py makes the apps'
+       * surfaces: neutral is white glass, teal gold glass, other hues keep their colour, tinted */
+      gboolean teal = s >= 0.14 && deg >= 140 && deg <= 230;
+      if (s < 0.14)
+        out = (GdkRGBA) { 1, 1, 1, (l < 0.2 ? 0.06f : 0.10f) * c->alpha };
+      else if (teal)
+        out = (GdkRGBA) { ((look->gold >> 16) & 0xff) / 255.f, ((look->gold >> 8) & 0xff) / 255.f,
+                          (look->gold & 0xff) / 255.f, (l < 0.42 ? 0.28f : 0.45f) * c->alpha };
+      else
+        out.alpha = 0.35f * c->alpha;
+      return out;
+    }
   if (look->day)
     {
       /* by day the apps' dark surfaces turn light and their light text dark (same hue families): neutrals invert

@@ -21,7 +21,9 @@ TEST_LIBS := $(CURDIR)/obj-top/libspongy:$(CURDIR)/obj-libneo
 # each project is configured right before it is built (it needs the ones before it built)
 override_dh_auto_configure:
 
+# libneo's look sheets for the apps' own colours are generated from the apps' CSS, so they never lag behind it
 override_dh_auto_build:
+	python3 -I tools/theme/gen_app_overrides.py libneo $(foreach a,$(APPS),apps/$(a))
 	set -e; for p in $(PROJECTS); do \
 		b=obj-$${p%%:*}; s=$${p#*:}; \
 		dh_auto_configure --sourcedirectory=$$s --builddirectory=$$b; \

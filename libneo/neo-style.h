@@ -68,7 +68,7 @@ gboolean neo_theme_is_day (void);
 /* A colour an app brings of its own, as the Renaissance look wants it (unchanged in the stock look). At night: teal and
  * cyan pastels to gold, dark teal to lapis, neutrals to the night, white to parchment. By day the reverse for the
  * lightness: dark surfaces to light ones, light text to dark ink, dark teal to pale gold, pastel teal to deep gold.
- * See neo-pressable fills. */
+ * In the glass looks a pane of glass: neutral white glass, teal gold glass, other hues tinted. See neo-pressable fills. */
 GdkRGBA  neo_theme_map_rgba (const GdkRGBA *color);
 
 /* Each theme's fonts (owner 2026-12-14; setting de.yesman.GnomePhone.Theme fonts): per theme (a value of the setting
