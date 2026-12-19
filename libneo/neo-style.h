@@ -65,14 +65,14 @@ const char *neo_theme_look (void);
 void    neo_on_look_changed (void (*cb) (gpointer), gpointer data);
 /* Whether the look in force is a light one (marble, sea). FALSE in the stock look, which is always dark. */
 gboolean neo_theme_is_day (void);
-/* A colour an app brings of its own, as the Renaissance look wants it (unchanged in the stock look). At night: teal and
- * cyan pastels to gold, dark teal to lapis, neutrals to the night, white to parchment. By day the reverse for the
- * lightness: dark surfaces to light ones, light text to dark ink, dark teal to pale gold, pastel teal to deep gold.
- * In the glass looks a pane of glass: neutral white glass, teal gold glass, other hues tinted. See neo-pressable fills. */
+/* A colour an app draws of its own in a theme look, as gen_app_overrides.py maps the apps' CSS (unchanged in the stock
+ * look). A fill: a dark one shows the window's look (transparent), a lighter one is the look's pane, teal is gold
+ * glass, other hues tinted glass. See neo-pressable fills. */
 GdkRGBA  neo_theme_map_rgba (const GdkRGBA *color);
-/* The same for the text and glyphs an app draws in colours of its own: by day light text turns dark ink, in the glass
- * looks the look's text roles (teal is the gold accent); never lifted to a fill's lightness. */
+/* the same for text and glyphs: the look's ink, silver for a mid grey, teal the gold accent */
 GdkRGBA  neo_theme_map_ink  (const GdkRGBA *color);
+/* the same for lines (a grid, a separator): the look's stroke */
+GdkRGBA  neo_theme_map_line (const GdkRGBA *color);
 
 /* Each theme's fonts (owner 2026-12-14; setting de.yesman.GnomePhone.Theme fonts): per theme (a value of the setting
  * name) a chain per role, "display", "body" or "mono"; "" is the stock face. libneo's sheet uses the theme in force's,
@@ -103,6 +103,12 @@ GdkRGBA neo_rgba_mix    (const GdkRGBA *a, const GdkRGBA *b, float t);
  * (neo_window_get_overlay). With NEO_SHOT=file.png set, it renders itself to that file once it shows and on each
  * SIGUSR1: a picture of the UI for testing, made offscreen, so it works behind the lock screen too. */
 GtkWidget  *neo_window_new         (GtkApplication *app);
+/* The theme look's language (neo-look.css, with the look's colours and fonts) as one stylesheet, for a window libneo does
+ * not style (Neo Settings: its AdwApplicationWindow); empty of rules in the stock look. Free it. */
+char       *neo_look_css           (void);
+/* the look's window classes (neo-glass or neo-ren, neo-look-<id>, neo-look-day|night) on such a window, again after a
+ * theme change */
+void        neo_window_mark_look   (GtkWidget *window);
 void        neo_window_set_content (GtkWindow *window, GtkWidget *content);
 /* the same overlay for a window that is no neo_window_new (an AdwApplicationWindow, which takes its content its own
  * way): `content` inside it, returned for the caller to set as the window's content */
@@ -125,5 +131,19 @@ void    neo_label_set_font_padding (GtkWidget *label, double size);
 /* A symbolic icon from the icon theme, drawn at `size` dp in `color` (an Android icon with its tint) */
 void    neo_snapshot_icon (GtkSnapshot *snapshot, GtkWidget *widget, const char *icon_name, double x, double y,
                            double size, const GdkRGBA *color);
+
+
+/* In a theme look, the disc of a row's round badge (neo-look.css's .neo-badge) in @disc, for a badge drawn in C (an
+ * avatar); nothing in the stock look */
+void     neo_badge_append (GtkSnapshot *snapshot, const GskRoundedRect *disc);
+/* the look's tint for a colour an app gives a row's glyph or letter (neo-look.css's .neo-tint-*: blue to the accent,
+ * teal to gold, green to the ok green, orange to the tertiary, red to the error, grey to silver); unchanged in the
+ * stock look */
+GdkRGBA  neo_theme_tint   (const GdkRGBA *color);
+
+/* In a theme look, a card of the shared look language (neo-look.css's .neo-card) in @card, for a card drawn in C (a
+ * list that draws its own rows); nothing in the stock look. neo_card_radius: its corners */
+void     neo_card_append  (GtkSnapshot *snapshot, const GskRoundedRect *card);
+float    neo_card_radius  (void);
 
 G_END_DECLS

@@ -1325,6 +1325,8 @@ title_label (const char *text)
 {
   GtkWidget *label = fm_label (text, "fm-title", 18, FALSE);
 
+  gtk_widget_add_css_class (label, "neo-head");   /* a page's title in its bar, as Settings' */
+
   gtk_widget_set_valign (label, GTK_ALIGN_CENTER);
   gtk_widget_set_hexpand (label, TRUE);
   gtk_widget_set_margin_start (label, 16);

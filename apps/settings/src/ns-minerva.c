@@ -1123,7 +1123,7 @@ fill_llm (Mn *m)
     if (active)
       on = str_of (o, "id");
   }
-  GtkWidget *title = g_object_get_data (G_OBJECT (m->llm_stats_g), "ns-group-title");
+  GtkWidget *title = g_object_get_data (G_OBJECT (m->llm_stats_g), "neo-group-title");
   if (on && title)
     gtk_label_set_text (GTK_LABEL (title), llm_name (m, on));
   ns_group_set_visible (m->llm_stats_g, on != NULL);

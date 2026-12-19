@@ -3,9 +3,8 @@
   <gresource prefix="/de/yesman/neo">
     <file>neo.css</file>
     <file>neo-renaissance.css</file>
-    <file>neo-renaissance-apps-day.css</file>
-    <file>neo-renaissance-apps-night.css</file>
-    <file>neo-glass-apps.css</file>
     <file>neo-glass.css</file>
+    <file>neo-look-apps.css</file>
+    <file>neo-look.css</file>
   </gresource>
 </gresources>

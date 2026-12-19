@@ -102,16 +102,25 @@ dialer_nav_bar_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
 {
   DialerNavBar *self = DIALER_NAV_BAR (widget);
   double width = gtk_widget_get_width (widget), col = column (self);
-  GdkRGBA background = text_rgb (BACKGROUND), pill = text_rgb (PILL);
+  GdkRGBA bg = text_rgb (BACKGROUND), pill_raw = text_rgb (PILL);
+  /* a theme look: the look's colours (the bar shows the window's look under a hairline, as libneo's nav bar) */
+  GdkRGBA background = neo_theme_map_rgba (&bg), pill = neo_theme_map_rgba (&pill_raw);
 
   gtk_snapshot_append_color (snapshot, &background, &GRAPHENE_RECT_INIT (0, 0, width, gtk_widget_get_height (widget)));
+  if (neo_theme_look ())
+    {
+      GdkRGBA line = neo_theme_map_line (&bg);
+
+      gtk_snapshot_append_color (snapshot, &line, &GRAPHENE_RECT_INIT (0, 0, width, 1));
+    }
   for (guint i = 0; i < self->items->len; i++)
     {
       Item *item = self->items->pdata[i];
       gboolean selected = (int) i == self->selected;
       double cx = col * i + col / 2;
-      GdkRGBA icon = text_rgb (selected ? ICON_SELECTED : COLOR_ICON);
-      GdkRGBA label = text_rgb (selected ? COLOR_TEXT_PRIMARY : COLOR_TEXT_SECONDARY);
+      GdkRGBA icon_raw = text_rgb (selected ? ICON_SELECTED : COLOR_ICON);
+      GdkRGBA label_raw = text_rgb (selected ? COLOR_TEXT_PRIMARY : COLOR_TEXT_SECONDARY);
+      GdkRGBA icon = neo_theme_map_ink (&icon_raw), label = neo_theme_map_ink (&label_raw);
 
       /* ActiveIndicatorTransform: scaleX 0.4 → 1 and alpha 0 → 1 with the progress */
       if (item->progress > 0)
@@ -123,7 +132,7 @@ dialer_nav_bar_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
 
           /* pill.xml's round ends, drawn at 64 dp and squeezed by the view's scaleX: they go elliptical */
           gsk_rounded_rect_init (&rounded, &rect, &corner, &corner, &corner, &corner);
-          pill.alpha = item->progress;
+          pill.alpha = item->progress * neo_theme_map_rgba (&pill_raw).alpha;
           gtk_snapshot_push_rounded_clip (snapshot, &rounded);
           gtk_snapshot_append_color (snapshot, &pill, &rect);
           gtk_snapshot_pop (snapshot);

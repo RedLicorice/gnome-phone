@@ -2,6 +2,7 @@
 #include "msg-avatar.h"
 
 #include <math.h>
+#include <neo.h>
 
 #define TILE_LETTER_RATIO 0.67          /* letter_to_tile_ratio */
 #define TILE_ICON 32                    /* ic_person_light, 24 dp scaled 1.33x */
@@ -124,12 +125,15 @@ push_circle (GtkSnapshot *snapshot, double x, double y, double d)
 
 /* the glyph, centred on its ink rather than on its line (AvatarRequest draws at the text bounds' centre) */
 static void
-draw_letter (MsgAvatar *self, GtkSnapshot *snapshot, const char *letter, double x, double y, double d)
+draw_letter (MsgAvatar *self, GtkSnapshot *snapshot, const char *letter, double x, double y, double d,
+             const GdkRGBA *color)
 {
   PangoLayout *layout = gtk_widget_create_pango_layout (GTK_WIDGET (self), letter);
-  PangoFontDescription *font = pango_font_description_from_string ("Neo Roboto");
+  /* a theme look: the theme's type (the widget's family, from libneo's sheet), as Settings' rows */
+  PangoFontDescription *font = neo_theme_look ()
+    ? pango_font_description_copy (pango_context_get_font_description (pango_layout_get_context (layout)))
+    : pango_font_description_from_string ("Neo Roboto");
   PangoRectangle ink;
-  GdkRGBA white = { 1, 1, 1, 1 };
 
   /* Paint text: sans-serif-medium, 500, which Bold text does not adjust */
   pango_font_description_set_weight (font, 500);
@@ -139,7 +143,7 @@ draw_letter (MsgAvatar *self, GtkSnapshot *snapshot, const char *letter, double 
   gtk_snapshot_save (snapshot);
   gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT (x + (d - ink.width) / 2 - ink.x,
                                                           y + (d - ink.height) / 2 - ink.y));
-  gtk_snapshot_append_layout (snapshot, layout, &white);
+  gtk_snapshot_append_layout (snapshot, layout, color);
   gtk_snapshot_restore (snapshot);
   pango_font_description_free (font);
   g_object_unref (layout);
@@ -166,14 +170,27 @@ draw_person (MsgAvatar *self, GtkSnapshot *snapshot, const Person *person, doubl
 {
   GdkRGBA white = { 1, 1, 1, 1 };
 
+  /* a theme look: the row's badge, as Settings draws it (the look's disc, the tile's colour as the look's tint in its
+   * letter or glyph); the stock look: the coloured tile with a white letter */
+  gboolean themed = neo_theme_look () != NULL;
+  GdkRGBA ink = themed ? neo_theme_tint (&person->color) : white;
+
+  if (themed && !person->photo)
+    {
+      GskRoundedRect disc;
+
+      gsk_rounded_rect_init_from_rect (&disc, &GRAPHENE_RECT_INIT (x, y, d, d), d / 2);
+      neo_badge_append (snapshot, &disc);
+    }
   push_circle (snapshot, x, y, d);
   if (person->photo)
     gtk_snapshot_append_texture (snapshot, person->photo, &GRAPHENE_RECT_INIT (x, y, d, d));
   else
     {
-      gtk_snapshot_append_color (snapshot, &person->color, &GRAPHENE_RECT_INIT (x, y, d, d));
+      if (!themed)
+        gtk_snapshot_append_color (snapshot, &person->color, &GRAPHENE_RECT_INIT (x, y, d, d));
       if (person->letter)
-        draw_letter (self, snapshot, person->letter, x, y, d);
+        draw_letter (self, snapshot, person->letter, x, y, d, &ink);
       else
         {
           /* its size on a whole tile; a group's smaller circles scale it with them (the 42 dp tile is the
@@ -181,7 +198,7 @@ draw_person (MsgAvatar *self, GtkSnapshot *snapshot, const Person *person, doubl
           double icon = d >= 42 ? TILE_ICON : d * TILE_ICON / 42;
 
           draw_icon (self, snapshot, "messaging-person-symbolic", x + (d - icon) / 2, y + (d - icon) / 2, icon,
-                     &white);
+                     &ink);
         }
     }
   gtk_snapshot_pop (snapshot);

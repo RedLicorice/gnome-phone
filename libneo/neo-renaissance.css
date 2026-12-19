@@ -12,12 +12,8 @@
  * this file animates: idle costs no CPU or GPU. Silver hairlines (1px) are the ornament; gold is for focus and accents only;
  * the glow is an edge light on focus. */
 
-/* --- the window: the marble of the look as a gradient (no texture per app: cheap), cards float on it */
-
-window.neo {
-  background-image: linear-gradient(to bottom, @neo_wall_a, @neo_wall_b);
-  color: @neo_ink;
-}
+/* --- the window (the marble of the look as a gradient) and the cards floating on it: neo-look.css, shared with Neo
+ * Settings */
 
 /* --- type: the families come from the theme's fonts (setting fonts, per theme; neo-style.c writes them
  * into a sheet after this one); only weights and colours are here */
@@ -52,13 +48,6 @@ window.neo {
 
 .neo-nav-item { color: alpha(@neo_ink, 0.6); }
 .neo-nav-item.selected { color: @neo_primary; }
-
-/* a card is the look's card colour at its alpha, a lit rim on top and a soft shadow under it (the mockup's .card) */
-.neo-card {
-  background-color: @neo_card_a;
-  border-radius: 14px;
-  box-shadow: inset 0 1px 0 @neo_rim, 0 6px 20px @neo_cardsh;
-}
 
 /* a dialog: hairline, a gap, a second hairline (an engraved double rule) */
 .neo-dialog {

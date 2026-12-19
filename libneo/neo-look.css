@@ -1,0 +1,154 @@
+/* The Neo look language of the theme looks, shared by Neo Settings and every Neo app: one set of rules, so a page of
+ * any app reads like a page of Settings in the same theme. libneo loads it after the look's own sheets (neo-glass.css
+ * or neo-renaissance.css); Neo Settings appends it to its sheet (neo_look_css). The rules match the window classes
+ * libneo puts on a themed window (neo_window_mark_look): neo-glass («Vetro», «AMOLED nero») or neo-ren (Rinascimento,
+ * by day and by night), so the stock look never sees them. Colours are the look's (@neo_*, neo-style.c from
+ * tools/theme/palette.json); the alphas are the recipe.
+ *
+ * The parts, by class:
+ *   neo-card                     a card (a group of rows, a bubble, a field)
+ *   neo-list > neo-li            a long list drawn as one card, its items divided by inset lines
+ *   neo-li (neo-li-first, -last) a list whose rows come and go (a GtkListView): each item a slice of one card
+ *   neo-large-title, neo-head    a main page's big title; a page's title in its bar
+ *   neo-row-title, neo-row-sub   a row's title and its line under it; neo-note, neo-group-title
+ *   neo-badge (+ neo-tint-*)     a row's round icon: a disc with the row's colour in its glyph or letter
+ *   neo-chip                     a small pill
+ *   neo-field                    a card one types in: the gold ring while it has the focus
+ *   neo-on                       what is on or the owner's own: gold glass (glass), a gold rule (Rinascimento)
+ *   neo-picked, neo-strong       a selected item (the gold ring); what wants attention in a row (unread)
+ *   neo-accent                   the accent colour on text or a glyph */
+
+/* ==== the glass looks ==== */
+
+window.neo-glass {
+  background-color: @neo_glass_bg;
+  background-image: radial-gradient(circle farthest-side at 0% 0%, @neo_glass_wash_a, transparent 70%),
+                    radial-gradient(circle farthest-side at 100% 100%, @neo_glass_wash_b, transparent 70%);
+  color: @neo_ink;
+}
+window.neo-glass .neo-card, window.neo-glass .neo-list, window.neo-glass .neo-li {
+  background-color: alpha(@neo_card, 0.06); border: 1px solid @neo_glass_stroke; border-radius: 18px; }
+window.neo-glass .neo-li { border-top-width: 0; border-bottom-width: 0; border-radius: 0; }
+window.neo-glass .neo-li-first {
+  border-top-width: 1px; border-top-left-radius: 18px; border-top-right-radius: 18px; }
+window.neo-glass .neo-li-last {
+  border-bottom-width: 1px; border-bottom-left-radius: 18px; border-bottom-right-radius: 18px; }
+window.neo-glass .neo-row-title, window.neo-glass .neo-head, window.neo-glass .neo-large-title { color: @neo_ink; }
+window.neo-glass .neo-row-sub, window.neo-glass .neo-note, window.neo-glass .neo-group-title { color: @neo_silver; }
+window.neo-glass .neo-card separator, window.neo-glass .neo-li > separator { background-color: alpha(@neo_card, 0.08); }
+window.neo-glass .neo-accent { color: @neo_gold; }
+/* the round badges: a glass disc with the row's colour in its glyph */
+window.neo-glass .neo-badge { background-color: alpha(@neo_card, 0.06); box-shadow: inset 0 0 0 1px alpha(@neo_card, 0.12); }
+window.neo-glass .neo-tint-blue, window.neo-glass .neo-tint-violet, window.neo-glass .neo-tint-purple { color: @neo_accent; }
+window.neo-glass .neo-tint-green, window.neo-glass .neo-tint-lime { color: @neo_glass_ok; }
+window.neo-glass .neo-tint-orange, window.neo-glass .neo-tint-yellow { color: @neo_tertiary; }
+window.neo-glass .neo-tint-red, window.neo-glass .neo-tint-pink { color: @neo_error; }
+window.neo-glass .neo-tint-grey { color: @neo_silver; }
+window.neo-glass .neo-chip { background-color: alpha(@neo_card, 0.06); box-shadow: inset 0 0 0 1px @neo_glass_stroke; }
+/* on: gold glass with a touch of light; off: faint glass */
+window.neo-glass switch { background-color: alpha(@neo_card, 0.05); border: 1px solid @neo_glass_stroke_off; }
+window.neo-glass switch:checked, window.neo-glass button.suggested-action, window.neo-glass .neo-on,
+window.neo-glass .neo-chip:checked {
+  background-color: transparent;
+  background-image: linear-gradient(170deg, alpha(@neo_gold, 0.40), alpha(@neo_gold, 0.18) 60%, alpha(@neo_gold, 0.26));
+  border: 1px solid alpha(@neo_gold, 0.55);
+  color: white; }
+window.neo-glass switch slider { background-color: white; }
+window.neo-glass switch:checked slider { box-shadow: 0 0 4px alpha(white, 0.55); }
+window.neo-glass scale trough { background-color: alpha(@neo_card, 0.10); }
+window.neo-glass scale highlight { background-image: linear-gradient(170deg, alpha(@neo_gold, 0.70), alpha(@neo_gold, 0.45)); }
+window.neo-glass scale slider { background-color: white; box-shadow: 0 0 4px alpha(white, 0.45); }
+window.neo-glass progressbar progress { background-color: alpha(@neo_gold, 0.70); }
+window.neo-glass entry:focus-within, window.neo-glass .neo-card.neo-field:focus-within {
+  box-shadow: inset 0 0 0 1px alpha(@neo_gold, 0.55), 0 0 8px alpha(@neo_gold, 0.22); }
+/* liquid: every glass surface is a lens (a lit rim on top, a darker one below); a press squeezes and lights what it
+ * touches, the release springs back past its size and settles (GTK 4 on the GPU; nothing moves at rest) */
+window.neo-glass .neo-card, window.neo-glass .neo-list, window.neo-glass switch {
+  box-shadow: inset 0 1px 0 alpha(white, 0.16), inset 0 -1px 0 alpha(black, 0.28); }
+window.neo-glass .neo-li-first { box-shadow: inset 0 1px 0 alpha(white, 0.16); }
+window.neo-glass .neo-li-last { box-shadow: inset 0 -1px 0 alpha(black, 0.28); }
+window.neo-glass switch:checked, window.neo-glass button.suggested-action, window.neo-glass .neo-on,
+window.neo-glass .neo-chip:checked {
+  box-shadow: inset 0 1px 0 alpha(white, 0.40), inset 0 -1px 0 alpha(black, 0.25), 0 0 8px alpha(@neo_gold, 0.22); }
+window.neo-glass button, window.neo-glass switch, window.neo-glass .neo-card > row {
+  transition: transform 380ms cubic-bezier(0.34, 1.56, 0.64, 1), background-color 240ms ease-out,
+              box-shadow 240ms ease-out, border-color 240ms ease-out; }
+window.neo-glass button:active { transform: scale(0.94); transition-duration: 90ms; }
+window.neo-glass .neo-card > row:active {
+  background-color: alpha(white, 0.10); box-shadow: inset 0 1px 0 alpha(white, 0.30); transition-duration: 90ms; }
+
+/* ==== Rinascimento (four variants: Marmo, Marino by day; Bosco, Prugna by night) ==== */
+
+/* the window is the look's marble as a gradient, the cards float on it, translucent, with a lit rim and a soft shadow */
+window.neo-ren {
+  background-color: @neo_surface; background-image: linear-gradient(to bottom, @neo_wall_a, @neo_wall_b);
+  color: @neo_ink; }
+window.neo-ren .neo-card, window.neo-ren .neo-list, window.neo-ren .neo-li {
+  background-color: @neo_card_a; border-radius: 20px; box-shadow: inset 0 1px 0 @neo_rim, 0 6px 20px @neo_cardsh; }
+window.neo-ren .neo-li { border-radius: 0; }
+window.neo-ren .neo-li-first {
+  border-top-left-radius: 20px; border-top-right-radius: 20px; }
+window.neo-ren .neo-li-last {
+  border-bottom-left-radius: 20px; border-bottom-right-radius: 20px; }
+window.neo-ren .neo-large-title, window.neo-ren .neo-head, window.neo-ren .neo-big-title {
+  font-weight: 700; color: @neo_gold_hi; letter-spacing: 0.5px; }
+window.neo-ren .neo-group-title { color: @neo_gold; font-size: 12px; letter-spacing: 2px; }
+window.neo-ren .neo-row-title { color: @neo_ink; }
+window.neo-ren .neo-row-sub, window.neo-ren .neo-note { color: alpha(@neo_ink, 0.6); }
+window.neo-ren .neo-card separator, window.neo-ren .neo-li > separator { background-color: alpha(@neo_line, 0.12); }
+window.neo-ren .neo-accent { color: @neo_gold; }
+/* the round chips of a row: the look's accents on a quiet disc */
+window.neo-ren .neo-badge { background-color: @neo_surface_container_high; box-shadow: inset 0 0 0 1px alpha(@neo_silver, 0.45); }
+window.neo-ren .neo-tint-blue, window.neo-ren .neo-tint-violet, window.neo-ren .neo-tint-purple { color: @neo_accent; }
+window.neo-ren .neo-tint-green, window.neo-ren .neo-tint-lime { color: @neo_gold; }
+window.neo-ren .neo-tint-orange, window.neo-ren .neo-tint-yellow { color: @neo_tertiary; }
+window.neo-ren .neo-tint-red, window.neo-ren .neo-tint-pink { color: @neo_error; }
+window.neo-ren .neo-tint-grey { color: @neo_silver; }
+window.neo-ren .neo-chip { background-color: @neo_card_a; box-shadow: inset 0 0 0 1px alpha(@neo_silver, 0.45); }
+/* on, or the owner's own: the card with a gold rule */
+window.neo-ren .neo-on, window.neo-ren .neo-chip:checked {
+  box-shadow: inset 0 0 0 1px alpha(@neo_gold, 0.70), inset 0 1px 0 @neo_rim, 0 6px 20px @neo_cardsh; }
+window.neo-ren .neo-chip:checked { color: @neo_gold_hi; }
+window.neo-ren switch:checked { background-color: alpha(@neo_silver, 0.55); }
+window.neo-ren switch:checked slider { background-color: @neo_gold; }
+window.neo-ren scale highlight { background-color: @neo_gold; }
+window.neo-ren scale slider { background-color: @neo_gold_hi; box-shadow: 0 0 8px alpha(@neo_amber, 0.5); }
+window.neo-ren entry:focus-within, window.neo-ren .neo-card.neo-field:focus-within {
+  box-shadow: inset 0 0 0 1px @neo_gold, 0 0 8px alpha(@neo_amber, 0.5); }
+
+/* ==== both: the type and the geometry, as Settings sets them ==== */
+
+/* the families are the theme's (libneo's fonts: display for the titles, body on the window, mono for data); the
+ * weights are the type's own, not the stock look's "Bold text" (+300) */
+window.neo-glass.neo, window.neo-ren.neo { font-weight: 400; }
+window.neo-glass .neo-body-large, window.neo-ren .neo-body-large,
+window.neo-glass .neo-body-medium, window.neo-ren .neo-body-medium { font-weight: 400; }
+window.neo-glass .neo-title-medium, window.neo-ren .neo-title-medium, window.neo-glass .neo-label-large,
+window.neo-ren .neo-label-large, window.neo-glass .neo-label-medium, window.neo-ren .neo-label-medium { font-weight: 500; }
+window.neo-glass .neo-large-title, window.neo-ren .neo-large-title { font-size: 30px; font-weight: 800; }
+window.neo-glass .neo-head, window.neo-ren .neo-head { font-size: 20px; font-weight: 700; }
+window.neo-glass .neo-row-title, window.neo-ren .neo-row-title { font-size: 18px; font-weight: 600; }
+window.neo-glass .neo-row-sub, window.neo-ren .neo-row-sub, window.neo-glass .neo-note, window.neo-ren .neo-note {
+  font-size: 14px; font-weight: 500; }
+window.neo-glass .neo-group-title { font-size: 14px; font-weight: 600; }
+window.neo-glass .neo-badge, window.neo-ren .neo-badge, window.neo-glass .neo-chip, window.neo-ren .neo-chip {
+  border-radius: 999px; }
+/* picked (a selected item): Settings' ring for the card in use, gold with a lit rim and the soft gold glow */
+window.neo-glass .neo-picked {
+  border: 2px solid alpha(@neo_gold, 0.80);
+  box-shadow: inset 0 1px 0 alpha(white, 0.33), inset 0 0 8px alpha(@neo_gold, 0.22), 0 0 8px alpha(@neo_gold, 0.22); }
+window.neo-ren .neo-picked { box-shadow: inset 0 0 0 2px @neo_gold, 0 6px 20px @neo_cardsh; }
+/* what wants attention in a row (unread): the full ink, heavier */
+window.neo-glass .neo-row-sub.neo-strong, window.neo-ren .neo-row-sub.neo-strong { color: @neo_ink; font-weight: 700; }
+/* a long list: one card, inset from the edges as Settings' cards, its items divided by Settings' inset line */
+window.neo-glass .neo-list, window.neo-ren .neo-list { margin: 6px 14px 24px 14px; }
+window.neo-glass .neo-list > .neo-li, window.neo-ren .neo-list > .neo-li {
+  background-color: transparent; border-width: 0; border-radius: 0; box-shadow: none;
+  background-repeat: no-repeat; background-size: calc(100% - 100px) 1px; background-position: 78px 0; }
+window.neo-glass .neo-list > .neo-li + .neo-li {
+  background-image: linear-gradient(alpha(@neo_card, 0.08), alpha(@neo_card, 0.08)); }
+window.neo-ren .neo-list > .neo-li + .neo-li {
+  background-image: linear-gradient(alpha(@neo_line, 0.12), alpha(@neo_line, 0.12)); }
+/* what sits on a raised button (a FAB): white on gold glass, the dark of a suggested action on Rinascimento's gold */
+window.neo-glass .neo-elevated, window.neo-glass .neo-elevated label { color: white; }
+window.neo-ren .neo-elevated, window.neo-ren .neo-elevated label { color: @neo_on_primary; }

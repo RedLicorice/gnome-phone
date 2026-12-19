@@ -948,6 +948,7 @@ make_bar (DialerSettings *self)
   gtk_widget_set_margin_start (self->title, TITLE_START - UP_SIZE);
   gtk_widget_set_margin_end (self->title, ROW_PAD_X);
   gtk_widget_add_css_class (self->title, "dialer-history-title");
+  gtk_widget_add_css_class (self->title, "neo-head");
   gtk_box_append (GTK_BOX (bar), self->title);
   return bar;
 }

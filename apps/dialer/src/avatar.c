@@ -59,7 +59,8 @@ first_letter (const char *name, char out[8])
 }
 
 static void
-snapshot_letter (GtkSnapshot *snapshot, GtkWidget *widget, double cx, double cy, double diameter, const char *letter)
+snapshot_letter (GtkSnapshot *snapshot, GtkWidget *widget, double cx, double cy, double diameter, const char *letter,
+                 const GdkRGBA *color)
 {
   g_autoptr(PangoLayout) layout = gtk_widget_create_pango_layout (widget, letter);
   g_autoptr(PangoFontDescription) font = pango_font_description_from_string ("Neo Roboto");
@@ -72,7 +73,7 @@ snapshot_letter (GtkSnapshot *snapshot, GtkWidget *widget, double cx, double cy,
   pango_layout_get_pixel_extents (layout, &ink, NULL);
   gtk_snapshot_save (snapshot);
   gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT (cx - ink.x - ink.width / 2.0, cy - ink.y - ink.height / 2.0));
-  gtk_snapshot_append_layout (snapshot, layout, &(GdkRGBA) { 1, 1, 1, 1 });
+  gtk_snapshot_append_layout (snapshot, layout, color);
   gtk_snapshot_restore (snapshot);
 }
 
@@ -99,18 +100,27 @@ avatar_snapshot (GtkSnapshot *snapshot, GtkWidget *widget, double cx, double cy,
     }
   else
     {
-      GdkRGBA color = tile_color (identifier);
+      /* a theme look: a badge as Settings draws it (the look's disc, the tile's colour as the look's tint); the stock
+       * look: the coloured tile, white on it */
+      GdkRGBA color = tile_color (identifier), white = { 1, 1, 1, 1 };
+      GdkRGBA ink = neo_theme_look () ? neo_theme_tint (&color) : white;
 
-      gtk_snapshot_append_color (snapshot, &color, &box);
+      if (neo_theme_look ())
+        {
+          gtk_snapshot_pop (snapshot);
+          neo_badge_append (snapshot, &circle);
+          gtk_snapshot_push_rounded_clip (snapshot, &circle);
+        }
+      else
+        gtk_snapshot_append_color (snapshot, &color, &box);
       if (first_letter (letter_from, letter))
-        snapshot_letter (snapshot, widget, cx, cy, diameter, letter);
+        snapshot_letter (snapshot, widget, cx, cy, diameter, letter, &ink);
       else
         {
           /* quantum_ic_person, loaded without a theme: its tint does not resolve and it stays white */
           double size = diameter * ICON_RATIO;
 
-          neo_snapshot_icon (snapshot, widget, "dialer-person-symbolic", cx - size / 2, cy - size / 2, size,
-                             &(GdkRGBA) { 1, 1, 1, 1 });
+          neo_snapshot_icon (snapshot, widget, "dialer-person-symbolic", cx - size / 2, cy - size / 2, size, &ink);
         }
     }
   gtk_snapshot_pop (snapshot);

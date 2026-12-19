@@ -121,6 +121,7 @@ ct_page_toolbar (CtPage *self, const char *css_class, const char *nav_icon, cons
     }
   /* contentInsetStartWithNavigation: the title starts 72 dp in, 16 dp after the 56 dp button */
   label = ct_label (title ? title : "", "ct-toolbar-title", CT_TOOLBAR_TITLE_SP);
+  gtk_widget_add_css_class (label, "neo-head");   /* a page's title in its bar, as Settings' */
   gtk_label_set_ellipsize (GTK_LABEL (label), PANGO_ELLIPSIZE_END);
   gtk_widget_set_valign (label, GTK_ALIGN_CENTER);
   gtk_widget_set_hexpand (label, TRUE);

@@ -852,6 +852,7 @@ make_toolbar (People *people)
   g_signal_connect (people->nav, "clicked", G_CALLBACK (on_nav), people);
   gtk_box_append (GTK_BOX (bar), people->nav);
   people->title = ct_label (_("Contacts"), "ct-toolbar-title", CT_TOOLBAR_TITLE_SP);
+  gtk_widget_add_css_class (people->title, "neo-large-title");   /* a main page's title, as Settings' */
   gtk_label_set_ellipsize (GTK_LABEL (people->title), PANGO_ELLIPSIZE_END);
   gtk_widget_set_valign (people->title, GTK_ALIGN_CENTER);
   gtk_widget_set_hexpand (people->title, TRUE);

@@ -119,8 +119,12 @@ dialer_search_bar_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
 
   /* GradientDrawable clamps the 28 dp radius to half the height: fully round ends */
   gsk_rounded_rect_init_from_rect (&shape, &bar, self->rounded ? MIN (CORNER, bar.size.height / 2) : 0);
+  /* a theme look: a card of the shared look language (a field, as Settings' search) */
+  if (neo_theme_look ())
+    neo_card_append (snapshot, &shape);
   gtk_snapshot_push_rounded_clip (snapshot, &shape);
-  gtk_snapshot_append_color (snapshot, &background, &bar);
+  if (!neo_theme_look ())
+    gtk_snapshot_append_color (snapshot, &background, &bar);
   /* the bar's ripple: ?colorControlHighlight, black 12 %, which force dark turns white; halved like every ripple */
   if (neo_ripple_is_active (&self->ripple))
     neo_ripple_snapshot (&self->ripple, snapshot, &bar, &(GdkRGBA) { 1, 1, 1, 0.06 });
@@ -128,7 +132,8 @@ dialer_search_bar_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
 
   if (self->progress < 1)
     {
-      GdkRGBA icon = text_rgb (BAR_ICON), hint = text_rgb (COLOR_TEXT_SECONDARY);
+      GdkRGBA icon_raw = text_rgb (BAR_ICON), hint_raw = text_rgb (COLOR_TEXT_SECONDARY);
+      GdkRGBA icon = neo_theme_map_ink (&icon_raw), hint = neo_theme_map_ink (&hint_raw);
       double cy = bar.origin.y + bar.size.height / 2;
 
       gtk_snapshot_push_opacity (snapshot, 1 - self->progress);

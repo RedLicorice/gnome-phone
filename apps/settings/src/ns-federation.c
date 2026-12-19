@@ -549,7 +549,7 @@ static void
 card_build (Add *a, GtkWidget *content)
 {
   a->card = gtk_box_new (GTK_ORIENTATION_VERTICAL, 12);
-  gtk_widget_add_css_class (a->card, "ns-card");
+  gtk_widget_add_css_class (a->card, "neo-card");
   gtk_widget_add_css_class (a->card, "ns-fd-card");
   a->card_spin = gtk_spinner_new ();
   gtk_widget_set_size_request (a->card_spin, 64, 64);

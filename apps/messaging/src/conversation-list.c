@@ -526,15 +526,19 @@ make_row (ConversationList *self, const SmsConversation *conversation, gint64 no
   gtk_box_append (GTK_BOX (content), avatar_pressable);
 
   name_label = text_label (name, "msg-row-name");
+  gtk_widget_add_css_class (name_label, "neo-row-title");   /* the shared look language: a row as Settings draws it */
   /* the text as one line of plain words: GtkLabel's line limit counts per paragraph, and an agent's reply has dozens */
   preview = msg_markdown_preview (conversation->show_draft ? conversation->draft : conversation->snippet, 0);
   snippet = text_label (preview, "msg-row-snippet");
   time_label = text_label (time, "msg-row-time");
+  gtk_widget_add_css_class (snippet, "neo-row-sub");
+  gtk_widget_add_css_class (time_label, "neo-row-sub");
   /* unread: bold and light, the snippet up to 3 lines; read: 1 line */
   if (unread)
     {
       gtk_widget_add_css_class (name_label, "unread");
       gtk_widget_add_css_class (snippet, "unread");
+      gtk_widget_add_css_class (snippet, "neo-strong");
       gtk_label_set_wrap (GTK_LABEL (snippet), TRUE);
       gtk_label_set_wrap_mode (GTK_LABEL (snippet), PANGO_WRAP_WORD_CHAR);
       gtk_label_set_lines (GTK_LABEL (snippet), SNIPPET_LINES_UNREAD);
@@ -639,6 +643,7 @@ make_chip (ConversationList *self, const char *group, const char *label, GtkWidg
   gtk_box_append (GTK_BOX (box), dot);
   gtk_button_set_child (GTK_BUTTON (chip), box);
   gtk_widget_add_css_class (chip, "msg-chip");
+  gtk_widget_add_css_class (chip, "neo-chip");
   gtk_toggle_button_set_group (GTK_TOGGLE_BUTTON (chip), first ? GTK_TOGGLE_BUTTON (first) : NULL);
   g_object_set_data_full (G_OBJECT (chip), "group", g_strdup (group), g_free);
   g_object_set_data (G_OBJECT (chip), "dot", dot);
@@ -777,7 +782,12 @@ reload (ConversationList *self)
   if (self->chips)
     sort_agents (self, shown);
   for (guint i = 0; i < shown->len; i++)
-    gtk_box_append (GTK_BOX (self->list), make_row (self, shown->pdata[i], now));
+    {
+      GtkWidget *item = make_row (self, shown->pdata[i], now);
+
+      gtk_widget_add_css_class (item, "neo-li");   /* a slice of the list's card */
+      gtk_box_append (GTK_BOX (self->list), item);
+    }
   if (self->chips)
     sync_dots (self, unread);
   /* what was selected and is gone stays unselected */
@@ -1062,6 +1072,7 @@ build (SmsClient *client, Contacts *contacts, gboolean archived, gboolean forwar
       gtk_box_append (GTK_BOX (self->box), strip);
     }
   self->list = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  gtk_widget_add_css_class (self->list, "neo-list");   /* one card of slices in a theme look (neo-look.css) */
   gtk_widget_set_margin_top (self->list, LIST_TOP_PADDING);
   gtk_box_append (GTK_BOX (inner), self->list);
   self->scroll = spongy_scroll_view_new ();

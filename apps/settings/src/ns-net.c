@@ -1180,7 +1180,7 @@ mobile_fill (AdwNavigationPage *page)
     GtkWidget *r = ns_row (m->apns, NULL, NULL, nm_connection_get_id (conn),
                            cur == all->pdata[i] ? _ ("In use") : apn && *apn ? apn : _ ("Automatic APN"));
     GtkWidget *mark = gtk_image_new_from_icon_name ("object-select-symbolic");
-    gtk_widget_add_css_class (mark, "ns-accent");
+    gtk_widget_add_css_class (mark, "neo-accent");
     gtk_widget_set_opacity (mark, cur == all->pdata[i]);
     ns_row_suffix (r, mark);
     g_object_set_data_full (G_OBJECT (r), "ns-conn", g_object_ref (conn), g_object_unref);

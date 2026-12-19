@@ -387,7 +387,7 @@ app_page (GAppInfo *app)
   GtkWidget *img = gi ? gtk_image_new_from_gicon (gi) : gtk_image_new_from_icon_name ("application-x-executable");
   gtk_image_set_pixel_size (GTK_IMAGE (img), 72);
   GtkWidget *name = gtk_label_new (g_app_info_get_display_name (app));
-  gtk_widget_add_css_class (name, "ns-big");
+  gtk_widget_add_css_class (name, "neo-large-title");
   gtk_label_set_wrap (GTK_LABEL (name), TRUE);
   gtk_box_append (GTK_BOX (head), img);
   gtk_box_append (GTK_BOX (head), name);
@@ -396,7 +396,7 @@ app_page (GAppInfo *app)
     GtkWidget *d = gtk_label_new (desc);
     gtk_label_set_wrap (GTK_LABEL (d), TRUE);
     gtk_label_set_justify (GTK_LABEL (d), GTK_JUSTIFY_CENTER);
-    gtk_widget_add_css_class (d, "ns-sub");
+    gtk_widget_add_css_class (d, "neo-row-sub");
     gtk_box_append (GTK_BOX (head), d);
   }
   gtk_box_append (GTK_BOX (c), head);
@@ -444,11 +444,11 @@ static GtkWidget *
 app_item_new (GAppInfo *app, gboolean first, gboolean last)
 {
   GtkWidget *v = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_add_css_class (v, "ns-li");
+  gtk_widget_add_css_class (v, "neo-li");
   if (first)
-    gtk_widget_add_css_class (v, "ns-li-first");
+    gtk_widget_add_css_class (v, "neo-li-first");
   if (last)
-    gtk_widget_add_css_class (v, "ns-li-last");
+    gtk_widget_add_css_class (v, "neo-li-last");
   if (!first)
     gtk_box_append (GTK_BOX (v), gtk_separator_new (GTK_ORIENTATION_HORIZONTAL));
   GtkWidget *h = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 18);
@@ -464,27 +464,27 @@ app_item_new (GAppInfo *app, gboolean first, gboolean last)
   } else {
     icon = gtk_image_new_from_icon_name ("view-grid-symbolic");
     gtk_image_set_pixel_size (GTK_IMAGE (icon), 20);
-    gtk_widget_add_css_class (icon, "ns-icon");
-    gtk_widget_add_css_class (icon, "ns-blue");
+    gtk_widget_add_css_class (icon, "neo-badge");
+    gtk_widget_add_css_class (icon, "neo-tint-blue");
     title = _ ("Default apps");
     sub = _ ("Browser • Email • Music • Photos");
   }
   gtk_widget_set_valign (icon, GTK_ALIGN_CENTER);
   gtk_box_append (GTK_BOX (h), icon);
-  g_object_set_data (G_OBJECT (v), "ns-icon", icon);
+  g_object_set_data (G_OBJECT (v), "neo-badge", icon);
   GtkWidget *t = gtk_box_new (GTK_ORIENTATION_VERTICAL, 2);
   gtk_widget_set_valign (t, GTK_ALIGN_CENTER);
   gtk_widget_set_hexpand (t, TRUE);
   GtkWidget *l = gtk_label_new (title);
   gtk_label_set_xalign (GTK_LABEL (l), 0);
   gtk_label_set_ellipsize (GTK_LABEL (l), PANGO_ELLIPSIZE_END);
-  gtk_widget_add_css_class (l, "ns-title");
+  gtk_widget_add_css_class (l, "neo-row-title");
   gtk_box_append (GTK_BOX (t), l);
   if (sub && *sub) {
     l = gtk_label_new (sub);
     gtk_label_set_xalign (GTK_LABEL (l), 0);
     gtk_label_set_ellipsize (GTK_LABEL (l), PANGO_ELLIPSIZE_END);
-    gtk_widget_add_css_class (l, "ns-sub");
+    gtk_widget_add_css_class (l, "neo-row-sub");
     gtk_box_append (GTK_BOX (t), l);
   }
   gtk_box_append (GTK_BOX (h), t);
@@ -585,7 +585,7 @@ ns_page_apps (GtkWidget *row, gpointer data)
     g_object_set_data_full (G_OBJECT (gtk_widget_get_parent (item)), "ns-app", g_object_ref (shown->pdata[i]),
                             g_object_unref);
     GWeakRef *ref = g_new0 (GWeakRef, 1);
-    g_weak_ref_init (ref, g_object_get_data (G_OBJECT (item), "ns-icon"));
+    g_weak_ref_init (ref, g_object_get_data (G_OBJECT (item), "neo-badge"));
     g_ptr_array_add (bake->images, ref);
   }
   g_idle_add_full (G_PRIORITY_DEFAULT_IDLE, icon_bake_step, bake, (GDestroyNotify) icon_bake_free);

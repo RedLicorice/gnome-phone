@@ -252,7 +252,7 @@ page_with (const char *title, GtkWidget *child)
   adw_header_bar_set_title_widget (ADW_HEADER_BAR (bar), gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0));
   Title *t = g_new0 (Title, 1);
   t->small = gtk_label_new (title);
-  gtk_widget_add_css_class (t->small, "ns-head");
+  gtk_widget_add_css_class (t->small, "neo-head");
   gtk_label_set_ellipsize (GTK_LABEL (t->small), PANGO_ELLIPSIZE_END);
   gtk_widget_set_opacity (t->small, 0);
   adw_header_bar_pack_start (ADW_HEADER_BAR (bar), t->small);
@@ -268,7 +268,7 @@ page_with (const char *title, GtkWidget *child)
   gtk_label_set_lines (GTK_LABEL (big), 3);
   gtk_label_set_ellipsize (GTK_LABEL (big), PANGO_ELLIPSIZE_END);
   gtk_label_set_xalign (GTK_LABEL (big), 0);
-  gtk_widget_add_css_class (big, "ns-big-title");
+  gtk_widget_add_css_class (big, "neo-big-title");
   gtk_box_append (GTK_BOX (t->block), big);
   gtk_box_append (GTK_BOX (col), t->block);
   /* the page at the top of a box of its own, which is made as tall as the view (title_fill) */
@@ -282,7 +282,7 @@ page_with (const char *title, GtkWidget *child)
   g_object_ref (t->block);
   g_object_ref (t->small);
   g_object_ref (t->body);
-  g_object_set_data_full (G_OBJECT (t->scroller), "ns-title", t, (GDestroyNotify) title_free);
+  g_object_set_data_full (G_OBJECT (t->scroller), "neo-row-title", t, (GDestroyNotify) title_free);
   g_signal_connect (t->adj, "value-changed", G_CALLBACK (title_scrolled), t);
   g_signal_connect (t->adj, "changed", G_CALLBACK (title_resized), t);
   GtkEventController *touch = gtk_event_controller_legacy_new ();
@@ -320,7 +320,7 @@ ns_page_set_title (AdwNavigationPage *page, const char *title)
   adw_navigation_page_set_title (page, title);
   GtkWidget *tv = adw_navigation_page_get_child (page);
   GtkWidget *sc = tv && ADW_IS_TOOLBAR_VIEW (tv) ? adw_toolbar_view_get_content (ADW_TOOLBAR_VIEW (tv)) : NULL;
-  Title *t = sc ? g_object_get_data (G_OBJECT (sc), "ns-title") : NULL;
+  Title *t = sc ? g_object_get_data (G_OBJECT (sc), "neo-row-title") : NULL;
   if (!t)
     return;
   gtk_label_set_text (GTK_LABEL (t->small), title);
@@ -343,7 +343,7 @@ inset_lines (GtkListBoxRow *row, GtkListBoxRow *before, gpointer data)
     return;
   sep = gtk_separator_new (GTK_ORIENTATION_HORIZONTAL);
   /* from where the text starts: past the icon, if the row has one */
-  gtk_widget_add_css_class (sep, g_object_get_data (G_OBJECT (row), "ns-icon") ? "ns-inset-icon" : "ns-inset");
+  gtk_widget_add_css_class (sep, g_object_get_data (G_OBJECT (row), "neo-badge") ? "ns-inset-icon" : "ns-inset");
   gtk_list_box_row_set_header (row, sep);
 }
 
@@ -362,16 +362,16 @@ ns_group (GtkWidget *content, const char *title)
   if (title) {
     GtkWidget *l = gtk_label_new (title);
     gtk_label_set_xalign (GTK_LABEL (l), 0);
-    gtk_widget_add_css_class (l, "ns-group-title");
+    gtk_widget_add_css_class (l, "neo-group-title");
     gtk_box_append (GTK_BOX (content), l);
   }
   GtkWidget *box = gtk_list_box_new ();
   if (title)
-    g_object_set_data (G_OBJECT (box), "ns-group-title", gtk_widget_get_last_child (content));
+    g_object_set_data (G_OBJECT (box), "neo-group-title", gtk_widget_get_last_child (content));
   gtk_list_box_set_selection_mode (GTK_LIST_BOX (box), GTK_SELECTION_NONE);
   gtk_list_box_set_header_func (GTK_LIST_BOX (box), inset_lines, NULL, NULL);
   gtk_widget_set_overflow (box, GTK_OVERFLOW_HIDDEN);
-  gtk_widget_add_css_class (box, "ns-card");
+  gtk_widget_add_css_class (box, "neo-card");
   g_signal_connect (box, "row-activated", G_CALLBACK (activated), NULL);
   gtk_box_append (GTK_BOX (content), box);
   return box;
@@ -388,11 +388,11 @@ ns_row (GtkWidget *group, const char *icon, const char *color, const char *title
     GtkWidget *bubble = gtk_image_new ();
     ns_look_set_icon (GTK_IMAGE (bubble), icon);   /* the icon theme's, or the Renaissance look's bare glyph */
     gtk_widget_set_valign (bubble, GTK_ALIGN_CENTER);
-    gtk_widget_add_css_class (bubble, "ns-icon");
-    g_autofree char *cls = g_strconcat ("ns-", color ? color : "blue", NULL);
+    gtk_widget_add_css_class (bubble, "neo-badge");
+    g_autofree char *cls = g_strconcat ("neo-tint-", color ? color : "blue", NULL);
     gtk_widget_add_css_class (bubble, cls);
     gtk_box_append (GTK_BOX (h), bubble);
-    g_object_set_data (G_OBJECT (row), "ns-icon", bubble);
+    g_object_set_data (G_OBJECT (row), "neo-badge", bubble);
   }
   GtkWidget *v = gtk_box_new (GTK_ORIENTATION_VERTICAL, 2);
   gtk_widget_set_hexpand (v, TRUE);
@@ -404,14 +404,14 @@ ns_row (GtkWidget *group, const char *icon, const char *color, const char *title
   gtk_label_set_wrap_mode (GTK_LABEL (t), PANGO_WRAP_WORD_CHAR);
   gtk_label_set_lines (GTK_LABEL (t), 2);
   gtk_label_set_ellipsize (GTK_LABEL (t), PANGO_ELLIPSIZE_END);
-  gtk_widget_add_css_class (t, "ns-title");
+  gtk_widget_add_css_class (t, "neo-row-title");
   gtk_box_append (GTK_BOX (v), t);
   g_object_set_data (G_OBJECT (row), "ns-title-label", t);
   GtkWidget *s = gtk_label_new (subtitle);
   gtk_label_set_xalign (GTK_LABEL (s), 0);
   gtk_label_set_wrap (GTK_LABEL (s), TRUE);
   gtk_label_set_wrap_mode (GTK_LABEL (s), PANGO_WRAP_WORD_CHAR);   /* a value without spaces (a list) breaks too */
-  gtk_widget_add_css_class (s, "ns-sub");
+  gtk_widget_add_css_class (s, "neo-row-sub");
   gtk_widget_set_visible (s, subtitle && *subtitle);
   gtk_box_append (GTK_BOX (v), s);
   gtk_box_append (GTK_BOX (h), v);
@@ -480,7 +480,7 @@ ns_row_widget (GtkWidget *group, const char *title, GtkWidget *child)
   if (title) {
     GtkWidget *t = gtk_label_new (title);
     gtk_label_set_xalign (GTK_LABEL (t), 0);
-    gtk_widget_add_css_class (t, "ns-title");
+    gtk_widget_add_css_class (t, "neo-row-title");
     gtk_box_append (GTK_BOX (v), t);
   }
   gtk_box_append (GTK_BOX (v), child);
@@ -544,7 +544,7 @@ ns_row_spin (GtkWidget *group, const char *title, GSettings *s, const char *key,
   sp->plus = gtk_button_new_from_icon_name ("list-add-symbolic");
   sp->value = gtk_label_new ("");
   gtk_label_set_width_chars (GTK_LABEL (sp->value), 2);
-  gtk_widget_add_css_class (sp->value, "ns-title");
+  gtk_widget_add_css_class (sp->value, "neo-row-title");
   for (GtkWidget **b = (GtkWidget *[]) { sp->minus, sp->plus, NULL }; *b; b++) {
     gtk_widget_add_css_class (*b, "circular");
     gtk_widget_add_css_class (*b, "flat");
@@ -666,7 +666,7 @@ choice_open (GtkWidget *row, gpointer data)
 {
   Choice *c = data;
   GtkWidget *content;
-  const char *title = g_object_get_data (G_OBJECT (row), "ns-title");
+  const char *title = g_object_get_data (G_OBJECT (row), "neo-row-title");
   AdwNavigationPage *page = ns_page_new (title, &content);
   g_object_set_data_full (G_OBJECT (page), "ns-choice", g_rc_box_acquire (c), (GDestroyNotify) choice_free);
   GtkWidget *g = ns_group (content, NULL);
@@ -678,7 +678,7 @@ choice_open (GtkWidget *row, gpointer data)
       font_preview (g_object_get_data (G_OBJECT (r), "ns-subtitle"), c->values[i]);
     }
     GtkWidget *mark = gtk_image_new_from_icon_name ("object-select-symbolic");
-    gtk_widget_add_css_class (mark, "ns-accent");
+    gtk_widget_add_css_class (mark, "neo-accent");
     gtk_widget_set_opacity (mark, !g_strcmp0 (v, c->values[i]));
     ns_row_suffix (r, mark);
     g_object_set_data (G_OBJECT (r), "ns-mark", mark);
@@ -703,7 +703,7 @@ choice_new (GtkWidget *group, const char *title, GSettings *s, const char *key, 
   c->labels = labels;
   c->row = ns_row (group, NULL, NULL, title, NULL);
   g_object_add_weak_pointer (G_OBJECT (c->row), (gpointer *) &c->row);
-  g_object_set_data_full (G_OBJECT (c->row), "ns-title", g_strdup (title), g_free);
+  g_object_set_data_full (G_OBJECT (c->row), "neo-row-title", g_strdup (title), g_free);
   choice_show (c);
   ns_row_on_activate (c->row, choice_open, c);
   g_object_set_data_full (G_OBJECT (c->row), "ns-own", c, (GDestroyNotify) choice_free);
@@ -774,7 +774,7 @@ ns_row_app (GtkWidget *group, GAppInfo *app, const char *subtitle)
   gtk_image_set_pixel_size (GTK_IMAGE (img), 40);
   gtk_widget_set_valign (img, GTK_ALIGN_CENTER);
   gtk_box_prepend (GTK_BOX (g_object_get_data (G_OBJECT (row), "ns-box")), img);
-  g_object_set_data (G_OBJECT (row), "ns-icon", img);
+  g_object_set_data (G_OBJECT (row), "neo-badge", img);
   return row;
 }
 
@@ -790,7 +790,7 @@ GtkWidget *
 ns_row_button (GtkWidget *group, const char *title, gboolean destructive, NsActivate cb, gpointer data)
 {
   GtkWidget *r = ns_row (group, NULL, NULL, title, NULL);
-  gtk_widget_add_css_class (g_object_get_data (G_OBJECT (r), "ns-title-label"), destructive ? "ns-danger" : "ns-accent");
+  gtk_widget_add_css_class (g_object_get_data (G_OBJECT (r), "ns-title-label"), destructive ? "ns-danger" : "neo-accent");
   ns_row_on_activate (r, cb, data);
   return r;
 }
@@ -902,7 +902,7 @@ mark_row (GtkWidget *g, const char *label, gboolean on)
 {
   GtkWidget *r = ns_row (g, NULL, NULL, label, NULL);
   GtkWidget *mark = gtk_image_new_from_icon_name ("object-select-symbolic");
-  gtk_widget_add_css_class (mark, "ns-accent");
+  gtk_widget_add_css_class (mark, "neo-accent");
   gtk_widget_set_opacity (mark, on);
   ns_row_suffix (r, mark);
   g_object_set_data (G_OBJECT (r), "ns-mark", mark);
@@ -924,7 +924,7 @@ pick_open (GtkWidget *row, gpointer data)
 {
   Pick *p = data;
   GtkWidget *content;
-  AdwNavigationPage *page = ns_page_new (g_object_get_data (G_OBJECT (row), "ns-title"), &content);
+  AdwNavigationPage *page = ns_page_new (g_object_get_data (G_OBJECT (row), "neo-row-title"), &content);
   if (p->header)
     p->header (content, p->header_data);
   GtkWidget *g = ns_group (content, NULL);
@@ -959,7 +959,7 @@ ns_row_pick (GtkWidget *group, const char *title, const char *const *labels, gui
   p->picked = picked;
   p->data = data;
   p->row = ns_row (group, NULL, NULL, title, NULL);
-  g_object_set_data_full (G_OBJECT (p->row), "ns-title", g_strdup (title), g_free);
+  g_object_set_data_full (G_OBJECT (p->row), "neo-row-title", g_strdup (title), g_free);
   g_object_set_data (G_OBJECT (p->row), "ns-pick", p);
   ns_row_pick_select (p->row, selected);
   ns_row_on_activate (p->row, pick_open, p);
@@ -1331,7 +1331,7 @@ ns_note (GtkWidget *content, const char *text)
   GtkWidget *l = gtk_label_new (text);
   gtk_label_set_wrap (GTK_LABEL (l), TRUE);
   gtk_label_set_xalign (GTK_LABEL (l), 0);
-  gtk_widget_add_css_class (l, "ns-note");
+  gtk_widget_add_css_class (l, "neo-note");
   note_sync (l);
   g_signal_connect (l, "notify::label", G_CALLBACK (note_sync), NULL);
   gtk_box_append (GTK_BOX (content), l);
@@ -1347,7 +1347,7 @@ ns_group_clear (GtkWidget *group)
 void
 ns_group_set_visible (GtkWidget *group, gboolean visible)
 {
-  GtkWidget *t = g_object_get_data (G_OBJECT (group), "ns-group-title");
+  GtkWidget *t = g_object_get_data (G_OBJECT (group), "neo-group-title");
   gtk_widget_set_visible (group, visible);
   if (t)
     gtk_widget_set_visible (t, visible);

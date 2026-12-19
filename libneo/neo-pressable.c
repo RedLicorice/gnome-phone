@@ -206,11 +206,16 @@ neo_pressable_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
   gboolean ripple = self->shape != NEO_RIPPLE_NONE && neo_ripple_is_active (&self->ripple);
   if (self->fill.alpha > 0 || ripple) {
     gtk_snapshot_push_rounded_clip (snapshot, &shape);
-    if (self->fill.alpha > 0 && self->elevated && neo_theme_is_glass ())
+    if (self->fill.alpha > 0 && self->elevated && neo_theme_look ())
       {
-        /* the main button (a FAB) in the glass look: gold glass, not a solid colour (the owner, 2026-12-13) */
+        /* the main button (a FAB) floats over the content: on the look's float, so nothing behind shows through
+         * its label; gold glass in the glass looks (the owner, 2026-12-13), the gold of a suggested action in
+         * Rinascimento (as Neo Settings' dialogs) */
+        GdkRGBA base = neo_theme_is_glass () ? neo_color (NEO_SURFACE_CONTAINER) : neo_color (NEO_PRIMARY);
+        gtk_snapshot_append_color (snapshot, &base, &shape.bounds);
         gtk_snapshot_pop (snapshot);
-        neo_glass_append (snapshot, &shape, 1);
+        if (neo_theme_is_glass ())
+          neo_glass_append (snapshot, &shape, 1);
         gtk_snapshot_push_rounded_clip (snapshot, &shape);
       }
     else if (self->fill.alpha > 0)
@@ -357,6 +362,11 @@ neo_pressable_set_fill (NeoPressable *self, const GdkRGBA *fill, gboolean elevat
 {
   self->fill = *fill;
   self->elevated = elevated;
+  /* neo-look.css colours what sits on a raised button in a theme look */
+  if (elevated)
+    gtk_widget_add_css_class (GTK_WIDGET (self), "neo-elevated");
+  else
+    gtk_widget_remove_css_class (GTK_WIDGET (self), "neo-elevated");
   gtk_widget_queue_draw (GTK_WIDGET (self));
 }
 

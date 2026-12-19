@@ -52,6 +52,8 @@ msg_action_bar_new (gboolean up, const char *title)
   gtk_label_set_ellipsize (GTK_LABEL (label), PANGO_ELLIPSIZE_END);
   gtk_label_set_single_line_mode (GTK_LABEL (label), TRUE);
   gtk_widget_add_css_class (label, "msg-action-title");
+  /* the shared look language: a main page's big title, else a page's title in its bar */
+  gtk_widget_add_css_class (label, !up && title && *title ? "neo-large-title" : "neo-head");
   gtk_accessible_update_property (GTK_ACCESSIBLE (label), GTK_ACCESSIBLE_PROPERTY_LABEL, title, -1);
   gtk_box_append (GTK_BOX (bar), label);
   g_object_set_data (G_OBJECT (bar), "title", label);

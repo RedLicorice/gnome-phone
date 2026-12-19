@@ -143,15 +143,15 @@ row_caps (GtkWidget *row, JsonObject *o)
 static void
 row_icon (GtkWidget *row, const char *provider)
 {
-  GtkWidget *bubble = g_object_get_data (G_OBJECT (row), "ns-icon");
+  GtkWidget *bubble = g_object_get_data (G_OBJECT (row), "neo-badge");
   if (!bubble)
     return;
   ns_look_set_icon (GTK_IMAGE (bubble), ns_model_provider_icon (provider));
-  static const char *const all[] = { "ns-blue", "ns-violet", "ns-orange", "ns-purple", "ns-pink", "ns-red",
-                                     "ns-yellow", "ns-lime", "ns-green", "ns-grey" };
+  static const char *const all[] = { "neo-tint-blue", "neo-tint-violet", "neo-tint-orange", "neo-tint-purple", "neo-tint-pink", "neo-tint-red",
+                                     "neo-tint-yellow", "neo-tint-lime", "neo-tint-green", "neo-tint-grey" };
   for (guint i = 0; i < G_N_ELEMENTS (all); i++)
     gtk_widget_remove_css_class (bubble, all[i]);
-  g_autofree char *cls = g_strconcat ("ns-", provider_color (provider), NULL);
+  g_autofree char *cls = g_strconcat ("neo-tint-", provider_color (provider), NULL);
   gtk_widget_add_css_class (bubble, cls);
 }
 
@@ -363,7 +363,7 @@ static void
 tick (GtkWidget *row)
 {
   GtkWidget *mark = gtk_image_new_from_icon_name ("object-select-symbolic");
-  gtk_widget_add_css_class (mark, "ns-accent");
+  gtk_widget_add_css_class (mark, "neo-accent");
   gtk_accessible_update_property (GTK_ACCESSIBLE (mark), GTK_ACCESSIBLE_PROPERTY_LABEL, _ ("In use"), -1);
   ns_row_suffix (row, mark);
 }
@@ -608,12 +608,12 @@ ns_model_row_show (GtkWidget *row, JsonArray *items, const char *id, const char 
   else if (!id || !*id) {   /* "Same as main", or not set: the picker's own mark for it */
     ns_row_set_subtitle (row, empty);
     row_icon (row, "");
-    GtkWidget *bubble = g_object_get_data (G_OBJECT (row), "ns-icon");
+    GtkWidget *bubble = g_object_get_data (G_OBJECT (row), "neo-badge");
     if (bubble) {
       ns_look_set_icon (GTK_IMAGE (bubble), "insert-link-symbolic");
-      g_autofree char *cls = g_strconcat ("ns-", provider_color (""), NULL);
+      g_autofree char *cls = g_strconcat ("neo-tint-", provider_color (""), NULL);
       gtk_widget_remove_css_class (bubble, cls);
-      gtk_widget_add_css_class (bubble, "ns-grey");
+      gtk_widget_add_css_class (bubble, "neo-tint-grey");
     }
     return;
   }
