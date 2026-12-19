@@ -215,7 +215,7 @@ neo_pressable_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
       }
     else if (self->fill.alpha > 0)
     {
-      GdkRGBA fill = neo_theme_map_rgba (&self->fill);   /* an app's own colour, in the Renaissance look */
+      GdkRGBA fill = neo_theme_map_rgba (&self->fill);   /* an app's own colour, in the look in force */
       gtk_snapshot_append_color (snapshot, &fill, &shape.bounds);
     }
     if (ripple)
