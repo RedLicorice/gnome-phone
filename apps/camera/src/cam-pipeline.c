@@ -16,6 +16,8 @@
 #define LOW_LIGHT_GAIN         1.05     /* libcamera's digital gain above this: exposure and gain are at their limit */
 #define STILL_TIMEOUT_MS       5000     /* a still not there by then is the stream's frame instead ... */
 #define STILL_BIG_TIMEOUT_MS   12000    /* ... a high-resolution one (CAM_HIGH_RES_MP: half a second a frame to remosaic) */
+#define AE_WAIT_MS             1500     /* a still waits this long at most for the exposure to settle */
+#define AE_STATE_SEARCHING     1        /* libcamera's AeState values (control_ids.yaml): Idle 0, Searching 1, Converged 2 */
 
 /* the pause before each retry of an open: CAMSS on the Poco keeps a sensor link busy for a few seconds after a
  * close (24.9); any pipeline handler may have such a moment */
@@ -59,6 +61,9 @@ struct _CamPipeline {
   double        zoom;
   CamFocus     *focus;          /* the lens' autofocus, if the window gave one (cam_pipeline_set_focus) */
   gboolean      grab_wait;      /* a photo waits for the search that is running */
+  gint          ae_state;       /* atomic: libcamera's AeState on the last frame, -1 unknown */
+  gboolean      ae_wait;        /* a still waits for the exposure to settle (AeState searching) ... */
+  guint         ae_timer;       /* ... at most AE_WAIT_MS */
   /* a still (cam_pipeline_grab_still): its size, the frames of that size still to let pass (atomic, -1: none armed), its
    * timeout and the shutter's time */
   int           still_w, still_h, still_req_w, still_req_h;
@@ -88,7 +93,7 @@ typedef struct {
   GstSample   *sample;
 } Note;
 
-enum { NOTE_STREAMING, NOTE_FAILED, NOTE_DIED, NOTE_BARCODE, NOTE_GRAB, NOTE_STILL };
+enum { NOTE_STREAMING, NOTE_FAILED, NOTE_DIED, NOTE_BARCODE, NOTE_GRAB, NOTE_STILL, NOTE_AE };
 
 static gboolean on_note (gpointer data);
 
@@ -292,6 +297,7 @@ run_request (gpointer job, gpointer data)
 }
 
 static void on_focus_state (CamFocus *focus, int state, int reason, CamPipeline *self);
+static void still_ready (CamPipeline *self);
 static void still_restore (CamPipeline *self);
 
 static void
@@ -348,6 +354,18 @@ on_frame (GstPad *pad, GstPadProbeInfo *info, gpointer data)
 
   if (self->focus)
     cam_focus_frame (self->focus, buffer, pad);
+  if (src_has (self, "ae-state"))
+    {
+      int ae = -1;
+
+      g_object_get (self->src, "ae-state", &ae, NULL);
+      if (ae != g_atomic_int_get (&self->ae_state))
+        {
+          g_atomic_int_set (&self->ae_state, ae);
+          if (ae != AE_STATE_SEARCHING)
+            post (self, NOTE_AE, 0, NULL, NULL);
+        }
+    }
   if (g_atomic_int_get (&self->still_skip) >= 0 || g_atomic_int_get (&self->still_back))
     {
       /* a still: the frames of its size, once the sensor's new mode settled; then the preview's size again */
@@ -555,6 +573,15 @@ on_note (gpointer data)
           g_signal_emit (self, signals[SIG_BARCODE], 0, note->text);
         }
       break;
+    case NOTE_AE:
+      if (self->ae_wait)
+        {
+          self->ae_wait = FALSE;
+          g_clear_handle_id (&self->ae_timer, g_source_remove);
+          still_ready (self);
+        }
+      break;
+
     case NOTE_STILL:
       g_message ("camera: still %dx%d %d ms after the shutter", g_atomic_int_get (&self->still_w),
                  g_atomic_int_get (&self->still_h), (int) ((g_get_monotonic_time () - self->still_t0) / 1000));
@@ -641,6 +668,7 @@ static void
 cam_pipeline_init (CamPipeline *self)
 {
   g_mutex_init (&self->lock);
+  self->ae_state = -1;
   g_cond_init (&self->cond);
   self->zoom = 1;
   self->still_skip = -1;
@@ -794,6 +822,9 @@ cam_pipeline_stop (CamPipeline *self)
   g_mutex_unlock (&self->lock);
   self->streaming = FALSE;
   self->grab_wait = FALSE;
+  self->ae_wait = FALSE;
+  g_clear_handle_id (&self->ae_timer, g_source_remove);
+  g_atomic_int_set (&self->ae_state, -1);
   if (self->focus)
     {
       cam_focus_streaming (self->focus, FALSE);
@@ -819,6 +850,22 @@ cam_pipeline_get_size (CamPipeline *self, int *width, int *height)
 /* ---- stills ------------------------------------------------------------------------------------------------------ */
 
 /* The preview's size again (the stream renegotiates as it did for the still). */
+/*
+ * A still keeps what the preview metered: exposure, gain and white balance held (libcamera's manual modes without
+ * values keep the last ones, at the still mode's values across the reconfiguration), so its frames are as bright and as
+ * white as the preview's; the stream gets them back with the preview.
+ */
+static void
+hold_metering (CamPipeline *self, gboolean hold)
+{
+  if (src_has (self, "exposure-time-mode"))
+    gst_util_set_object_arg (G_OBJECT (self->src), "exposure-time-mode", hold ? "manual" : "auto");
+  if (src_has (self, "analogue-gain-mode"))
+    gst_util_set_object_arg (G_OBJECT (self->src), "analogue-gain-mode", hold ? "manual" : "auto");
+  if (src_has (self, "awb-enable"))
+    g_object_set (self->src, "awb-enable", !hold, NULL);
+}
+
 static void
 still_restore (CamPipeline *self)
 {
@@ -826,6 +873,8 @@ still_restore (CamPipeline *self)
   gboolean active;
 
   g_clear_handle_id (&self->still_timer, g_source_remove);
+  if (g_atomic_int_get (&self->still_w))
+    hold_metering (self, FALSE);
   g_atomic_int_set (&self->still_skip, -1);
   self->still_req_w = self->still_req_h = 0;
   if (!g_atomic_int_get (&self->still_w))
@@ -873,11 +922,32 @@ on_still_timeout (gpointer data)
 static void
 still_begin (CamPipeline *self)
 {
+  hold_metering (self, TRUE);
   g_atomic_int_set (&self->still_w, self->still_req_w);
   g_atomic_int_set (&self->still_h, self->still_req_h);
   g_atomic_int_set (&self->still_skip, STILL_SKIP_FRAMES);
   apply_caps (self, self->still_req_w, self->still_req_h);
   self->still_timer = g_timeout_add (still_timeout_ms (self), on_still_timeout, self);
+}
+
+/* the still starts once the focus and the exposure are ready (or the exposure ran out of time) */
+static void
+still_ready (CamPipeline *self)
+{
+  if (self->still_req_w && !self->grab_wait && !self->ae_wait && !g_atomic_int_get (&self->still_w))
+    still_begin (self);
+}
+
+static gboolean
+on_ae_timeout (gpointer data)
+{
+  CamPipeline *self = data;
+
+  self->ae_timer = 0;
+  self->ae_wait = FALSE;
+  g_message ("camera: the exposure still settling after %d ms: the still takes it as it is", AE_WAIT_MS);
+  still_ready (self);
+  return G_SOURCE_REMOVE;
 }
 
 /* a camera change or a stop ends a still under way: the grabs waiting take the next frame of whatever streams */
@@ -886,6 +956,8 @@ still_cancel (CamPipeline *self)
 {
   if (!self->still_req_w && !g_atomic_int_get (&self->still_w))
     return;
+  if (g_atomic_int_get (&self->still_w))
+    hold_metering (self, FALSE);
   g_clear_handle_id (&self->still_timer, g_source_remove);
   g_atomic_int_set (&self->still_skip, -1);
   g_atomic_int_set (&self->still_back, FALSE);
@@ -920,11 +992,13 @@ cam_pipeline_grab_still (CamPipeline *self, int width, int height, CamGrabFunc d
   self->still_req_w = width;
   self->still_req_h = height;
   self->still_t0 = g_get_monotonic_time ();
-  /* a search running would go on in the still's mode: the still waits for it */
-  if (self->focus && cam_focus_busy (self->focus))
-    self->grab_wait = TRUE;
-  else
-    still_begin (self);
+  /* a search running would go on in the still's mode, an exposure still moving would be carried over: the still
+   * waits for both (Android's precapture metering) */
+  self->grab_wait = self->focus && cam_focus_busy (self->focus);
+  self->ae_wait = g_atomic_int_get (&self->ae_state) == AE_STATE_SEARCHING;
+  if (self->ae_wait)
+    self->ae_timer = g_timeout_add (AE_WAIT_MS, on_ae_timeout, self);
+  still_ready (self);
 }
 
 /* the sensor's analogue gain times libcamera's digital gain on the frames now, -1 if libcamerasrc has neither */
@@ -951,7 +1025,7 @@ on_focus_state (CamFocus *focus, int state, int reason, CamPipeline *self)
     {
       self->grab_wait = FALSE;
       if (self->still_req_w)
-        still_begin (self);
+        still_ready (self);
       else
         g_atomic_int_set (&self->grab_pending, TRUE);
     }
