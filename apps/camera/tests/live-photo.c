@@ -18,6 +18,7 @@
 #include <gtk/gtk.h>
 
 #define FOCUS_WAIT_MS 6000
+#define EXPOSURE_WAIT_MS 1500  /* without a lens: the time the exposure takes to settle from the first frame */
 
 typedef enum { STEP_OPEN, STEP_FOCUS, STEP_PREVIEW, STEP_STILL, STEP_TAP, STEP_DONE } Step;
 
@@ -94,6 +95,13 @@ on_still (GstSample *frame, gpointer data)
   next ();
 }
 
+static void
+on_exposed (gpointer data)
+{
+  T.timer = 0;
+  next ();
+}
+
 static gboolean
 on_timeout (gpointer data)
 {
@@ -128,9 +136,9 @@ next (void)
     case STEP_FOCUS:
       if (!cam_focus_available (T.focus))
         {
-          g_print ("no lens: no autofocus\n");
-          next ();
-          return;
+          g_print ("no lens: no autofocus, the exposure settles for %d ms\n", EXPOSURE_WAIT_MS);
+          T.timer = g_timeout_add_once (EXPOSURE_WAIT_MS, on_exposed, NULL);
+          break;
         }
       T.timer = g_timeout_add (FOCUS_WAIT_MS, on_timeout, NULL);
       cam_focus_set_mode (T.focus, CAM_FOCUS_AUTO);
