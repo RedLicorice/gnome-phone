@@ -5,8 +5,9 @@
  *     ! queue leaky ! valve ! videoconvertscale ! appsink (zxing-cpp)  SCAN mode: "barcode"
  *     ! queue leaky ! valve ! videocrop ! videoconvertscale ! videoflip ! appsink   a recording's frames
  *
- * plus a probe on the stream that copies one frame when a photo asks for it (cam_pipeline_grab): a photo is the
- * stream's current frame, so the shutter is instant and the viewfinder never freezes.
+ * plus a probe on the stream that copies one frame when asked (cam_pipeline_grab). A photo is a still
+ * (cam_pipeline_grab_still): the stream switches to the camera's biggest size for the shot and back, the viewfinder
+ * showing those frames meanwhile; libcamera keeps exposure, white balance and focus across the switch.
  *
  * libcamera gives one stream per camera and libcamerasrc must not be made twice in a process (a second one crashes
  * in ControlList::merge even after the first is gone), so the element lives as long as the app: another camera is
@@ -50,6 +51,11 @@ void          cam_pipeline_get_size       (CamPipeline *self, int *width, int *h
  * running. */
 typedef void (*CamGrabFunc) (GstSample *frame, gpointer data);
 void          cam_pipeline_grab           (CamPipeline *self, CamGrabFunc done, gpointer data);
+/* A photo at width x height (the camera's biggest frame): the stream switches to that size for the shot (libcamera keeps
+ * exposure, white balance and focus across), the first settled frame is copied, then the stream goes back to its own
+ * size. Without such a size, while recording or while another still is under way, the stream's frame
+ * (cam_pipeline_grab). `done` as for cam_pipeline_grab. */
+void          cam_pipeline_grab_still     (CamPipeline *self, int width, int height, CamGrabFunc done, gpointer data);
 
 /* SCAN mode's decoder on or off; "barcode" (text) once per code until cam_pipeline_scan_resume */
 void          cam_pipeline_set_scanning   (CamPipeline *self, gboolean scanning);

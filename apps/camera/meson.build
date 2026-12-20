@@ -29,7 +29,7 @@ executable('neo-camera',
            'src/cam-sensors.c', 'src/cam-recorder.c', 'src/cam-photo.c', 'src/cam-storage.c', 'src/cam-sounds.c',
            'src/cam-widgets.c', 'src/cam-mode-selector.c', 'src/cam-viewfinder.c', 'src/cam-qr-sheet.c',
            'src/cam-settings.c', 'src/cam-dialogs.c', 'src/cam-key-import.c', 'src/cam-tune.c', 'src/cam-tone.c',
-           'src/cam-af.c', 'src/cam-lens.c', 'src/cam-focus.c',
+           'src/cam-focus.c',
            resources,
            dependencies: deps, install: true)
 
@@ -54,11 +54,7 @@ test('tone', executable('test-tone', 'tests/test-tone.c', 'src/cam-tone.c', incl
                         dependencies: deps, build_by_default: false),
      env: {'CAM_SCHEMA_DIR': meson.current_source_dir() / 'data'})
 
-# the autofocus search on synthetic sharpness curves, its sharpness measure, its config and the lens lookup (no camera)
-test('af', executable('test-af', 'tests/test-af.c', 'src/cam-af.c', 'src/cam-lens.c', include_directories: 'src',
-                      dependencies: deps, build_by_default: false),
-     env: {'CAM_SCHEMA_DIR': meson.current_source_dir() / 'data'})
-
-# the autofocus on the real camera without the window: run `live-af` on the phone (docs in tests/live-af.c)
-executable('live-af', 'tests/live-af.c', 'src/cam-af.c', 'src/cam-lens.c', 'src/cam-focus.c', 'src/cam-devices.c',
-           include_directories: 'src', dependencies: deps, build_by_default: false)
+# the photo path on the real camera without the window: autofocus, the stream's frame, a still, a tap; times logged.
+# Run `live-photo CAMERA_ID OUT_DIR` on the phone (docs in tests/live-photo.c)
+executable('live-photo', 'tests/live-photo.c', 'src/cam-pipeline.c', 'src/cam-focus.c', 'src/cam-photo.c',
+           'src/cam-devices.c', include_directories: 'src', dependencies: deps, build_by_default: false)

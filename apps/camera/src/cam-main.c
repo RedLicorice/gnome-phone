@@ -1,6 +1,6 @@
 /* neo-camera: the Camera, LineageOS 23.2's Aperture rebuilt in GTK 4 on libcamera and GStreamer (spec/camera.md).
  *
- * Photos are the live stream's current frame (about 2 MP, the sizes libcamera lists), saved as JPEG with EXIF to
+ * Photos are stills at the camera's biggest size (the stream switches for the shot, cam-pipeline.h), saved as JPEG with EXIF to
  * ~/Pictures/Camera; videos are H.264 + AAC MP4 in ~/Videos/Camera; SCAN reads barcodes with zxing. Nothing here
  * knows a phone: the cameras, their facing and rotation come from libcamera, the flash from the LED class, the
  * encoder from a measurement (cam-encoder.h). The app's settings are GSettings de.yesman.Camera.

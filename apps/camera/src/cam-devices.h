@@ -43,6 +43,8 @@ CamCamera *cam_devices_main_for    (GPtrArray *cameras, CamFacing facing);
 gboolean   cam_camera_pick_size    (CamCamera *camera, int aw, int ah, int pixels, int *width, int *height);
 /* TRUE if the camera lists exactly width × height */
 gboolean   cam_camera_has_size     (CamCamera *camera, int width, int height);
+/* the camera's biggest frame of aspect aw:ah, listed or inside a range (a photo's still), FALSE if none */
+gboolean   cam_camera_biggest_size (CamCamera *camera, int aw, int ah, int *width, int *height);
 
 typedef enum {
   CAM_LED_OFF,

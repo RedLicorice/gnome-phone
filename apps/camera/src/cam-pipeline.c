@@ -9,7 +9,11 @@
 #include <string.h>
 
 #define FIRST_FRAME_TIMEOUT_S  5
-#define AF_MODE_MANUAL         0        /* libcamera's AfMode: its own autofocus stays still (cam-focus.h drives the lens) */
+#define STILL_SKIP_FRAMES      2        /* frames of a still's size let pass first: the sensor's new mode settling ... */
+#define STILL_MAX_FRAMES       8        /* ... then the first one whose brightness is within STILL_SETTLED of the frame before */
+#define STILL_SETTLED          0.06     /* (libcamera carries the exposure over; a mode without binning still needs more gain) */
+#define LOW_LIGHT_GAIN         1.05     /* libcamera's digital gain above this: exposure and gain are at their limit */
+#define STILL_TIMEOUT_MS       5000     /* a still not there by then is the stream's frame instead */
 
 /* the pause before each retry of an open: CAMSS on the Poco keeps a sensor link busy for a few seconds after a
  * close (24.9); any pipeline handler may have such a moment */
@@ -53,7 +57,16 @@ struct _CamPipeline {
   double        zoom;
   CamFocus     *focus;          /* the lens' autofocus, if the window gave one (cam_pipeline_set_focus) */
   gboolean      grab_wait;      /* a photo waits for the search that is running */
-  gboolean      want_manual_af; /* the camera asked for has a lens: libcamera's autofocus is told to stay still (lock) */
+  /* a still (cam_pipeline_grab_still): its size, the frames of that size still to let pass (atomic, -1: none armed), its
+   * timeout and the shutter's time */
+  int           still_w, still_h, still_req_w, still_req_h;
+  gint          still_skip;
+  guint         still_frames;   /* frames of the still's size seen (streaming thread) */
+  double        still_luma;     /* the last one's brightness (streaming thread) */
+  guint         still_timer;
+  gint64        still_t0;
+  gint          still_back;     /* atomic: the preview size is asked for again, its first frame not seen yet */
+  gint64        still_back_t0;
   ZXing_ReaderOptions *scan_all, *scan_qr;  /* the decoder's options: every format, QR codes only */
   gint          qr_only;        /* atomic: the scan reads QR codes only (cam_pipeline_set_qr_only) */
 };
@@ -73,7 +86,7 @@ typedef struct {
   GstSample   *sample;
 } Note;
 
-enum { NOTE_STREAMING, NOTE_FAILED, NOTE_DIED, NOTE_BARCODE, NOTE_GRAB };
+enum { NOTE_STREAMING, NOTE_FAILED, NOTE_DIED, NOTE_BARCODE, NOTE_GRAB, NOTE_STILL };
 
 static gboolean on_note (gpointer data);
 
@@ -197,7 +210,6 @@ run_request (gpointer job, gpointer data)
   for (guint attempt = 0; attempt < G_N_ELEMENTS (backoff_ms); attempt++)
     {
       gint64 deadline;
-      gboolean manual_af;
 
       if (backoff_ms[attempt])
         {
@@ -232,14 +244,6 @@ run_request (gpointer job, gpointer data)
         set_state_wait (self, GST_STATE_READY);
       apply_caps (self, width, height);
       apply_tone (self);
-      /* libcamera's soft ISP has an autofocus of its own, continuous by default and slow: for a camera whose lens
-       * cam-focus.h drives it is told to leave the lens alone */
-      g_mutex_lock (&self->lock);
-      manual_af = self->want_manual_af;
-      g_mutex_unlock (&self->lock);
-      if (manual_af && src_has (self, "af-mode"))
-        g_object_set (self->src, "af-mode", AF_MODE_MANUAL, NULL);
-
       g_mutex_lock (&self->lock);
       self->first_pending = generation;
       g_mutex_unlock (&self->lock);
@@ -286,6 +290,7 @@ run_request (gpointer job, gpointer data)
 }
 
 static void on_focus_state (CamFocus *focus, int state, int reason, CamPipeline *self);
+static void still_restore (CamPipeline *self);
 
 static void
 request (CamPipeline *self)
@@ -294,6 +299,31 @@ request (CamPipeline *self)
 }
 
 /* ---- the streaming threads ------------------------------------------------------------------------------------- */
+
+/* the mean brightness of a frame of 8-bit RGB(x) or BGR(x), on a sparse grid (a still has tens of millions of pixels) */
+static double
+frame_luma (GstBuffer *buffer, GstCaps *caps)
+{
+  GstVideoInfo info;
+  GstVideoFrame frame;
+  double sum = 0;
+  guint n = 0;
+
+  if (!gst_video_info_from_caps (&info, caps) || !GST_VIDEO_INFO_IS_RGB (&info)
+      || !gst_video_frame_map (&frame, &info, buffer, GST_MAP_READ))
+    return -1;
+  int w = GST_VIDEO_FRAME_WIDTH (&frame), h = GST_VIDEO_FRAME_HEIGHT (&frame);
+  int ps = GST_VIDEO_FRAME_COMP_PSTRIDE (&frame, 0), stride = GST_VIDEO_FRAME_PLANE_STRIDE (&frame, 0);
+  const guint8 *data = GST_VIDEO_FRAME_PLANE_DATA (&frame, 0);
+  for (int y = h / 32; y < h; y += h / 16)
+    for (int x = w / 32; x < w; x += w / 16, n++)
+      {
+        const guint8 *p = data + (gsize) y * stride + (gsize) x * ps;
+        sum += p[0] + p[1] + p[2];
+      }
+  gst_video_frame_unmap (&frame);
+  return n ? sum / (3.0 * n) : -1;
+}
 
 static GstPadProbeReturn
 on_frame (GstPad *pad, GstPadProbeInfo *info, gpointer data)
@@ -316,6 +346,41 @@ on_frame (GstPad *pad, GstPadProbeInfo *info, gpointer data)
 
   if (self->focus)
     cam_focus_frame (self->focus, buffer, pad);
+  if (g_atomic_int_get (&self->still_skip) >= 0 || g_atomic_int_get (&self->still_back))
+    {
+      /* a still: the frames of its size, once the sensor's new mode settled; then the preview's size again */
+      g_autoptr(GstCaps) caps = gst_pad_get_current_caps (pad);
+      GstVideoInfo vinfo;
+
+      if (caps && gst_video_info_from_caps (&vinfo, caps))
+        {
+          gboolean still = GST_VIDEO_INFO_WIDTH (&vinfo) == g_atomic_int_get (&self->still_w)
+                           && GST_VIDEO_INFO_HEIGHT (&vinfo) == g_atomic_int_get (&self->still_h);
+          int skip = g_atomic_int_get (&self->still_skip);
+
+          double luma = still && skip == 0 ? frame_luma (buffer, caps) : -1;
+          gboolean settled = luma < 0 || ++self->still_frames >= STILL_MAX_FRAMES
+                             || (self->still_luma > 0 && fabs (luma - self->still_luma) <= STILL_SETTLED * self->still_luma);
+
+          if (still && skip > 0)
+            {
+              g_atomic_int_set (&self->still_skip, skip - 1);
+              self->still_frames = 0;
+              self->still_luma = -1;
+            }
+          else if (still && !settled)
+            self->still_luma = luma;
+          else if (still && g_atomic_int_compare_and_exchange (&self->still_skip, 0, -1))
+            {
+              g_autoptr(GstBuffer) copy = gst_buffer_copy_deep (buffer);
+
+              post (self, NOTE_STILL, 0, NULL, gst_sample_new (copy, caps, NULL, NULL));
+            }
+          else if (!still && g_atomic_int_compare_and_exchange (&self->still_back, TRUE, FALSE))
+            g_message ("camera: the preview is back %d ms after the still",
+                       (int) ((g_get_monotonic_time () - self->still_back_t0) / 1000));
+        }
+    }
   if (g_atomic_int_compare_and_exchange (&self->grab_pending, TRUE, FALSE))
     {
       /* a copy: the camera's buffers go back to it at once (libcamera has a handful) */
@@ -485,6 +550,11 @@ on_note (gpointer data)
           g_signal_emit (self, signals[SIG_BARCODE], 0, note->text);
         }
       break;
+    case NOTE_STILL:
+      g_message ("camera: still %dx%d %d ms after the shutter", g_atomic_int_get (&self->still_w),
+                 g_atomic_int_get (&self->still_h), (int) ((g_get_monotonic_time () - self->still_t0) / 1000));
+      still_restore (self);
+      G_GNUC_FALLTHROUGH;
     case NOTE_GRAB:
       {
         GSList *grabs = self->grabs;
@@ -568,6 +638,7 @@ cam_pipeline_init (CamPipeline *self)
   g_mutex_init (&self->lock);
   g_cond_init (&self->cond);
   self->zoom = 1;
+  self->still_skip = -1;
 }
 
 static gboolean
@@ -676,6 +747,8 @@ cam_pipeline_get_paintable (CamPipeline *self)
   return self->paintable;
 }
 
+static void still_cancel (CamPipeline *self);
+
 void
 cam_pipeline_start (CamPipeline *self, const char *camera_id, int width, int height)
 {
@@ -691,8 +764,8 @@ cam_pipeline_start (CamPipeline *self, const char *camera_id, int width, int hei
   self->want_camera = g_strdup (camera_id);
   self->want_w = width;
   self->want_h = height;
-  self->want_manual_af = self->focus && cam_focus_has_lens (self->focus, camera_id);
   self->generation++;
+  still_cancel (self);
   g_cond_broadcast (&self->cond);
   g_mutex_unlock (&self->lock);
   self->streaming = FALSE;
@@ -711,6 +784,7 @@ cam_pipeline_stop (CamPipeline *self)
   gboolean was = self->want_active;
   self->want_active = FALSE;
   self->generation++;
+  still_cancel (self);
   g_cond_broadcast (&self->cond);
   g_mutex_unlock (&self->lock);
   self->streaming = FALSE;
@@ -737,6 +811,109 @@ cam_pipeline_get_size (CamPipeline *self, int *width, int *height)
   *height = self->streaming ? self->height : 0;
 }
 
+/* ---- stills ------------------------------------------------------------------------------------------------------ */
+
+/* The preview's size again (the stream renegotiates as it did for the still). */
+static void
+still_restore (CamPipeline *self)
+{
+  int w, h;
+  gboolean active;
+
+  g_clear_handle_id (&self->still_timer, g_source_remove);
+  g_atomic_int_set (&self->still_skip, -1);
+  self->still_req_w = self->still_req_h = 0;
+  if (!g_atomic_int_get (&self->still_w))
+    return;
+  g_atomic_int_set (&self->still_w, 0);
+  g_atomic_int_set (&self->still_h, 0);
+  g_mutex_lock (&self->lock);
+  w = self->want_w;
+  h = self->want_h;
+  active = self->want_active;
+  g_mutex_unlock (&self->lock);
+  if (active)
+    {
+      self->still_back_t0 = g_get_monotonic_time ();
+      g_atomic_int_set (&self->still_back, TRUE);
+      apply_caps (self, w, h);
+    }
+}
+
+static gboolean
+on_still_timeout (gpointer data)
+{
+  CamPipeline *self = data;
+
+  self->still_timer = 0;
+  g_warning ("camera: no %dx%d still within %d ms: the photo is the stream's frame", g_atomic_int_get (&self->still_w),
+             g_atomic_int_get (&self->still_h), STILL_TIMEOUT_MS);
+  still_restore (self);
+  /* the grabs waiting take the next frame of the stream */
+  g_atomic_int_set (&self->grab_pending, TRUE);
+  return G_SOURCE_REMOVE;
+}
+
+/* The stream at the still's size while the pipeline plays: libcamerasrc renegotiates (the camera stopped,
+ * configured and started again, its exposure, white balance and focus kept by libcamera), the frames of the new size
+ * flow, and the first settled one is the photo (on_frame). */
+static void
+still_begin (CamPipeline *self)
+{
+  g_atomic_int_set (&self->still_w, self->still_req_w);
+  g_atomic_int_set (&self->still_h, self->still_req_h);
+  g_atomic_int_set (&self->still_skip, STILL_SKIP_FRAMES);
+  apply_caps (self, self->still_req_w, self->still_req_h);
+  self->still_timer = g_timeout_add (STILL_TIMEOUT_MS, on_still_timeout, self);
+}
+
+/* a camera change or a stop ends a still under way: the grabs waiting take the next frame of whatever streams */
+static void
+still_cancel (CamPipeline *self)
+{
+  if (!self->still_req_w && !g_atomic_int_get (&self->still_w))
+    return;
+  g_clear_handle_id (&self->still_timer, g_source_remove);
+  g_atomic_int_set (&self->still_skip, -1);
+  g_atomic_int_set (&self->still_back, FALSE);
+  g_atomic_int_set (&self->still_w, 0);
+  g_atomic_int_set (&self->still_h, 0);
+  self->still_req_w = self->still_req_h = 0;
+  g_atomic_int_set (&self->grab_pending, self->grabs != NULL);
+}
+
+void
+cam_pipeline_grab_still (CamPipeline *self, int width, int height, CamGrabFunc done, gpointer data)
+{
+  /* the stream's own frame: no still size, the stream is that size already, a recording runs, or a still is under way */
+  if (!self->streaming || width <= 0 || height <= 0 || (width == self->width && height == self->height)
+      || self->rec_func || self->still_req_w || g_atomic_int_get (&self->still_w))
+    {
+      cam_pipeline_grab (self, done, data);
+      return;
+    }
+  /* low light: the stream's mode bins pixels, a still's may not, and with exposure and gain at their limit it could
+   * only come out darker and noisier (phone cameras take the binned picture then too) */
+  float digital_gain = 1;
+  if (src_has (self, "digital-gain"))
+    g_object_get (self->src, "digital-gain", &digital_gain, NULL);
+  if (digital_gain > LOW_LIGHT_GAIN)
+    {
+      g_message ("camera: low light (digital gain %.2f): the photo is the stream's frame", digital_gain);
+      cam_pipeline_grab (self, done, data);
+      return;
+    }
+  self->grabs = g_slist_append (g_slist_append (self->grabs, done), data);
+  self->still_req_w = width;
+  self->still_req_h = height;
+  self->still_t0 = g_get_monotonic_time ();
+  /* a search running would go on in the still's mode: the still waits for it */
+  if (self->focus && cam_focus_busy (self->focus))
+    self->grab_wait = TRUE;
+  else
+    still_begin (self);
+}
+
 /* a photo taken while the lens is still searching would be blurred: the grab is armed when the search is over (the
  * search ends by itself within the autofocus timeout) */
 static void
@@ -745,7 +922,10 @@ on_focus_state (CamFocus *focus, int state, int reason, CamPipeline *self)
   if (self->grab_wait && state != CAM_FOCUS_SEARCHING)
     {
       self->grab_wait = FALSE;
-      g_atomic_int_set (&self->grab_pending, TRUE);
+      if (self->still_req_w)
+        still_begin (self);
+      else
+        g_atomic_int_set (&self->grab_pending, TRUE);
     }
 }
 
@@ -841,7 +1021,10 @@ cam_pipeline_set_focus (CamPipeline *self, CamFocus *focus)
   g_clear_object (&self->focus);
   self->focus = focus ? g_object_ref (focus) : NULL;
   if (self->focus)
-    g_signal_connect_object (self->focus, "state-changed", G_CALLBACK (on_focus_state), self, 0);
+    {
+      cam_focus_set_source (self->focus, self->src);
+      g_signal_connect_object (self->focus, "state-changed", G_CALLBACK (on_focus_state), self, 0);
+    }
 }
 
 CamFocus *

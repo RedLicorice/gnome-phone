@@ -234,6 +234,50 @@ cam_camera_pick_size (CamCamera *camera, int aw, int ah, int pixels, int *width,
   return TRUE;
 }
 
+gboolean
+cam_camera_biggest_size (CamCamera *camera, int aw, int ah, int *width, int *height)
+{
+  gint64 best = 0;
+
+  *width = *height = 0;
+  for (guint i = 0; camera->caps && i < gst_caps_get_size (camera->caps); i++)
+    {
+      const GstStructure *s = gst_caps_get_structure (camera->caps, i);
+      const GValue *wv = gst_structure_get_value (s, "width"), *hv = gst_structure_get_value (s, "height");
+      int w = 0, h = 0;
+
+      if (!is_rgb_format (s) || !wv || !hv)
+        continue;
+      if (G_VALUE_HOLDS_INT (wv) && G_VALUE_HOLDS_INT (hv))
+        {
+          w = g_value_get_int (wv);
+          h = g_value_get_int (hv);
+          /* the soft ISP's GPU debayer takes widths in multiples of 16 (cam_camera_pick_size) */
+          if ((gint64) w * ah != (gint64) h * aw || w % 16)
+            w = h = 0;
+        }
+      else if (GST_VALUE_HOLDS_INT_RANGE (wv) && GST_VALUE_HOLDS_INT_RANGE (hv))
+        {
+          /* the biggest 16 x 16 multiple of the aspect inside the range */
+          int unit = 16, max_w = gst_value_get_int_range_max (wv), max_h = gst_value_get_int_range_max (hv);
+          for (int k = MIN (max_w / (aw * unit), max_h / (ah * unit)); k > 0; k--)
+            if (range_contains (wv, aw * unit * k) && range_contains (hv, ah * unit * k))
+              {
+                w = aw * unit * k;
+                h = ah * unit * k;
+                break;
+              }
+        }
+      if ((gint64) w * h > best)
+        {
+          best = (gint64) w * h;
+          *width = w;
+          *height = h;
+        }
+    }
+  return best > 0;
+}
+
 /* ---- the flash LED -------------------------------------------------------------------------------------------- */
 
 /* The LED is the one the kernel names for the job ("devicename:colour:function", the function "torch" or "flash"),

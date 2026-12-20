@@ -1217,6 +1217,19 @@ stream_size (CamView *self, int *width, int *height)
   return cam_camera_pick_size (self->camera, 16, 9, CAM_STREAM_TARGET_PIXELS, width, height);
 }
 
+/* a photo's size: the camera's biggest frame of the stream's aspect (0 x 0 outside the photo modes) */
+static void
+still_size (CamView *self, int *width, int *height)
+{
+  *width = *height = 0;
+  if (!is_photo_mode (self))
+    return;
+  if (self->wide && cam_camera_biggest_size (self->camera, 16, 9, width, height))
+    return;
+  if (!cam_camera_biggest_size (self->camera, 4, 3, width, height))
+    *width = *height = 0;
+}
+
 static gboolean
 preview_cover (CamView *self)
 {
@@ -1641,13 +1654,23 @@ on_grabbed (GstSample *frame, gpointer data)
   cam_photo_save_async (photo, NULL, on_photo_saved, self);
 }
 
+/* the photo: a still at the camera's biggest size of the aspect */
+static void
+grab_photo (CamView *self)
+{
+  int width, height;
+
+  still_size (self, &width, &height);
+  cam_pipeline_grab_still (self->pipeline, width, height, on_grabbed, self);
+}
+
 static gboolean
 on_flash_ready (gpointer data)
 {
   CamView *self = data;
 
   self->flash_timer = 0;
-  cam_pipeline_grab (self->pipeline, on_grabbed, self);
+  grab_photo (self);
   return G_SOURCE_REMOVE;
 }
 
@@ -1675,7 +1698,7 @@ take_photo (CamView *self)
       self->flash_timer = g_timeout_add (SCREEN_FLASH_MS, on_flash_ready, self);
     }
   else
-    cam_pipeline_grab (self->pipeline, on_grabbed, self);
+    grab_photo (self);
 }
 
 /* ---- night: a burst merged into one picture ------------------------------------------------------------------- */
