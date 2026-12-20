@@ -21,7 +21,7 @@ m = meson.get_compiler('c').find_library('m')
 deps = [dependency('gtk4', version: '>= 4.14'), dependency('gio-unix-2.0'), dependency('gdk-pixbuf-2.0'),
         dependency('gstreamer-1.0', version: '>= 1.22'), dependency('gstreamer-app-1.0'),
         dependency('gstreamer-video-1.0'), dependency('gstreamer-tag-1.0'), dependency('pangocairo'), dependency('json-glib-1.0'),
-        dependency('neo-1'), dependency('spongy-gtk-1'), m]
+        dependency('neo-1'), dependency('spongy-gtk-1'), dependency('zxing'), m]
 
 resources = gnome.compile_resources('camera-resources', 'src/camera.gresource.xml', source_dir: ['src', 'data'])
 executable('neo-camera',

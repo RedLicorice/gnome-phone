@@ -2,7 +2,7 @@
  *
  *   libcamerasrc ! capsfilter ! tee
  *     ! queue leaky ! gtk4paintablesink                         the viewfinder (cam_pipeline_get_paintable)
- *     ! queue leaky ! valve ! videoconvertscale ! zxing ! fakesink   SCAN mode: "barcode"
+ *     ! queue leaky ! valve ! videoconvertscale ! appsink (zxing-cpp)  SCAN mode: "barcode"
  *     ! queue leaky ! valve ! videocrop ! videoconvertscale ! videoflip ! appsink   a recording's frames
  *
  * plus a probe on the stream that copies one frame when a photo asks for it (cam_pipeline_grab): a photo is the
@@ -54,7 +54,7 @@ void          cam_pipeline_grab           (CamPipeline *self, CamGrabFunc done, 
 /* SCAN mode's decoder on or off; "barcode" (text) once per code until cam_pipeline_scan_resume */
 void          cam_pipeline_set_scanning   (CamPipeline *self, gboolean scanning);
 void          cam_pipeline_set_qr_only    (CamPipeline *self, gboolean qr_only);
-/* whether GStreamer has a barcode reader (zxing) for SCAN */
+/* whether SCAN can read codes (zxing-cpp, linked: always) */
 gboolean      cam_pipeline_can_scan       (CamPipeline *self);
 void          cam_pipeline_scan_resume    (CamPipeline *self);
 

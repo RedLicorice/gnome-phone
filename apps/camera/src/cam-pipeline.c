@@ -4,6 +4,7 @@
 
 #include <gst/app/gstappsink.h>
 #include <gst/video/video.h>
+#include <ZXing/ZXingC.h>
 #include <math.h>
 #include <string.h>
 
@@ -17,7 +18,7 @@ static const guint backoff_ms[] = { 0, 250, 500, 1000, 2000, 4000 };
 struct _CamPipeline {
   GObject       parent;
 
-  GstElement   *pipeline, *src, *caps, *view, *scan_valve, *zxing, *rec_valve, *rec_crop, *rec_caps, *rec_flip, *rec_sink;
+  GstElement   *pipeline, *src, *caps, *view, *scan_valve, *scan_sink, *rec_valve, *rec_crop, *rec_caps, *rec_flip, *rec_sink;
   GdkPaintable *paintable;
   GstClock     *clock;
   GThreadPool  *worker;
@@ -53,6 +54,8 @@ struct _CamPipeline {
   CamFocus     *focus;          /* the lens' autofocus, if the window gave one (cam_pipeline_set_focus) */
   gboolean      grab_wait;      /* a photo waits for the search that is running */
   gboolean      want_manual_af; /* the camera asked for has a lens: libcamera's autofocus is told to stay still (lock) */
+  ZXing_ReaderOptions *scan_all, *scan_qr;  /* the decoder's options: every format, QR codes only */
+  gint          qr_only;        /* atomic: the scan reads QR codes only (cam_pipeline_set_qr_only) */
 };
 
 G_DEFINE_FINAL_TYPE (CamPipeline, cam_pipeline, G_TYPE_OBJECT)
@@ -324,6 +327,53 @@ on_frame (GstPad *pad, GstPadProbeInfo *info, gpointer data)
   return GST_PAD_PROBE_OK;
 }
 
+/* The scan branch's frames (GRAY8), on the streaming thread: decoded with zxing-cpp's C API, which turns the
+ * decoder's exceptions into an error (NULL, ZXing_LastErrorMsg). gstzxing let one out of its PDF417 reader on a frame
+ * of noise, and the C++ runtime aborted the whole camera (UMI 2026-12-20 03:50, SIGABRT in ReedSolomonDecode). */
+static GstFlowReturn
+on_scan_sample (GstAppSink *sink, gpointer data)
+{
+  CamPipeline *self = data;
+  g_autoptr(GstSample) sample = gst_app_sink_pull_sample (sink);
+  GstBuffer *buffer = sample ? gst_sample_get_buffer (sample) : NULL;
+  GstVideoInfo info;
+  GstMapInfo map;
+  ZXing_ImageView *view;
+  ZXing_Barcodes *found;
+
+  if (!buffer || !gst_video_info_from_caps (&info, gst_sample_get_caps (sample)))
+    return GST_FLOW_OK;
+  if (!gst_buffer_map (buffer, &map, GST_MAP_READ))
+    return GST_FLOW_OK;
+  view = ZXing_ImageView_new (map.data, GST_VIDEO_INFO_WIDTH (&info), GST_VIDEO_INFO_HEIGHT (&info), ZXing_ImageFormat_Lum,
+                              GST_VIDEO_INFO_PLANE_STRIDE (&info, 0), 0);
+  found = view ? ZXing_ReadBarcodes (view, g_atomic_int_get (&self->qr_only) ? self->scan_qr : self->scan_all) : NULL;
+  if (!found)
+    {
+      char *why = ZXing_LastErrorMsg ();
+
+      g_debug ("scan: the decoder failed on a frame: %s", why ? why : "?");
+      ZXing_free (why);
+    }
+  for (int i = 0; found && i < ZXing_Barcodes_size (found); i++)
+    {
+      const ZXing_Barcode *code = ZXing_Barcodes_at (found, i);
+
+      if (code && ZXing_Barcode_isValid (code))
+        {
+          char *text = ZXing_Barcode_text (code);
+
+          post (self, NOTE_BARCODE, 0, text, NULL);
+          ZXing_free (text);
+          break;
+        }
+    }
+  ZXing_Barcodes_delete (found);
+  ZXing_ImageView_delete (view);
+  gst_buffer_unmap (buffer, &map);
+  return GST_FLOW_OK;
+}
+
 static GstFlowReturn
 on_record_sample (GstAppSink *sink, gpointer data)
 {
@@ -362,15 +412,6 @@ on_bus (GstBus *bus, GstMessage *message, gpointer data)
         /* while streaming it is the main loop's to recover from; during a change, the worker's */
         if (!g_atomic_int_get (&self->in_transition))
           post (self, NOTE_DIED, 0, text, NULL);
-        break;
-      }
-    case GST_MESSAGE_ELEMENT:
-      {
-        const GstStructure *s = gst_message_get_structure (message);
-        const char *symbol = s && gst_structure_has_name (s, "barcode") ? gst_structure_get_string (s, "symbol") : NULL;
-
-        if (symbol)
-          post (self, NOTE_BARCODE, 0, symbol, NULL);
         break;
       }
     default:
@@ -499,6 +540,8 @@ cam_pipeline_finalize (GObject *object)
   g_free (self->cur_camera);
   g_free (self->last_error);
   g_slist_free (self->grabs);
+  ZXing_ReaderOptions_delete (self->scan_all);
+  ZXing_ReaderOptions_delete (self->scan_qr);
   g_mutex_clear (&self->lock);
   g_cond_clear (&self->cond);
   G_OBJECT_CLASS (cam_pipeline_parent_class)->finalize (object);
@@ -548,7 +591,6 @@ cam_pipeline_new (GError **error)
   g_autoptr(CamPipeline) self = NULL;
   g_autoptr(GstPad) pad = NULL;
   g_autoptr(GstBus) bus = NULL;
-  gboolean scan = has_element ("zxing");
   g_autofree char *launch = NULL;
 
   if (!test && !has_element ("libcamerasrc"))
@@ -563,16 +605,16 @@ cam_pipeline_new (GError **error)
         return NULL;
       }
   self = g_object_new (CAM_TYPE_PIPELINE, NULL);
-  self->can_scan = scan;
+  self->can_scan = TRUE;
   launch = g_strdup_printf (
     "%s ! capsfilter name=caps ! tee name=t "
     "t. ! queue max-size-buffers=1 leaky=downstream ! gtk4paintablesink name=view sync=false "
     "t. ! queue max-size-buffers=1 leaky=downstream ! valve name=scan drop=true "
-    "   ! videoconvertscale ! video/x-raw,format=I420,width=800 ! %s ! fakesink sync=false async=false "
+    "   ! videoconvertscale ! video/x-raw,format=GRAY8,width=800 ! appsink name=scansink sync=false async=false max-buffers=1 drop=true "
     "t. ! queue max-size-buffers=3 leaky=downstream ! valve name=rec drop=true ! videocrop name=crop "
     "   ! videoconvertscale n-threads=2 ! capsfilter name=reccaps ! videoflip name=flip "
     "   ! appsink name=recsink sync=false async=false max-buffers=4 drop=true",
-    test ? test : "libcamerasrc name=src", scan ? "zxing name=zx try-rotate=true" : "identity name=noscan");
+    test ? test : "libcamerasrc name=src");
   self->pipeline = gst_parse_launch_full (launch, NULL, GST_PARSE_FLAG_FATAL_ERRORS, error);
   if (!self->pipeline)
     return NULL;
@@ -581,7 +623,7 @@ cam_pipeline_new (GError **error)
   self->caps = gst_bin_get_by_name (GST_BIN (self->pipeline), "caps");
   self->view = gst_bin_get_by_name (GST_BIN (self->pipeline), "view");
   self->scan_valve = gst_bin_get_by_name (GST_BIN (self->pipeline), "scan");
-  self->zxing = gst_bin_get_by_name (GST_BIN (self->pipeline), "zx");
+  self->scan_sink = gst_bin_get_by_name (GST_BIN (self->pipeline), "scansink");
   self->rec_valve = gst_bin_get_by_name (GST_BIN (self->pipeline), "rec");
   self->rec_crop = gst_bin_get_by_name (GST_BIN (self->pipeline), "crop");
   self->rec_caps = gst_bin_get_by_name (GST_BIN (self->pipeline), "reccaps");
@@ -593,8 +635,7 @@ cam_pipeline_new (GError **error)
   gst_object_unref (self->caps);
   gst_object_unref (self->view);
   gst_object_unref (self->scan_valve);
-  if (self->zxing)
-    gst_object_unref (self->zxing);
+  gst_object_unref (self->scan_sink);
   gst_object_unref (self->rec_valve);
   gst_object_unref (self->rec_crop);
   gst_object_unref (self->rec_caps);
@@ -610,6 +651,19 @@ cam_pipeline_new (GError **error)
   gst_pad_add_probe (pad, GST_PAD_PROBE_TYPE_BUFFER, on_frame, self, NULL);
   gst_app_sink_set_callbacks (GST_APP_SINK (self->rec_sink),
                               &(GstAppSinkCallbacks) { .new_sample = on_record_sample }, self, NULL);
+  self->scan_all = ZXing_ReaderOptions_new ();
+  self->scan_qr = ZXing_ReaderOptions_new ();
+  ZXing_ReaderOptions_setTryRotate (self->scan_all, TRUE);
+  ZXing_ReaderOptions_setTryRotate (self->scan_qr, TRUE);
+  {
+    int n = 0;
+    ZXing_BarcodeFormat *qr = ZXing_BarcodeFormatsFromString ("QRCode", &n);
+
+    ZXing_ReaderOptions_setFormats (self->scan_qr, qr, n);
+    ZXing_free (qr);
+  }
+  gst_app_sink_set_callbacks (GST_APP_SINK (self->scan_sink),
+                              &(GstAppSinkCallbacks) { .new_sample = on_scan_sample }, self, NULL);
   bus = gst_element_get_bus (self->pipeline);
   gst_bus_set_sync_handler (bus, on_bus, self, NULL);
   self->worker = g_thread_pool_new (run_request, self, 1, FALSE, NULL);
@@ -718,14 +772,12 @@ cam_pipeline_set_scanning (CamPipeline *self, gboolean scanning)
   g_object_set (self->scan_valve, "drop", !scanning, NULL);
 }
 
-/* QR codes only (a pairing or a key import, `--scan`): every code Minerva makes is a QR code, and zxing 3.2's
- * PDF417 reader lets an exception out on some frames of noise, which aborts the whole camera (UMI 2026-12-20, a
- * board's pairing). The camera's own SCAN keeps every format. */
+/* QR codes only (a pairing or a key import, `--scan`): every code Minerva makes is a QR code. The camera's own SCAN
+ * keeps every format (on_scan_sample: an error of the decoder is one frame lost, never the camera). */
 void
 cam_pipeline_set_qr_only (CamPipeline *self, gboolean qr_only)
 {
-  if (self->zxing)
-    gst_util_set_object_arg (G_OBJECT (self->zxing), "format", qr_only ? "qr_code" : "all");
+  g_atomic_int_set (&self->qr_only, qr_only);
 }
 
 gboolean
