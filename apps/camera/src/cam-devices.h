@@ -45,6 +45,14 @@ gboolean   cam_camera_pick_size    (CamCamera *camera, int aw, int ah, int pixel
 gboolean   cam_camera_has_size     (CamCamera *camera, int width, int height);
 /* the camera's biggest frame of aspect aw:ah, listed or inside a range (a photo's still), FALSE if none */
 gboolean   cam_camera_biggest_size (CamCamera *camera, int aw, int ah, int *width, int *height);
+/* the same, no wider than max_width and no taller than max_height */
+gboolean   cam_camera_biggest_size_within (CamCamera *camera, int aw, int ah, int max_width, int max_height,
+                                           int *width, int *height);
+/* A sensor of CAM_HIGH_RES_MP or more pixels bins 2x2 for its photos (quad Bayer: phone cameras of 48 MP and up); its
+ * full size is a high-resolution mode of its own, at a lower rate and for good light. Its megapixels, else 0; the
+ * binned photo is within half of the full size each way. */
+#define CAM_HIGH_RES_MP 48
+int        cam_camera_high_res_mp  (CamCamera *camera, int *full_width, int *full_height);
 
 typedef enum {
   CAM_LED_OFF,

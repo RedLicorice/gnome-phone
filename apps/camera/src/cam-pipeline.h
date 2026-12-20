@@ -56,6 +56,8 @@ void          cam_pipeline_grab           (CamPipeline *self, CamGrabFunc done, 
  * size. Without such a size, while recording or while another still is under way, the stream's frame
  * (cam_pipeline_grab). `done` as for cam_pipeline_grab. */
 void          cam_pipeline_grab_still     (CamPipeline *self, int width, int height, CamGrabFunc done, gpointer data);
+/* the gain on the frames now (analogue x digital): the light a high-resolution still would have, -1 if unknown */
+double        cam_pipeline_scene_gain     (CamPipeline *self);
 
 /* SCAN mode's decoder on or off; "barcode" (text) once per code until cam_pipeline_scan_resume */
 void          cam_pipeline_set_scanning   (CamPipeline *self, gboolean scanning);

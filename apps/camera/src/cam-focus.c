@@ -172,7 +172,8 @@ on_af_state (gpointer data)
 }
 
 /* each frame, on the streaming thread: libcamerasrc has merged the frame's metadata, AfState included; a change goes to
- * the main loop */
+ * the main loop at its default priority, as the pipeline's notes (an idle one waited behind every redraw: a photo
+ * waits for the focus) */
 void
 cam_focus_frame (CamFocus *self, G_GNUC_UNUSED GstBuffer *buffer, G_GNUC_UNUSED GstPad *pad)
 {
@@ -188,7 +189,7 @@ cam_focus_frame (CamFocus *self, G_GNUC_UNUSED GstBuffer *buffer, G_GNUC_UNUSED 
   note = g_new0 (Note, 1);
   note->self = g_object_ref (self);
   note->af_state = af_state;
-  g_idle_add (on_af_state, note);
+  g_main_context_invoke (NULL, on_af_state, note);
 }
 
 gboolean

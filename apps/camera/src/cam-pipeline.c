@@ -1,5 +1,6 @@
 /* cam-pipeline: see cam-pipeline.h. */
 #include "cam-pipeline.h"
+#include "cam-devices.h"
 #include "cam-focus.h"
 
 #include <gst/app/gstappsink.h>
@@ -13,7 +14,8 @@
 #define STILL_MAX_FRAMES       8        /* ... then the first one whose brightness is within STILL_SETTLED of the frame before */
 #define STILL_SETTLED          0.06     /* (libcamera carries the exposure over; a mode without binning still needs more gain) */
 #define LOW_LIGHT_GAIN         1.05     /* libcamera's digital gain above this: exposure and gain are at their limit */
-#define STILL_TIMEOUT_MS       5000     /* a still not there by then is the stream's frame instead */
+#define STILL_TIMEOUT_MS       5000     /* a still not there by then is the stream's frame instead ... */
+#define STILL_BIG_TIMEOUT_MS   12000    /* ... a high-resolution one (CAM_HIGH_RES_MP: half a second a frame to remosaic) */
 
 /* the pause before each retry of an open: CAMSS on the Poco keeps a sensor link busy for a few seconds after a
  * close (24.9); any pipeline handler may have such a moment */
@@ -358,10 +360,13 @@ on_frame (GstPad *pad, GstPadProbeInfo *info, gpointer data)
                            && GST_VIDEO_INFO_HEIGHT (&vinfo) == g_atomic_int_get (&self->still_h);
           int skip = g_atomic_int_get (&self->still_skip);
 
-          double luma = still && skip == 0 ? frame_luma (buffer, caps) : -1;
-          gboolean settled = luma < 0 || ++self->still_frames >= STILL_MAX_FRAMES
+          double luma = still ? frame_luma (buffer, caps) : -1;
+          gboolean settled = skip != 0 || luma < 0 || ++self->still_frames >= STILL_MAX_FRAMES
                              || (self->still_luma > 0 && fabs (luma - self->still_luma) <= STILL_SETTLED * self->still_luma);
 
+          if (still)
+            g_debug ("still: frame of %dx%d, brightness %.1f, %s", GST_VIDEO_INFO_WIDTH (&vinfo),
+                     GST_VIDEO_INFO_HEIGHT (&vinfo), luma, skip > 0 ? "let pass" : settled ? "settled" : "settling");
           if (still && skip > 0)
             {
               g_atomic_int_set (&self->still_skip, skip - 1);
@@ -840,6 +845,14 @@ still_restore (CamPipeline *self)
     }
 }
 
+static guint
+still_timeout_ms (CamPipeline *self)
+{
+  gint64 pixels = (gint64) g_atomic_int_get (&self->still_w) * g_atomic_int_get (&self->still_h);
+
+  return pixels >= (gint64) CAM_HIGH_RES_MP * 1000000 ? STILL_BIG_TIMEOUT_MS : STILL_TIMEOUT_MS;
+}
+
 static gboolean
 on_still_timeout (gpointer data)
 {
@@ -847,7 +860,7 @@ on_still_timeout (gpointer data)
 
   self->still_timer = 0;
   g_warning ("camera: no %dx%d still within %d ms: the photo is the stream's frame", g_atomic_int_get (&self->still_w),
-             g_atomic_int_get (&self->still_h), STILL_TIMEOUT_MS);
+             g_atomic_int_get (&self->still_h), still_timeout_ms (self));
   still_restore (self);
   /* the grabs waiting take the next frame of the stream */
   g_atomic_int_set (&self->grab_pending, TRUE);
@@ -864,7 +877,7 @@ still_begin (CamPipeline *self)
   g_atomic_int_set (&self->still_h, self->still_req_h);
   g_atomic_int_set (&self->still_skip, STILL_SKIP_FRAMES);
   apply_caps (self, self->still_req_w, self->still_req_h);
-  self->still_timer = g_timeout_add (STILL_TIMEOUT_MS, on_still_timeout, self);
+  self->still_timer = g_timeout_add (still_timeout_ms (self), on_still_timeout, self);
 }
 
 /* a camera change or a stop ends a still under way: the grabs waiting take the next frame of whatever streams */
@@ -912,6 +925,21 @@ cam_pipeline_grab_still (CamPipeline *self, int width, int height, CamGrabFunc d
     self->grab_wait = TRUE;
   else
     still_begin (self);
+}
+
+/* the sensor's analogue gain times libcamera's digital gain on the frames now, -1 if libcamerasrc has neither */
+double
+cam_pipeline_scene_gain (CamPipeline *self)
+{
+  float analogue = 1, digital = 1;
+
+  if (!src_has (self, "analogue-gain") && !src_has (self, "digital-gain"))
+    return -1;
+  if (src_has (self, "analogue-gain"))
+    g_object_get (self->src, "analogue-gain", &analogue, NULL);
+  if (src_has (self, "digital-gain"))
+    g_object_get (self->src, "digital-gain", &digital, NULL);
+  return (double) analogue * digital;
 }
 
 /* a photo taken while the lens is still searching would be blurred: the grab is armed when the search is over (the

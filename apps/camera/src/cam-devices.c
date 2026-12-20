@@ -237,6 +237,12 @@ cam_camera_pick_size (CamCamera *camera, int aw, int ah, int pixels, int *width,
 gboolean
 cam_camera_biggest_size (CamCamera *camera, int aw, int ah, int *width, int *height)
 {
+  return cam_camera_biggest_size_within (camera, aw, ah, G_MAXINT, G_MAXINT, width, height);
+}
+
+gboolean
+cam_camera_biggest_size_within (CamCamera *camera, int aw, int ah, int max_width, int max_height, int *width, int *height)
+{
   gint64 best = 0;
 
   *width = *height = 0;
@@ -253,13 +259,14 @@ cam_camera_biggest_size (CamCamera *camera, int aw, int ah, int *width, int *hei
           w = g_value_get_int (wv);
           h = g_value_get_int (hv);
           /* the soft ISP's GPU debayer takes widths in multiples of 16 (cam_camera_pick_size) */
-          if ((gint64) w * ah != (gint64) h * aw || w % 16)
+          if ((gint64) w * ah != (gint64) h * aw || w % 16 || w > max_width || h > max_height)
             w = h = 0;
         }
       else if (GST_VALUE_HOLDS_INT_RANGE (wv) && GST_VALUE_HOLDS_INT_RANGE (hv))
         {
           /* the biggest 16 x 16 multiple of the aspect inside the range */
-          int unit = 16, max_w = gst_value_get_int_range_max (wv), max_h = gst_value_get_int_range_max (hv);
+          int unit = 16, max_w = MIN (max_width, gst_value_get_int_range_max (wv));
+          int max_h = MIN (max_height, gst_value_get_int_range_max (hv));
           for (int k = MIN (max_w / (aw * unit), max_h / (ah * unit)); k > 0; k--)
             if (range_contains (wv, aw * unit * k) && range_contains (hv, ah * unit * k))
               {
@@ -276,6 +283,35 @@ cam_camera_biggest_size (CamCamera *camera, int aw, int ah, int *width, int *hei
         }
     }
   return best > 0;
+}
+
+int
+cam_camera_high_res_mp (CamCamera *camera, int *full_width, int *full_height)
+{
+  gint64 best = 0;
+  int bw = 0, bh = 0;
+
+  /* the largest frame of any aspect: a listed size or a range's end */
+  for (guint i = 0; camera->caps && i < gst_caps_get_size (camera->caps); i++)
+    {
+      const GstStructure *s = gst_caps_get_structure (camera->caps, i);
+      const GValue *wv = gst_structure_get_value (s, "width"), *hv = gst_structure_get_value (s, "height");
+      int w, h;
+
+      if (!is_rgb_format (s) || !wv || !hv)
+        continue;
+      w = G_VALUE_HOLDS_INT (wv) ? g_value_get_int (wv)
+          : GST_VALUE_HOLDS_INT_RANGE (wv) ? gst_value_get_int_range_max (wv) : 0;
+      h = G_VALUE_HOLDS_INT (hv) ? g_value_get_int (hv)
+          : GST_VALUE_HOLDS_INT_RANGE (hv) ? gst_value_get_int_range_max (hv) : 0;
+      if ((gint64) w * h > best)
+        best = (gint64) w * h, bw = w, bh = h;
+    }
+  if (full_width)
+    *full_width = bw;
+  if (full_height)
+    *full_height = bh;
+  return best >= (gint64) CAM_HIGH_RES_MP * 1000000 ? (int) (best / 1000000) : 0;
 }
 
 /* ---- the flash LED -------------------------------------------------------------------------------------------- */

@@ -66,6 +66,10 @@
       <default>'4:3'</default>
       <summary>The photo aspect ratio: 4:3 or 16:9</summary>
     </key>
+    <key name="high-res" type="b">
+      <default>false</default>
+      <summary>Photos at the full size of a high-resolution sensor (108 MP on the Mi 10), in good light</summary>
+    </key>
     <key name="video-quality" type="s">
       <default>'1080p'</default>
       <summary>The video size: 720p or 1080p (what the phone's encoder holds)</summary>

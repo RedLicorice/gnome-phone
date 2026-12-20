@@ -4,7 +4,10 @@
  * camera's biggest size, taps the focus on the upper left of the frame, and logs the times: first frame, focus,
  * shutter to still, the preview back, tap to focus.
  *
- *   live-photo CAMERA_ID OUT_DIR
+ *   live-photo CAMERA_ID OUT_DIR [high-res]
+ *
+ * The still is the app's: on a high-resolution sensor (cam_camera_high_res_mp) the binned size, the full one with
+ * high-res (whatever the light: the app's light check is not here; the gain at the shutter is logged).
  *
  * Run it on the phone as the desktop user with a Wayland display (the viewfinder's sink needs one, e.g. a headless
  * phoc) and the schema (GSETTINGS_SCHEMA_DIR); photos are written to OUT_DIR, never the gallery. */
@@ -33,6 +36,7 @@ static struct {
   guint        timer;
   int          pending;
   int          w, h;
+  gboolean     high_res;
 } T;
 
 static double
@@ -147,9 +151,15 @@ next (void)
       cam_pipeline_grab (T.pipeline, on_preview, NULL);
       break;
     case STEP_STILL:
-      if (!cam_camera_biggest_size (T.camera, 4, 3, &w, &h))
-        w = h = 0;
-      g_print ("still: %dx%d asked\n", w, h);
+      {
+        int full_w = G_MAXINT, full_h = G_MAXINT;
+
+        if (!T.high_res && cam_camera_high_res_mp (T.camera, &full_w, &full_h) > 0)
+          full_w /= 2, full_h /= 2;
+        if (!cam_camera_biggest_size_within (T.camera, 4, 3, full_w, full_h, &w, &h))
+          w = h = 0;
+      }
+      g_print ("still: %dx%d asked, gain %.1f\n", w, h, cam_pipeline_scene_gain (T.pipeline));
       cam_pipeline_grab_still (T.pipeline, w, h, on_still, NULL);
       break;
     case STEP_TAP:
@@ -204,14 +214,15 @@ main (int argc, char **argv)
   g_autoptr(GPtrArray) cameras = NULL;
   int w, h;
 
-  if (argc != 3)
+  if (argc < 3 || argc > 4 || (argc == 4 && !g_str_equal (argv[3], "high-res")))
     {
-      g_printerr ("usage: live-photo CAMERA_ID OUT_DIR\n");
+      g_printerr ("usage: live-photo CAMERA_ID OUT_DIR [high-res]\n");
       return 2;
     }
   gtk_init ();
   gst_init (&argc, &argv);
   T.out = argv[2];
+  T.high_res = argc == 4;
   cameras = cam_devices_enumerate ();
   for (guint i = 0; cameras && i < cameras->len; i++)
     if (g_str_equal (((CamCamera *) cameras->pdata[i])->id, argv[1]))

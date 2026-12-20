@@ -517,6 +517,30 @@ msgid "Import key (QR)"
 msgstr "Importa chiave (QR)"
 
 #, c-format
+#, c-format
+msgid "%d MP ON"
+msgstr "%d MP SÌ"
+
+#, c-format
+msgid "%d MP OFF"
+msgstr "%d MP NO"
+
+#, c-format
+msgid "%d MP: good light only"
+msgstr "%d MP: solo con buona luce"
+
+#, c-format
+msgid "%d MP off"
+msgstr "%d MP disattivati"
+
+#, c-format
+msgid "Too dark for %d MP"
+msgstr "Troppo buio per %d MP"
+
+#, c-format
+msgid "%d MP · %.1f s"
+msgstr "%d MP · %.1f s"
+
 #~ msgid "The %s key is protected. Enter the passphrase it was saved with."
 #~ msgstr ""
 #~ "La chiave %s è protetta. Inserisci la passphrase con cui è stata salvata."

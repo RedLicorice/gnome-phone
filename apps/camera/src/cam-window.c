@@ -79,7 +79,7 @@ struct _CamView {
   GtkWidget *pro_button, *lenses, *flash_button, *flash_icon;
   GtkWidget *gallery, *shutter, *flip, *pause, *modes, *tune_panel;
   GPtrArray *rotators;                  /* what turns with the phone (§17) */
-  ProButton  p_aspect, p_quality, p_fps, p_hdr, p_mic, p_timer, p_grid, p_tune, p_settings;
+  ProButton  p_aspect, p_hires, p_quality, p_fps, p_hdr, p_mic, p_timer, p_grid, p_tune, p_settings;
   /* over the whole window */
   GtkWidget *settings_page, *toast, *white;
 
@@ -90,6 +90,9 @@ struct _CamView {
   CamGrid    grid;
   int        timer;
   gboolean   wide;                      /* photos 16:9 */
+  gboolean   hires;                     /* photos at the camera's high-resolution size (cam_camera_high_res_mp) */
+  gint64     shutter_t0;                /* when the shutter was pressed */
+  int        shot_mp;                   /* the photo under way is high-resolution: its megapixels, else 0 */
   int        quality;                   /* video lines: 720, 1080 */
   gboolean   mic;
   CamFlash   photo_flash, video_flash, scan_flash;
@@ -900,6 +903,8 @@ update_pro_row (CamView *self)
   const char *timer_label = self->timer == 3 ? _("TIMER 3s") : self->timer == 10 ? _("TIMER 10s") : _("TIMER OFF");
 
   gtk_widget_set_visible (self->p_aspect.button, photo);
+  int hires_mp = self->camera ? cam_camera_high_res_mp (self->camera, NULL, NULL) : 0;
+  gtk_widget_set_visible (self->p_hires.button, self->mode == CAM_MODE_PHOTO && hires_mp > 0);
   gtk_widget_set_visible (self->p_quality.button, video);
   gtk_widget_set_visible (self->p_fps.button, video);
   gtk_widget_set_visible (self->p_hdr.button, video);
@@ -910,6 +915,11 @@ update_pro_row (CamView *self)
   gtk_widget_set_visible (self->p_settings.button, photo || video);
 
   pro_set (&self->p_aspect, "cam-aspect-ratio-symbolic", self->wide ? "16:9" : "4:3");
+  if (hires_mp > 0)
+    {
+      g_autofree char *hires_label = g_strdup_printf (self->hires ? _("%d MP ON") : _("%d MP OFF"), hires_mp);
+      pro_set (&self->p_hires, "cam-high-res-symbolic", hires_label);
+    }
   pro_set (&self->p_quality, self->quality == 720 ? "cam-hd-symbolic" : "cam-full-hd-symbolic",
            self->quality == 720 ? "720p" : "1080p");
   /* the camera's own rate: there is no other to choose, so AUTO and disabled, as Aperture shows a single option */
@@ -923,6 +933,7 @@ update_pro_row (CamView *self)
   pro_set (&self->p_settings, "cam-settings-symbolic", _("SETTINGS"));
 
   gtk_widget_set_sensitive (self->p_aspect.button, idle);
+  gtk_widget_set_sensitive (self->p_hires.button, idle);
   gtk_widget_set_sensitive (self->p_quality.button, idle && quality_available (self, 720)
                                                   && quality_available (self, 1080));
   gtk_widget_set_sensitive (self->p_fps.button, FALSE);
@@ -942,6 +953,22 @@ on_aspect (NeoPressable *button, CamView *self)
   g_settings_set_string (self->settings, "aspect-ratio", self->wide ? "16:9" : "4:3");
   update_pro_row (self);
   bind_camera (self);
+}
+
+/* the high-resolution photo on or off: a toast says so, nothing in the viewfinder changes */
+static void
+on_hires (NeoPressable *button, CamView *self)
+{
+  int mp = cam_camera_high_res_mp (self->camera, NULL, NULL);
+  g_autofree char *text = NULL;
+
+  if (mp <= 0)
+    return;
+  self->hires = !self->hires;
+  g_settings_set_boolean (self->settings, "high-res", self->hires);
+  update_pro_row (self);
+  text = g_strdup_printf (self->hires ? _("%d MP: good light only") : _("%d MP off"), mp);
+  toast (self, text);
 }
 
 static void
@@ -1217,16 +1244,22 @@ stream_size (CamView *self, int *width, int *height)
   return cam_camera_pick_size (self->camera, 16, 9, CAM_STREAM_TARGET_PIXELS, width, height);
 }
 
-/* a photo's size: the camera's biggest frame of the stream's aspect (0 x 0 outside the photo modes) */
+/* a photo's size: the camera's biggest frame of the stream's aspect (0 x 0 outside the photo modes); on a
+ * high-resolution sensor (cam_camera_high_res_mp) the binned one, within half of the full size each way, unless
+ * high_res */
 static void
-still_size (CamView *self, int *width, int *height)
+still_size (CamView *self, gboolean high_res, int *width, int *height)
 {
+  int full_w = G_MAXINT, full_h = G_MAXINT, max_w = G_MAXINT, max_h = G_MAXINT;
+
   *width = *height = 0;
   if (!is_photo_mode (self))
     return;
-  if (self->wide && cam_camera_biggest_size (self->camera, 16, 9, width, height))
+  if (!high_res && cam_camera_high_res_mp (self->camera, &full_w, &full_h) > 0)
+    max_w = full_w / 2, max_h = full_h / 2;
+  if (self->wide && cam_camera_biggest_size_within (self->camera, 16, 9, max_w, max_h, width, height))
     return;
-  if (!cam_camera_biggest_size (self->camera, 4, 3, width, height))
+  if (!cam_camera_biggest_size_within (self->camera, 4, 3, max_w, max_h, width, height))
     *width = *height = 0;
 }
 
@@ -1617,6 +1650,29 @@ end_flash (CamView *self)
   sync_shell (self);
 }
 
+/* how long the photo took from the shutter: in the log, and for a high-resolution one in a toast (it takes seconds) */
+static void
+shutter_latency (CamView *self, GstSample *frame)
+{
+  double s = (g_get_monotonic_time () - self->shutter_t0) / 1e6;
+  GstStructure *st = frame && gst_sample_get_caps (frame) ? gst_caps_get_structure (gst_sample_get_caps (frame), 0) : NULL;
+  int w = 0, h = 0;
+
+  if (st)
+    {
+      gst_structure_get_int (st, "width", &w);
+      gst_structure_get_int (st, "height", &h);
+    }
+  g_message ("photo: %dx%d %.0f ms after the shutter", w, h, s * 1000);
+  if (self->shot_mp > 0 && (gint64) w * h >= (gint64) CAM_HIGH_RES_MP * 1000000)
+    {
+      g_autofree char *text = g_strdup_printf (_("%d MP · %.1f s"), self->shot_mp, s);
+
+      toast (self, text);
+    }
+  self->shot_mp = 0;
+}
+
 static void
 on_grabbed (GstSample *frame, gpointer data)
 {
@@ -1630,6 +1686,7 @@ on_grabbed (GstSample *frame, gpointer data)
   lit = cam_flash_led_is_lit ();
   self->taking = FALSE;
   end_flash (self);
+  shutter_latency (self, frame);
   if (!frame)
     {
       update_controls (self);
@@ -1654,13 +1711,36 @@ on_grabbed (GstSample *frame, gpointer data)
   cam_photo_save_async (photo, NULL, on_photo_saved, self);
 }
 
+/*
+ * The high-resolution photo needs good light: its frames are not binned, so each pixel gathers a quarter of the light
+ * of a binned one. Above this gain on the binned frames (analogue x digital: about a bright room) the photo is the
+ * binned one, and a toast says why.
+ */
+#define HIGH_RES_MAX_GAIN 4.0
+
 /* the photo: a still at the camera's biggest size of the aspect */
 static void
 grab_photo (CamView *self)
 {
-  int width, height;
+  int width, height, mp = 0;
 
-  still_size (self, &width, &height);
+  if (self->hires && self->mode == CAM_MODE_PHOTO)
+    mp = cam_camera_high_res_mp (self->camera, NULL, NULL);
+  if (mp > 0)
+    {
+      double gain = cam_pipeline_scene_gain (self->pipeline);
+
+      if (gain > HIGH_RES_MAX_GAIN)
+        {
+          g_autofree char *text = g_strdup_printf (_("Too dark for %d MP"), mp);
+
+          g_message ("photo: gain %.1f, too dark for %d MP", gain, mp);
+          toast (self, text);
+          mp = 0;
+        }
+    }
+  self->shot_mp = mp;
+  still_size (self, mp > 0, &width, &height);
   cam_pipeline_grab_still (self->pipeline, width, height, on_grabbed, self);
 }
 
@@ -1682,6 +1762,7 @@ take_photo (CamView *self)
   if (self->taking)
     return;
   self->taking = TRUE;
+  self->shutter_t0 = g_get_monotonic_time ();
   g_object_ref (self);
   update_controls (self);
   if (flash == FLASH_ON)
@@ -2786,6 +2867,7 @@ build (CamView *self)
   gtk_widget_set_size_request (spacer, CAM_PRO_ROW_SPACER, -1);
   gtk_box_append (GTK_BOX (row), spacer);
   pro_button (self, &self->p_aspect, row, G_CALLBACK (on_aspect));
+  pro_button (self, &self->p_hires, row, G_CALLBACK (on_hires));
   pro_button (self, &self->p_quality, row, G_CALLBACK (on_quality));
   pro_button (self, &self->p_fps, row, G_CALLBACK (on_nothing));
   pro_button (self, &self->p_hdr, row, G_CALLBACK (on_nothing));
@@ -2900,6 +2982,7 @@ restore (CamView *self)
   self->grid = grid_from_name (grid);
   self->timer = g_settings_get_int (self->settings, "timer-mode");
   self->wide = g_str_equal (aspect, "16:9");
+  self->hires = g_settings_get_boolean (self->settings, "high-res");
   self->quality = g_str_equal (quality, "720p") ? 720 : 1080;
   self->mic = g_settings_get_boolean (self->settings, "last-mic-mode");
   self->photo_flash = flash_from_name (photo_flash);
