@@ -59,6 +59,9 @@ typedef struct {
 #define CAM_TYPE_VIEW (cam_view_get_type ())
 G_DECLARE_FINAL_TYPE (CamView, cam_view, CAM, VIEW, GtkWidget)
 
+/* opened to scan a code for Minerva (`--scan`): QR codes only, for as long as this process lives */
+static gboolean qr_only = FALSE;
+
 struct _CamView {
   GtkWidget       parent;
   GtkWindow      *window;
@@ -2838,8 +2841,6 @@ grid_from_name (const char *name)
 }
 
 static gboolean start_scan = FALSE;
-/* opened to scan a code for Minerva (`--scan`): QR codes only, for as long as this process lives */
-static gboolean qr_only = FALSE;
 
 void
 cam_window_set_start_scan (gboolean scan)
