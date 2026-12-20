@@ -17,7 +17,7 @@ static const guint backoff_ms[] = { 0, 250, 500, 1000, 2000, 4000 };
 struct _CamPipeline {
   GObject       parent;
 
-  GstElement   *pipeline, *src, *caps, *view, *scan_valve, *rec_valve, *rec_crop, *rec_caps, *rec_flip, *rec_sink;
+  GstElement   *pipeline, *src, *caps, *view, *scan_valve, *zxing, *rec_valve, *rec_crop, *rec_caps, *rec_flip, *rec_sink;
   GdkPaintable *paintable;
   GstClock     *clock;
   GThreadPool  *worker;
@@ -572,7 +572,7 @@ cam_pipeline_new (GError **error)
     "t. ! queue max-size-buffers=3 leaky=downstream ! valve name=rec drop=true ! videocrop name=crop "
     "   ! videoconvertscale n-threads=2 ! capsfilter name=reccaps ! videoflip name=flip "
     "   ! appsink name=recsink sync=false async=false max-buffers=4 drop=true",
-    test ? test : "libcamerasrc name=src", scan ? "zxing try-rotate=true" : "identity name=noscan");
+    test ? test : "libcamerasrc name=src", scan ? "zxing name=zx try-rotate=true" : "identity name=noscan");
   self->pipeline = gst_parse_launch_full (launch, NULL, GST_PARSE_FLAG_FATAL_ERRORS, error);
   if (!self->pipeline)
     return NULL;
@@ -581,6 +581,7 @@ cam_pipeline_new (GError **error)
   self->caps = gst_bin_get_by_name (GST_BIN (self->pipeline), "caps");
   self->view = gst_bin_get_by_name (GST_BIN (self->pipeline), "view");
   self->scan_valve = gst_bin_get_by_name (GST_BIN (self->pipeline), "scan");
+  self->zxing = gst_bin_get_by_name (GST_BIN (self->pipeline), "zx");
   self->rec_valve = gst_bin_get_by_name (GST_BIN (self->pipeline), "rec");
   self->rec_crop = gst_bin_get_by_name (GST_BIN (self->pipeline), "crop");
   self->rec_caps = gst_bin_get_by_name (GST_BIN (self->pipeline), "reccaps");
@@ -592,6 +593,8 @@ cam_pipeline_new (GError **error)
   gst_object_unref (self->caps);
   gst_object_unref (self->view);
   gst_object_unref (self->scan_valve);
+  if (self->zxing)
+    gst_object_unref (self->zxing);
   gst_object_unref (self->rec_valve);
   gst_object_unref (self->rec_crop);
   gst_object_unref (self->rec_caps);
@@ -713,6 +716,16 @@ cam_pipeline_set_scanning (CamPipeline *self, gboolean scanning)
   self->scanning = scanning;
   self->scan_hold = FALSE;
   g_object_set (self->scan_valve, "drop", !scanning, NULL);
+}
+
+/* QR codes only (a pairing or a key import, `--scan`): every code Minerva makes is a QR code, and zxing 3.2's
+ * PDF417 reader lets an exception out on some frames of noise, which aborts the whole camera (UMI 2026-12-20, a
+ * board's pairing). The camera's own SCAN keeps every format. */
+void
+cam_pipeline_set_qr_only (CamPipeline *self, gboolean qr_only)
+{
+  if (self->zxing)
+    gst_util_set_object_arg (G_OBJECT (self->zxing), "format", qr_only ? "qr_code" : "all");
 }
 
 gboolean

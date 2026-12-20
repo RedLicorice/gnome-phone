@@ -5335,3 +5335,9 @@ msgstr "Sblocca quando la scheda è vicina"
 
 msgid "The PIN after a restart and every 4 hours; it locks when the board goes away"
 msgstr "Il PIN dopo un riavvio e ogni 4 ore; si blocca quando la scheda si allontana"
+
+msgid "The camera stopped"
+msgstr "La fotocamera si è fermata"
+
+msgid "It closed before it could read the code. Open the scan again."
+msgstr "Si è chiusa prima di leggere il codice. Apri di nuovo la scansione."

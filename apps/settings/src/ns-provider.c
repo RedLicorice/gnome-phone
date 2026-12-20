@@ -532,6 +532,10 @@ camera_exited (GObject *src, GAsyncResult *res, gpointer data)
   Prov *p = g_object_get_data (G_OBJECT (page), "mp-prov");
   g_autoptr (GError) e = NULL;
   g_subprocess_wait_finish (G_SUBPROCESS (src), res, &e);
+  /* a camera that stopped by itself (a crash, a kill) scanned nothing: said, never a page that waits on silence */
+  if (p && !e && g_subprocess_get_if_signaled (G_SUBPROCESS (src)))
+    ns_error (p->content, _ ("The camera stopped"),
+              _ ("It closed before it could read the code. Open the scan again."));
   if (p) {
     g_clear_object (&p->camera);
     prov_apply (p);

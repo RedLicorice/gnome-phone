@@ -1270,6 +1270,7 @@ on_streaming (CamPipeline *pipeline, CamView *self)
   cam_viewfinder_thaw (CAM_VIEWFINDER (self->viewfinder));
   cam_pipeline_set_zoom (pipeline, self->zoom);
   cam_pipeline_set_scanning (pipeline, self->mode == CAM_MODE_SCAN);
+  cam_pipeline_set_qr_only (pipeline, qr_only);
   self->scanning_paused = FALSE;
   sync_torch (self);
   update_controls (self);
@@ -2837,11 +2838,14 @@ grid_from_name (const char *name)
 }
 
 static gboolean start_scan = FALSE;
+/* opened to scan a code for Minerva (`--scan`): QR codes only, for as long as this process lives */
+static gboolean qr_only = FALSE;
 
 void
 cam_window_set_start_scan (gboolean scan)
 {
   start_scan = scan;
+  qr_only = qr_only || scan;
 }
 
 void
@@ -3075,9 +3079,12 @@ cam_window_show_scan (GtkWindow *window)
                        ? gtk_overlay_get_child (neo_window_get_overlay (GTK_WIDGET (window))) : NULL;
   CamView *self;
 
+  qr_only = TRUE;
   if (!content || !CAM_IS_VIEW (content))
     return;
   self = CAM_VIEW (content);
+  if (self->pipeline)
+    cam_pipeline_set_qr_only (self->pipeline, TRUE);
   if (self->state == ST_IDLE && self->mode != CAM_MODE_SCAN
       && cam_mode_selector_is_available (CAM_MODE_SELECTOR (self->modes), CAM_MODE_SCAN))
     set_mode (self, CAM_MODE_SCAN, TRUE);
