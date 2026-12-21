@@ -5,6 +5,7 @@
 #include "ns-pages.h"
 #include "ns-provider.h"
 #include "ns-mc.h"
+#include "ns-service.h"
 #include "ns-ui.h"
 #include "contacts-app.h"
 
@@ -661,8 +662,10 @@ status_loaded (JsonObject *root, const char *err, gpointer data)
 {
   Prov *p = data;
   gboolean ok = !err && ok_of (root);
-  const char *state = ok ? str_of (root, "state") : "";
-  const char *word = ok ? str_of (root, "label") : "";
+  /* a provider that does not answer is off: its page offers what an idle one does (the channel's "offline:idle",
+   * «Collega WhatsApp»), and the tap turns the service on first (minerva-config messaging pair-start) */
+  const char *state = ok ? str_of (root, "state") : "offline";
+  const char *word = ok ? str_of (root, "label") : "idle";
   g_free (p->state);
   g_free (p->word);
   p->state = g_strdup (state);
@@ -682,6 +685,13 @@ status_loaded (JsonObject *root, const char *err, gpointer data)
     qr_run (p);   /* a code is shown the moment it exists, and asked for again while it is */
   prov_apply (p);
   poll_start (p);
+}
+
+/* the service was turned on or off, or changed by itself: the connection is asked again */
+static void
+prov_service_changed (gboolean running, gpointer data)
+{
+  prov_refresh_status (data);
 }
 
 static void
@@ -1452,6 +1462,10 @@ prov_build (Prov *p, JsonObject *root)
   prov_policy (p, policy);
 
   p->status_g = ns_group (p->content, prov_text (p, "sections", "status"));
+  /* the provider's service: its switch, why it is off, its fix (owner 2026-12-22: WhatsApp said "Servizio spento"
+   * and nothing on this page could turn it on) */
+  g_autofree char *service = g_strconcat ("provider:", p->id, NULL);
+  ns_service_row (p->status_g, service, prov_service_changed, p);
   p->status_row = ns_row_info (p->status_g, str_of (obj_of (p->ui, "labels"), "connection"), "");
 
   g_free (p->kind);

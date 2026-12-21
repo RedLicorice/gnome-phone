@@ -15,6 +15,7 @@
 
 #include "ns-mc.h"
 #include "ns-pages.h"
+#include "ns-service.h"
 #include "ns-ui.h"
 
 /* ---- the data ---- */
@@ -542,6 +543,8 @@ dev_loaded (JsonObject *root, const char *err, gpointer data)
   ns_row_on_activate (r, ev_page_open, ui);
   r = ns_row (g, "document-open-recent-symbolic", "green", text (ui, "retention"), NULL);
   ns_row_on_activate (r, retention_open, ui);
+  /* the nightly health check (its reports are the Events' Health): its switch, state, fix (owner 2026-12-22) */
+  ns_service_row (g, "health", NULL, NULL);
   g = ns_group (c, text (ui, "retries"));
   r = ns_row (g, "view-refresh-symbolic", "orange", text (ui, "retries_row"), NULL);
   ns_row_on_activate (r, retries_open, ui);

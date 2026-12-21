@@ -5341,3 +5341,23 @@ msgstr "La fotocamera si è fermata"
 
 msgid "It closed before it could read the code. Open the scan again."
 msgstr "Si è chiusa prima di leggere il codice. Apri di nuovo la scansione."
+
+#: src/ns-service.c
+msgid "Service"
+msgstr "Servizio"
+
+#: src/ns-service.c
+msgid "Turning on…"
+msgstr "Accensione…"
+
+#: src/ns-service.c
+msgid "Turning off…"
+msgstr "Spegnimento…"
+
+#: src/ns-service.c
+msgid "Fixing…"
+msgstr "Riparazione…"
+
+#: src/ns-service.c
+msgid "The service did not change"
+msgstr "Il servizio non è cambiato"

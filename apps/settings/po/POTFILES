@@ -25,3 +25,4 @@ src/ns-sound.c
 src/ns-ssh.c
 src/ns-ui.c
 src/ns-system.c
+src/ns-service.c

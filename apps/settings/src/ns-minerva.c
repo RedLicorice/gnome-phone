@@ -8,6 +8,7 @@
 #include "ns-pages.h"
 #include "ns-mc.h"
 #include "ns-model-picker.h"
+#include "ns-service.h"
 #include "ns-ui.h"
 #include "ns-voice-enroll.h"
 
@@ -2091,6 +2092,8 @@ voice_build (Mn *m)
 {
   JsonObject *p = mn_ui_page (m, "voice"), *s = obj_of (p, "sections"), *n = obj_of (p, "notes");
   page_title (m, "voice");
+  /* her voice service, first: its switch, its state and why, its fix (owner 2026-12-22) */
+  ns_service_row (ns_group (m->content, NULL), "voice", NULL, NULL);
   m->sg_box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);   /* the wake word (the voiceprint), the reply */
   gtk_box_append (GTK_BOX (m->content), m->sg_box);
   build_groups (m, "voice", FALSE);
@@ -2284,6 +2287,13 @@ ns_page_prompt (GtkWidget *row, gpointer data)
   mn_page_open (MN_PROMPT);
 }
 
+/* the cloud voice's switch changed voice.engine: the engine row shows the new value */
+static void
+cloud_tts_changed (gboolean running, gpointer data)
+{
+  mn_refresh (data);
+}
+
 /* the pickers and the voice card need the model list and the values, so they wait for the first status. A page has
  * only its own cards (the others are NULL), so each block checks for its group: the index and the Prompt page build
  * none. */
@@ -2300,6 +2310,8 @@ build_rows (Mn *m)
     model_key_row (m, m->roles_g, mn_label (m, "brain", "mailbox"), "roles.mailbox", same, FALSE);
   }
   if (m->voice_g) {
+    /* the cloud voice on and off, and why it does not speak (its key, its budget) */
+    ns_service_row (m->voice_g, "cloud-tts", cloud_tts_changed, m);
     m->engine_row = ns_model_row (m->voice_g, mn_label (m, "voice", "engine"));
     ns_row_on_activate (m->engine_row, engine_tapped, m);
     m->voice_id = field_row (m, m->voice_g, mn_label (m, "voice", "cloud_voice"), "voice.voice", NULL);

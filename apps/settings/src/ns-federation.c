@@ -10,6 +10,7 @@
  * starts the owner's approval here; a phone not in the federation asks with `federation join`. */
 #include "ns-pages.h"
 #include "ns-mc.h"
+#include "ns-service.h"
 #include "ns-ui.h"
 
 #include <glib/gi18n.h>
@@ -917,6 +918,8 @@ build (Fd *fd)
   /* the devices first: one row each, the star on the master */
   fd->nodes_g = ns_group (fd->content, str_of (sec, "nodes"));
   ns_note (fd->content, str_of (notes, "nodes"));
+  /* the link with the PC's agents (pc_send, the PC's sessions): its switch, state, fix (owner 2026-12-22) */
+  ns_service_row (ns_group (fd->content, NULL), "pc-link", NULL, NULL);
 
   fd->offers_g = ns_group (fd->content, str_of (sec, "offers"));
   JsonObject *offers = ui (fd, "offers"), *limits = ui (fd, "limits");
