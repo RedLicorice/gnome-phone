@@ -61,9 +61,13 @@ who (const char *source)
   const char *what = parts[0] && parts[1] ? parts[1] : "";
   const char *slash = strrchr (what, '/');
 
+  /* what set it off, where it is a name the owner knows: an event's app and channel, an agent, a group, a caller (a
+   * task's, a wake's or a memory pass's id is not) */
+  static const char *const named[] = { "event", "agent", "group", "matrix", "peer", "call", NULL };
+
   if (slash)
     what = slash + 1;
-  if (!*what || g_str_equal (what, "owner"))
+  if (!*what || g_str_equal (what, "owner") || !g_strv_contains (named, kind))
     return g_strdup (kind_label (kind));
   return g_strdup_printf ("%s · %s", kind_label (kind), what);
 }
@@ -271,6 +275,11 @@ put_row (MsgBackstage *self, JsonObject *o, gboolean live)
   if (!*turn)
     return;
   g_object_set_data_full (G_OBJECT (row), "turn", g_strdup (turn), g_free);
+  {
+    g_autofree char *name = who (str (o, "source"));
+
+    gtk_accessible_update_property (GTK_ACCESSIBLE (row), GTK_ACCESSIBLE_PROPERTY_LABEL, name, -1);
+  }
   g_signal_connect (row, "clicked", G_CALLBACK (on_row_clicked), self);
   gtk_widget_set_visible (self->empty, FALSE);
   if (revealer)
