@@ -414,6 +414,8 @@ text_block (const char *text, const char *css)
   GtkWidget *l = label (text, "msg-bs-text", TRUE);
 
   gtk_label_set_selectable (GTK_LABEL (l), TRUE);
+  /* copyable, but never selected whole by the focus the page gives its first label when it opens */
+  gtk_widget_set_focusable (l, FALSE);
   if (css)
     gtk_widget_add_css_class (l, css);
   return l;
