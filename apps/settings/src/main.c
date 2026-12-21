@@ -1,6 +1,7 @@
 /* Neo Settings: the phone's settings app, One UI style, in C and GTK4. The main menu groups everything the way a
  * phone does; each entry is one of our own pages (ns-pages.h), or an app (Software). The services the pages
  * follow (NetworkManager, BlueZ, the sound server) are connected at start, in the background. */
+#include <string.h>
 #include "msg-assistant.h"
 #include "ns-bt.h"
 #include "ns-look.h"
@@ -688,6 +689,20 @@ static void
 open_page (GApplication *app, const char *name, const char *arg)
 {
   g_application_activate (app);
+  /* a messaging channel's own page, over Messaggi: "messaging/<channel>" (--page), or ("messaging", [<channel>])
+   * (launch-panel) */
+  g_autofree char *base = NULL;
+  const char *slash = name ? strchr (name, '/') : NULL;
+  if (slash) {
+    base = g_strndup (name, slash - name);
+    arg = slash + 1;
+    name = base;
+  }
+  if (arg && *arg && (!g_strcmp0 (name, "messaging") || !g_strcmp0 (name, "chat") || !g_strcmp0 (name, "chats"))) {
+    open_root (ns_page_messaging, NULL, NULL, TRUE);
+    ns_page_provider (NULL, (gpointer) arg);
+    return;
+  }
   if (arg && *arg && (!g_strcmp0 (name, "applications") || !g_strcmp0 (name, "apps"))) {
     open_root (app_page, NULL, (gpointer) arg, TRUE);
     return;
