@@ -542,3 +542,111 @@
 .msg-live-cancelled {
   opacity: 0.5;
 }
+
+/* --- «Behind the scenes» (msg-backstage.c): her background turns as cards, live */
+
+.msg-bs-list {
+  padding: 8px 12px 16px 12px;
+}
+
+.msg-bs-row {
+  margin: 6px 0;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background-color: alpha(#ffffff, 0.06);
+  border: 1px solid alpha(#ffffff, 0.08);
+  transition: background-color 600ms ease-out, border-color 600ms ease-out;
+}
+
+.msg-bs-flash .msg-bs-row {
+  background-color: alpha(#b8ebf3, 0.22);
+  border-color: alpha(#b8ebf3, 0.6);
+  transition: none;
+}
+
+.msg-bs-who {
+  font-weight: 800;
+  font-size: 15px;
+  color: #e6f2f3;
+}
+
+.msg-bs-time {
+  font-size: 13px;
+  color: #a6a6a6;
+}
+
+.msg-bs-request {
+  font-size: 14px;
+  color: #d8dede;
+}
+
+.msg-bs-outcome {
+  font-size: 14px;
+  color: #a6b3b4;
+}
+
+.msg-bs-outcome-bad {
+  color: #ffb4ab;
+}
+
+.msg-bs-state {
+  font-size: 18px;
+  font-weight: 800;
+  min-width: 20px;
+}
+
+.msg-bs-done { color: #8bd5a0; }
+.msg-bs-failed { color: #ffb4ab; }
+.msg-bs-cut { color: #e3c46b; }
+.msg-bs-lost { color: #ffb4ab; }
+
+.msg-bs-chip {
+  padding: 2px 9px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #cfe3e5;
+  background-color: alpha(#ffffff, 0.08);
+}
+
+.msg-bs-model { background-color: alpha(#33666d, 0.85); color: #ffffff; }
+.msg-bs-ok { background-color: alpha(#8bd5a0, 0.18); color: #8bd5a0; }
+.msg-bs-err { background-color: alpha(#ffb4ab, 0.2); color: #ffb4ab; }
+.msg-bs-retry { background-color: alpha(#e3c46b, 0.2); color: #e3c46b; }
+.msg-bs-cost { background-color: transparent; color: #a6a6a6; }
+
+.msg-bs-empty {
+  margin: 64px 24px;
+  font-size: 16px;
+  color: #a6a6a6;
+}
+
+.msg-bs-turn {
+  padding: 16px;
+}
+
+.msg-bs-section {
+  margin-top: 14px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #b8ebf3;
+}
+
+.msg-bs-text {
+  font-size: 14px;
+  color: #e0e6e6;
+}
+
+.msg-bs-result {
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 12px;
+  background-color: alpha(#000000, 0.35);
+  color: #c8d2d2;
+}
+
+.msg-bs-call {
+  font-size: 13px;
+  color: #c8d2d2;
+}

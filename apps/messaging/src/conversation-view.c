@@ -17,6 +17,7 @@
 #include "phone-number.h"
 #include "popup-menu.h"
 #include "sms-agent.h"
+#include "msg-assistant.h"
 #include "sms-provider.h"
 #include "sms-segments.h"
 
@@ -57,7 +58,7 @@ struct _ConversationView {
   SmsConversation *conversation;
   GPtrArray *people;            /* MsgPerson */
 
-  GtkWidget *box, *bar, *select_bar, *call_action;
+  GtkWidget *box, *bar, *select_bar, *call_action, *backstage_action;
   GtkWidget *forward_action, *copy_action, *resend_action, *withdraw_action;
   GtkWidget *scroll, *messages, *shadow;
   GtkWidget *field, *hint, *send, *counter;
@@ -78,7 +79,7 @@ struct _ConversationView {
 
 G_DEFINE_FINAL_TYPE (ConversationView, conversation_view, GTK_TYPE_WIDGET)
 
-enum { CLOSED, SHOW_OPTIONS, FORWARD, N_SIGNALS };
+enum { CLOSED, SHOW_OPTIONS, FORWARD, SHOW_BACKSTAGE, N_SIGNALS };
 static guint signals[N_SIGNALS];
 
 static void reload (ConversationView *self);
@@ -910,6 +911,12 @@ on_view_new (gpointer data)
 }
 
 static void
+on_backstage (ConversationView *self)
+{
+  g_signal_emit (self, signals[SHOW_BACKSTAGE], 0);
+}
+
+static void
 update_title (ConversationView *self)
 {
   g_autofree char *name = msg_people_name (self->people);
@@ -920,6 +927,9 @@ update_title (ConversationView *self)
   msg_action_bar_set_title (self->bar, *name ? name : _("Messaging"));
   /* "Make a call": one other person with a phone number (a sender's name or a short code cannot be called) */
   gtk_widget_set_visible (self->call_action, callable && strlen (only->destination) > 6);
+  /* her work behind the scenes: in her own conversation alone */
+  gtk_widget_set_visible (self->backstage_action, only && msg_assistant_destination ()
+                                                  && g_strcmp0 (only->destination, msg_assistant_destination ()) == 0);
 }
 
 static void
@@ -1457,6 +1467,8 @@ conversation_view_class_init (ConversationViewClass *klass)
                                         NULL, G_TYPE_NONE, 0);
   signals[FORWARD] = g_signal_new ("forward", G_TYPE_FROM_CLASS (klass), G_SIGNAL_RUN_LAST, 0, NULL, NULL, NULL,
                                    G_TYPE_NONE, 1, G_TYPE_STRING);
+  signals[SHOW_BACKSTAGE] = g_signal_new ("show-backstage", G_TYPE_FROM_CLASS (klass), G_SIGNAL_RUN_LAST, 0, NULL,
+                                          NULL, NULL, G_TYPE_NONE, 0);
 }
 
 static void
@@ -1500,6 +1512,9 @@ conversation_view_new (SmsClient *client, Contacts *contacts, gint64 conversatio
   }
   self->call_action = msg_action_bar_add_action (self->bar, "messaging-phone-symbolic", _("Make a call"));
   g_signal_connect_swapped (self->call_action, "clicked", G_CALLBACK (on_call), self);
+  self->backstage_action = msg_action_bar_add_action (self->bar, "messaging-backstage-symbolic", _("Behind the scenes"));
+  gtk_widget_set_visible (self->backstage_action, FALSE);
+  g_signal_connect_swapped (self->backstage_action, "clicked", G_CALLBACK (on_backstage), self);
   g_signal_connect (msg_action_bar_add_overflow (self->bar), "clicked", G_CALLBACK (on_overflow), self);
   gtk_box_append (GTK_BOX (self->box), self->bar);
 

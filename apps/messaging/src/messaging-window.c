@@ -5,6 +5,8 @@
 #include "contacts.h"
 #include "conversation-list.h"
 #include "conversation-view.h"
+#include "msg-assistant.h"
+#include "msg-backstage.h"
 #include "msg-navigator.h"
 #include "msg-settings.h"
 #include "people-options.h"
@@ -298,6 +300,31 @@ on_forward (ConversationView *view, const char *text, gpointer data)
   neo_dialog_present (forward->dialog, shell->navigator);
 }
 
+/* her work behind the scenes, and one turn of it */
+static void
+on_backstage_turn (GtkWidget *list, const char *turn, gpointer data)
+{
+  Shell *shell = data;
+  GtkWidget *page = msg_backstage_new_turn (msg_assistant_destination (), turn);
+
+  g_signal_connect (page, "closed", G_CALLBACK (on_page_closed), shell);
+  msg_navigator_push (MSG_NAVIGATOR (shell->navigator), page);
+}
+
+static void
+on_show_backstage (ConversationView *view, gpointer data)
+{
+  Shell *shell = data;
+  GtkWidget *page;
+
+  if (!msg_assistant_destination ())
+    return;
+  page = msg_backstage_new (msg_assistant_destination ());
+  g_signal_connect (page, "closed", G_CALLBACK (on_page_closed), shell);
+  g_signal_connect (page, "open-turn", G_CALLBACK (on_backstage_turn), shell);
+  msg_navigator_push (MSG_NAVIGATOR (shell->navigator), page);
+}
+
 static void
 open_conversation (Shell *shell, gint64 id, const char *draft, gboolean replace)
 {
@@ -317,6 +344,7 @@ open_conversation (Shell *shell, gint64 id, const char *draft, gboolean replace)
   g_signal_connect (view, "closed", G_CALLBACK (on_page_closed), shell);
   g_signal_connect (view, "show-options", G_CALLBACK (on_show_options), shell);
   g_signal_connect (view, "forward", G_CALLBACK (on_forward), shell);
+  g_signal_connect (view, "show-backstage", G_CALLBACK (on_show_backstage), shell);
   if (replace)
     msg_navigator_replace (MSG_NAVIGATOR (shell->navigator), view);
   else

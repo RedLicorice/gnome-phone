@@ -633,3 +633,63 @@ msgstr "Galleria"
 #: src/conversation-view.c
 msgid "Camera"
 msgstr "Fotocamera"
+
+msgid "Behind the scenes"
+msgstr "Dietro le quinte"
+
+msgid "Nothing behind the scenes yet"
+msgstr "Ancora niente dietro le quinte"
+
+msgid "Behind the scenes is unavailable"
+msgstr "Dietro le quinte non risponde"
+
+msgid "Request"
+msgstr "Richiesta"
+
+msgid "Answer"
+msgstr "Risposta"
+
+msgid "Error"
+msgstr "Errore"
+
+msgid "Tools"
+msgstr "Strumenti"
+
+msgid "Models"
+msgstr "Modelli"
+
+msgid "free"
+msgstr "gratis"
+
+msgid "Event"
+msgstr "Evento"
+
+msgid "Wake-up"
+msgstr "Sveglia"
+
+msgid "PC agent"
+msgstr "Agente PC"
+
+msgid "Group"
+msgstr "Gruppo"
+
+msgid "Call"
+msgstr "Chiamata"
+
+msgid "Reflection"
+msgstr "Riflessione"
+
+msgid "Memory"
+msgstr "Memoria"
+
+msgid "Task"
+msgstr "Attività"
+
+msgid "Chat"
+msgstr "Chat"
+
+msgid "Voice"
+msgstr "Voce"
+
+msgid "Eyes"
+msgstr "Occhi"
