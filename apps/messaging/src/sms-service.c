@@ -87,7 +87,8 @@ static const char introspection[] =
   /* a voice note of the provider's message @ext, transcribed on the phone: its @transcript, and the message's new
    * @text (its label with the transcript) */
   /* a provider's change to its message @ext: @kind "reaction" (@sender's emoji @text, '' takes it away), "edit" (its
-   * new @text), "revoke" (deleted for everyone: @text what it says now) */
+   * new @text), "revoke" (deleted for everyone: @text what it says now), "mark" (its new @text written by the same
+   * writer, not shown as edited: an agent's reply marked as cut while spoken) */
   "    <method name='Change'><arg name='kind' type='s' direction='in'/><arg name='ext' type='s' direction='in'/>"
   "      <arg name='sender' type='s' direction='in'/><arg name='text' type='s' direction='in'/></method>"
   "    <method name='SetTranscript'><arg name='ext' type='s' direction='in'/>"

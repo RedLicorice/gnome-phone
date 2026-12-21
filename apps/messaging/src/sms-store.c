@@ -809,6 +809,9 @@ sms_store_change (SmsStore *self, const char *kind, const char *ext, const char 
     change = prepare (self, "DELETE FROM reactions WHERE message_id = ?1 AND sender = ?2 AND ?3 IS NULL");
   else if (g_str_equal (kind, "edit"))
     change = prepare (self, "UPDATE parts SET text = ?3, edited = 1 WHERE message_id = ?1 AND ?2 IS NOT NULL");
+  /* the writer's own note on its message (an agent's reply cut while she spoke it): new text, not an edit */
+  else if (g_str_equal (kind, "mark") && text && *text)
+    change = prepare (self, "UPDATE parts SET text = ?3 WHERE message_id = ?1 AND ?2 IS NOT NULL");
   else if (g_str_equal (kind, "revoke"))
     change = prepare (self, "UPDATE parts SET kind = 'deleted', text = ?3, content_type = 'text/plain', thumbnail = NULL,"
                             " uri = NULL, caption = NULL, name = NULL, transcript = NULL, waveform = NULL,"

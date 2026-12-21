@@ -346,6 +346,23 @@ test_changes (void)
   sms_store_free (store);
 }
 
+/* an agent's reply marked by its writer (cut while she spoke it): its new words, never shown as edited */
+static void
+test_mark (void)
+{
+  g_autofree char *path = NULL;
+  SmsStore *store = open_store (&path);
+  gint64 id = sms_store_add_incoming (store, "agent:Minerva", "Sono le dieci.", 1000, 2000, "line:1:reply", NULL);
+  g_autoptr(SmsMessage) marked = NULL;
+
+  g_assert_cmpint (sms_store_change (store, "mark", "line:1:reply", "", "Sono le dieci.\n\n⏹ Interrupted"), >, 0);
+  g_assert_cmpint (sms_store_change (store, "mark", "line:1:reply", "", ""), ==, 0);  /* no words: no change */
+  marked = sms_store_get_message (store, id);
+  g_assert_cmpstr (marked->text, ==, "Sono le dieci.\n\n⏹ Interrupted");
+  g_assert_false (marked->edited);
+  sms_store_free (store);
+}
+
 /* a live message (dictated by voice): one row per ext, its words, state and deadline updated; its state's start kept
  * while only its words change */
 static void
@@ -422,6 +439,7 @@ main (int argc, char **argv)
   g_test_add_func ("/sms-store/typed-part", test_typed_part);
   g_test_add_func ("/sms-store/outgoing-photo", test_outgoing_photo);
   g_test_add_func ("/sms-store/changes", test_changes);
+  g_test_add_func ("/sms-store/mark", test_mark);
   g_test_add_func ("/sms-store/live", test_live);
   g_test_add_func ("/sms-store/rename-address", test_rename_address);
   return g_test_run ();
