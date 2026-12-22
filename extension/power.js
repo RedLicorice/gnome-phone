@@ -149,6 +149,9 @@ export class Power extends Signals.EventEmitter {
         const now = GLib.get_monotonic_time();
         if (pressed) {
             this._pressedAt = now;
+            // every press, before it wakes or sleeps anything: the voice stops speaking at once (voicewake.js), as the
+            // key silences a ringing call; screenOn: the screen was on at the press
+            this.emit('power-key', this.interactive);
             // with volume down, a screenshot (chord.js); the press then does nothing more
             this._chord?.powerDown(this.interactive);
             // a press with the menu up closes it; the key then does what it would have
