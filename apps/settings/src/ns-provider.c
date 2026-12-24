@@ -267,10 +267,17 @@ typedef struct {
   gint64             asked_at;    /* monotonic µs */
   char              *doing;       /* an action of the page that is running (the disconnect): its words, over the rest */
   GSubprocess       *camera;      /* neo-camera --scan while it runs */
+  JsonObject        *devices_ui;  /* the texts of a channel of several devices (ui "devices"), NULL for any other */
+  GtkWidget         *devices_g;   /* their list */
+  GDBusConnection   *bus;         /* the provider's changes of them (DevicesChanged) */
+  guint              devices_sub, devices_watch;
+  gboolean           devices_asked, devices_again; /* an answer is awaited; one more change came meanwhile */
+  char              *forgetting;  /* the device whose removal is being confirmed */
 } Prov;
 
 static void prov_refresh_status (Prov *p);
 static void prov_load_list (Prov *p);
+static void devices_load (Prov *p);
 
 static void
 prov_free (Prov *p)
@@ -288,6 +295,13 @@ prov_free (Prov *p)
   g_free (p->word);
   g_free (p->doing);
   g_clear_object (&p->camera);
+  if (p->devices_watch)
+    g_bus_unwatch_name (p->devices_watch);
+  if (p->devices_sub)
+    g_dbus_connection_signal_unsubscribe (p->bus, p->devices_sub);
+  g_clear_object (&p->bus);
+  g_clear_pointer (&p->devices_ui, json_object_unref);
+  g_free (p->forgetting);
   g_strfreev (p->order);
   g_strfreev (p->scope_names);
   g_strfreev (p->whitelist);
@@ -391,7 +405,8 @@ prov_saved (JsonObject *root, const char *err, gpointer data)
 /* ---- the pairing section ----
  * What it shows is data: the entry of messaging_ui.json for this kind of provider in the state it is in (entry_of).
  * action "qr": the provider draws a code and the page shows it; "scan": the owner shows the phone's own camera a
- * code the bot sent; "token": the bot has no token yet. */
+ * code the bot sent; "token": the bot has no token yet. A channel of several devices adds one at any time: its action
+ * is its devices' own ("add"), whatever its state. */
 
 static JsonObject *
 prov_entry (Prov *p)
@@ -593,7 +608,10 @@ prov_apply (Prov *p)
     return;
   }
   JsonObject *e = prov_entry (p);
-  const char *hint = str_of (e, "hint"), *action = str_of (e, "action"), *button = str_of (e, "button");
+  const char *hint = str_of (e, "hint");
+  if (p->devices_ui)
+    e = obj_of (p->devices_ui, "add");
+  const char *action = str_of (e, "action"), *button = str_of (e, "button");
   gboolean qr = !g_strcmp0 (action, "qr"), start = !g_strcmp0 (action, "start"), busy = !g_strcmp0 (action, "busy");
   gboolean scan = !g_strcmp0 (action, "scan"), token = !g_strcmp0 (action, "token");
   gboolean waiting = (qr && !p->qr_bytes) || busy || (start && p->asked) || (scan && p->camera);
@@ -650,7 +668,7 @@ poll_tick (gpointer data)
 static void
 poll_start (Prov *p)
 {
-  if (!prov_pairs (p) || p->poll_id)
+  if (!prov_pairs (p) || p->poll_id || p->devices_ui)   /* a channel of devices tells its changes itself */
     return;
   p->poll_id = g_timeout_add_seconds (p->poll_s ? p->poll_s : 2, poll_tick, p);
 }
@@ -699,6 +717,128 @@ prov_refresh_status (Prov *p)
 {
   const char *args[] = { "messaging", "status", p->id, "--json", NULL };
   ns_mc_run (p->owner, args, NULL, status_loaded, p);
+}
+
+/* ---- the devices of a channel that has several (a manifest with ui.messaging.devices) ----
+ * One row each: its name, its own state, its own remove. The provider says when they change (DevicesChanged, its name
+ * on the bus coming or going): nothing is asked on a clock. */
+
+static void
+device_forgotten (JsonObject *root, const char *err, gpointer data)
+{
+  Prov *p = data;
+  const char *bad = bad_of (root, err, p->ui);
+  if (bad)
+    told (GTK_WIDGET (p->page), bad, NULL);
+  devices_load (p);
+}
+
+static void
+device_forget_yes (gboolean yes, gpointer data)
+{
+  Prov *p = data;
+  if (!yes || !p->forgetting)
+    return;
+  const char *args[] = { "messaging", "forget-device", p->id, p->forgetting, "--json", NULL };
+  ns_mc_run (p->owner, args, NULL, device_forgotten, p);
+}
+
+static void
+device_remove (GtkButton *b, gpointer data)
+{
+  Prov *p = data;
+  g_free (p->forgetting);
+  p->forgetting = g_strdup (g_object_get_data (G_OBJECT (b), "mp-device"));
+  ns_confirm (p->content, str_of (p->devices_ui, "remove_heading"), g_object_get_data (G_OBJECT (b), "mp-device-name"),
+              str_of (p->devices_ui, "remove"), TRUE, device_forget_yes, p);
+}
+
+static void
+device_row (Prov *p, JsonObject *o)
+{
+  JsonObject *states = obj_of (p->devices_ui, "states");
+  const char *name = str_of (o, "name"), *state = str_of (o, "state"), *link = str_of (o, "link");
+  g_autofree char *key = *link ? g_strdup_printf ("%s:%s", state, link) : g_strdup (state);
+  gboolean linked = !g_strcmp0 (state, "connected");
+  const char *said = str_of (states, key);
+  GtkWidget *row = ns_row (p->devices_g, linked ? "network-wireless-symbolic" : "network-offline-symbolic",
+                           linked ? "green" : "grey", name, *said ? said : state);
+  GtkWidget *del = gtk_button_new_from_icon_name ("user-trash-symbolic");
+  gtk_widget_add_css_class (del, "flat");
+  gtk_widget_add_css_class (del, "circular");
+  g_autofree char *label = g_strdup_printf ("%s %s", str_of (p->devices_ui, "remove"), name);
+  gtk_widget_set_tooltip_text (del, label);
+  g_object_set_data_full (G_OBJECT (del), "mp-device", g_strdup (str_of (o, "id")), g_free);
+  g_object_set_data_full (G_OBJECT (del), "mp-device-name", g_strdup (name), g_free);
+  g_signal_connect (del, "clicked", G_CALLBACK (device_remove), p);
+  ns_row_suffix (row, del);
+}
+
+static void
+devices_loaded (JsonObject *root, const char *err, gpointer data)
+{
+  Prov *p = data;
+  p->devices_asked = FALSE;
+  if (p->devices_again) {
+    devices_load (p);
+    return;
+  }
+  /* a provider that does not answer is off: the status row says so, and no device is shown as if it were known */
+  JsonArray *devices = !err && ok_of (root) ? arr_of (root, "devices") : NULL;
+  guint n = devices ? json_array_get_length (devices) : 0;
+  ns_group_clear (p->devices_g);
+  for (guint i = 0; i < n; i++)
+    device_row (p, json_array_get_object_element (devices, i));
+  ns_group_set_visible (p->devices_g, n > 0);
+}
+
+static void
+devices_load (Prov *p)
+{
+  p->devices_again = p->devices_asked;
+  if (p->devices_asked)
+    return;
+  p->devices_asked = TRUE;
+  const char *args[] = { "messaging", "devices", p->id, "--json", NULL };
+  ns_mc_run (p->owner, args, NULL, devices_loaded, p);
+}
+
+static void
+devices_changed (GDBusConnection *c, const char *sender, const char *path, const char *iface, const char *signal,
+                 GVariant *params, gpointer data)
+{
+  devices_load (data);
+  prov_refresh_status (data);
+}
+
+static void
+devices_provider_here (GDBusConnection *c, const char *name, const char *owner, gpointer data)
+{
+  devices_load (data);
+  prov_refresh_status (data);
+}
+
+static void
+devices_provider_gone (GDBusConnection *c, const char *name, gpointer data)
+{
+  devices_load (data);
+  prov_refresh_status (data);
+}
+
+static void
+devices_follow (Prov *p)
+{
+  p->bus = g_bus_get_sync (G_BUS_TYPE_SESSION, NULL, NULL);
+  if (!p->bus)
+    return;
+  g_autofree char *name = g_strconcat ("org.minerva.Provider.", p->id, NULL);
+  g_autofree char *element = g_dbus_escape_object_path (p->id);
+  g_autofree char *iface = g_strconcat ("org.minerva.Provider.", element, NULL);
+  p->devices_sub = g_dbus_connection_signal_subscribe (p->bus, name, iface, "DevicesChanged", NULL, NULL,
+                                                       G_DBUS_SIGNAL_FLAGS_NONE, devices_changed, p, NULL);
+  /* its first answer comes at once: the list is loaded by it */
+  p->devices_watch = g_bus_watch_name_on_connection (p->bus, name, G_BUS_NAME_WATCHER_FLAGS_NONE,
+                                                     devices_provider_here, devices_provider_gone, p, NULL);
 }
 
 /* ---- the whitelist ---- */
@@ -1470,9 +1610,15 @@ prov_build (Prov *p, JsonObject *root)
 
   g_free (p->kind);
   p->kind = g_strdup (str_of (self, "pairing"));
+  JsonObject *devices = obj_of (obj_of (obj_of (p->ui, "channels"), p->id), "devices");
+  if (devices && json_object_get_size (devices) > 0) {
+    p->devices_ui = json_object_ref (devices);
+    p->devices_g = ns_group (p->content, str_of (devices, "title"));
+    ns_group_set_visible (p->devices_g, FALSE);
+  }
   p->hint = ns_note (p->content, "");
   gtk_widget_set_visible (p->hint, FALSE);
-  p->pair_g = ns_group (p->content, prov_text (p, "sections", "pairing"));
+  p->pair_g = ns_group (p->content, p->devices_ui ? NULL : prov_text (p, "sections", "pairing"));
   ns_group_set_visible (p->pair_g, FALSE);
 
   const char *note = str_of (obj_of (obj_of (p->ui, "channels"), p->id), "note");
@@ -1499,6 +1645,10 @@ prov_build (Prov *p, JsonObject *root)
   ns_row_on_activate (p->whitelist_row, whitelist_open, p);
   ns_note (p->content, prov_text (p, "notes", "whitelist"));
 
+  if (p->devices_ui) {   /* each device has its own remove */
+    devices_follow (p);
+    return;
+  }
   GtkWidget *dg = ns_group (p->content, NULL);
   ns_row_button (dg, prov_text (p, "labels", "disconnect"), TRUE, disconnect_now, p);
 }
