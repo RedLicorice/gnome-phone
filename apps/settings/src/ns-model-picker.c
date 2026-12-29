@@ -118,7 +118,7 @@ row_caps (GtkWidget *row, JsonObject *o)
 {
   GtkWidget *line = g_object_get_data (G_OBJECT (row), "mp-line");
   if (!line) {
-    GtkWidget *sub = g_object_get_data (G_OBJECT (row), "ns-subtitle");
+    GtkWidget *sub = neo_row_get_sub (row);
     GtkWidget *text = gtk_widget_get_parent (sub);
     line = adw_wrap_box_new ();
     adw_wrap_box_set_line_spacing (ADW_WRAP_BOX (line), 2);
@@ -467,7 +467,7 @@ ns_model_picker (GtkWidget *from, JsonArray *providers, JsonArray *items, const 
 
   p->search = gtk_search_entry_new ();
   gtk_search_entry_set_placeholder_text (GTK_SEARCH_ENTRY (p->search), _ ("Search every provider"));
-  gtk_widget_add_css_class (p->search, "ns-picker-search");
+  gtk_widget_add_css_class (p->search, "neo-field");
   gtk_widget_set_margin_start (p->search, 14);
   gtk_widget_set_margin_end (p->search, 14);
   gtk_widget_set_margin_bottom (p->search, 14);

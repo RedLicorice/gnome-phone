@@ -6,6 +6,7 @@
 #include "ns-pages.h"
 #include "ns-mc.h"
 #include "ns-ui.h"
+#include <neo.h>
 
 #include <glib/gi18n.h>
 
@@ -129,7 +130,7 @@ show (Bk *b)
     sub = g_strdup (reason (b, ns_json_str (last, "skipped_id"), ns_json_str (last, "skipped")));
   }
   ns_row_set_subtitle (b->state, sub);
-  gtk_label_set_text (GTK_LABEL (g_object_get_data (G_OBJECT (b->state), "ns-title-label")), title);
+  gtk_label_set_text (GTK_LABEL (neo_row_get_title (b->state)), title);
 
   /* the destinations: one row each, its check is the pick */
   ns_group_clear (b->dests);

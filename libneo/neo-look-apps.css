@@ -26,7 +26,7 @@ neo-dialog-scrim.cal-alerts > .neo-dialog.flush { background-color: @neo_t_float
 .cal-alert-row.past .cal-alert-title, .cal-alert-row.past .cal-alert-when, .cal-alert-row.past .cal-alert-where, .cal-alert-row.past .cal-alert-repeat { color: alpha(@neo_ink, 0.711); }
 .cal-alerts-button { color: @neo_ink; }
 /* calendar/src/calendar-pickers.css */
-define-color cal_on_tertiary_container #ffd8e4; .neo-dialog.cal-tz-card { background-color: @neo_t_float; }
+.neo-dialog.cal-tz-card { background-color: @neo_t_float; }
 .cal-tz-field text { font-weight: 400; color: @neo_ink; }
 .cal-tz-clear { color: @neo_ink; }
 .cal-tz-name { font-weight: 400; color: @neo_ink; }
@@ -72,7 +72,7 @@ define-color cal_on_tertiary_container #ffd8e4; .neo-dialog.cal-tz-card { backgr
 .cal-search-suggestion-text { color: @neo_ink; }
 .cal-search-refine { color: @neo_ink; }
 /* calendar/src/calendar.css */
-define-color cal_hint #928d96; window.neo.cal-window { color: @neo_ink; }
+window.neo.cal-window { color: @neo_ink; }
 .cal-toolbar { background-color: transparent; }
 .cal-toolbar-nav, .cal-toolbar-back, .cal-action.cal-toolbar-back { color: @neo_ink; }
 .cal-toolbar-title { font-weight: 400; color: @neo_ink; }

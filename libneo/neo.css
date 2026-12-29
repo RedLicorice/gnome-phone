@@ -81,7 +81,6 @@ window.neo label {
 /* --- the navigation bar: 80 dp; a 64 x 32 dp pill behind the selected icon */
 
 .neo-nav-bar {
-  background-color: @neo_surface_container_highest;
   min-height: 80px;
 }
 
@@ -96,11 +95,6 @@ window.neo label {
 .neo-nav-label {
   font-size: 12px;
   font-weight: 700;              /* navText: no weight of its own, 400 */
-}
-
-.neo-nav-indicator {
-  background-color: @neo_secondary_container;
-  border-radius: 16px;
 }
 
 /* --- text buttons (dialogs, snackbars, "Delete") */

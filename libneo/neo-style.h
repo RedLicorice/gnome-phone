@@ -9,7 +9,7 @@
 
 G_BEGIN_DECLS
 
-/* The Material 3 colour roles, dark. The values are the reference phone's dynamic palette. */
+/* The Material 3 colour roles; the values are the look's in force. */
 typedef enum {
   NEO_PRIMARY,
   NEO_ON_PRIMARY,
@@ -48,6 +48,11 @@ void    neo_init        (void);
 /* Whether the optional Renaissance theme (setting de.yesman.GnomePhone.Theme name) is in force. It follows the setting
  * live: the CSS reloads, drawn widgets recolour on their next draw. */
 gboolean neo_theme_is_renaissance (void);
+/* The accent as a fill, white on it (@neo_accent): the main button of the stock look. As text it is NEO_PRIMARY. */
+GdkRGBA neo_accent_fill (void);
+/* Whether the stock look (any other name: 'default') is in force: Neo Settings' own colours, light or dark with the
+ * system style. */
+gboolean neo_theme_is_stock (void);
 /* Whether a glass look (name 'glass', the default: the cockpit's «Vetro»; or 'amoled', «AMOLED nero») is in force;
  * it follows the setting live. */
 gboolean neo_theme_is_glass (void);
@@ -55,18 +60,19 @@ gboolean neo_theme_is_glass (void);
  * 9 % stroke, AMOLED 15 %) to 1 (on: a 170° gold gradient, a gold stroke, a white top highlight and a faint gold glow, inside and
  * out); in between the two blend. For what libneo draws itself: switches, the main button. */
 void neo_glass_append (GtkSnapshot *snapshot, const GskRoundedRect *rect, float t);
-/* The look in force: "glass" or "amoled" (whatever the system style), "marble" or "sea" (day), "forest" or "plum" (night); NULL in
- * the stock look. A Renaissance look is the Theme setting's night-look while org.gnome.desktop.interface color-scheme is prefer-dark, else its day-look, and follows
- * name, day-look, night-look and color-scheme live (like the colours, which come from tools/theme/palette.json via
- * the generated neo-looks.h). Every neo window carries the classes neo-look-day or neo-look-night and neo-look-<id>. */
+/* The look in force: "glass" or "amoled" (whatever the system style); a Renaissance look, "marble" or "sea" (day),
+ * "forest" or "plum" (night); or the stock look, "stock-day" or "stock-night". Never NULL. Day and night follow
+ * org.gnome.desktop.interface color-scheme (which Renaissance look each is: the Theme setting's day-look and
+ * night-look), live, like the colours (tools/theme/palette.json via the generated neo-looks.h; neo-looks-stock.h).
+ * Every neo window carries the classes neo-look-day or neo-look-night, neo-look-<id>, and its family's: neo-stock,
+ * neo-glass or neo-ren. */
 const char *neo_theme_look (void);
 /* Called when the look changes (the theme setting, the system style, a font): for the widgets that draw with colours
  * of their own instead of CSS, which work their colours out again and redraw. A handler lives as long as the app. */
 void    neo_on_look_changed (void (*cb) (gpointer), gpointer data);
-/* Whether the look in force is a light one (marble, sea). FALSE in the stock look, which is always dark. */
+/* Whether the look in force is a light one (marble, sea, stock-day). */
 gboolean neo_theme_is_day (void);
-/* A colour an app draws of its own in a theme look, as gen_app_overrides.py maps the apps' CSS (unchanged in the stock
- * look). A fill: a dark one shows the window's look (transparent), a lighter one is the look's pane, teal is gold
+/* A colour an app draws of its own, in the look, as gen_app_overrides.py maps the apps' CSS. A fill: a dark one shows the window's look (transparent), a lighter one is the look's pane, teal is gold
  * glass, other hues tinted glass. See neo-pressable fills. */
 GdkRGBA  neo_theme_map_rgba (const GdkRGBA *color);
 /* the same for text and glyphs: the look's ink, silver for a mid grey, teal the gold accent */
@@ -104,9 +110,9 @@ GdkRGBA neo_rgba_mix    (const GdkRGBA *a, const GdkRGBA *b, float t);
  * SIGUSR1: a picture of the UI for testing, made offscreen, so it works behind the lock screen too. */
 GtkWidget  *neo_window_new         (GtkApplication *app);
 /* The theme look's language (neo-look.css, with the look's colours and fonts) as one stylesheet, for a window libneo does
- * not style (Neo Settings: its AdwApplicationWindow); empty of rules in the stock look. Free it. */
+ * not style (Neo Settings: its AdwApplicationWindow). Free it. */
 char       *neo_look_css           (void);
-/* the look's window classes (neo-glass or neo-ren, neo-look-<id>, neo-look-day|night) on such a window, again after a
+/* the look's window classes (neo-stock, neo-glass or neo-ren, neo-look-<id>, neo-look-day|night) on such a window, again after a
  * theme change */
 void        neo_window_mark_look   (GtkWidget *window);
 void        neo_window_set_content (GtkWindow *window, GtkWidget *content);
@@ -133,16 +139,26 @@ void    neo_snapshot_icon (GtkSnapshot *snapshot, GtkWidget *widget, const char 
                            double size, const GdkRGBA *color);
 
 
-/* In a theme look, the disc of a row's round badge (neo-look.css's .neo-badge) in @disc, for a badge drawn in C (an
- * avatar); nothing in the stock look */
-void     neo_badge_append (GtkSnapshot *snapshot, const GskRoundedRect *disc);
-/* the look's tint for a colour an app gives a row's glyph or letter (neo-look.css's .neo-tint-*: blue to the accent,
- * teal to gold, green to the ok green, orange to the tertiary, red to the error, grey to silver); unchanged in the
- * stock look */
-GdkRGBA  neo_theme_tint   (const GdkRGBA *color);
+/* Text drawn in C: `layout` (gtk_widget_create_pango_layout) in the theme's own body face, at `size` px and `weight`.
+ * Never name a family: the owner picks each theme's fonts. */
+void     neo_layout_set_font (PangoLayout *layout, double size, int weight);
 
-/* In a theme look, a card of the shared look language (neo-look.css's .neo-card) in @card, for a card drawn in C (a
- * list that draws its own rows); nothing in the stock look. neo_card_radius: its corners */
+/* A row's round badge (neo-look.css's .neo-badge) drawn in C, an avatar's say: its disc in `disc` for the tint `color`,
+ * and the colour its glyph or letter takes on it (white on the coloured disc of the stock look, the tint on the quiet
+ * disc of the others) */
+GdkRGBA  neo_badge_append (GtkSnapshot *snapshot, const GskRoundedRect *disc, const GdkRGBA *color);
+/* the look's ink for a colour an app gives a row's glyph or letter (neo-look.css's .neo-tint-*: blue to the accent, teal
+ * to gold, green to the ok green, orange to the tertiary, red to the error, grey to silver) */
+GdkRGBA  neo_theme_tint   (const GdkRGBA *color);
+/* the tint a person or a thing without one of its own takes ("blue", "green" ...; "grey" without a key): the same key has
+ * the same tint in every app. Pass a contact's name, so that a face is the same colour in Phone, Contacts, Messaging. */
+const char *neo_tint_name  (const char *key);
+/* a tint by its name, for neo_badge_append */
+GdkRGBA     neo_tint_color (const char *name);
+
+/* A card of the shared look language (neo-look.css's .neo-card) in `card`, for a list that draws its own rows.
+ * neo_card_radius: its corners; NEO_CARD_MARGIN: its distance from the window's sides */
+#define  NEO_CARD_MARGIN 14
 void     neo_card_append  (GtkSnapshot *snapshot, const GskRoundedRect *card);
 float    neo_card_radius  (void);
 

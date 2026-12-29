@@ -1,5 +1,6 @@
 /* A service's row: its switch, its live state with the reason, its one-tap fix (ns-service.h). */
 #include "ns-service.h"
+#include <neo.h>
 
 #include <glib/gi18n.h>
 
@@ -80,7 +81,7 @@ svc_show (Svc *s, JsonObject *root)
   const char *state = str_of (root, "state"), *reason = str_of (root, "reason");
   gboolean was = s->running;
   s->running = !g_strcmp0 (state, "on");
-  GtkWidget *title = g_object_get_data (G_OBJECT (s->row), "ns-title-label");
+  GtkWidget *title = neo_row_get_title (s->row);
   if (*str_of (root, "label"))
     gtk_label_set_text (GTK_LABEL (title), str_of (root, "label"));
   g_autofree char *sub = *reason ? g_strdup_printf ("%s \xc2\xb7 %s", str_of (root, "text"), reason)

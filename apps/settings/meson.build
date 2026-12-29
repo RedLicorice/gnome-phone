@@ -21,12 +21,8 @@ deps = [dependency('gtk4', version: '>= 4.14'), dependency('libadwaita-1', versi
         dependency('libnm'), dependency('libsystemd'), dependency('libdrm'), dependency('libpulse-mainloop-glib'),
         # the pattern dialog checks the current password the way the lock screen does
         cc.find_library('pam'), cc.find_library('m', required: false)]
-# the lists scroll the way the launcher's drawer does (gnome-phone's libspongy), where it is installed
-spongy = dependency('spongy-gtk-1', required: false)
-if spongy.found()
-  deps += spongy
-  add_project_arguments('-DHAVE_SPONGY', language: 'c')
-endif
+# the lists scroll the way the launcher's drawer does (gnome-phone's libspongy)
+deps += dependency('spongy-gtk-1')
 # the Avatar page's live preview draws with Minerva's face library (loaded at run time), where its headers are
 if cc.has_header('minerva-face/face-engine.h')
   add_project_arguments('-DHAVE_MINERVA_FACE', language: 'c')

@@ -7,6 +7,7 @@
 #include "ns-provider.h"
 #include "ns-mc.h"
 #include "ns-ui.h"
+#include <neo.h>
 
 #include <gio/gdesktopappinfo.h>
 #define GOA_API_IS_SUBJECT_TO_CHANGE
@@ -302,7 +303,7 @@ providers_got (GObject *src, GAsyncResult *res, gpointer group)
     g_autoptr (GIcon) icon = goa_provider_get_provider_icon (p, NULL);
     GtkWidget *img = gtk_image_new_from_gicon (icon);
     gtk_image_set_pixel_size (GTK_IMAGE (img), 32);
-    GtkWidget *box = g_object_get_data (G_OBJECT (r), "ns-box");
+    GtkWidget *box = neo_row_get_box (r);
     gtk_box_prepend (GTK_BOX (box), img);
     g_object_set_data_full (G_OBJECT (r), "ns-provider", g_object_ref (p), g_object_unref);
     ns_row_on_activate (r, provider_tapped, NULL);

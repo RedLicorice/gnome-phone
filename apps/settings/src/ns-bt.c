@@ -7,6 +7,7 @@
 #include "ns-bt.h"
 #include "ns-pages.h"
 #include "ns-ui.h"
+#include <neo.h>
 
 #define AGENT_PATH "/de/yesman/NeoSettings/agent"
 
@@ -347,7 +348,7 @@ device_fill (AdwNavigationPage *page)
   GDBusProxy *dev = g_object_get_data (G_OBJECT (page), "ns-dev");
   GtkWidget *conn = g_object_get_data (G_OBJECT (page), "ns-conn");
   gboolean on = prop_bool (dev, "Connected");
-  gtk_label_set_text (GTK_LABEL (g_object_get_data (G_OBJECT (conn), "ns-title-label")),
+  gtk_label_set_text (GTK_LABEL (neo_row_get_title (conn)),
                       on ? _ ("Disconnect") : _ ("Connect"));
   ns_row_set_subtitle (conn, on ? _ ("Connected") : NULL);
 }

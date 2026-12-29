@@ -11,6 +11,7 @@
 #include "ns-service.h"
 #include "ns-ui.h"
 #include "ns-voice-enroll.h"
+#include <neo.h>
 
 #include <json-glib/json-glib.h>
 
@@ -491,7 +492,7 @@ choice_picked (GtkWidget *row, guint index, gpointer data)
 static const char *
 row_title (GtkWidget *row)
 {
-  return gtk_label_get_text (GTK_LABEL (g_object_get_data (G_OBJECT (row), "ns-title-label")));
+  return gtk_label_get_text (GTK_LABEL (neo_row_get_title (row)));
 }
 
 typedef struct {

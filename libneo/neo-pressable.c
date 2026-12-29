@@ -206,12 +206,13 @@ neo_pressable_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
   gboolean ripple = self->shape != NEO_RIPPLE_NONE && neo_ripple_is_active (&self->ripple);
   if (self->fill.alpha > 0 || ripple) {
     gtk_snapshot_push_rounded_clip (snapshot, &shape);
-    if (self->fill.alpha > 0 && self->elevated && neo_theme_look ())
+    if (self->fill.alpha > 0 && self->elevated)
       {
         /* the main button (a FAB) floats over the content: on the look's float, so nothing behind shows through
          * its label; gold glass in the glass looks (the owner, 2026-12-13), the gold of a suggested action in
-         * Rinascimento (as Neo Settings' dialogs) */
-        GdkRGBA base = neo_theme_is_glass () ? neo_color (NEO_SURFACE_CONTAINER) : neo_color (NEO_PRIMARY);
+         * Rinascimento, the accent in the stock look (as Neo Settings' dialogs) */
+        GdkRGBA base = neo_theme_is_glass () ? neo_color (NEO_SURFACE_CONTAINER)
+                       : neo_theme_is_stock () ? neo_accent_fill () : neo_color (NEO_PRIMARY);
         gtk_snapshot_append_color (snapshot, &base, &shape.bounds);
         gtk_snapshot_pop (snapshot);
         if (neo_theme_is_glass ())
@@ -389,13 +390,11 @@ GtkWidget *
 neo_text_button_new (const char *label)
 {
   GtkWidget *text = gtk_label_new (label);
-  /* a button is a text view too: its 14 sp line, font padding and all, centred in the button */
-  neo_label_set_font_padding (text, 14);
   gtk_widget_set_valign (text, GTK_ALIGN_CENTER);
   GtkWidget *button = neo_pressable_new (text);
+  gtk_label_set_ellipsize (GTK_LABEL (text), PANGO_ELLIPSIZE_END);
   gtk_widget_add_css_class (button, "neo-text-button");
-  /* M3 text buttons are 40 dp pills inside a 48 dp target */
-  neo_pressable_set_ripple (NEO_PRESSABLE (button), NEO_RIPPLE_BOUNDED, 20);
+  neo_pressable_set_ripple (NEO_PRESSABLE (button), NEO_RIPPLE_BOUNDED, 24);
   return button;
 }
 
