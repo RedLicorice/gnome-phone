@@ -1,129 +1,13 @@
-/* The avatar: see avatar.h. The numbers are LetterTileDrawable's (dialer/lettertile/LetterTileDrawable.java and
- * its res/values). */
+/* The avatar: see avatar.h. */
 #include "avatar.h"
 
 #include <neo.h>
-
-/* letter_tile_colors: accent1, accent2 and accent3 at 300, 400, 500 and 600, the phone's dynamic palette */
-static const guint32 tile_colors[] = {
-  0x81b4bb, 0x96b0b4, 0x8dafd1, 0x6799a0, 0x7c9599, 0x7394b5,
-  0x4d7f86, 0x627b7f, 0x597a9a, 0x33666d, 0x4a6366, 0x406180,
-};
-#define DEFAULT_COLOR   0xcccccc        /* letter_tile_default_color: no identifier */
-#define LETTER_RATIO    0.67            /* letter_to_tile_ratio */
-#define ICON_RATIO      0.7             /* the person glyph's scale */
-
-static GdkRGBA
-rgb (guint32 value)
-{
-  return (GdkRGBA) { ((value >> 16) & 0xff) / 255.0, ((value >> 8) & 0xff) / 255.0, (value & 0xff) / 255.0, 1 };
-}
-
-/* java.lang.String.hashCode: s[0]·31^(n−1) + … + s[n−1] over the UTF-16 units, in 32-bit wrapping arithmetic */
-static gint32
-java_hash (const char *text)
-{
-  g_autofree gunichar2 *units = g_utf8_to_utf16 (text, -1, NULL, NULL, NULL);
-  guint32 hash = 0;
-
-  for (gunichar2 *u = units; u && *u; u++)
-    hash = 31 * hash + *u;
-  return (gint32) hash;
-}
-
-static GdkRGBA
-tile_color (const char *identifier)
-{
-  gint32 hash;
-
-  if (!identifier || !*identifier)
-    return rgb (DEFAULT_COLOR);
-  /* Math.abs: the one hash it cannot make positive is rare enough to fold in with the rest */
-  hash = java_hash (identifier);
-  return rgb (tile_colors[(hash < 0 ? -(gint64) hash : hash) % G_N_ELEMENTS (tile_colors)]);
-}
-
-/* the first character of the name, upper-cased, if it is a letter (Character.isLetter); else none */
-static gboolean
-first_letter (const char *name, char out[8])
-{
-  gunichar c;
-
-  if (!name || !*name)
-    return FALSE;
-  c = g_utf8_get_char_validated (name, -1);
-  if (c == (gunichar) -1 || c == (gunichar) -2 || !g_unichar_isalpha (c))
-    return FALSE;
-  out[g_unichar_to_utf8 (g_unichar_toupper (c), out)] = '\0';
-  return TRUE;
-}
-
-static void
-snapshot_letter (GtkSnapshot *snapshot, GtkWidget *widget, double cx, double cy, double diameter, const char *letter,
-                 const GdkRGBA *color)
-{
-  g_autoptr(PangoLayout) layout = gtk_widget_create_pango_layout (widget, letter);
-  g_autoptr(PangoFontDescription) font = pango_font_description_from_string ("Neo Roboto");
-  PangoRectangle ink;
-
-  /* Roboto 400 (Paint text gets no bold-text weight), centred on the glyph's own ink */
-  pango_font_description_set_absolute_size (font, diameter * LETTER_RATIO * PANGO_SCALE);
-  pango_font_description_set_weight (font, PANGO_WEIGHT_NORMAL);
-  pango_layout_set_font_description (layout, font);
-  pango_layout_get_pixel_extents (layout, &ink, NULL);
-  gtk_snapshot_save (snapshot);
-  gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT (cx - ink.x - ink.width / 2.0, cy - ink.y - ink.height / 2.0));
-  gtk_snapshot_append_layout (snapshot, layout, color);
-  gtk_snapshot_restore (snapshot);
-}
 
 void
 avatar_snapshot (GtkSnapshot *snapshot, GtkWidget *widget, double cx, double cy, double diameter,
                  const char *identifier, const char *letter_from, GdkTexture *photo)
 {
-  double r = diameter / 2;
-  graphene_rect_t box = GRAPHENE_RECT_INIT (cx - r, cy - r, diameter, diameter);
-  GskRoundedRect circle;
-  char letter[8];
-
-  gsk_rounded_rect_init_from_rect (&circle, &box, r);
-  gtk_snapshot_push_rounded_clip (snapshot, &circle);
-  if (photo)
-    {
-      /* centre-cropped to a square, as the circular thumbnail is */
-      double w = gdk_texture_get_width (photo), h = gdk_texture_get_height (photo);
-      double scale = diameter / MIN (w, h);
-
-      gtk_snapshot_append_scaled_texture (snapshot, photo, GSK_SCALING_FILTER_TRILINEAR,
-                                          &GRAPHENE_RECT_INIT (cx - w * scale / 2, cy - h * scale / 2,
-                                                               w * scale, h * scale));
-    }
-  else
-    {
-      /* a theme look: a badge as Settings draws it (the look's disc, the tile's colour as the look's tint); the stock
-       * look: the coloured tile, white on it */
-      GdkRGBA color = tile_color (identifier), white = { 1, 1, 1, 1 };
-      GdkRGBA ink = neo_theme_look () ? neo_theme_tint (&color) : white;
-
-      if (neo_theme_look ())
-        {
-          gtk_snapshot_pop (snapshot);
-          neo_badge_append (snapshot, &circle);
-          gtk_snapshot_push_rounded_clip (snapshot, &circle);
-        }
-      else
-        gtk_snapshot_append_color (snapshot, &color, &box);
-      if (first_letter (letter_from, letter))
-        snapshot_letter (snapshot, widget, cx, cy, diameter, letter, &ink);
-      else
-        {
-          /* quantum_ic_person, loaded without a theme: its tint does not resolve and it stays white */
-          double size = diameter * ICON_RATIO;
-
-          neo_snapshot_icon (snapshot, widget, "dialer-person-symbolic", cx - size / 2, cy - size / 2, size, &ink);
-        }
-    }
-  gtk_snapshot_pop (snapshot);
+  neo_avatar_append (snapshot, widget, cx, cy, diameter, identifier, letter_from, "dialer-person-symbolic", photo);
 }
 
 GdkTexture *

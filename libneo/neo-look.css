@@ -21,12 +21,14 @@
  *   neo-list > neo-li            a long list drawn as one card, its items divided by inset lines
  *   neo-li (neo-li-first, -last) a list whose rows come and go (a GtkListView): each item a slice of one card
  *   neo-badge (+ neo-tint-*)     a row's round icon: a disc with the row's colour
+ *   neo-glyph (+ neo-tint-*)     a small glyph in a tint, with no disc
  *   neo-chip                     a small pill
  *   neo-field, neo-entry         what one types in: a filled box, the accent's ring while it has the focus
  *   neo-button (+ neo-on)        a pill button (neo_button_new); neo-on: the page's one main action
  *   neo-text-button              a dialog's or a bar's action in words
  *   neo-menu > neo-menu-item     a drop-down or a context menu
  *   neo-toast                    a passing message
+ *   neo-sheet                    a panel that slides up from the foot of the page (a dialpad), opaque
  *   neo-empty                    an empty page: a badge, a sentence, a button (neo_empty_new)
  *   neo-on                       what is on or the owner's own: gold glass (glass), a gold rule (Rinascimento)
  *   neo-picked, neo-strong       a selected item (the accent's ring); what wants attention in a row (unread)
@@ -72,7 +74,6 @@ separator.neo-inset-icon { margin-left: 78px; }
 .neo-list { margin: 6px 14px 24px 14px; }
 .neo-li > separator { min-height: 1px; margin: 0 22px 0 78px; }
 .neo-list > .neo-li {
-  background-color: transparent; border-width: 0; border-radius: 0; box-shadow: none;
   background-repeat: no-repeat; background-size: calc(100% - 100px) 1px; background-position: 78px 0; }
 .neo-badge { min-width: 40px; min-height: 40px; border-radius: 999px; }
 .neo-badge.large { min-width: 88px; min-height: 88px; }
@@ -95,10 +96,17 @@ separator.neo-inset-icon { margin-left: 78px; }
 .neo-dialog-title { font-size: 22px; font-weight: 700; margin-bottom: 12px; }
 .neo-dialog-message { font-size: 16px; font-weight: 400; }
 .neo-dialog-buttons { margin-top: 12px; margin-right: -10px; }
+/* a dialog's rows, edge to edge in its card (neo_dialog_add_list) */
+.neo-dialog-list { margin: 0 -24px; }
+.neo-dialog-list list, .neo-dialog-list row { background: transparent; }
+.neo-dialog-list .neo-row { padding: 12px 24px; }
+.neo-dialog-list > * > list > row:active { background-color: alpha(currentColor, 0.10); }
+.neo-dialog-list separator { min-height: 1px; margin-right: 24px; background-color: alpha(currentColor, 0.10); }
 .neo-menu { border-radius: 18px; padding: 8px 0; }
 .neo-menu-item { min-height: 48px; padding: 0 20px; }
 .neo-menu-item, .neo-menu-item label { font-size: 16px; font-weight: 500; }
 .neo-menu-title { font-size: 14px; font-weight: 600; padding: 8px 20px; }
+.neo-sheet { border-radius: 26px 26px 0 0; }
 .neo-toast { border-radius: 999px; min-height: 48px; padding: 0 20px; }
 .neo-toast, .neo-toast label { font-size: 14px; font-weight: 500; }
 
@@ -115,7 +123,6 @@ separator.neo-inset-icon { margin-left: 78px; }
 window.neo-stock, window.neo-stock .neo-ground { background-color: @neo_surface; background-image: none; color: @neo_ink; }
 window.neo-stock .neo-card, window.neo-stock .neo-list { background-color: @neo_card; border-radius: 26px; }
 window.neo-stock .neo-li { background-color: @neo_card; }
-window.neo-stock .neo-list > .neo-li { background-color: transparent; }
 window.neo-stock .neo-li-first { border-top-left-radius: 26px; border-top-right-radius: 26px; }
 window.neo-stock .neo-li-last { border-bottom-left-radius: 26px; border-bottom-right-radius: 26px; }
 window.neo-stock .neo-row-title, window.neo-stock .neo-head, window.neo-stock .neo-large-title,
@@ -137,6 +144,16 @@ window.neo-stock .neo-tint-red { background-color: #e5484d; }
 window.neo-stock .neo-tint-pink { background-color: #e35a7a; }
 window.neo-stock .neo-tint-yellow { background-color: #e8a838; }
 window.neo-stock .neo-tint-grey { background-color: #6c6c80; }
+window.neo-stock .neo-glyph.neo-tint-blue { background: none; color: #3e7bf0; }
+window.neo-stock .neo-glyph.neo-tint-violet { background: none; color: #6f63d8; }
+window.neo-stock .neo-glyph.neo-tint-purple { background: none; color: #7a5af0; }
+window.neo-stock .neo-glyph.neo-tint-green { background: none; color: #42b05a; }
+window.neo-stock .neo-glyph.neo-tint-lime { background: none; color: #8cc63f; }
+window.neo-stock .neo-glyph.neo-tint-orange { background: none; color: #ef7d2c; }
+window.neo-stock .neo-glyph.neo-tint-red { background: none; color: #e5484d; }
+window.neo-stock .neo-glyph.neo-tint-pink { background: none; color: #e35a7a; }
+window.neo-stock .neo-glyph.neo-tint-yellow { background: none; color: #e8a838; }
+window.neo-stock .neo-glyph.neo-tint-grey { background: none; color: #6c6c80; }
 window.neo-stock .neo-chip { background-color: alpha(@neo_line, 0.08); color: @neo_ink; }
 window.neo-stock .neo-button { background-color: alpha(@neo_line, 0.08); color: @neo_ink; }
 window.neo-stock .neo-on, window.neo-stock .neo-chip:checked { background-color: @neo_accent; color: white; }
@@ -145,7 +162,7 @@ window.neo-stock .neo-text-button, window.neo-stock .neo-text-button label { col
 window.neo-stock .neo-field, window.neo-stock .neo-entry { background-color: alpha(@neo_line, 0.06); color: @neo_ink; caret-color: @neo_gold; }
 window.neo-stock entry:focus-within, window.neo-stock .neo-field:focus-within, window.neo-stock .neo-entry:focus-within { box-shadow: inset 0 0 0 2px @neo_accent; }
 window.neo-stock .neo-picked { box-shadow: inset 0 0 0 2px @neo_accent; }
-window.neo-stock .neo-dialog, window.neo-stock .neo-menu, window.neo-stock .neo-toast {
+window.neo-stock .neo-dialog, window.neo-stock .neo-sheet, window.neo-stock .neo-menu, window.neo-stock .neo-toast {
   background-color: @neo_surface_container_highest; color: @neo_ink; box-shadow: 0 8px 24px alpha(black, 0.30); }
 window.neo-stock.neo-look-day .neo-toast { background-color: @neo_inverse_surface; color: white; }
 window.neo-stock .neo-nav-item { color: @neo_silver; }
@@ -206,7 +223,7 @@ window.neo-glass entry:focus-within, window.neo-glass .neo-field:focus-within, w
 window.neo-glass .neo-text-button, window.neo-glass .neo-text-button label { color: @neo_gold; }
 window.neo-glass .neo-on label { color: white; }
 /* what floats: the deep float, opaque, or the page would show through its text */
-window.neo-glass .neo-dialog, window.neo-glass .neo-menu, window.neo-glass .neo-toast {
+window.neo-glass .neo-dialog, window.neo-glass .neo-sheet, window.neo-glass .neo-menu, window.neo-glass .neo-toast {
   background-color: @neo_glass_float; border: 1px solid @neo_glass_stroke; color: @neo_ink;
   box-shadow: inset 0 1px 0 alpha(white, 0.16), inset 0 -1px 0 alpha(black, 0.28), 0 12px 32px alpha(black, 0.35); }
 window.neo-glass .neo-picked {
@@ -274,10 +291,10 @@ window.neo-ren entry:focus-within, window.neo-ren .neo-field:focus-within, windo
   box-shadow: inset 0 0 0 1px @neo_gold, 0 0 8px alpha(@neo_amber, 0.5); }
 window.neo-ren .neo-text-button, window.neo-ren .neo-text-button label { color: @neo_gold; }
 /* what floats: stone, opaque (granite at night, the lightest marble by day), with the silver line */
-window.neo-ren .neo-dialog, window.neo-ren .neo-menu, window.neo-ren .neo-toast {
+window.neo-ren .neo-dialog, window.neo-ren .neo-sheet, window.neo-ren .neo-menu, window.neo-ren .neo-toast {
   background-color: @neo_surface_container_highest; color: @neo_ink;
   box-shadow: inset 0 0 0 1px alpha(@neo_silver, 0.45), 0 8px 24px @neo_cardsh; }
-window.neo-ren.neo-look-day .neo-dialog, window.neo-ren.neo-look-day .neo-menu, window.neo-ren.neo-look-day .neo-toast {
+window.neo-ren.neo-look-day .neo-dialog, window.neo-ren.neo-look-day .neo-sheet, window.neo-ren.neo-look-day .neo-menu, window.neo-ren.neo-look-day .neo-toast {
   background-color: @neo_surface_bright; }
 window.neo-ren .neo-dialog { border-radius: 14px; }
 window.neo-ren .neo-picked { box-shadow: inset 0 0 0 2px @neo_gold, 0 6px 20px @neo_cardsh; }
@@ -286,10 +303,14 @@ window.neo-ren .neo-elevated, window.neo-ren .neo-elevated label { color: @neo_o
 
 /* ==== every look: last, over a look's own ==== */
 
+/* an item of a list that is one card already is no slice of its own */
+window.neo .neo-list > .neo-li { background-color: transparent; border-width: 0; border-radius: 0; box-shadow: none; }
 /* what wants attention in a row (unread): the full ink, heavier */
 window.neo-stock .neo-row-sub.neo-strong, window.neo-glass .neo-row-sub.neo-strong, window.neo-ren .neo-row-sub.neo-strong {
   color: @neo_ink; font-weight: 700; }
 .neo-danger, .neo-danger label, .neo-danger .neo-row-title { color: @neo_error; }
+/* a raised button that ends or destroys (hang up): red in every look, white on it */
+window.neo .neo-elevated.neo-danger, window.neo .neo-elevated.neo-danger label { color: white; }
 /* a dialog around a picker or a list of its own: no padding of the card's */
 .neo-dialog.flush { padding: 0; }
 .neo-dialog.flush .neo-dialog-buttons { margin: 4px 14px 8px 14px; }

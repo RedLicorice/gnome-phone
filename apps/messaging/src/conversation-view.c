@@ -15,7 +15,6 @@
 #include "msg-directory.h"
 #include "msg-sound.h"
 #include "phone-number.h"
-#include "popup-menu.h"
 #include "sms-agent.h"
 #include "msg-assistant.h"
 #include "sms-provider.h"
@@ -589,7 +588,7 @@ make_message (ConversationView *self, const SmsMessage *message, gboolean cluste
     }
   else if (sender && sender->is_contact)
     {
-      color = msg_avatar_color (sender->identifier);
+      color = msg_avatar_color (sender->name);
       msg_bubble_set_color (MSG_BUBBLE (bubble), &color);
     }
   else
@@ -1408,18 +1407,17 @@ static void
 on_overflow (GtkWidget *button, gpointer data)
 {
   ConversationView *self = data;
-  DialerPopupMenu *menu = dialer_popup_menu_new ();
+  NeoMenu *menu = neo_menu_new ();
 
   if (!self->conversation)
     return;
   /* the other one of a 1:1, when they are not a contact (ConversationFragment.onCreateOptionsMenu) */
   if (msg_contact_can_add (only_person (self)))
-    dialer_popup_menu_append (menu, _("Add contact"), add_contact, self);
-  dialer_popup_menu_append (menu, _("People & options"), show_options, self);
-  dialer_popup_menu_append (menu, self->conversation->archived ? _("Unarchive") : _("Archive"), archive, self);
-  dialer_popup_menu_append (menu, _("Delete"), delete_conversation, self);
-  dialer_popup_menu_set_corner (menu, 4);
-  dialer_popup_menu_present (menu, button, POPUP_MENU_OVERFLOW);
+    neo_menu_append (menu, _("Add contact"), add_contact, self);
+  neo_menu_append (menu, _("People & options"), show_options, self);
+  neo_menu_append (menu, self->conversation->archived ? _("Unarchive") : _("Archive"), archive, self);
+  neo_menu_append (menu, _("Delete"), delete_conversation, self);
+  neo_menu_present (menu, button, NEO_MENU_END);
 }
 
 /* --- the page */

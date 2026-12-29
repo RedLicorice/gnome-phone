@@ -6,10 +6,10 @@
 #include "calls-client.h"
 #include "dialpad.h"
 #include "phone.h"
-#include "popup-menu.h"
 #include "dialer-window.h"
 
 #include <glib/gi18n.h>
+#include <neo.h>
 #include <math.h>
 #include <string.h>
 
@@ -17,7 +17,6 @@
 #define DIAL_MARGIN     16      /* above the bottom */
 #define SLIDE_MS        400     /* dialpad_slide_in_bottom / _out_bottom */
 #define FAB_MS          250     /* FloatingActionButtonController */
-#define DIAL_GREEN      0x3ee0a0        /* dialer_call_green: the dialpad opts out of force dark */
 
 struct _DialpadSheet
 {
@@ -35,12 +34,6 @@ G_DEFINE_FINAL_TYPE (DialpadSheet, dialpad_sheet, GTK_TYPE_WIDGET)
 
 enum { SHOWN_CHANGED, DIGITS_CHANGED, N_SIGNALS };
 static guint signals[N_SIGNALS];
-
-static GdkRGBA
-rgb (guint32 value)
-{
-  return (GdkRGBA) { ((value >> 16) & 0xff) / 255.0, ((value >> 8) & 0xff) / 255.0, (value & 0xff) / 255.0, 1 };
-}
 
 /* ---- the motion ----------------------------------------------------------------------------------------------- */
 
@@ -296,20 +289,18 @@ add_wait (gpointer data)
 static void
 on_overflow (DialerDialpad *dialpad, GtkWidget *anchor, DialpadSheet *self)
 {
-  DialerPopupMenu *menu = dialer_popup_menu_new ();
+  NeoMenu *menu = neo_menu_new ();
   gboolean enable = *dialer_dialpad_get_digits (dialpad) != '\0';
 
-  dialer_popup_menu_append (menu, _("Add 2-sec pause"), enable ? add_pause : NULL, self);
-  dialer_popup_menu_append (menu, _("Add wait"), enable ? add_wait : NULL, self);
-  dialer_popup_menu_present (menu, anchor, POPUP_MENU_BELOW);
+  neo_menu_append (menu, _("Add 2-sec pause"), enable ? add_pause : NULL, self);
+  neo_menu_append (menu, _("Add wait"), enable ? add_wait : NULL, self);
+  neo_menu_present (menu, anchor, NEO_MENU_BELOW);
 }
 
 static void
 dialpad_sheet_init (DialpadSheet *self)
 {
-  GtkWidget *icon = gtk_image_new_from_icon_name ("dialer-call-symbolic");
   GtkGesture *space = gtk_gesture_click_new ();
-  GdkRGBA green = rgb (DIAL_GREEN);
 
   self->dialpad = dialer_dialpad_new (DIALPAD_DIALER);
   gtk_widget_set_parent (self->dialpad, GTK_WIDGET (self));
@@ -318,12 +309,7 @@ dialpad_sheet_init (DialpadSheet *self)
   g_signal_connect (self->dialpad, "key-up", G_CALLBACK (on_key_up), self);
   g_signal_connect (self->dialpad, "overflow", G_CALLBACK (on_overflow), self);
 
-  /* dialpad_floating_action_button: #3ee0a0 with the black handset, elevation 8 dp */
-  gtk_image_set_pixel_size (GTK_IMAGE (icon), 24);
-  gtk_widget_add_css_class (icon, "dial-icon");
-  self->dial = neo_pressable_new (icon);
-  neo_pressable_set_fill (NEO_PRESSABLE (self->dial), &green, TRUE);
-  neo_pressable_set_ripple (NEO_PRESSABLE (self->dial), NEO_RIPPLE_CIRCLE, DIAL_SIZE / 2.0);
+  self->dial = neo_fab_new ("dialer-call-symbolic", FALSE);
   neo_pressable_set_scale (NEO_PRESSABLE (self->dial), 0);
   gtk_accessible_update_property (GTK_ACCESSIBLE (self->dial), GTK_ACCESSIBLE_PROPERTY_LABEL, _("dial"), -1);
   gtk_widget_set_parent (self->dial, GTK_WIDGET (self));

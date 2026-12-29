@@ -994,6 +994,28 @@ neo_badge_append (GtkSnapshot *snapshot, const GskRoundedRect *disc, const GdkRG
   return neo_theme_tint (color);
 }
 
+GdkRGBA
+neo_toggle_append (GtkSnapshot *snapshot, const GskRoundedRect *shape, gboolean on)
+{
+  GdkRGBA fill;
+
+  if (!on)
+    {
+      neo_card_append (snapshot, shape);
+      return neo_color (NEO_ON_SURFACE);
+    }
+  if (look->glass)
+    {
+      neo_glass_append (snapshot, shape, 1);
+      return (GdkRGBA) { 1, 1, 1, 1 };
+    }
+  fill = neo_theme_is_stock () ? neo_accent_fill () : neo_color (NEO_PRIMARY);
+  gtk_snapshot_push_rounded_clip (snapshot, shape);
+  gtk_snapshot_append_color (snapshot, &fill, &shape->bounds);
+  gtk_snapshot_pop (snapshot);
+  return neo_theme_is_stock () ? (GdkRGBA) { 1, 1, 1, 1 } : neo_color (NEO_ON_PRIMARY);
+}
+
 const char *
 neo_tint_name (const char *key)
 {
@@ -1051,6 +1073,30 @@ neo_card_append (GtkSnapshot *snapshot, const GskRoundedRect *card)
   gtk_snapshot_append_color (snapshot, &fill, &card->bounds);
   gtk_snapshot_append_inset_shadow (snapshot, card, &rim, 0, 1, 0, 0);
   gtk_snapshot_pop (snapshot);
+}
+
+void
+neo_card_push_slice (GtkSnapshot *snapshot, const graphene_rect_t *rect, gboolean first, gboolean last, float line_start)
+{
+  float r = neo_card_radius (), x = rect->origin.x, y = rect->origin.y, w = rect->size.width, h = rect->size.height;
+  /* the card reaches past the rows between its ends, where the clip cuts it; its shadow only shows round the ends */
+  float over = first ? 0 : 2 * r, under = last ? 0 : 2 * r, air = 26;
+  graphene_size_t top = GRAPHENE_SIZE_INIT (first ? r : 0, first ? r : 0), foot = GRAPHENE_SIZE_INIT (last ? r : 0, last ? r : 0);
+  GskRoundedRect card, slice;
+
+  gtk_snapshot_push_clip (snapshot, &GRAPHENE_RECT_INIT (x - air, y - (first ? air : 0), w + 2 * air,
+                                                         h + (first ? air : 0) + (last ? air : 0)));
+  gsk_rounded_rect_init_from_rect (&card, &GRAPHENE_RECT_INIT (x, y - over, w, h + over + under), r);
+  neo_card_append (snapshot, &card);
+  gtk_snapshot_pop (snapshot);
+  if (!first && line_start > 0)
+    {
+      GdkRGBA line = neo_color_alpha (NEO_ON_SURFACE, 0.10f);
+
+      gtk_snapshot_append_color (snapshot, &line, &GRAPHENE_RECT_INIT (x + line_start, y, w - line_start - 22, 1));
+    }
+  gsk_rounded_rect_init (&slice, rect, &top, &top, &foot, &foot);
+  gtk_snapshot_push_rounded_clip (snapshot, &slice);
 }
 
 float

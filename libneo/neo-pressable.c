@@ -211,11 +211,12 @@ neo_pressable_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
         /* the main button (a FAB) floats over the content: on the look's float, so nothing behind shows through
          * its label; gold glass in the glass looks (the owner, 2026-12-13), the gold of a suggested action in
          * Rinascimento, the accent in the stock look (as Neo Settings' dialogs) */
-        GdkRGBA base = neo_theme_is_glass () ? neo_color (NEO_SURFACE_CONTAINER)
+        gboolean danger = gtk_widget_has_css_class (widget, "neo-danger");   /* hang up: red in every look */
+        GdkRGBA base = danger ? neo_tint_color ("red") : neo_theme_is_glass () ? neo_color (NEO_SURFACE_CONTAINER)
                        : neo_theme_is_stock () ? neo_accent_fill () : neo_color (NEO_PRIMARY);
         gtk_snapshot_append_color (snapshot, &base, &shape.bounds);
         gtk_snapshot_pop (snapshot);
-        if (neo_theme_is_glass ())
+        if (neo_theme_is_glass () && !danger)
           neo_glass_append (snapshot, &shape, 1);
         gtk_snapshot_push_rounded_clip (snapshot, &shape);
       }

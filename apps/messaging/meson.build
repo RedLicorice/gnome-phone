@@ -50,7 +50,7 @@ executable('neo-messaging', 'src/messaging-main.c', 'src/messaging-window.c', 's
            'src/msg-add-contact.c', 'src/msg-avatar.c', 'src/msg-bubble.c', 'src/msg-dates.c', 'src/msg-image.c',
            'src/msg-markdown.c', 'src/msg-media.c', 'src/msg-voice.c', 'src/msg-agent-output.c', 'src/msg-people.c', 'src/msg-assistant.c', 'src/msg-backstage.c', 'src/msg-swipe.c', 'src/sms-client.c',
            'src/sms-segments.c',
-           '../dialer/src/popup-menu.c', '../dialer/src/contacts-app.c', '../dialer/src/app-action.c', resources,
+           '../dialer/src/contacts-app.c', '../dialer/src/app-action.c', resources,
            link_with: [store, phone, provider],
            include_directories: [dialer, include_directories('../../common')], install: true,
            c_args: ['-DSOUNDS_DIR="@0@"'.format(datadir / 'neo-messaging/sounds'),

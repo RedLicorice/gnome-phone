@@ -1,37 +1,21 @@
-/* The Favorites tab: see favorites-page.h. The rules are SpeedDialFragment's, SpeedDialUiItem's (the default
- * channel), FavoritesViewHolder's, ContextMenu's and DisambigDialog's; the geometry is fragment_speed_dial.xml's,
- * speed_dial_header_layout.xml's and favorite_item_layout.xml's, measured on still:dialer-main (spec §6). */
+/* The Favorites tab: see favorites-page.h. The rules are SpeedDialFragment's, SpeedDialUiItem's (the default channel),
+ * FavoritesViewHolder's, ContextMenu's and DisambigDialog's. */
 #include "favorites-page.h"
 #include "avatar.h"
 #include "calls-client.h"
 #include "call-types.h"
 #include "contacts-app.h"
 #include "contacts-page.h"
-#include "empty-view.h"
 #include "phone.h"
-#include "popup-menu.h"
 #include "dialer-window.h"
 
 #include <glib/gi18n.h>
+#include <neo.h>
 #include <spongy-gtk.h>
 
-#define COLUMNS         3       /* SpeedDialLayoutManager's spans */
-#define LIST_PAD_BOTTOM 88
-#define HEADER_MARGIN   16      /* the header row's marginStart/End */
-#define HEADER_HEIGHT   48
-#define TILE_TOP        8
-#define TILE_BOTTOM     12
-#define AVATAR          104
-#define AVATAR_GAP      8       /* avatar_container's marginBottom */
-#define TEXT_SIDE       4
-#define NAME_TOP        8
-#define NAME_BOTTOM     1
-#define TYPE_BOTTOM     17
-#define OPTION_PAD_X    24      /* disambig_option_layout */
-#define OPTION_PAD_Y    8
-#define OPTION_HEIGHT   56
-#define OPTIONS_MIN     168     /* disambig_scrollview's minHeight and maxHeight */
-#define OPTIONS_MAX     256
+#define COLUMNS         3
+#define AVATAR          76
+#define TILE_PAD        10
 
 /* ---- a favourite: the contact and the number its tile calls --------------------------------------------------- */
 
@@ -148,7 +132,7 @@ typedef struct
 {
   FavoritesPage *page;
   NeoDialog *dialog;
-  GtkWidget *remember;
+  GtkWidget *remember;          /* the switch */
   char *uid;
 } Disambig;
 
@@ -161,13 +145,14 @@ disambig_free (Disambig *disambig)
 }
 
 static void
-on_option_clicked (GtkWidget *option, Disambig *disambig)
+on_option_clicked (GtkWidget *option, gpointer data)
 {
+  Disambig *disambig = data;
   const char *number = g_object_get_data (G_OBJECT (option), "disambig-number");
   FavoritesPage *self = disambig->page;
 
   /* "Remember this choice": the number becomes the favourite's default (IS_SUPER_PRIMARY on Android) */
-  if (gtk_check_button_get_active (GTK_CHECK_BUTTON (disambig->remember)))
+  if (gtk_switch_get_active (GTK_SWITCH (disambig->remember)))
     {
       g_autoptr(GVariant) old = g_settings_get_value (self->settings, "favorite-numbers");
       GVariantBuilder numbers;
@@ -186,89 +171,28 @@ on_option_clicked (GtkWidget *option, Disambig *disambig)
   neo_dialog_respond (disambig->dialog, NEO_RESPONSE_OK);
 }
 
-static GtkWidget *
-disambig_option (Disambig *disambig, const ContactNumber *number)
-{
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *texts = gtk_box_new (GTK_ORIENTATION_VERTICAL, 8);
-  GtkWidget *label = gtk_label_new (number->label);
-  GtkWidget *digits = gtk_label_new (number->number);
-  GtkWidget *icon = gtk_image_new_from_icon_name ("dialer-call-symbolic");
-  GtkWidget *option;
-
-  gtk_widget_set_margin_start (box, OPTION_PAD_X);
-  gtk_widget_set_margin_end (box, OPTION_PAD_X);
-  gtk_widget_set_margin_top (box, OPTION_PAD_Y);
-  gtk_widget_set_margin_bottom (box, OPTION_PAD_Y);
-  gtk_widget_set_size_request (box, -1, OPTION_HEIGHT - 2 * OPTION_PAD_Y);
-  for (GtkWidget *text = label; text; text = text == label ? digits : NULL)
-    {
-      gtk_label_set_xalign (GTK_LABEL (text), 0);
-      gtk_widget_add_css_class (text, "dialer-primary-text");
-      neo_label_set_font_padding (text, 16);
-      gtk_box_append (GTK_BOX (texts), text);
-    }
-  gtk_widget_set_visible (label, *number->label);
-  gtk_widget_set_hexpand (texts, TRUE);
-  gtk_widget_set_valign (texts, GTK_ALIGN_CENTER);
-  gtk_widget_set_margin_end (texts, 16);
-  gtk_box_append (GTK_BOX (box), texts);
-  gtk_image_set_pixel_size (GTK_IMAGE (icon), 24);
-  gtk_widget_set_valign (icon, GTK_ALIGN_CENTER);
-  gtk_widget_add_css_class (icon, "dialer-icon");
-  gtk_box_append (GTK_BOX (box), icon);
-  option = neo_pressable_new (box);
-  neo_pressable_set_ripple (NEO_PRESSABLE (option), NEO_RIPPLE_BOUNDED, 0);
-  neo_pressable_set_ripple_color (NEO_PRESSABLE (option), &(GdkRGBA) { 1, 1, 1, 0.06 });
-  gtk_accessible_update_property (GTK_ACCESSIBLE (option), GTK_ACCESSIBLE_PROPERTY_LABEL,
-                                  C_("disambig_option_voice_call", "Call"), -1);
-  g_object_set_data_full (G_OBJECT (option), "disambig-number", g_strdup (number->number), g_free);
-  g_signal_connect (option, "clicked", G_CALLBACK (on_option_clicked), disambig);
-  return option;
-}
-
 static void
 show_disambig (FavoritesPage *self, const Favorite *favorite)
 {
   Disambig *disambig = g_new0 (Disambig, 1);
-  GtkWidget *content = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *title = gtk_label_new (_("Choose call type"));
-  GtkWidget *options = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *scroller = gtk_scrolled_window_new ();
-  GtkWidget *footer = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  GtkWidget *list;
 
   disambig->page = g_object_ref (self);
   disambig->uid = g_strdup (favorite->uid);
-  disambig->dialog = neo_dialog_new (NULL);
-  neo_dialog_set_flush (disambig->dialog, TRUE);
-  gtk_widget_add_css_class (content, "disambig");
-
-  /* the title strip: Header2, 56 dp, 24 dp in */
-  gtk_label_set_xalign (GTK_LABEL (title), 0);
-  gtk_widget_set_size_request (title, -1, OPTION_HEIGHT);
-  gtk_widget_add_css_class (title, "disambig-title");
-  gtk_box_append (GTK_BOX (content), title);
-
+  disambig->dialog = neo_dialog_new (_("Choose call type"));
+  list = neo_dialog_add_list (disambig->dialog);
   for (guint i = 0; i < favorite->numbers->len; i++)
-    gtk_box_append (GTK_BOX (options), disambig_option (disambig, favorite->numbers->pdata[i]));
-  gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (scroller), options);
-  gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (scroller), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
-  gtk_scrolled_window_set_propagate_natural_height (GTK_SCROLLED_WINDOW (scroller), TRUE);
-  gtk_scrolled_window_set_min_content_height (GTK_SCROLLED_WINDOW (scroller), OPTIONS_MIN);
-  gtk_scrolled_window_set_max_content_height (GTK_SCROLLED_WINDOW (scroller), OPTIONS_MAX);
-  gtk_box_append (GTK_BOX (content), scroller);
+    {
+      const ContactNumber *number = favorite->numbers->pdata[i];
+      gboolean kind = *number->label != 0;
+      GtkWidget *option = neo_row_new (list, "dialer-call-symbolic", "green", kind ? number->label : number->number,
+                                       kind ? number->number : NULL);
 
-  /* "Remember this choice": a 48 dp check box in a 64 dp strip */
-  disambig->remember = gtk_check_button_new_with_label (_("Remember this choice"));
-  gtk_widget_add_css_class (disambig->remember, "disambig-remember");
-  gtk_widget_set_size_request (disambig->remember, -1, 48);
-  gtk_widget_set_valign (disambig->remember, GTK_ALIGN_CENTER);
-  gtk_widget_set_vexpand (disambig->remember, TRUE);
-  gtk_widget_set_size_request (footer, -1, 64);
-  gtk_box_append (GTK_BOX (footer), disambig->remember);
-  gtk_box_append (GTK_BOX (content), footer);
-
-  neo_dialog_set_content (disambig->dialog, content);
+      g_object_set_data_full (G_OBJECT (option), "disambig-number", g_strdup (number->number), g_free);
+      neo_row_on_activate (option, on_option_clicked, disambig);
+    }
+  disambig->remember = neo_row_new_switch (list, _("Remember this choice"), NULL, FALSE, NULL);
+  neo_dialog_add_button (disambig->dialog, _("Cancel"), NEO_RESPONSE_CANCEL);
   g_object_set_data_full (G_OBJECT (disambig->dialog), "disambig", disambig, (GDestroyNotify) disambig_free);
   neo_dialog_present (disambig->dialog, GTK_WIDGET (self));
 }
@@ -333,7 +257,7 @@ on_menu_info (gpointer data)
 static void
 show_menu (FavoritesPage *self, const Favorite *favorite, GtkWidget *anchor)
 {
-  DialerPopupMenu *menu = dialer_popup_menu_new ();
+  NeoMenu *menu = neo_menu_new ();
   MenuTarget *target = g_new0 (MenuTarget, 1);
   g_autoptr(GAppInfo) sms = g_app_info_get_default_for_uri_scheme ("sms");
 
@@ -346,14 +270,14 @@ show_menu (FavoritesPage *self, const Favorite *favorite, GtkWidget *anchor)
       g_autofree char *title = *favorite->label ? g_strdup_printf (_("%1$s %2$s"), favorite->label, favorite->number)
                                                 : g_strdup (favorite->number);
 
-      dialer_popup_menu_append (menu, title, NULL, NULL);
-      dialer_popup_menu_append (menu, _("Voice Call"), on_menu_call, target);
+      neo_menu_append (menu, title, NULL, NULL);
+      neo_menu_append (menu, _("Voice Call"), on_menu_call, target);
       if (sms)
-        dialer_popup_menu_append (menu, _("Message"), on_menu_message, target);
+        neo_menu_append (menu, _("Message"), on_menu_message, target);
     }
-  dialer_popup_menu_append (menu, _("Remove"), on_menu_remove, target);
-  dialer_popup_menu_append (menu, _("Contact info"), on_menu_info, target);
-  dialer_popup_menu_present (menu, anchor, POPUP_MENU_START);
+  neo_menu_append (menu, _("Remove"), on_menu_remove, target);
+  neo_menu_append (menu, _("Contact info"), on_menu_info, target);
+  neo_menu_present (menu, anchor, NEO_MENU_START);
 }
 
 /* ---- the tiles ---------------------------------------------------------------------------------------------- */
@@ -385,38 +309,33 @@ on_tile_long_pressed (GtkWidget *tile, FavoritesPage *self)
 static GtkWidget *
 make_tile (FavoritesPage *self, Favorite *favorite)
 {
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 2);
   GtkWidget *avatar = dialer_avatar_new (AVATAR);
   GtkWidget *name = gtk_label_new (favorite->name);
   GtkWidget *type = gtk_label_new (favorite->label ? favorite->label : "");
   GtkWidget *tile;
 
-  gtk_widget_set_margin_top (box, TILE_TOP);
-  gtk_widget_set_margin_bottom (box, TILE_BOTTOM);
+  gtk_widget_set_margin_top (box, TILE_PAD);
+  gtk_widget_set_margin_bottom (box, TILE_PAD);
+  gtk_widget_set_margin_start (box, 4);
+  gtk_widget_set_margin_end (box, 4);
   dialer_avatar_set (DIALER_AVATAR (avatar), favorite->uid, favorite->name, favorite->photo);
   gtk_widget_set_halign (avatar, GTK_ALIGN_CENTER);
-  gtk_widget_set_margin_bottom (avatar, AVATAR_GAP);
+  gtk_widget_set_margin_bottom (avatar, 6);
   gtk_box_append (GTK_BOX (box), avatar);
 
-  /* the name: 14 sp, config_headlineFontFamilyMedium, centred, wrapping */
   gtk_label_set_wrap (GTK_LABEL (name), TRUE);
   gtk_label_set_wrap_mode (GTK_LABEL (name), PANGO_WRAP_WORD_CHAR);
+  gtk_label_set_lines (GTK_LABEL (name), 2);
+  gtk_label_set_ellipsize (GTK_LABEL (name), PANGO_ELLIPSIZE_END);
   gtk_label_set_justify (GTK_LABEL (name), GTK_JUSTIFY_CENTER);
-  gtk_widget_set_margin_start (name, TEXT_SIDE);
-  gtk_widget_set_margin_end (name, TEXT_SIDE);
-  gtk_widget_set_margin_top (name, NAME_TOP);
-  gtk_widget_set_margin_bottom (name, NAME_BOTTOM);
+  gtk_widget_add_css_class (name, "neo-row-title");
   gtk_widget_add_css_class (name, "favorite-name");
-  neo_label_set_font_padding (name, 14);
   gtk_box_append (GTK_BOX (box), name);
 
   /* the default channel's kind; empty (one line still) when there is none */
   gtk_label_set_ellipsize (GTK_LABEL (type), PANGO_ELLIPSIZE_END);
-  gtk_widget_set_margin_start (type, TEXT_SIDE);
-  gtk_widget_set_margin_end (type, TEXT_SIDE);
-  gtk_widget_set_margin_bottom (type, TYPE_BOTTOM);
-  gtk_widget_add_css_class (type, "favorite-type");
-  neo_label_set_font_padding (type, 14);
+  gtk_widget_add_css_class (type, "neo-row-sub");
   gtk_box_append (GTK_BOX (box), type);
 
   /* no ripple: the tile's root has no background */
@@ -474,34 +393,26 @@ on_picker_key (GtkEventControllerKey *keys, guint keyval, guint keycode, GdkModi
   return TRUE;
 }
 
+static void
+on_picker_back (GtkWidget *button, FavoritesPage *self)
+{
+  close_picker (self);
+}
+
 /* ACTION_PICK on the phones: the contacts with a number, over the whole window under a bar with a back arrow */
 static void
 open_picker (FavoritesPage *self)
 {
   GtkOverlay *overlay = neo_window_get_overlay (GTK_WIDGET (self));
-  GtkWidget *bar = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *back = neo_icon_button_new ("dialer-back-symbolic");
-  GtkWidget *title = gtk_label_new (_("Choose a contact"));
+  GtkWidget *bar = neo_header_new (_("Choose a contact"), FALSE);
   GtkWidget *list = contacts_page_new_picker (self->contacts, self->snackbar);
   GtkEventController *keys = gtk_event_controller_key_new ();
 
   if (!overlay || self->picker)
     return;
   self->picker = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_add_css_class (self->picker, "dialer-picker");
-  gtk_widget_set_size_request (bar, -1, 64);
-  gtk_widget_set_margin_start (back, 8);
-  gtk_widget_set_valign (back, GTK_ALIGN_CENTER);
-  gtk_widget_add_css_class (back, "dialer-icon");
-  /* Android's "Navigate up"; named for the shell's back gesture, which clicks a Back button */
-  gtk_accessible_update_property (GTK_ACCESSIBLE (back), GTK_ACCESSIBLE_PROPERTY_LABEL, _("Back"),
-                                  GTK_ACCESSIBLE_PROPERTY_DESCRIPTION, _("Navigate up"), -1);
-  g_signal_connect_swapped (back, "clicked", G_CALLBACK (close_picker), self);
-  gtk_box_append (GTK_BOX (bar), back);
-  gtk_label_set_xalign (GTK_LABEL (title), 0);
-  gtk_widget_set_margin_start (title, 24);
-  gtk_widget_add_css_class (title, "dialer-picker-title");
-  gtk_box_append (GTK_BOX (bar), title);
+  gtk_widget_add_css_class (self->picker, "neo-ground");
+  neo_header_add_back (bar, G_CALLBACK (on_picker_back), self);
   gtk_box_append (GTK_BOX (self->picker), bar);
   gtk_widget_set_vexpand (list, TRUE);
   gtk_box_append (GTK_BOX (self->picker), list);
@@ -514,45 +425,24 @@ open_picker (FavoritesPage *self)
 }
 
 static void
-on_add_clicked (FavoritesPage *self)
-{
-  open_picker (self);
-}
-
-static void
-on_add_favorite (gpointer data)
+on_add (GtkWidget *button, gpointer data)
 {
   open_picker (data);
 }
 
-/* the header row: "Favorites" in Secondary at 16 sp, and the borderless "Add" at its end */
+/* the heading over the tiles' card, with "Add" at its end */
 static GtkWidget *
 make_header (FavoritesPage *self)
 {
   GtkWidget *row = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *title = gtk_label_new (_("Favorites"));
-  GtkWidget *add_label = gtk_label_new (C_("speed_dial_add_button_text", "Add"));
-  GtkWidget *add;
+  GtkWidget *title = neo_group_title_new (_("Favorites"));
+  GtkWidget *add = neo_text_button_new (C_("speed_dial_add_button_text", "Add"));
 
-  gtk_widget_set_margin_start (row, HEADER_MARGIN);
-  gtk_widget_set_margin_end (row, HEADER_MARGIN);
-  gtk_widget_set_size_request (row, -1, HEADER_HEIGHT);
-  gtk_label_set_xalign (GTK_LABEL (title), 0);
   gtk_widget_set_hexpand (title, TRUE);
   gtk_widget_set_valign (title, GTK_ALIGN_CENTER);
-  gtk_widget_add_css_class (title, "favorites-header");
-  neo_label_set_font_padding (title, 16);
   gtk_box_append (GTK_BOX (row), title);
-  gtk_widget_set_margin_start (add_label, 8);
-  gtk_widget_set_margin_end (add_label, 8);
-  gtk_widget_set_valign (add_label, GTK_ALIGN_CENTER);
-  gtk_widget_add_css_class (add_label, "favorites-add");
-  add = neo_pressable_new (add_label);
-  gtk_widget_set_size_request (add, 48, 48);
-  gtk_widget_set_valign (add, GTK_ALIGN_CENTER);
-  neo_pressable_set_ripple (NEO_PRESSABLE (add), NEO_RIPPLE_BOUNDED, 0);
-  neo_pressable_set_ripple_color (NEO_PRESSABLE (add), &(GdkRGBA) { 1, 1, 1, 0.06 });
-  g_signal_connect_swapped (add, "clicked", G_CALLBACK (on_add_clicked), self);
+  gtk_widget_set_margin_end (add, NEO_CARD_MARGIN);
+  g_signal_connect (add, "clicked", G_CALLBACK (on_add), self);
   gtk_box_append (GTK_BOX (row), add);
   return row;
 }
@@ -629,18 +519,20 @@ favorites_page_init (FavoritesPage *self)
   self->favorites = g_ptr_array_new_with_free_func ((GDestroyNotify) favorite_free);
   self->stack = gtk_stack_new ();
   gtk_widget_set_parent (self->stack, GTK_WIDGET (self));
-  gtk_widget_set_margin_bottom (list, LIST_PAD_BOTTOM);
+  gtk_widget_set_margin_bottom (list, NEO_MAIN_BUTTON_SPACE - 18);
   gtk_widget_set_valign (list, GTK_ALIGN_START);
   gtk_box_append (GTK_BOX (list), make_header (self));
   self->grid = gtk_grid_new ();
   gtk_grid_set_column_homogeneous (GTK_GRID (self->grid), TRUE);
+  gtk_widget_add_css_class (self->grid, "neo-card");
+  gtk_widget_add_css_class (self->grid, "neo-group");
+  gtk_widget_add_css_class (self->grid, "favorites-grid");
   gtk_box_append (GTK_BOX (list), self->grid);
   self->scroller = spongy_scroll_view_new ();
   spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (self->scroller), list);
   gtk_stack_add_child (GTK_STACK (self->stack), self->scroller);
-  /* SpeedDialFragment's empty view: the speed-dial picture, the line, "Add favorite" */
-  self->empty = empty_view_new ("/de/yesman/Dialer/images/empty-speed-dial.png",
-                                _("You haven't added any favorites yet"), _("Add favorite"), on_add_favorite, self);
+  self->empty = neo_empty_new ("dialer-star-symbolic", _("You haven't added any favorites yet"), _("Add favorite"),
+                               G_CALLBACK (on_add), self);
   gtk_stack_add_child (GTK_STACK (self->stack), self->empty);
 }
 

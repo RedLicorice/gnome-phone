@@ -4,11 +4,8 @@
 <gresources>
   <gresource prefix="/de/yesman/Dialer">
     <file>dialer.css</file>
-    <file alias="images/empty-contacts.png">images/empty-contacts.png</file>
-    <file alias="images/empty-speed-dial.png">images/empty-speed-dial.png</file>
     <file alias="icons/scalable/actions/dialer-access-time-symbolic.svg">icons/dialer-access-time-symbolic.svg</file>
     <file alias="icons/scalable/actions/dialer-add-call-symbolic.svg">icons/dialer-add-call-symbolic.svg</file>
-    <file alias="icons/scalable/actions/dialer-back-symbolic.svg">icons/dialer-back-symbolic.svg</file>
     <file alias="icons/scalable/actions/dialer-backspace-symbolic.svg">icons/dialer-backspace-symbolic.svg</file>
     <file alias="icons/scalable/actions/dialer-block-symbolic.svg">icons/dialer-block-symbolic.svg</file>
     <file alias="icons/scalable/actions/dialer-business-symbolic.svg">icons/dialer-business-symbolic.svg</file>
@@ -24,7 +21,6 @@
     <file alias="icons/scalable/actions/dialer-delete-symbolic.svg">icons/dialer-delete-symbolic.svg</file>
     <file alias="icons/scalable/actions/dialer-dialpad-symbolic.svg">icons/dialer-dialpad-symbolic.svg</file>
     <file alias="icons/scalable/actions/dialer-edit-symbolic.svg">icons/dialer-edit-symbolic.svg</file>
-    <file alias="icons/scalable/actions/dialer-empty-call-log-symbolic.svg">icons/dialer-empty-call-log-symbolic.svg</file>
     <file alias="icons/scalable/actions/dialer-end-answer-symbolic.svg">icons/dialer-end-answer-symbolic.svg</file>
     <file alias="icons/scalable/actions/dialer-group-symbolic.svg">icons/dialer-group-symbolic.svg</file>
     <file alias="icons/scalable/actions/dialer-hd-symbolic.svg">icons/dialer-hd-symbolic.svg</file>

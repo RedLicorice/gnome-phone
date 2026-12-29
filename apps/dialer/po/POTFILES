@@ -18,7 +18,6 @@ src/dialpad-sheet.c
 src/favorites-page.c
 src/incall-view.c
 src/incall-window.c
-src/nav-bar.c
 src/phone-number.c
 src/recents-page.c
 src/search-bar.c

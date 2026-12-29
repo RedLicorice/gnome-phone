@@ -9,6 +9,8 @@
  * Every text may be long (Italian, large text): titles and rows wrap or end in an ellipsis, nothing widens the page. */
 #pragma once
 
+#include "neo-dialog.h"
+
 #include <gtk/gtk.h>
 
 G_BEGIN_DECLS
@@ -59,10 +61,19 @@ GtkWidget *neo_row_get_sub      (GtkWidget *row);
 /* a row with a NeoSwitch-like GtkSwitch at its end, which a tap anywhere on the row turns; returns the switch */
 GtkWidget *neo_row_new_switch   (GtkWidget *group, const char *title, const char *sub, gboolean active, GtkWidget **row);
 
+/* a widget of the row's own (a face, 40 px) where the badge goes; the line over the row starts past it */
+void       neo_row_set_leading  (GtkWidget *row, GtkWidget *leading);
+/* one of a closed set: a check in the accent at the end of the one chosen. neo_row_choose moves it to `row` */
+GtkWidget *neo_row_new_choice   (GtkWidget *group, const char *title, gboolean checked);
+void       neo_row_choose       (GtkWidget *row);
 /* a round badge alone: a 20 px glyph in a 40 px disc */
 GtkWidget *neo_badge_new        (const char *icon, const char *color);
 /* a heading over something that is no group */
 GtkWidget *neo_group_title_new  (const char *title);
+
+/* a list of rows as a dialog's content, edge to edge in its card; it scrolls once it is taller than the window has room for.
+ * Rows are appended to it as to a group. */
+GtkWidget *neo_dialog_add_list  (NeoDialog *dialog);
 
 /* ---- buttons ---- */
 

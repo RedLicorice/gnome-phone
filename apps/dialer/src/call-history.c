@@ -4,21 +4,15 @@
 #include "call-history.h"
 #include "call-stats.h"
 #include "calls-client.h"
-#include "popup-menu.h"
 #include "recents-page.h"
 
 #include <glib/gi18n.h>
+#include <neo.h>
 #include <math.h>
 
-#define BAR_HEIGHT      56      /* the AppCompat action bar */
-#define UP_SIZE         56      /* measured: the Up button, at the start */
-#define TITLE_START     72      /* measured: the title's x */
-#define OVERFLOW_WIDTH  40      /* measured: the overflow's ImageView, flush with the end */
-#define OVERFLOW_HEIGHT 48
-#define TAB_HEIGHT      48      /* tab_height */
-#define TAB_PAD         10      /* the tab TextViews' side padding */
-#define UNDERLINE       2       /* tab_selected_underline_height */
-#define UNDERLINE_COLOR 0x33666d        /* colorAccent, measured */
+#define TAB_HEIGHT      48
+#define TAB_PAD         10
+#define UNDERLINE       3
 #define PAGE_MS         200     /* ViewPager.setCurrentItem(smooth) to the next page at rest: (1 + 1) × 100 ms */
 #define FLING_VELOCITY  400     /* ViewPager's MIN_FLING_VELOCITY, dp/s */
 
@@ -50,8 +44,7 @@ history_tabs_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
   HistoryTabs *self = HISTORY_TABS (widget);
   int from = CLAMP ((int) floor (self->position), 0, N_PAGES - 1), to = MIN (from + 1, N_PAGES - 1);
   double t = self->position - from;
-  GdkRGBA color = { ((UNDERLINE_COLOR >> 16) & 0xff) / 255.0, ((UNDERLINE_COLOR >> 8) & 0xff) / 255.0,
-                    (UNDERLINE_COLOR & 0xff) / 255.0, 1 };
+  GdkRGBA color = neo_color (NEO_PRIMARY);
   graphene_rect_t a, b;
   double left, right;
 
@@ -75,8 +68,7 @@ on_tabs_anim (NeoAnim *anim, double value, gpointer data)
   gtk_widget_queue_draw (GTK_WIDGET (self));
 }
 
-/* the selected tab's text in dialer_theme_color at once (tab_text's selected state); the underline follows the
- * page as it slides */
+/* the selected tab's text takes the accent at once; the underline follows the page as it slides */
 static void
 history_tabs_select (HistoryTabs *self, int page)
 {
@@ -85,9 +77,9 @@ history_tabs_select (HistoryTabs *self, int page)
       GtkWidget *label = neo_pressable_get_child (NEO_PRESSABLE (self->tabs[i]));
 
       if (i == page)
-        gtk_widget_add_css_class (label, "selected");
+        gtk_widget_add_css_class (label, "neo-accent");
       else
-        gtk_widget_remove_css_class (label, "selected");
+        gtk_widget_remove_css_class (label, "neo-accent");
     }
   neo_anim_start (self->anim, self->position, page, PAGE_MS, 0, SPONGY_DECELERATE_QUINT);
 }
@@ -202,9 +194,8 @@ on_swipe (GtkGestureSwipe *swipe, double vx, double vy, CallHistory *self)
   show_page (self, self->page + (vx < 0 ? 1 : -1));
 }
 
-/* Up starts the main screen again (FLAG_ACTIVITY_CLEAR_TOP): this one goes */
 static void
-on_up (CallHistory *self)
+on_back (GtkWidget *button, CallHistory *self)
 {
   g_signal_emit (self, signals[CLOSED], 0);
 }
@@ -261,14 +252,14 @@ has_calls (CallHistory *self)
 static void
 on_overflow (CallHistory *self)
 {
-  DialerPopupMenu *menu = dialer_popup_menu_new ();
+  NeoMenu *menu = neo_menu_new ();
 
   if (self->page == PAGE_STATS)
-    dialer_popup_menu_append (menu, call_stats_get_sort_by_duration (CALL_STATS (self->pages[PAGE_STATS]))
+    neo_menu_append (menu, call_stats_get_sort_by_duration (CALL_STATS (self->pages[PAGE_STATS]))
                                       ? _("Sort by call count") : _("Sort by call duration"), on_sort, self);
   if (has_calls (self))
-    dialer_popup_menu_append (menu, _("Clear call history"), on_clear, self);
-  dialer_popup_menu_present (menu, self->overflow, POPUP_MENU_OVERFLOW);
+    neo_menu_append (menu, _("Clear call history"), on_clear, self);
+  neo_menu_present (menu, self->overflow, NEO_MENU_END);
 }
 
 /* "Clear call history" only while the log has calls (onPrepareOptionsMenu); Statistics always has its sort; with no
@@ -332,33 +323,10 @@ call_history_init (CallHistory *self)
 static GtkWidget *
 make_bar (CallHistory *self)
 {
-  GtkWidget *bar = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *up = neo_icon_button_new ("dialer-back-symbolic");
-  GtkWidget *title = gtk_label_new (_("Call History"));
+  GtkWidget *bar = neo_header_new (_("Call History"), FALSE);
 
-  gtk_widget_add_css_class (bar, "dialer-history-bar");
-  gtk_widget_set_size_request (bar, -1, BAR_HEIGHT);
-  gtk_widget_set_size_request (up, UP_SIZE, UP_SIZE);
-  gtk_widget_set_valign (up, GTK_ALIGN_CENTER);
-  gtk_widget_add_css_class (up, "dialer-history-icon");
-  /* Android names it "Navigate up"; here its name is the one the shell's back gesture clicks */
-  gtk_accessible_update_property (GTK_ACCESSIBLE (up), GTK_ACCESSIBLE_PROPERTY_LABEL, _("Back"),
-                                  GTK_ACCESSIBLE_PROPERTY_DESCRIPTION, _("Navigate up"), -1);
-  g_signal_connect_swapped (up, "clicked", G_CALLBACK (on_up), self);
-  gtk_box_append (GTK_BOX (bar), up);
-
-  gtk_label_set_xalign (GTK_LABEL (title), 0);
-  gtk_label_set_ellipsize (GTK_LABEL (title), PANGO_ELLIPSIZE_END);
-  gtk_widget_set_hexpand (title, TRUE);
-  gtk_widget_set_margin_start (title, TITLE_START - UP_SIZE);
-  gtk_widget_add_css_class (title, "dialer-history-title");
-  gtk_widget_add_css_class (title, "neo-head");
-  gtk_box_append (GTK_BOX (bar), title);
-
+  neo_header_add_back (bar, G_CALLBACK (on_back), self);
   self->overflow = neo_icon_button_new ("dialer-more-symbolic");
-  gtk_widget_set_size_request (self->overflow, OVERFLOW_WIDTH, OVERFLOW_HEIGHT);
-  gtk_widget_set_valign (self->overflow, GTK_ALIGN_CENTER);
-  gtk_widget_add_css_class (self->overflow, "dialer-history-icon");
   gtk_accessible_update_property (GTK_ACCESSIBLE (self->overflow), GTK_ACCESSIBLE_PROPERTY_LABEL, _("More options"),
                                   -1);
   gtk_widget_set_visible (self->overflow, FALSE);
@@ -374,7 +342,7 @@ call_history_new (Contacts *contacts, NeoSnackbar *snackbar)
   GtkEventController *keys = gtk_event_controller_key_new ();
   GtkGesture *swipe = gtk_gesture_swipe_new ();
 
-  gtk_widget_add_css_class (GTK_WIDGET (self), "dialer-history");
+  gtk_widget_add_css_class (GTK_WIDGET (self), "neo-ground");
   self->box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
   gtk_widget_set_parent (self->box, GTK_WIDGET (self));
   gtk_box_append (GTK_BOX (self->box), make_bar (self));

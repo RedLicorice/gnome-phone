@@ -341,12 +341,7 @@ choice_picked (GtkWidget *row, gpointer data)
     g_settings_set_string (c->s, c->key, data);
   if (c->row)
     choice_show (c);
-  GtkWidget *box = gtk_widget_get_parent (row);
-  for (GtkWidget *r = gtk_widget_get_first_child (box); r; r = gtk_widget_get_next_sibling (r)) {
-    GtkWidget *mark = g_object_get_data (G_OBJECT (r), "ns-mark");
-    if (mark)
-      gtk_widget_set_opacity (mark, r == row ? 1 : 0);
-  }
+  neo_row_choose (row);
 }
 
 static void
@@ -378,16 +373,13 @@ choice_open (GtkWidget *row, gpointer data)
   GtkWidget *g = ns_group (content, NULL);
   g_autofree char *v = choice_get (c);
   for (guint i = 0; c->values[i]; i++) {
-    GtkWidget *r = ns_row (g, NULL, NULL, label_text (c->labels[i]), c->font ? _ (FONT_SAMPLE) : NULL);
+    GtkWidget *r = neo_row_new_choice (g, label_text (c->labels[i]), !g_strcmp0 (v, c->values[i]));
+    if (c->font)
+      neo_row_set_sub (r, _ (FONT_SAMPLE));
     if (c->font) {
       font_preview (neo_row_get_title (r), c->values[i]);
       font_preview (neo_row_get_sub (r), c->values[i]);
     }
-    GtkWidget *mark = gtk_image_new_from_icon_name ("object-select-symbolic");
-    gtk_widget_add_css_class (mark, "neo-accent");
-    gtk_widget_set_opacity (mark, !g_strcmp0 (v, c->values[i]));
-    ns_row_suffix (r, mark);
-    g_object_set_data (G_OBJECT (r), "ns-mark", mark);
     g_object_set_data (G_OBJECT (r), "ns-choice", c);
     ns_row_on_activate (r, choice_picked, (gpointer) c->values[i]);
   }
@@ -593,33 +585,10 @@ typedef struct {
 } Pick;
 
 static void
-mark_only (GtkWidget *row)
-{
-  GtkWidget *box = gtk_widget_get_parent (row);
-  for (GtkWidget *r = gtk_widget_get_first_child (box); r; r = gtk_widget_get_next_sibling (r)) {
-    GtkWidget *mark = g_object_get_data (G_OBJECT (r), "ns-mark");
-    if (mark)
-      gtk_widget_set_opacity (mark, r == row ? 1 : 0);
-  }
-}
-
-static GtkWidget *
-mark_row (GtkWidget *g, const char *label, gboolean on)
-{
-  GtkWidget *r = ns_row (g, NULL, NULL, label, NULL);
-  GtkWidget *mark = gtk_image_new_from_icon_name ("object-select-symbolic");
-  gtk_widget_add_css_class (mark, "neo-accent");
-  gtk_widget_set_opacity (mark, on);
-  ns_row_suffix (r, mark);
-  g_object_set_data (G_OBJECT (r), "ns-mark", mark);
-  return r;
-}
-
-static void
 pick_picked (GtkWidget *row, gpointer index)
 {
   Pick *p = g_object_get_data (G_OBJECT (row), "ns-pick");
-  mark_only (row);
+  neo_row_choose (row);
   ns_row_pick_select (p->row, GPOINTER_TO_UINT (index));
   if (p->picked)
     p->picked (p->row, GPOINTER_TO_UINT (index), p->data);
@@ -635,7 +604,7 @@ pick_open (GtkWidget *row, gpointer data)
     p->header (content, p->header_data);
   GtkWidget *g = ns_group (content, NULL);
   for (guint i = 0; p->labels[i]; i++) {
-    GtkWidget *r = mark_row (g, label_text (p->labels[i]), i == p->selected);
+    GtkWidget *r = neo_row_new_choice (g, label_text (p->labels[i]), i == p->selected);
     const char *reason = p->reasons && i < g_strv_length (p->reasons) ? p->reasons[i] : NULL;
     if (reason && *reason) {
       ns_row_set_subtitle (r, reason);

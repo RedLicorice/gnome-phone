@@ -14,7 +14,6 @@
 #include "msg-people.h"
 #include "msg-directory.h"
 #include "msg-swipe.h"
-#include "popup-menu.h"
 
 #include <glib/gi18n.h>
 #include <math.h>
@@ -859,16 +858,15 @@ static void
 on_overflow (GtkWidget *button, gpointer data)
 {
   ConversationList *self = data;
-  DialerPopupMenu *menu = dialer_popup_menu_new ();
+  NeoMenu *menu = neo_menu_new ();
   g_auto(GStrv) blocked = blocked_numbers_list (blocked_numbers_get_default ());
 
-  dialer_popup_menu_append (menu, _("Archived"), show_archived, self);
+  neo_menu_append (menu, _("Archived"), show_archived, self);
   /* only with a blocked contact */
   if (blocked[0])
-    dialer_popup_menu_append (menu, _("Blocked contacts"), show_blocked, self);
-  dialer_popup_menu_append (menu, _("Settings"), show_settings, self);
-  dialer_popup_menu_set_corner (menu, 4);
-  dialer_popup_menu_present (menu, button, POPUP_MENU_OVERFLOW);
+    neo_menu_append (menu, _("Blocked contacts"), show_blocked, self);
+  neo_menu_append (menu, _("Settings"), show_settings, self);
+  neo_menu_present (menu, button, NEO_MENU_END);
 }
 
 /* the FAB rides up over the snackbar while it shows */

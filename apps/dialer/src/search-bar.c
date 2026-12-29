@@ -1,6 +1,4 @@
-/* The search bar: see search-bar.h. Measured on still:dialer-main (the bar [24,140]–[1056,284] px, the magnifier
- * box from x 48, the hint from x 216, the mic 768…912, ⋮ 912…1056) and still:dialer-search-ma (the expanded bar
- * [0,116]–[1080,308], back 24…168, ✕ 936…1080). */
+/* The search bar: see search-bar.h. */
 #include "search-bar.h"
 #include "text.h"
 
@@ -8,21 +6,15 @@
 #include <math.h>
 #include <neo.h>
 
-#define TOOLBAR_HEIGHT  64      /* expanded_search_bar_height */
-#define COLLAPSED_HEIGHT 48     /* collapsed_search_bar_height */
-#define MARGIN          8       /* search_bar_margin */
-#define CORNER          28      /* search_bar_background_rounded_corners */
+#define HEIGHT          48
+#define TOP             8       /* the air over it, and under it */
 #define BUTTON          48
 #define ICON            24
-#define START           8       /* the magnifier's and the back arrow's marginStart */
-#define TEXT_START      (START + BUTTON + 8)
-#define EXPAND_MS       200     /* ANIMATION_DURATION */
-#define MARGIN_FRACTION 0.8     /* EXPAND_MARGIN_FRACTION_START */
+#define START           4       /* the magnifier's and the back arrow's box */
+#define TEXT_START      (START + BUTTON + 4)
+#define EXPAND_MS       200
 
-#define BACKGROUND      0x2c3132        /* colorBackgroundSearchBar, colorBackgroundFloating */
-#define BAR_ICON        0xfefefe        /* searchbar_icon_color (neutral1_900), inverted */
-
-#define HINT_STYLE      ((TextStyle) { TEXT_GSF, 16, 700 })     /* Secondary at 16 sp */
+#define HINT_STYLE      ((TextStyle) { 16, 500 })       /* .neo-field's text */
 
 struct _DialerSearchBar
 {
@@ -33,9 +25,7 @@ struct _DialerSearchBar
   NeoRipple ripple;
   NeoAnim *anim;
   double progress;              /* the cross-fade: 0 the collapsed row … 1 the expanded one */
-  double fraction;              /* the margins and the expanded row's height, as setMargins leaves them */
   gboolean expanded;
-  gboolean rounded;             /* the rounded background; the expanded bar is square once it is open */
   gboolean focus;               /* the field takes the focus when the expand ends */
   gboolean skip_change;
 };
@@ -47,63 +37,44 @@ static guint signals[N_SIGNALS];
 
 /* ---- geometry ------------------------------------------------------------------------------------------------- */
 
-/* setMargins (fraction): the margins and the expanded row's height go through int pixels, as Android's do. The row
- * starts at 48 dp with 8 dp margins (the layout's own values, which fraction 1 gives too); after a collapse they
- * stay where the animation left them, fraction 0.8: 6.33 dp and 51 dp, so a bar that has been opened once is a
- * little taller (the expanded row is invisible, not gone, and still sizes the bar). */
-static double
-px_floor (GtkWidget *widget, double dp)
-{
-  int scale = neo_device_scale (widget);
-
-  return floor (dp * scale) / scale;
-}
-
+/* a field of the look language, as Settings' search: a pill with the cards' side margins */
 static graphene_rect_t
-bar_rect (DialerSearchBar *self, double *row_height)
+bar_rect (DialerSearchBar *self)
 {
-  GtkWidget *widget = GTK_WIDGET (self);
-  double margin = px_floor (widget, MARGIN * self->fraction);
-  double row = px_floor (widget, TOOLBAR_HEIGHT - (TOOLBAR_HEIGHT - COLLAPSED_HEIGHT) * self->fraction);
-
-  *row_height = row;
-  return GRAPHENE_RECT_INIT (margin, margin, gtk_widget_get_width (widget) - 2 * margin, MAX (COLLAPSED_HEIGHT, row));
+  return GRAPHENE_RECT_INIT (NEO_CARD_MARGIN, TOP, gtk_widget_get_width (GTK_WIDGET (self)) - 2 * NEO_CARD_MARGIN, HEIGHT);
 }
 
 static void
 dialer_search_bar_size_allocate (GtkWidget *widget, int width, int height, int baseline)
 {
   DialerSearchBar *self = DIALER_SEARCH_BAR (widget);
-  double row;
-  graphene_rect_t bar = bar_rect (self, &row);
-  double x = bar.origin.x, right = bar.origin.x + bar.size.width;
-  double collapsed_y = bar.origin.y + (bar.size.height - BUTTON) / 2;
-  double expanded_y = bar.origin.y + (row - BUTTON) / 2;
-  double field_end = gtk_widget_get_visible (self->clear) ? right - BUTTON : right;
+  graphene_rect_t bar = bar_rect (self);
+  double x = bar.origin.x, right = bar.origin.x + bar.size.width, y = bar.origin.y;
+  double field_end = gtk_widget_get_visible (self->clear) ? right - BUTTON : right - 16;
   int field_h;
 
   /* collapsed: centred in the bar; ⋮ at the end, the mic before it */
   gtk_widget_allocate (self->menu, BUTTON, BUTTON, -1,
-                       gsk_transform_translate (NULL, &GRAPHENE_POINT_INIT (right - BUTTON, collapsed_y)));
+                       gsk_transform_translate (NULL, &GRAPHENE_POINT_INIT (right - BUTTON, y)));
   gtk_widget_allocate (self->mic, BUTTON, BUTTON, -1,
-                       gsk_transform_translate (NULL, &GRAPHENE_POINT_INIT (right - 2 * BUTTON, collapsed_y)));
-  /* expanded: the row at the bar's top, its views centred in it */
+                       gsk_transform_translate (NULL, &GRAPHENE_POINT_INIT (right - 2 * BUTTON, y)));
+  /* expanded */
   gtk_widget_allocate (self->back, BUTTON, BUTTON, -1,
-                       gsk_transform_translate (NULL, &GRAPHENE_POINT_INIT (x + START, expanded_y)));
+                       gsk_transform_translate (NULL, &GRAPHENE_POINT_INIT (x + START, y)));
   gtk_widget_allocate (self->clear, BUTTON, BUTTON, -1,
-                       gsk_transform_translate (NULL, &GRAPHENE_POINT_INIT (right - BUTTON, expanded_y)));
+                       gsk_transform_translate (NULL, &GRAPHENE_POINT_INIT (right - BUTTON, y)));
   gtk_widget_measure (self->field, GTK_ORIENTATION_VERTICAL, -1, NULL, &field_h, NULL, NULL);
   field_h = MAX (field_h, BUTTON);
   gtk_widget_allocate (self->field, MAX (0, (int) (field_end - x - TEXT_START)), field_h, -1,
                        gsk_transform_translate (NULL, &GRAPHENE_POINT_INIT (x + TEXT_START,
-                                                                            bar.origin.y + (row - field_h) / 2)));
+                                                                            y + (HEIGHT - field_h) / 2)));
 }
 
 static void
 dialer_search_bar_measure (GtkWidget *widget, GtkOrientation orientation, int for_size, int *minimum, int *natural,
                            int *minimum_baseline, int *natural_baseline)
 {
-  *minimum = *natural = orientation == GTK_ORIENTATION_VERTICAL ? TOOLBAR_HEIGHT : 0;
+  *minimum = *natural = orientation == GTK_ORIENTATION_VERTICAL ? TOP + HEIGHT + TOP : 0;
 }
 
 /* ---- drawing -------------------------------------------------------------------------------------------------- */
@@ -112,28 +83,23 @@ static void
 dialer_search_bar_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
 {
   DialerSearchBar *self = DIALER_SEARCH_BAR (widget);
-  double row;
-  graphene_rect_t bar = bar_rect (self, &row);
+  graphene_rect_t bar = bar_rect (self);
   GskRoundedRect shape;
-  GdkRGBA background = text_rgb (BACKGROUND);
 
-  /* GradientDrawable clamps the 28 dp radius to half the height: fully round ends */
-  gsk_rounded_rect_init_from_rect (&shape, &bar, self->rounded ? MIN (CORNER, bar.size.height / 2) : 0);
-  /* a theme look: a card of the shared look language (a field, as Settings' search) */
-  if (neo_theme_look ())
-    neo_card_append (snapshot, &shape);
-  gtk_snapshot_push_rounded_clip (snapshot, &shape);
-  if (!neo_theme_look ())
-    gtk_snapshot_append_color (snapshot, &background, &bar);
-  /* the bar's ripple: ?colorControlHighlight, black 12 %, which force dark turns white; halved like every ripple */
+  gsk_rounded_rect_init_from_rect (&shape, &bar, HEIGHT / 2.0);
+  neo_card_append (snapshot, &shape);
   if (neo_ripple_is_active (&self->ripple))
-    neo_ripple_snapshot (&self->ripple, snapshot, &bar, &(GdkRGBA) { 1, 1, 1, 0.06 });
-  gtk_snapshot_pop (snapshot);
+    {
+      GdkRGBA ripple = neo_color_alpha (NEO_ON_SURFACE, 0.06f);
+
+      gtk_snapshot_push_rounded_clip (snapshot, &shape);
+      neo_ripple_snapshot (&self->ripple, snapshot, &bar, &ripple);
+      gtk_snapshot_pop (snapshot);
+    }
 
   if (self->progress < 1)
     {
-      GdkRGBA icon_raw = text_rgb (BAR_ICON), hint_raw = text_rgb (COLOR_TEXT_SECONDARY);
-      GdkRGBA icon = neo_theme_map_ink (&icon_raw), hint = neo_theme_map_ink (&hint_raw);
+      GdkRGBA icon = neo_color (NEO_ON_SURFACE), hint = neo_color (NEO_ON_SURFACE_VARIANT);
       double cy = bar.origin.y + bar.size.height / 2;
 
       gtk_snapshot_push_opacity (snapshot, 1 - self->progress);
@@ -174,22 +140,16 @@ on_anim (NeoAnim *anim, double value, gpointer data)
   DialerSearchBar *self = data;
 
   self->progress = value;
-  self->fraction = MARGIN_FRACTION * (1 - value);
   set_rows (self);
   if (!neo_anim_is_running (anim))
     {
       if (self->expanded)
         {
-          /* onAnimationEnd: the square background, and the focus if asked for */
-          self->rounded = FALSE;
           if (self->focus)
             gtk_widget_grab_focus (self->field);
         }
       else
-        {
-          self->rounded = TRUE;
-          dialer_search_bar_set_query (self, "");
-        }
+        dialer_search_bar_set_query (self, "");
     }
   gtk_widget_queue_allocate (GTK_WIDGET (self));
 }
@@ -201,7 +161,6 @@ dialer_search_bar_expand (DialerSearchBar *self, gboolean focus)
     return;
   self->expanded = TRUE;
   self->focus = focus;
-  /* the margins jump to 0.8 of theirs as it starts, and shrink with the cross-fade (ACCEL_DECEL, the default) */
   neo_anim_start (self->anim, 0, 1, EXPAND_MS, 0, SPONGY_ACCELERATE_DECELERATE);
 }
 
@@ -360,11 +319,10 @@ dialer_search_bar_class_init (DialerSearchBarClass *klass)
 }
 
 static GtkWidget *
-icon_button (DialerSearchBar *self, const char *icon, const char *css_class, const char *description)
+icon_button (DialerSearchBar *self, const char *icon, const char *description)
 {
   GtkWidget *button = neo_icon_button_new (icon);
 
-  gtk_widget_add_css_class (button, css_class);
   gtk_accessible_update_property (GTK_ACCESSIBLE (button), GTK_ACCESSIBLE_PROPERTY_LABEL, description, -1);
   gtk_widget_set_parent (button, GTK_WIDGET (self));
   return button;
@@ -375,22 +333,19 @@ dialer_search_bar_init (DialerSearchBar *self)
 {
   GtkGesture *click = gtk_gesture_click_new ();
 
-  self->fraction = 1;
-  self->rounded = TRUE;
   self->hint = text_layout (GTK_WIDGET (self), HINT_STYLE, _("Search contacts"), 0);
 
-  self->mic = icon_button (self, "dialer-mic-symbolic", "search-bar-icon", _("Start voice search"));
-  self->menu = icon_button (self, "dialer-more-symbolic", "search-bar-icon", _("More options"));
+  self->mic = icon_button (self, "dialer-mic-symbolic", _("Start voice search"));
+  self->menu = icon_button (self, "dialer-more-symbolic", _("More options"));
   /* Android calls it "stop searching"; its name is the one the shell's back gesture clicks */
-  self->back = icon_button (self, "dialer-back-symbolic", "dialer-icon", _("Back"));
+  self->back = icon_button (self, "go-previous-symbolic", _("Back"));
   gtk_accessible_update_property (GTK_ACCESSIBLE (self->back), GTK_ACCESSIBLE_PROPERTY_DESCRIPTION,
                                   _("stop searching"), -1);
-  /* the field opts out of force dark: its raw colours, styled in dialer.css */
   self->field = gtk_text_new ();
   gtk_widget_add_css_class (self->field, "dialer-search-field");
   gtk_text_set_placeholder_text (GTK_TEXT (self->field), _("Search contacts"));
   gtk_widget_set_parent (self->field, GTK_WIDGET (self));
-  self->clear = icon_button (self, "dialer-close-symbolic", "dialer-icon", _("Clear search"));
+  self->clear = icon_button (self, "dialer-close-symbolic", _("Clear search"));
   gtk_widget_set_visible (self->clear, FALSE);
   g_signal_connect_swapped (self->mic, "clicked", G_CALLBACK (on_voice), self);
   g_signal_connect_swapped (self->menu, "clicked", G_CALLBACK (on_menu), self);

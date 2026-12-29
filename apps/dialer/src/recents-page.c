@@ -9,50 +9,37 @@
 #include "call-types.h"
 #include "calls-client.h"
 #include "contacts-app.h"
-#include "empty-view.h"
 #include "phone.h"
 #include "phone-number.h"
-#include "popup-menu.h"
 #include "text.h"
 #include "dialer-window.h"
 
 #include <glib/gi18n.h>
+#include <neo.h>
 #include <spongy-gtk.h>
 
-#define LIST_PAD_X      8       /* the RecyclerView's paddingStart/End */
-#define LIST_PAD_BOTTOM 88      /* floating_action_button_list_bottom_padding: room under the FAB */
-#define HEADER_START    8       /* call_log_start_margin */
-#define HEADER_PAD_TOP  15      /* call_log_day_group_padding_top */
-#define HEADER_PAD_BOTTOM 9
-#define CARD_MARGIN     4       /* CallLogCardStyle */
-#define CARD_RADIUS     28
-#define ROW_PAD         8       /* call_log_vertical_padding, call_log_start_margin, call_log_outer_margin */
-#define PHOTO           48      /* contact_photo_size */
-#define PHOTO_PAD_TOP   2       /* the badge's paddingTop: the picture is 46 dp, 2 dp down */
-#define INFO_START      16      /* call_log_list_item_info_margin_start */
-#define NAME_GAP        2       /* call_log_name_margin_bottom */
-#define ICON_MARGIN     2       /* call_log_icon_margin */
-#define TYPE_ICON       12      /* call_type_icon_size */
-#define BUTTON          48      /* call_log_list_item_primary_action_dimen */
-#define ACTION_HEIGHT   48      /* call_log_action_height */
+#define HEADER_TOP      14      /* over a day's heading */
+#define CARD_MARGIN     NEO_CARD_MARGIN
+#define ROW_START       20      /* a row of the look language: 20 px in, the 40 px badge, the text at 78 (.neo-row) */
+#define ROW_END         8       /* less at the end: the call button has air of its own */
+#define ROW_PAD         12
+#define PHOTO           40
+#define INFO_START      18
+#define NAME_GAP        2
+#define ICON_MARGIN     2
+#define TYPE_ICON       14
+#define BUTTON          48
+#define ACTION_HEIGHT   48
 #define ACTION_ICON     24
-#define ACTION_ICON_START 16
-#define ACTION_TEXT_PAD 24      /* call_log_action_horizontal_padding */
-#define EXPAND_MS       200     /* animateActions */
+#define ACTION_ICON_START 28    /* centred under the badges */
+#define ACTION_TEXT_PAD 26
+#define EXPAND_MS       200
 #define MAX_TYPE_ICONS  3       /* PhoneCallDetailsHelper.MAX_CALL_TYPE_ICONS */
 #define FIRST_ROWS      20      /* rows made at once; the rest come in chunks while idle */
 #define CHUNK_ROWS      30
 
-/* rendered colours (spec §5.3, §5.4) */
-#define CARD_EXPANDED   0x242727        /* cardBackgroundColor, neutral1_50 made dark */
-#define TYPE_INCOMING   0x007fc6        /* answered_incoming_call × the vector's own #BDC1C6 tint */
-#define TYPE_OUTGOING   0x009740
-#define TYPE_MISSED     0x922b20
-#define TYPE_PLAIN      0xf6f7f8        /* colorIcon × #BDC1C6, inverted */
-
-#define HEADER_STYLE    TEXT_OVERLINE
-#define NAME_STYLE(bold)  ((TextStyle) { TEXT_ROBOTO, 16, (bold) ? 900 : 700 })  /* Typeface.DEFAULT / _BOLD */
-#define DATE_STYLE(bold)  ((TextStyle) { TEXT_ROBOTO, 14, (bold) ? 900 : 700 })
+#define NAME_STYLE(bold)  ((TextStyle) { 18, (bold) ? 800 : 600 })
+#define DATE_STYLE(bold)  ((TextStyle) { 14, (bold) ? 700 : 500 })
 
 /* ---- an entry: calls in a row with the same number --------------------------------------------------------- */
 
@@ -66,7 +53,7 @@ typedef struct
   Presentation presentation;
   gint64 date;                  /* the newest call's */
   DayGroup day;
-  gboolean header;              /* the first entry of its day */
+  gboolean header, last;        /* the first entry of its day, the last one */
   gboolean unread;              /* a missed call not yet seen: bold */
   /* who, against the contacts */
   char *name;
@@ -180,6 +167,8 @@ make_groups (GPtrArray *entries, Contacts *contacts, const char *country)
           group->date = entry->date;
           group->day = call_dates_day_group (entry->date, now);
           group->header = (int) group->day != last_day;
+          if (group->header && groups->len)
+            ((Group *) groups->pdata[groups->len - 1])->last = TRUE;
           last_day = group->day;
           /* only a missed call is ever bold (details.isRead) */
           group->unread = entry->type == CALL_TYPE_MISSED && !entry->is_read;
@@ -191,38 +180,37 @@ make_groups (GPtrArray *entries, Contacts *contacts, const char *country)
         group->types[group->n_types++] = entry->type;
       group->count++;
     }
+  if (groups->len)
+    ((Group *) groups->pdata[groups->len - 1])->last = TRUE;
   for (guint i = 0; i < groups->len; i++)
     group_resolve (groups->pdata[i], contacts, country);
   return groups;
 }
 
-static void
-type_icon (CallType type, const char **icon, guint32 *color)
+/* the arrow of a call, and its colour: a missed one the alarm's, the others the dim ink */
+static GdkRGBA
+type_icon (CallType type, const char **icon)
 {
   switch (type)
     {
     case CALL_TYPE_INCOMING:
     case CALL_TYPE_ANSWERED_EXTERNALLY:
       *icon = "dialer-call-received-symbolic";
-      *color = TYPE_INCOMING;
       break;
     case CALL_TYPE_OUTGOING:
       *icon = "dialer-call-made-symbolic";
-      *color = TYPE_OUTGOING;
       break;
     case CALL_TYPE_VOICEMAIL:
       *icon = "dialer-voicemail-symbolic";
-      *color = TYPE_PLAIN;
       break;
     case CALL_TYPE_BLOCKED:
       *icon = "dialer-block-symbolic";
-      *color = TYPE_PLAIN;
       break;
     default:
       *icon = "dialer-call-missed-symbolic";
-      *color = TYPE_MISSED;
-      break;
+      return neo_color (NEO_ERROR);
     }
+  return neo_color (NEO_ON_SURFACE_VARIANT);
 }
 
 /* ---- what an entry shows: primary_action_view --------------------------------------------------------------- */
@@ -253,7 +241,7 @@ icons_width (const Group *group)
 static double
 text_column (RecentsContent *self, double width)
 {
-  return width - ROW_PAD - (PHOTO + INFO_START) - ROW_PAD - (self->call ? BUTTON : 0);
+  return width - ROW_START - (PHOTO + INFO_START) - ROW_END - (self->call ? BUTTON : ROW_START - ROW_END);
 }
 
 static void
@@ -270,7 +258,7 @@ lay_out (RecentsContent *self, double width)
   self->laid_out = width;
   g_clear_object (&self->name);
   g_clear_object (&self->date);
-  /* the name in Roboto (Typeface.DEFAULT), bold while a missed call is unseen; ellipsized */
+  /* bold while a missed call is unseen; ellipsized */
   self->name = text_layout (GTK_WIDGET (self), NAME_STYLE (group->unread), group->name, column - ICON_MARGIN);
   /* "[(N) ]<kind or place>, <when>": the count only past the three arrows. The style the XML asks for never
    * applies (it lacks "@style/"), so the line wraps instead of ellipsizing */
@@ -321,7 +309,7 @@ recents_content_size_allocate (GtkWidget *widget, int width, int height, int bas
   lay_out (self, width);
   if (self->call)
     gtk_widget_allocate (self->call, BUTTON, BUTTON, -1,
-                         gsk_transform_translate (NULL, &GRAPHENE_POINT_INIT (width - ROW_PAD - BUTTON,
+                         gsk_transform_translate (NULL, &GRAPHENE_POINT_INIT (width - ROW_END - BUTTON,
                                                                               (height - BUTTON) / 2.0)));
 }
 
@@ -331,15 +319,13 @@ recents_content_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
   RecentsContent *self = RECENTS_CONTENT (widget);
   const Group *group = self->group;
   double height = gtk_widget_get_height (widget), inner = height - 2 * ROW_PAD;
-  double x = ROW_PAD + PHOTO + INFO_START, y, row_y;
-  GdkRGBA name = text_rgb (COLOR_TEXT_PRIMARY);
-  GdkRGBA date = text_rgb (group->unread ? COLOR_TEXT_PRIMARY : COLOR_TEXT_SECONDARY);
+  double x = ROW_START + PHOTO + INFO_START, y, row_y;
+  GdkRGBA name = neo_color (NEO_ON_SURFACE), date = group->unread ? name : neo_color (NEO_ON_SURFACE_VARIANT);
   GdkTexture *photo = group->photo ? avatar_photo (widget, group->uid, group->photo) : NULL;
 
   lay_out (self, gtk_widget_get_width (widget));
-  /* the badge sits at the top (layout_gravity top), its picture 46 dp under a 2 dp padding */
-  avatar_snapshot (snapshot, widget, ROW_PAD + PHOTO / 2.0, ROW_PAD + PHOTO_PAD_TOP + (PHOTO - PHOTO_PAD_TOP) / 2.0,
-                   PHOTO - PHOTO_PAD_TOP, group->identifier, group->is_contact ? group->name : NULL, photo);
+  avatar_snapshot (snapshot, widget, ROW_START + PHOTO / 2.0, height / 2.0, PHOTO, group->identifier,
+                   group->is_contact ? group->name : NULL, photo);
 
   /* the text column is centred */
   y = ROW_PAD + (inner - self->text_height) / 2;
@@ -348,11 +334,8 @@ recents_content_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
   for (guint i = 0; i < group->n_types; i++)
     {
       const char *icon;
-      guint32 color;
-      GdkRGBA rgba;
+      GdkRGBA rgba = type_icon (group->types[i], &icon);
 
-      type_icon (group->types[i], &icon, &color);
-      rgba = text_rgb (color);
       neo_snapshot_icon (snapshot, widget, icon, x + i * (TYPE_ICON + ICON_MARGIN),
                          row_y + (self->row_height - TYPE_ICON) / 2, TYPE_ICON, &rgba);
     }
@@ -400,13 +383,13 @@ struct _RecentsRow
   GtkWidget parent;
   RecentsPage *page;
   Group *group;
-  PangoLayout *header;
+  GtkWidget *header;            /* the day, over its first entry (.neo-group-title), or NULL */
   GtkWidget *primary;           /* a NeoPressable around the content */
   RecentsContent *content;
   GtkWidget *actions;           /* the actions block, made on the first expand */
   gboolean expanded;
   NeoAnim *anim;                /* 0 … 1 over the 200 ms, linear: the curves are applied per value */
-  double height_progress, color_progress;
+  double height_progress;
   double press_x, press_y;      /* where the last touch went down: the context menu opens there */
 };
 
@@ -423,7 +406,12 @@ static gboolean page_is_blocked (RecentsPage *page, const char *number);
 static double
 header_height (RecentsRow *self)
 {
-  return self->header ? HEADER_PAD_TOP + text_box_height (self->header, HEADER_STYLE) + HEADER_PAD_BOTTOM : 0;
+  int min;
+
+  if (!self->header)
+    return 0;
+  gtk_widget_measure (self->header, GTK_ORIENTATION_VERTICAL, -1, &min, NULL, NULL, NULL);
+  return HEADER_TOP + min;
 }
 
 static int
@@ -465,8 +453,8 @@ recents_row_measure (GtkWidget *widget, GtkOrientation orientation, int for_size
       return;
     }
   /* the card's height animates between its two sizes; the actions only show at the end of an expand */
-  *minimum = *natural = (int) ceil (header_height (self) + CARD_MARGIN + primary_height (self, card)
-                                    + self->height_progress * actions_height (self, card) + CARD_MARGIN);
+  *minimum = *natural = (int) ceil (header_height (self) + primary_height (self, card)
+                                    + self->height_progress * actions_height (self, card));
 }
 
 static void
@@ -474,9 +462,12 @@ recents_row_size_allocate (GtkWidget *widget, int width, int height, int baselin
 {
   RecentsRow *self = RECENTS_ROW (widget);
   int card = width - 2 * CARD_MARGIN;
-  double top = header_height (self) + CARD_MARGIN;
+  double top = header_height (self);
   int primary = primary_height (self, card);
 
+  if (self->header)
+    gtk_widget_allocate (self->header, width, (int) top - HEADER_TOP, -1,
+                         gsk_transform_translate (NULL, &GRAPHENE_POINT_INIT (0, HEADER_TOP)));
   gtk_widget_allocate (self->primary, card, primary, -1,
                        gsk_transform_translate (NULL, &GRAPHENE_POINT_INIT (CARD_MARGIN, top)));
   if (self->actions)
@@ -488,27 +479,15 @@ static void
 recents_row_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
 {
   RecentsRow *self = RECENTS_ROW (widget);
-  double top = header_height (self) + CARD_MARGIN;
+  double top = header_height (self);
   graphene_rect_t card = GRAPHENE_RECT_INIT (CARD_MARGIN, top, gtk_widget_get_width (widget) - 2 * CARD_MARGIN,
-                                             gtk_widget_get_height (widget) - top - CARD_MARGIN);
-  GskRoundedRect outline;
+                                             gtk_widget_get_height (widget) - top);
 
   if (self->header)
-    {
-      GdkRGBA color = text_rgb (COLOR_TEXT_SECONDARY);
-
-      text_draw (snapshot, self->header, HEADER_STYLE, HEADER_START, HEADER_PAD_TOP, &color);
-    }
-  /* the CardView clips what it holds to its outline: the actions go under its rounded foot as it shrinks */
-  gsk_rounded_rect_init_from_rect (&outline, &card, CARD_RADIUS);
-  gtk_snapshot_push_rounded_clip (snapshot, &outline);
-  if (self->color_progress > 0)
-    {
-      GdkRGBA background = text_rgb (CARD_EXPANDED);
-
-      background.alpha = self->color_progress;
-      gtk_snapshot_append_color (snapshot, &background, &card);
-    }
+    gtk_widget_snapshot_child (widget, self->header, snapshot);
+  /* a day's calls are one card, each a slice of it; what the row holds is clipped to it: the actions go under its foot as
+   * it shrinks */
+  neo_card_push_slice (snapshot, &card, self->group->header, self->group->last, ROW_START + PHOTO + INFO_START);
   gtk_widget_snapshot_child (widget, self->primary, snapshot);
   if (self->actions && gtk_widget_get_child_visible (self->actions))
     gtk_widget_snapshot_child (widget, self->actions, snapshot);
@@ -569,18 +548,14 @@ action_row (RecentsRow *self, const char *icon_name, const char *text, GCallback
   gtk_widget_set_size_request (box, -1, ACTION_HEIGHT);
   gtk_image_set_pixel_size (GTK_IMAGE (icon), ACTION_ICON);
   gtk_widget_set_margin_start (icon, ACTION_ICON_START);
-  gtk_widget_add_css_class (icon, "dialer-icon");
   gtk_box_append (GTK_BOX (box), icon);
   gtk_label_set_xalign (GTK_LABEL (label), 0);
   gtk_label_set_ellipsize (GTK_LABEL (label), PANGO_ELLIPSIZE_END);
   gtk_widget_set_hexpand (label, TRUE);
-  gtk_widget_set_valign (label, GTK_ALIGN_CENTER);
   gtk_widget_set_margin_start (label, ACTION_TEXT_PAD);
-  gtk_widget_add_css_class (label, "dialer-primary-text");
-  neo_label_set_font_padding (label, 16);
+  gtk_widget_add_css_class (label, "recents-action");
   gtk_box_append (GTK_BOX (box), label);
   row = neo_pressable_new (box);
-  neo_pressable_set_ripple_color (NEO_PRESSABLE (row), &(GdkRGBA) { 1, 1, 1, 0.06 });
   g_signal_connect_swapped (row, "clicked", callback, self);
   return row;
 }
@@ -593,14 +568,11 @@ static void
 make_actions (RecentsRow *self)
 {
   const Group *group = self->group;
-  GtkWidget *divider = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
   g_autoptr(GAppInfo) sms = g_app_info_get_default_for_uri_scheme ("sms");
   gboolean emergency = group->callable && phone_number_is_emergency (group->number);
   gboolean blocked = group->callable && page_is_blocked (self->page, group->number);
 
   self->actions = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_add_css_class (divider, "recents-divider");
-  gtk_box_append (GTK_BOX (self->actions), divider);
   if (!emergency)
     {
       if (group->callable && !group->is_contact && !blocked && contacts_app_installed ())
@@ -648,12 +620,8 @@ on_anim (NeoAnim *anim, double value, gpointer data)
 {
   RecentsRow *self = data;
 
-  /* expanding: the height and the colour along ACCEL_DECEL; collapsing: the height DECEL, the colour the
-   * ValueAnimator default, ACCEL_DECEL too */
   self->height_progress = self->expanded ? spongy_curve (SPONGY_ACCELERATE_DECELERATE, value)
                                          : 1 - spongy_curve (SPONGY_DECELERATE, value);
-  self->color_progress = self->expanded ? spongy_curve (SPONGY_ACCELERATE_DECELERATE, value)
-                                        : 1 - spongy_curve (SPONGY_ACCELERATE_DECELERATE, value);
   /* the actions appear when the card has grown, and go when it has shrunk */
   if (self->actions)
     gtk_widget_set_child_visible (self->actions, self->expanded ? !neo_anim_is_running (anim) : value < 1);
@@ -673,7 +641,7 @@ recents_row_set_expanded (RecentsRow *self, gboolean expanded, gboolean animate)
   else
     {
       neo_anim_stop (self->anim);
-      self->height_progress = self->color_progress = expanded;
+      self->height_progress = expanded;
       if (self->actions)
         gtk_widget_set_child_visible (self->actions, expanded);
       gtk_widget_queue_resize (GTK_WIDGET (self));
@@ -685,8 +653,7 @@ static void
 on_primary_clicked (RecentsRow *self)
 {
   if (self->group->is_contact && contacts_app_installed ()
-      && self->press_x >= ROW_PAD && self->press_x < ROW_PAD + PHOTO
-      && self->press_y >= ROW_PAD && self->press_y < ROW_PAD + PHOTO)
+      && self->press_x >= ROW_START && self->press_x < ROW_START + PHOTO)
     {
       contacts_app_view (GTK_WIDGET (self), self->group->uid);
       return;
@@ -723,15 +690,16 @@ recents_row_set_group (RecentsRow *self, Group *group)
   self->group = group;
   content->group = group;
   content->laid_out = 0;
-  g_clear_object (&self->header);
+  g_clear_pointer (&self->header, gtk_widget_unparent);
   if (group->header)
-    self->header = text_layout (GTK_WIDGET (self), HEADER_STYLE, call_dates_day_group_name (group->day), 0);
+    {
+      self->header = neo_group_title_new (call_dates_day_group_name (group->day));
+      gtk_widget_set_parent (self->header, GTK_WIDGET (self));
+    }
   if (group->callable && !content->call)
     {
       /* quantum_ic_call in a 48 dp borderless button, ?colorIcon */
       content->call = neo_icon_button_new ("dialer-call-symbolic");
-      gtk_widget_add_css_class (content->call, "dialer-icon");
-      neo_pressable_set_ripple_color (NEO_PRESSABLE (content->call), &(GdkRGBA) { 1, 1, 1, 0.06 });
       gtk_widget_set_parent (content->call, GTK_WIDGET (content));
       g_signal_connect_swapped (content->call, "clicked", G_CALLBACK (on_call_clicked), self);
     }
@@ -759,7 +727,7 @@ recents_row_dispose (GObject *object)
   g_clear_pointer (&self->anim, neo_anim_free);
   g_clear_pointer (&self->primary, gtk_widget_unparent);
   g_clear_pointer (&self->actions, gtk_widget_unparent);
-  g_clear_object (&self->header);
+  g_clear_pointer (&self->header, gtk_widget_unparent);
   g_clear_pointer (&self->group, group_free);
   G_OBJECT_CLASS (recents_row_parent_class)->dispose (object);
 }
@@ -784,9 +752,7 @@ recents_row_init (RecentsRow *self)
 
   self->content = g_object_new (RECENTS_TYPE_CONTENT, NULL);
   self->primary = neo_pressable_new (GTK_WIDGET (self->content));
-  /* ?selectableItemBackground, white 12 % under force dark, inside the card's corners */
-  neo_pressable_set_ripple (NEO_PRESSABLE (self->primary), NEO_RIPPLE_BOUNDED, CARD_RADIUS);
-  neo_pressable_set_ripple_color (NEO_PRESSABLE (self->primary), &(GdkRGBA) { 1, 1, 1, 0.06 });
+  neo_pressable_set_ripple (NEO_PRESSABLE (self->primary), NEO_RIPPLE_BOUNDED, 0);
   gtk_widget_set_parent (self->primary, GTK_WIDGET (self));
   g_signal_connect_swapped (self->primary, "clicked", G_CALLBACK (on_primary_clicked), self);
   g_signal_connect_swapped (self->primary, "long-pressed", G_CALLBACK (on_primary_long_pressed), self);
@@ -1066,7 +1032,7 @@ on_menu_block (gpointer data)
   NeoDialog *dialog = neo_dialog_new (title);
 
   neo_dialog_add_button (dialog, _("Cancel"), NEO_RESPONSE_CANCEL);
-  neo_dialog_add_button (dialog, _("BLOCK"), NEO_RESPONSE_OK);
+  neo_dialog_add_button (dialog, _("Block"), NEO_RESPONSE_OK);
   /* the target lives with the menu, which goes before the dialog answers: the dialog holds its own */
   g_object_set_data_full (G_OBJECT (dialog), "menu-target", menu_target_copy (target), menu_target_free);
   g_signal_connect (dialog, "response", G_CALLBACK (on_block_response),
@@ -1074,18 +1040,16 @@ on_menu_block (gpointer data)
   neo_dialog_present (dialog, GTK_WIDGET (target->page));
 }
 
-/* §5.8.3: no title, the question is the message */
 static void
 on_menu_unblock (gpointer data)
 {
   MenuTarget *target = data;
   g_autofree char *shown = phone_number_format (target->number, menu_country ());
   g_autofree char *question = g_strdup_printf (_("Unblock %s?"), shown);
-  NeoDialog *dialog = neo_dialog_new (NULL);
+  NeoDialog *dialog = neo_dialog_new (question);
 
-  neo_dialog_set_message (dialog, question);
   neo_dialog_add_button (dialog, _("Cancel"), NEO_RESPONSE_CANCEL);
-  neo_dialog_add_button (dialog, _("UNBLOCK"), NEO_RESPONSE_OK);
+  neo_dialog_add_button (dialog, _("Unblock"), NEO_RESPONSE_OK);
   g_object_set_data_full (G_OBJECT (dialog), "menu-target", menu_target_copy (target), menu_target_free);
   g_signal_connect (dialog, "response", G_CALLBACK (on_unblock_response),
                     g_object_get_data (G_OBJECT (dialog), "menu-target"));
@@ -1126,7 +1090,7 @@ static void
 page_row_menu (RecentsPage *self, RecentsRow *row)
 {
   const Group *group = row->group;
-  DialerPopupMenu *menu = dialer_popup_menu_new ();
+  NeoMenu *menu = neo_menu_new ();
   MenuTarget *target = g_new0 (MenuTarget, 1);
   const char *country = calls_client_get_country (calls_client_get ());
   g_autofree char *header = group->callable
@@ -1137,21 +1101,21 @@ page_row_menu (RecentsPage *self, RecentsRow *row)
   target->number = g_strdup (group->number);
   target->ids = g_array_ref (group->ids);
   g_object_set_data_full (G_OBJECT (menu), "menu-target", target, menu_target_free);
-  dialer_popup_menu_set_header (menu, header);
+  neo_menu_set_header (menu, header);
   if (*group->number)
-    dialer_popup_menu_append (menu, _("Copy number"), on_menu_copy, target);
+    neo_menu_append (menu, _("Copy number"), on_menu_copy, target);
   if (group->callable && !strchr (group->number, '@'))
-    dialer_popup_menu_append (menu, _("Edit number before call"), on_menu_edit, target);
+    neo_menu_append (menu, _("Edit number before call"), on_menu_edit, target);
   /* a withheld number has nothing to block, and an emergency number never is */
   if (group->callable && !phone_number_is_emergency (group->number))
     {
       if (blocked_numbers_contains (blocked_numbers_get_default (), group->number, menu_country ()))
-        dialer_popup_menu_append (menu, _("Unblock number"), on_menu_unblock, target);
+        neo_menu_append (menu, _("Unblock number"), on_menu_unblock, target);
       else
-        dialer_popup_menu_append (menu, _("Block number"), on_menu_block, target);
+        neo_menu_append (menu, _("Block number"), on_menu_block, target);
     }
-  dialer_popup_menu_append (menu, _("Delete"), on_menu_delete, target);
-  dialer_popup_menu_present_at (menu, row->primary, row->press_x, row->press_y);
+  neo_menu_append (menu, _("Delete"), on_menu_delete, target);
+  neo_menu_present_at (menu, row->primary, row->press_x, row->press_y);
 }
 
 static void
@@ -1174,7 +1138,7 @@ page_call (RecentsPage *self, const char *number)
 }
 
 static void
-on_make_call (gpointer data)
+on_make_call (GtkWidget *button, gpointer data)
 {
   g_signal_emit (data, signals[OPEN_DIALPAD], 0);
 }
@@ -1241,11 +1205,8 @@ recents_page_init (RecentsPage *self)
   self->stack = gtk_stack_new ();
   gtk_widget_set_parent (self->stack, GTK_WIDGET (self));
 
-  /* the RecyclerView: 8 dp in from the sides, 88 dp of room at the foot, no scroll bar */
   self->list = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_set_margin_start (self->list, LIST_PAD_X);
-  gtk_widget_set_margin_end (self->list, LIST_PAD_X);
-  gtk_widget_set_margin_bottom (self->list, LIST_PAD_BOTTOM);
+  gtk_widget_set_margin_bottom (self->list, NEO_MAIN_BUTTON_SPACE);
   gtk_widget_set_valign (self->list, GTK_ALIGN_START);
   self->scroller = spongy_scroll_view_new ();
   spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (self->scroller), self->list);
@@ -1261,11 +1222,10 @@ page_new (Contacts *contacts, NeoSnackbar *snackbar, gboolean missed_only, gbool
   self->contacts = g_object_ref (contacts);
   self->snackbar = snackbar;
   self->missed_only = missed_only;
-  /* CallLogFragment's empty view: the clock picture, the line, and in the Recents tab "Make a call" (the dialpad);
-   * Call history's pages have no action (spec §5.6.3) */
-  self->empty = empty_view_new ("dialer-empty-call-log-symbolic",
-                                missed_only ? _("You have no missed calls.") : _("Your call history is empty"),
-                                can_call ? _("Make a call") : NULL, on_make_call, self);
+  /* in the Recents tab with "Make a call" (the dialpad); Call history's pages have no action */
+  self->empty = neo_empty_new ("dialer-access-time-symbolic",
+                                missed_only ? _("No missed calls") : _("Your call history is empty"),
+                                can_call ? _("Make a call") : NULL, G_CALLBACK (on_make_call), self);
   gtk_stack_add_child (GTK_STACK (self->stack), self->empty);
   g_signal_connect_swapped (calls_client_get (), "call-log-changed", G_CALLBACK (on_log_changed), self);
   g_signal_connect_swapped (contacts, "changed", G_CALLBACK (on_log_changed), self);

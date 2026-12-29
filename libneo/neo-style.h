@@ -147,6 +147,9 @@ void     neo_layout_set_font (PangoLayout *layout, double size, int weight);
  * and the colour its glyph or letter takes on it (white on the coloured disc of the stock look, the tint on the quiet
  * disc of the others) */
 GdkRGBA  neo_badge_append (GtkSnapshot *snapshot, const GskRoundedRect *disc, const GdkRGBA *color);
+/* A round toggle or key drawn in C (Mute in a call): a quiet disc when off, what the look shows for "on" when on; returns
+ * the colour its glyph takes on it */
+GdkRGBA  neo_toggle_append (GtkSnapshot *snapshot, const GskRoundedRect *shape, gboolean on);
 /* the look's ink for a colour an app gives a row's glyph or letter (neo-look.css's .neo-tint-*: blue to the accent, teal
  * to gold, green to the ok green, orange to the tertiary, red to the error, grey to silver) */
 GdkRGBA  neo_theme_tint   (const GdkRGBA *color);
@@ -161,5 +164,10 @@ GdkRGBA     neo_tint_color (const char *name);
 #define  NEO_CARD_MARGIN 14
 void     neo_card_append  (GtkSnapshot *snapshot, const GskRoundedRect *card);
 float    neo_card_radius  (void);
+/* one row's slice of such a card, `rect` being the row: `first` and `last` round its top and its foot, `line_start` > 0
+ * draws the inset line over every other row, that far in (78 beside a badge, 20 without). What is drawn next is clipped to
+ * the slice: gtk_snapshot_pop ends it. */
+void     neo_card_push_slice (GtkSnapshot *snapshot, const graphene_rect_t *rect, gboolean first, gboolean last,
+                              float line_start);
 
 G_END_DECLS

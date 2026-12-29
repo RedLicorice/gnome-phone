@@ -28,4 +28,9 @@ GtkWidget *call_details_new (Contacts *contacts, NeoSnackbar *snackbar, const ch
 /* Signals: "closed" (): ✕, Back, Escape, or Delete, the window takes the screen away; "edit-number" (s number):
  * "Edit number before call", the main screen's dialpad with the number in it */
 
+/* fills @card (a neo_group_new) with one row: who @number is, with the call button (@call, swapped with @data); a tap on a
+ * contact opens their card. Call statistics shows the same. */
+void caller_card_fill (GtkWidget *card, Contacts *contacts, const char *number, Presentation presentation, GCallback call,
+                       gpointer data);
+
 G_END_DECLS

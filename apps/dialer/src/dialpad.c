@@ -15,10 +15,8 @@
 #define SPACE_BELOW     8       /* dialpad_space_below_keys */
 #define END_SPACE       80      /* dialpad_bottom_space_height: under the keys, for the dial button */
 #define INCALL_END_SPACE 116    /* incall_end_call_spacing: for the end-call button */
-#define CORNER          28      /* rounded_dialpad_bg's top corners */
-#define BUTTON_MARGIN   8       /* dialpad_overflow_margin */
-#define MENU_PADDING    10      /* dialpad_digits_menu_left/right_padding: ✕ and ⋮ */
-#define DELETE_PADDING  16      /* dialpad_digits_padding: ⌫ */
+#define BUTTON          48      /* ✕, ⋮ and ⌫, at the ends of the digits' row */
+#define BUTTON_MARGIN   6
 #define NUMBER_SIZE     36      /* dialpad_key_numbers_default_size: in dp, not sp */
 #define NUMBER_GAP      3       /* dialpad_key_number_default_margin_bottom */
 #define LETTERS_SIZE    12
@@ -28,27 +26,12 @@
 #define VOICEMAIL_SIZE  18      /* dialpad_voicemail_icon_size */
 #define LONG_PRESS_MS   400
 
-/* raw colours: the dialpad opts out of force dark (spec §3) */
-#define BACKGROUND      0x2c3132        /* rounded_dialpad_bg_color, neutral1_800 */
-#define PRIMARY         0xb8ebf3        /* dialpad_text_color_primary, accent1_100 */
-#define SECONDARY       0x5f6368        /* dialpad_text_color_secondary, google_grey_700 */
-
-static GdkRGBA
-rgb (guint32 value, double alpha)
-{
-  return (GdkRGBA) { ((value >> 16) & 0xff) / 255.0, ((value >> 8) & 0xff) / 255.0, (value & 0xff) / 255.0, alpha };
-}
-
 static PangoLayout *
-gsf_layout (GtkWidget *widget, const char *text, double size)
+make_layout (GtkWidget *widget, const char *text, double size)
 {
   PangoLayout *layout = gtk_widget_create_pango_layout (widget, text);
-  g_autoptr(PangoFontDescription) font = pango_font_description_from_string ("Google Sans Flex, Neo Roboto");
 
-  /* config_bodyFontFamily at 400, which Bold text makes 700 */
-  pango_font_description_set_absolute_size (font, size * PANGO_SCALE);
-  pango_font_description_set_weight (font, 700);
-  pango_layout_set_font_description (layout, font);
+  neo_layout_set_font (layout, size, 500);
   return layout;
 }
 
@@ -117,25 +100,23 @@ dialpad_key_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
   DialpadKey *self = DIALPAD_KEY (widget);
   double width = gtk_widget_get_width (widget), height = gtk_widget_get_height (widget), cx = width / 2;
   graphene_rect_t box = GRAPHENE_RECT_INIT (0, 0, width, height);
-  GdkRGBA primary = rgb (PRIMARY, 1), secondary = rgb (SECONDARY, 1);
+  GdkRGBA primary = neo_color (NEO_ON_SURFACE), secondary = neo_color (NEO_ON_SURFACE_VARIANT);
   Ink number = ink_of (self->number), letters = { 0 };
   double group, top;
 
-  /* btn_dialpad_key: ?colorControlHighlight, black at 12 % (the dialpad opts out of dark), halved */
   if (neo_ripple_is_active (&self->ripple))
     {
+      GdkRGBA ripple = neo_color_alpha (NEO_ON_SURFACE, 0.08f);
+
       gtk_snapshot_push_clip (snapshot, &box);
-      neo_ripple_snapshot (&self->ripple, snapshot, &box, &(GdkRGBA) { 0, 0, 0, 0.06 });
+      neo_ripple_snapshot (&self->ripple, snapshot, &box, &ripple);
       gtk_snapshot_pop (snapshot);
     }
 
   if (self->c == '*' || self->c == '#')
     {
-      /* DialpadKeyStarStyle / PoundStyle: secondary colour at 0.8, 13 dp under them */
-      GdkRGBA symbol = rgb (SECONDARY, 0.8);
-
       top = round ((height - (number.height + SYMBOL_GAP)) / 2);
-      draw_ink (snapshot, self->number, &number, cx, top, &symbol);
+      draw_ink (snapshot, self->number, &number, cx, top, &secondary);
       return;
     }
   if (self->c == '1')
@@ -250,10 +231,10 @@ dialpad_key_new (DialerDialpad *pad, char c)
 
   self->pad = pad;
   self->c = c;
-  self->number = gsf_layout (GTK_WIDGET (self), text,
+  self->number = make_layout (GTK_WIDGET (self), text,
                              c == '*' ? STAR_SIZE : c == '#' ? POUND_SIZE : NUMBER_SIZE);
   if (letters && *letters)
-    self->letters = gsf_layout (GTK_WIDGET (self), letters, LETTERS_SIZE);
+    self->letters = make_layout (GTK_WIDGET (self), letters, LETTERS_SIZE);
   /* the content descriptions are "1," "2,ABC" … "*" "#" */
   gtk_accessible_update_property (GTK_ACCESSIBLE (self), GTK_ACCESSIBLE_PROPERTY_LABEL,
                                   c == '*' || c == '#' ? text : description, -1);
@@ -302,28 +283,19 @@ dialer_dialpad_measure (GtkWidget *widget, GtkOrientation orientation, int for_s
     *minimum = *natural = DIGITS_HEIGHT + SPACE_ABOVE + 4 * KEY_HEIGHT + end_space (self) + SPACE_BELOW;
 }
 
-/* the ✕, ⋮ and ⌫ buttons: an icon with padding beside it, the row's height less the margins */
 static void
-allocate_button (GtkWidget *button, double x, double width)
+allocate_button (GtkWidget *button, int x)
 {
-  if (!gtk_widget_get_visible (button))
-    return;
-  gtk_widget_size_allocate (button, &(GtkAllocation) { (int) x, BUTTON_MARGIN, (int) width,
-                                                       DIGITS_HEIGHT - 2 * BUTTON_MARGIN }, -1);
+  if (gtk_widget_get_visible (button))
+    gtk_widget_size_allocate (button, &(GtkAllocation) { x, BUTTON_MARGIN, BUTTON, BUTTON }, -1);
 }
 
-/* the field between the buttons */
+/* the field between the buttons, which keep their room where they are hidden: the digits stay centred */
 static void
-digits_field (DialerDialpad *self, double width, double *x0, double *x1)
+digits_field (double width, double *x0, double *x1)
 {
-  *x0 = 0;
-  *x1 = width;
-  if (self->mode == DIALPAD_INCALL)
-    *x0 = BUTTON_MARGIN + 2 * MENU_PADDING + 24 + BUTTON_MARGIN;
-  else if (gtk_widget_get_visible (self->overflow))
-    *x0 = BUTTON_MARGIN + 2 * MENU_PADDING + 24 + BUTTON_MARGIN;
-  /* ⌫ takes its room even where it is hidden (INVISIBLE on the in-call keypad) */
-  *x1 = width - (BUTTON_MARGIN + 2 * DELETE_PADDING + 24 + BUTTON_MARGIN);
+  *x0 = BUTTON_MARGIN + BUTTON + BUTTON_MARGIN;
+  *x1 = width - *x0;
 }
 
 static void
@@ -334,9 +306,9 @@ dialer_dialpad_size_allocate (GtkWidget *widget, int width, int height, int base
   double row = MAX (KEY_HEIGHT, (height - fixed) / 4);
   double key = width * 15.0 / 47, side = width / 47.0;
 
-  allocate_button (self->close, BUTTON_MARGIN, 2 * MENU_PADDING + 24);
-  allocate_button (self->overflow, BUTTON_MARGIN, 2 * MENU_PADDING + 24);
-  allocate_button (self->backspace, width - BUTTON_MARGIN - (2 * DELETE_PADDING + 24), 2 * DELETE_PADDING + 24);
+  allocate_button (self->close, BUTTON_MARGIN);
+  allocate_button (self->overflow, BUTTON_MARGIN);
+  allocate_button (self->backspace, width - BUTTON_MARGIN - BUTTON);
   /* each row: a space of weight 1, three keys of 15, a space of 1 */
   for (int i = 0; i < 12; i++)
     {
@@ -353,38 +325,22 @@ static void
 dialer_dialpad_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
 {
   DialerDialpad *self = DIALER_DIALPAD (widget);
-  double width = gtk_widget_get_width (widget), height = gtk_widget_get_height (widget), x0, x1, size = DIGITS_SIZE;
-  graphene_rect_t box = GRAPHENE_RECT_INIT (0, 0, width, height);
-  GskRoundedRect shape;
-  GdkRGBA background = rgb (BACKGROUND, 1), primary = rgb (PRIMARY, 1);
+  double width = gtk_widget_get_width (widget), x0, x1, size = DIGITS_SIZE;
+  GdkRGBA primary = neo_color (NEO_ON_SURFACE);
   int text_width, text_height;
-
-  /* rounded_dialpad_bg, at elevation 10 dp */
-  gsk_rounded_rect_init (&shape, &box, &GRAPHENE_SIZE_INIT (CORNER, CORNER), &GRAPHENE_SIZE_INIT (CORNER, CORNER),
-                         &GRAPHENE_SIZE_INIT (0, 0), &GRAPHENE_SIZE_INIT (0, 0));
-  gtk_snapshot_append_outset_shadow (snapshot, &shape, &(GdkRGBA) { 0, 0, 0, 0.25 }, 0, -2, 0, 10);
-  gtk_snapshot_push_rounded_clip (snapshot, &shape);
-  gtk_snapshot_append_color (snapshot, &background, &box);
-  gtk_snapshot_pop (snapshot);
 
   /* the digits: centred in their field; too wide, the size shrinks with the width down to 24 sp
    * (ViewUtil.resizeText), and past that the field shows the end of them */
-  digits_field (self, width, &x0, &x1);
+  digits_field (width, &x0, &x1);
   pango_layout_set_text (self->digits_layout, self->digits->str, -1);
-  {
-    g_autoptr(PangoFontDescription) font = pango_font_description_copy (pango_layout_get_font_description (self->digits_layout));
-
-    pango_font_description_set_absolute_size (font, DIGITS_SIZE * PANGO_SCALE);
-    pango_layout_set_font_description (self->digits_layout, font);
-    pango_layout_get_pixel_size (self->digits_layout, &text_width, &text_height);
-    if (text_width > x1 - x0)
-      {
-        size = MAX (DIGITS_MIN_SIZE, DIGITS_SIZE * (x1 - x0) / text_width);
-        pango_font_description_set_absolute_size (font, size * PANGO_SCALE);
-        pango_layout_set_font_description (self->digits_layout, font);
-        pango_layout_get_pixel_size (self->digits_layout, &text_width, &text_height);
-      }
-  }
+  neo_layout_set_font (self->digits_layout, DIGITS_SIZE, 500);
+  pango_layout_get_pixel_size (self->digits_layout, &text_width, &text_height);
+  if (text_width > x1 - x0)
+    {
+      size = MAX (DIGITS_MIN_SIZE, DIGITS_SIZE * (x1 - x0) / text_width);
+      neo_layout_set_font (self->digits_layout, size, 500);
+      pango_layout_get_pixel_size (self->digits_layout, &text_width, &text_height);
+    }
   gtk_snapshot_push_clip (snapshot, &GRAPHENE_RECT_INIT (x0, 0, x1 - x0, DIGITS_HEIGHT));
   gtk_snapshot_save (snapshot);
   gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT (text_width > x1 - x0 ? x1 - text_width
@@ -517,17 +473,11 @@ on_overflow (NeoPressable *button, DialerDialpad *self)
   g_signal_emit (self, signals[OVERFLOW], 0, button);
 }
 
-/* ✕, ⋮, ⌫: a 24 dp icon in #b8ebf3 on the keys' ripple */
 static GtkWidget *
 row_button (DialerDialpad *self, const char *icon_name, const char *description)
 {
-  GtkWidget *image = gtk_image_new_from_icon_name (icon_name);
-  GtkWidget *button = neo_pressable_new (image);
+  GtkWidget *button = neo_icon_button_new (icon_name);
 
-  gtk_image_set_pixel_size (GTK_IMAGE (image), 24);
-  gtk_widget_add_css_class (image, "dialpad-icon");
-  neo_pressable_set_ripple (NEO_PRESSABLE (button), NEO_RIPPLE_BOUNDED, 0);
-  neo_pressable_set_ripple_color (NEO_PRESSABLE (button), &(GdkRGBA) { 0, 0, 0, 0.06 });
   gtk_accessible_update_property (GTK_ACCESSIBLE (button), GTK_ACCESSIBLE_PROPERTY_LABEL, description, -1);
   gtk_widget_set_parent (button, GTK_WIDGET (self));
   return button;
@@ -578,8 +528,9 @@ dialer_dialpad_class_init (DialerDialpadClass *klass)
 static void
 dialer_dialpad_init (DialerDialpad *self)
 {
+  gtk_widget_add_css_class (GTK_WIDGET (self), "neo-sheet");
   self->digits = g_string_new (NULL);
-  self->digits_layout = gsf_layout (GTK_WIDGET (self), "", DIGITS_SIZE);
+  self->digits_layout = make_layout (GTK_WIDGET (self), "", DIGITS_SIZE);
   self->overflow_fade = neo_anim_new (GTK_WIDGET (self), on_overflow_fade, self);
 }
 

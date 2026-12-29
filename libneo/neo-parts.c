@@ -354,10 +354,36 @@ neo_group_title_new (const char *title)
   return label;
 }
 
+/* a GtkListBox with the inset lines, whose rows are activated by neo_row_on_activate */
+static GtkWidget *
+rows_new (void)
+{
+  GtkWidget *box = gtk_list_box_new ();
+
+  gtk_list_box_set_selection_mode (GTK_LIST_BOX (box), GTK_SELECTION_NONE);
+  gtk_list_box_set_header_func (GTK_LIST_BOX (box), inset_lines, NULL, NULL);
+  g_signal_connect (box, "row-activated", G_CALLBACK (on_row_activated), NULL);
+  return box;
+}
+
+GtkWidget *
+neo_dialog_add_list (NeoDialog *dialog)
+{
+  GtkWidget *list = rows_new (), *scroller = gtk_scrolled_window_new ();
+
+  gtk_widget_add_css_class (scroller, "neo-dialog-list");
+  gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (scroller), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+  gtk_scrolled_window_set_propagate_natural_height (GTK_SCROLLED_WINDOW (scroller), TRUE);
+  gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (scroller), list);
+  gtk_widget_set_vexpand (scroller, TRUE);
+  neo_dialog_set_content (dialog, scroller);
+  return list;
+}
+
 GtkWidget *
 neo_group_new (GtkWidget *content, const char *title)
 {
-  GtkWidget *box = gtk_list_box_new ();
+  GtkWidget *box = rows_new ();
 
   if (title && content)
     {
@@ -366,12 +392,9 @@ neo_group_new (GtkWidget *content, const char *title)
       gtk_box_append (GTK_BOX (content), label);
       g_object_set_data (G_OBJECT (box), "neo-group-title", label);
     }
-  gtk_list_box_set_selection_mode (GTK_LIST_BOX (box), GTK_SELECTION_NONE);
-  gtk_list_box_set_header_func (GTK_LIST_BOX (box), inset_lines, NULL, NULL);
   gtk_widget_set_overflow (box, GTK_OVERFLOW_HIDDEN);
   gtk_widget_add_css_class (box, "neo-card");
   gtk_widget_add_css_class (box, "neo-group");
-  g_signal_connect (box, "row-activated", G_CALLBACK (on_row_activated), NULL);
   if (content)
     gtk_box_append (GTK_BOX (content), box);
   return box;
@@ -480,6 +503,53 @@ GtkWidget *
 neo_row_get_sub (GtkWidget *row)
 {
   return DATA (row, "neo-sub");
+}
+
+void
+neo_row_set_leading (GtkWidget *row, GtkWidget *leading)
+{
+  GtkWidget *old = neo_row_get_badge (row), *box = neo_row_get_box (row), *line;
+
+  if (old)
+    gtk_box_remove (GTK_BOX (box), old);
+  gtk_widget_set_valign (leading, GTK_ALIGN_CENTER);
+  gtk_box_prepend (GTK_BOX (box), leading);
+  g_object_set_data (G_OBJECT (row), "neo-badge", leading);
+  /* its line was made before it had one */
+  line = gtk_list_box_row_get_header (GTK_LIST_BOX_ROW (row));
+  if (line)
+    {
+      gtk_widget_remove_css_class (line, "neo-inset");
+      gtk_widget_add_css_class (line, "neo-inset-icon");
+    }
+}
+
+static void
+set_checked (GtkWidget *row, gboolean checked)
+{
+  gtk_widget_set_opacity (DATA (row, "neo-mark"), checked ? 1 : 0);
+  gtk_accessible_update_state (GTK_ACCESSIBLE (row), GTK_ACCESSIBLE_STATE_SELECTED, checked, -1);
+}
+
+GtkWidget *
+neo_row_new_choice (GtkWidget *group, const char *title, gboolean checked)
+{
+  GtkWidget *row = neo_row_new (group, NULL, NULL, title, NULL);
+  GtkWidget *mark = gtk_image_new_from_icon_name ("object-select-symbolic");
+
+  gtk_widget_add_css_class (mark, "neo-accent");
+  neo_row_add_suffix (row, mark);
+  g_object_set_data (G_OBJECT (row), "neo-mark", mark);
+  set_checked (row, checked);
+  return row;
+}
+
+void
+neo_row_choose (GtkWidget *row)
+{
+  for (GtkWidget *r = gtk_widget_get_first_child (gtk_widget_get_parent (row)); r; r = gtk_widget_get_next_sibling (r))
+    if (DATA (r, "neo-mark"))
+      set_checked (r, r == row);
 }
 
 static void

@@ -273,60 +273,6 @@ ct-page, .ct-ed-content, .ct-filter, .ct-settings, .ct-picker { background-color
 .ct-toast-text { font-weight: 400; color: @neo_ink; }
 .ct-snackbar { background-color: @neo_t_float; }
 /* dialer/src/dialer.css */
-.dialer-page { background-color: transparent; }
-.dialpad-icon { color: @neo_gold; }
-.dial-icon, .end-call-icon { color: @neo_ink; }
-.dialer-icon { color: @neo_ink; }
-.search-bar-icon { color: @neo_ink; }
-.dialer-primary-text { font-family: inherit; font-weight: 400; color: @neo_ink; }
-.recents-divider { background-color: @neo_t_stroke; }
-.dialer-search-field { font-family: inherit; font-weight: 400; color: @neo_ink; caret-color: @neo_ink; }
-.dialer-search-field > placeholder { color: @neo_ink; }
-.dialer-empty-image { color: @neo_ink; }
-.dialer-empty-text { font-family: inherit; font-weight: 400; color: @neo_ink; }
-.dialer-empty-button { font-family: inherit; font-weight: 500; color: @neo_ink; }
-.popup-menu { background-color: @neo_t_float; }
-.popup-menu-text { font-family: inherit; font-weight: 400; color: @neo_ink; }
-.dialer-secondary-text { font-family: inherit; font-weight: 400; color: @neo_ink; }
-.favorite-name { font-family: inherit; font-weight: 500; color: @neo_ink; }
-.favorite-type { font-family: inherit; font-weight: 400; color: @neo_ink; }
-.favorites-header { font-family: inherit; font-weight: 400; color: @neo_ink; }
-.favorites-add { font-family: inherit; font-weight: 500; color: @neo_gold; }
-.disambig { background-color: @neo_t_float; }
-.disambig-title { font-family: inherit; font-weight: 500; color: @neo_ink; background-color: @neo_t_float; }
-.disambig-remember { font-family: inherit; font-weight: 400; color: @neo_ink; }
-.dialer-picker { background-color: transparent; }
-.dialer-picker-title { font-family: inherit; font-weight: 400; color: @neo_ink; }
-.popup-menu.context { background-color: @neo_t_float; }
-.popup-menu-header { font-family: inherit; font-weight: 400; color: @neo_ink; }
-.dialer-history { background-color: transparent; }
-.dialer-history-bar, history-tabs { background-color: transparent; }
-.dialer-history-title { font-family: inherit; font-weight: 500; color: @neo_ink; }
-.dialer-history-icon { color: @neo_ink; }
-.history-tab { font-family: inherit; font-weight: 400; color: @neo_ink; }
-.history-tab.selected { color: @neo_gold; }
-.dialer-settings { background-color: transparent; }
-.settings-title { font-family: inherit; font-weight: 400; color: @neo_ink; }
-.settings-summary { font-family: inherit; font-weight: 400; color: @neo_ink; }
-.settings-category { font-family: inherit; font-weight: 500; color: @neo_gold; }
-.blocked-numbers { background-color: transparent; }
-.blocked-body, .blocked-number { font-family: inherit; font-weight: 400; color: @neo_ink; }
-.blocked-add { font-family: inherit; font-weight: 400; color: @neo_ink; }
-.blocked-unblock { color: @neo_ink; }
-.settings-choice { font-family: inherit; font-weight: 400; color: @neo_ink; }
-.settings-dialog .neo-dialog { background-color: @neo_t_float; }
-.settings-dialog .neo-dialog-title { font-family: inherit; font-weight: 500; color: @neo_ink; }
-.settings-dialog .neo-text-button { font-family: inherit; font-weight: 500; color: @neo_gold; }
-.dialer-toolbar-title { font-family: inherit; font-weight: 500; color: @neo_ink; }
-.details-incoming { color: @neo_gold; }
-.details-outgoing { color: @neo_gold; }
-.stats-header { font-family: inherit; font-weight: 500; color: @neo_ink; }
-.stats-card { background-color: transparent; }
-.stats-card-title { font-family: inherit; font-weight: 700; color: @neo_ink; }
-.stats-incoming { color: @neo_gold; }
-.stats-outgoing { color: @neo_gold; }
-.stats-blocked { color: @neo_ink; }
-.stats-separator { background-color: @neo_t_stroke; }
 /* messaging/src/messaging.css */
 .msg-window, .msg-page { background-color: transparent; }
 .msg-chip { border: 1px solid @neo_t_stroke; font-family: inherit; color: @neo_ink; }
