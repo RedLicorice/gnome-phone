@@ -70,12 +70,8 @@ static PangoLayout *
 make_layout (NeoTimePicker *self, const char *text, int size)
 {
   PangoLayout *layout = gtk_widget_create_pango_layout (GTK_WIDGET (self), text);
-  PangoFontDescription *font = pango_font_description_from_string ("Neo Roboto");
-  /* TextAppearance.Material: Roboto Regular 400, which "Bold text" makes 700 */
-  pango_font_description_set_weight (font, 700);
-  pango_font_description_set_absolute_size (font, size * PANGO_SCALE);
-  pango_layout_set_font_description (layout, font);
-  pango_font_description_free (font);
+
+  neo_layout_set_font (layout, size, 700);
   return layout;
 }
 
