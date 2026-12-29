@@ -609,26 +609,19 @@ role_changed (GtkWidget *controls)
   GtkWidget *pick = gtk_widget_get_first_child (controls);
   JsonArray *choices = ns_json_arr (m->role, "choices");
   guint at = gtk_drop_down_get_selected (GTK_DROP_DOWN (pick));
-  gboolean read = FALSE, write = FALSE, call = FALSE;
+  g_autoptr (GStrvBuilder) flags = g_strv_builder_new ();
+  g_auto (GStrv) on = NULL;
   g_autofree char *autonomy = NULL;
 
   if (!choices || at >= json_array_get_length (choices))
     return;
   for (GtkWidget *box = gtk_widget_get_next_sibling (pick); box; box = gtk_widget_get_next_sibling (box))
-    {
-      const char *id = g_object_get_data (G_OBJECT (box), "ct-flag");
-      gboolean on = gtk_check_button_get_active (GTK_CHECK_BUTTON (box));
-
-      if (!g_strcmp0 (id, "read"))
-        read = on;
-      else if (!g_strcmp0 (id, "write"))
-        write = on;
-      else if (!g_strcmp0 (id, "call"))
-        call = on;
-    }
+    if (gtk_check_button_get_active (GTK_CHECK_BUTTON (box)))
+      g_strv_builder_add (flags, g_object_get_data (G_OBJECT (box), "ct-flag"));
   gtk_widget_set_sensitive (controls, FALSE);
   m->role_busy = TRUE;
-  autonomy = ct_mnv_autonomy_join (read, write, call);
+  on = g_strv_builder_end (flags);
+  autonomy = g_strjoinv (",", on);   /* the boxes are the flags people role sent, in its order */
   ct_mnv_role_set (G_OBJECT (m->card), m->uid,
                    ns_json_str (json_array_get_object_element (choices, at), "id"), autonomy,
                    role_done, ask_new (m, NULL, NULL));
