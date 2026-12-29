@@ -14,7 +14,11 @@ static GtkWidget *
 label_new (const char *text, const char *css_class)
 {
   GtkWidget *label = gtk_label_new (text);
+  g_autoptr (PangoAttrList) attrs = pango_attr_list_new ();
 
+  /* an address broken over two lines gets no hyphen of ours */
+  pango_attr_list_insert (attrs, pango_attr_insert_hyphens_new (FALSE));
+  gtk_label_set_attributes (GTK_LABEL (label), attrs);
   gtk_label_set_xalign (GTK_LABEL (label), 0);
   gtk_widget_add_css_class (label, css_class);
   return label;
@@ -441,7 +445,7 @@ neo_row_new (GtkWidget *group, const char *icon, const char *color, const char *
   /* two lines at most, then an ellipsis: a long word (an address, a model id) never widens the row past the screen */
   gtk_label_set_wrap (GTK_LABEL (title_label), TRUE);
   gtk_label_set_wrap_mode (GTK_LABEL (title_label), PANGO_WRAP_WORD_CHAR);
-  gtk_label_set_lines (GTK_LABEL (title_label), 2);
+  gtk_label_set_lines (GTK_LABEL (title_label), 4);
   gtk_label_set_ellipsize (GTK_LABEL (title_label), PANGO_ELLIPSIZE_END);
   gtk_label_set_wrap (GTK_LABEL (sub_label), TRUE);
   gtk_label_set_wrap_mode (GTK_LABEL (sub_label), PANGO_WRAP_WORD_CHAR);

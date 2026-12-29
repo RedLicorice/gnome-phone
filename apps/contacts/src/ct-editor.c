@@ -1396,6 +1396,7 @@ channels_section (Editor *editor, EContact *prefill)
                                           : g_strdup (row->original);
       field = field_new (ns_json_str (service, "title"), initial, FALSE, GTK_INPUT_PURPOSE_FREE_FORM,
                          GTK_INPUT_HINT_NONE, G_CALLBACK (on_channel_changed), editor, &row->editable);
+      gtk_widget_set_margin_end (line, 48);     /* as wide as the fields that have a ✕ */
       /* the service's name stays over the id once the hint is gone */
       gtk_box_append (GTK_BOX (line), ct_label (ns_json_str (service, "title"), "neo-row-sub"));
       gtk_box_append (GTK_BOX (line), field);

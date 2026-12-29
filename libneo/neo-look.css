@@ -7,7 +7,8 @@
  * window class libneo puts on (neo_window_mark_look): neo-stock (the default theme, by day and by night), neo-glass
  * («Vetro», «AMOLED nero») or neo-ren (Rinascimento, by day and by night). Colours are the look's (@neo_*, neo-style.c
  * from tools/theme/palette.json and neo-looks-stock.h); the alphas are the recipe. Type is in pt (0.75 of the px it is
- * drawn at), never px: that is what the owner's font size (Settings › Display) scales.
+ * drawn at), not px: that is what the owner's font size (Settings › Display) scales. Only the two big titles stay in px:
+ * they are large already, and a long Italian word has to fit the page.
  *
  * The parts, by class:
  *   neo-ground                   a page or sheet laid over another page: the window's own ground, opaque
@@ -53,10 +54,10 @@ window.neo { font-weight: 400; }
 .neo-header { min-height: 56px; padding: 0 4px; }
 .neo-header .neo-large-title { margin-left: 22px; }
 .neo-header .neo-icon-button + .neo-large-title { margin-left: 6px; }
-.neo-large-title { font-size: 22.5pt; font-weight: 800; }
+.neo-large-title { font-size: 30px; font-weight: 800; }
 .neo-head { font-size: 15pt; font-weight: 700; margin-left: 4px; }
 .neo-big-title-block { padding: 4px 26px 18px 26px; }
-.neo-big-title { font-size: 27pt; font-weight: 700; }
+.neo-big-title { font-size: 36px; font-weight: 700; }
 .neo-column { padding: 6px 0 24px 0; }
 .neo-group-title { font-size: 10.5pt; font-weight: 600; margin: 4px 30px 8px 30px; }
 .neo-note { font-size: 10.5pt; font-weight: 500; margin: -8px 30px 18px 30px; }
@@ -89,6 +90,12 @@ separator.neo-inset-icon { margin-left: 78px; }
 .neo-text-button { min-height: 48px; padding: 0 14px; border-radius: 999px; }
 .neo-text-button, .neo-text-button label { font-size: 12pt; font-weight: 700; }
 .neo-button:disabled, .neo-text-button:disabled, .neo-icon-button:disabled { opacity: 0.45; }
+
+/* --- a switch: the look's colours alone, none of the stock sheet's gradients, borders and blue */
+switch { border: 1px solid transparent; border-radius: 999px; padding: 2px; background-image: none; box-shadow: none; }
+switch slider {
+  min-width: 20px; min-height: 20px; border: none; border-radius: 999px; background-image: none; background-color: white;
+  box-shadow: 0 1px 2px alpha(black, 0.25); }
 
 /* --- what one types in */
 .neo-field, .neo-entry {
@@ -169,6 +176,8 @@ window.neo-stock .neo-chip { background-color: alpha(@neo_line, 0.08); color: @n
 window.neo-stock .neo-button { background-color: alpha(@neo_line, 0.08); color: @neo_ink; }
 window.neo-stock .neo-on, window.neo-stock .neo-chip:checked { background-color: @neo_accent; color: white; }
 window.neo-stock .neo-on label { color: white; }
+window.neo-stock switch { background-color: alpha(@neo_line, 0.16); }
+window.neo-stock switch:checked { background-color: @neo_accent; }
 window.neo-stock .neo-text-button, window.neo-stock .neo-text-button label { color: @neo_gold; }
 window.neo-stock .neo-field, window.neo-stock .neo-entry { background-color: alpha(@neo_line, 0.06); color: @neo_ink; caret-color: @neo_gold; }
 window.neo-stock entry:focus-within, window.neo-stock .neo-field:focus-within, window.neo-stock .neo-entry:focus-within { box-shadow: inset 0 0 0 2px @neo_accent; }
@@ -292,6 +301,7 @@ window.neo-ren .neo-chip, window.neo-ren .neo-button {
 window.neo-ren .neo-on, window.neo-ren .neo-chip:checked {
   box-shadow: inset 0 0 0 1px alpha(@neo_gold, 0.70), inset 0 1px 0 @neo_rim, 0 6px 20px @neo_cardsh; }
 window.neo-ren .neo-chip:checked, window.neo-ren .neo-button.neo-on, window.neo-ren .neo-button.neo-on label { color: @neo_gold_hi; }
+window.neo-ren switch { background-color: alpha(@neo_silver, 0.28); }
 window.neo-ren switch:checked { background-color: alpha(@neo_silver, 0.55); }
 window.neo-ren switch:checked slider { background-color: @neo_gold; }
 window.neo-ren scale highlight { background-color: @neo_gold; }

@@ -733,6 +733,7 @@ add_row (CallStats *self, const Stat *stat, const Stat *first)
   g_autofree char *sub = !is_contact ? NULL : kind && *kind ? g_strdup_printf ("%s %s", kind, shown) : g_strdup (shown);
   GtkWidget *avatar = dialer_avatar_new (PHOTO);
   GtkWidget *row = neo_row_new (self->rows, NULL, NULL, is_contact ? contact->name : shown, sub);
+  GtkWidget *share;
   GtkGesture *press = gtk_gesture_long_press_new ();
   RowData *data = g_new0 (RowData, 1);
 
@@ -742,7 +743,9 @@ add_row (CallStats *self, const Stat *stat, const Stat *first)
   /* by duration incoming and outgoing; by count missed and blocked too */
   gtk_box_insert_child_after (GTK_BOX (gtk_widget_get_parent (neo_row_get_title (row))),
                               stats_bar_new (BAR, BAR_MARGIN, in, out, missed, blocked), neo_row_get_title (row));
-  neo_row_add_suffix (row, text_label (percent, "neo-row-sub"));
+  share = gtk_label_new (percent);
+  gtk_widget_add_css_class (share, "neo-row-sub");
+  neo_row_add_suffix (row, share);
 
   /* a tap the number's statistics, a long press the context menu */
   data->page = self;

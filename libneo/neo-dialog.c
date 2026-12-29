@@ -283,6 +283,12 @@ GtkWidget *
 neo_dialog_add_button (NeoDialog *self, const char *label, int response)
 {
   GtkWidget *button = neo_text_button_new (label);
+  GtkLabel *text = GTK_LABEL (gtk_widget_get_first_child (button));
+
+  /* what a button does is read whole: words over two lines rather than cut */
+  gtk_label_set_ellipsize (text, PANGO_ELLIPSIZE_NONE);
+  gtk_label_set_wrap (text, TRUE);
+  gtk_label_set_justify (text, GTK_JUSTIFY_CENTER);
   g_object_set_data (G_OBJECT (button), "neo-response", GINT_TO_POINTER (response));
   g_signal_connect (button, "clicked", G_CALLBACK (on_button), self);
   gtk_box_append (GTK_BOX (self->buttons), button);
