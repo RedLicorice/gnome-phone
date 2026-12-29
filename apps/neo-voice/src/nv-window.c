@@ -356,9 +356,9 @@ on_filter (GtkWidget *button, gpointer data)
   for (GtkWidget *b = gtk_widget_get_first_child (self->filters); b; b = gtk_widget_get_next_sibling (b))
     {
       if (b == button)
-        gtk_widget_add_css_class (b, "nv-on");
+        gtk_widget_add_css_class (b, "neo-on");
       else
-        gtk_widget_remove_css_class (b, "nv-on");
+        gtk_widget_remove_css_class (b, "neo-on");
     }
   load (self);
 }
@@ -444,9 +444,9 @@ mark_label (Win *self)
   for (GtkWidget *b = gtk_widget_get_first_child (self->labels); b; b = gtk_widget_get_next_sibling (b))
     {
       if (!g_strcmp0 (g_object_get_data (G_OBJECT (b), "nv-id"), str (self->sel, "label")))
-        gtk_widget_add_css_class (b, "nv-on");
+        gtk_widget_add_css_class (b, "neo-on");
       else
-        gtk_widget_remove_css_class (b, "nv-on");
+        gtk_widget_remove_css_class (b, "neo-on");
     }
 }
 
@@ -634,6 +634,18 @@ text_button (const char *text, GCallback cb, gpointer data)
   return button;
 }
 
+/* a choice of a row of them: a chip, which all fit in the page's width */
+static GtkWidget *
+chip_button (const char *text, GCallback cb, gpointer data)
+{
+  GtkWidget *button = text_button (text, cb, data);
+
+  gtk_widget_remove_css_class (button, "neo-text-button");
+  gtk_widget_add_css_class (button, "neo-chip");
+  gtk_widget_add_css_class (button, "nv-chip");
+  return button;
+}
+
 static GtkWidget *
 detail_page (Win *self)
 {
@@ -673,10 +685,9 @@ detail_page (Win *self)
   for (guint i = 0; i < order->len; i++)
     {
       g_autofree char *key = g_strdup_printf ("label.%s", (char *) order->pdata[i]);
-      GtkWidget *b = text_button (nv_ui (self->store, key), G_CALLBACK (on_label), self);
+      GtkWidget *b = chip_button (nv_ui (self->store, key), G_CALLBACK (on_label), self);
 
       g_object_set_data_full (G_OBJECT (b), "nv-id", g_strdup (order->pdata[i]), g_free);
-      gtk_widget_add_css_class (b, "nv-chip");
       gtk_box_append (GTK_BOX (self->labels), b);
     }
   note_row = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 6);
@@ -716,13 +727,12 @@ list_page (Win *self)
   for (guint i = 0; i < order->len; i++)
     {
       g_autofree char *key = g_strdup_printf ("filters.%s", (char *) order->pdata[i]);
-      GtkWidget *b = text_button (nv_ui (self->store, key), G_CALLBACK (on_filter), self);
+      GtkWidget *b = chip_button (nv_ui (self->store, key), G_CALLBACK (on_filter), self);
 
       g_object_set_data_full (G_OBJECT (b), "nv-id", g_strdup (order->pdata[i]), g_free);
-      gtk_widget_add_css_class (b, "nv-chip");
       if (i == 0)
         {
-          gtk_widget_add_css_class (b, "nv-on");
+          gtk_widget_add_css_class (b, "neo-on");
           self->filter = g_strdup (order->pdata[i]);
         }
       gtk_box_append (GTK_BOX (self->filters), b);

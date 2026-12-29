@@ -22,12 +22,6 @@ window.neo.nv {
   font-weight: 700;
 }
 
-.nv-chip.nv-on {
-  background-color: @neo_secondary_container;
-  color: @neo_on_secondary_container;
-  border-color: transparent;
-}
-
 .nv-status {
   font-size: 12px;
   font-weight: 700;
