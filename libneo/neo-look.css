@@ -6,6 +6,7 @@
  * tools/theme/palette.json); the alphas are the recipe.
  *
  * The parts, by class:
+ *   neo-ground                   a page or sheet laid over another page: the window's own ground, opaque
  *   neo-card                     a card (a group of rows, a bubble, a field)
  *   neo-list > neo-li            a long list drawn as one card, its items divided by inset lines
  *   neo-li (neo-li-first, -last) a list whose rows come and go (a GtkListView): each item a slice of one card
@@ -20,7 +21,7 @@
 
 /* ==== the glass looks ==== */
 
-window.neo-glass {
+window.neo-glass, window.neo-glass .neo-ground {
   background-color: @neo_glass_bg;
   background-image: radial-gradient(circle farthest-side at 0% 0%, @neo_glass_wash_a, transparent 70%),
                     radial-gradient(circle farthest-side at 100% 100%, @neo_glass_wash_b, transparent 70%);
@@ -80,7 +81,7 @@ window.neo-glass .neo-card > row:active {
 /* ==== Rinascimento (four variants: Marmo, Marino by day; Bosco, Prugna by night) ==== */
 
 /* the window is the look's marble as a gradient, the cards float on it, translucent, with a lit rim and a soft shadow */
-window.neo-ren {
+window.neo-ren, window.neo-ren .neo-ground {
   background-color: @neo_surface; background-image: linear-gradient(to bottom, @neo_wall_a, @neo_wall_b);
   color: @neo_ink; }
 window.neo-ren .neo-card, window.neo-ren .neo-list, window.neo-ren .neo-li {

@@ -111,6 +111,7 @@ calc_licenses_class_init (CalcLicensesClass *klass)
 static void
 calc_licenses_init (CalcLicenses *self)
 {
+  gtk_widget_add_css_class (GTK_WIDGET (self), "neo-ground");   /* the calculator is under it */
 }
 
 /* the text between `open` and the next `close` from *pos on, or NULL; moves *pos past it */

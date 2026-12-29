@@ -1357,6 +1357,7 @@ ct_quick_new (GtkWidget *window, const char *uid)
   QC_CONTENT (quick->content)->quick = quick;
   quick->cards = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
   gtk_widget_add_css_class (quick->cards, "ct-qc-cards");
+  gtk_widget_add_css_class (quick->cards, "neo-ground");   /* the list is under it */
   gtk_widget_set_parent (quick->cards, quick->content);
   quick->header = g_object_new (QC_TYPE_HEADER, NULL);
   QC_HEADER (quick->header)->quick = quick;

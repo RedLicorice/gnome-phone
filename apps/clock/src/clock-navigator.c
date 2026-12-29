@@ -109,6 +109,7 @@ clock_navigator_push (ClockNavigator *self, GtkWidget *page)
   finish_leaving (self);
   neo_anim_finish (self->anim);
   g_ptr_array_add (self->pages, g_object_ref_sink (page));
+  gtk_widget_add_css_class (page, "neo-ground");   /* it slides over the page under it */
   gtk_widget_set_parent (page, GTK_WIDGET (self));
   start (self, FALSE);
 }
@@ -133,6 +134,7 @@ clock_navigator_replace (ClockNavigator *self, GtkWidget *page)
   if (self->pages->len > 1)
     self->leaving = g_ptr_array_steal_index (self->pages, self->pages->len - 1);
   g_ptr_array_add (self->pages, g_object_ref_sink (page));
+  gtk_widget_add_css_class (page, "neo-ground");   /* it slides over the page under it */
   gtk_widget_set_parent (page, GTK_WIDGET (self));
   start (self, FALSE);
 }

@@ -34,7 +34,7 @@ define-color cal_on_tertiary_container #ffd8e4; .neo-dialog.cal-tz-card { backgr
 .cal-tz-location { font-weight: 400; color: @neo_ink; }
 .cal-tz-row + .cal-tz-row { border-top: 1px solid alpha(@neo_ink, 0.12); }
 .cal-tz-empty-text { font-weight: 400; color: @neo_ink; }
-.cal-tz-dropdown { background-color: @neo_t_pane; box-shadow: 0 3px 8px alpha(#000000, 0.35); }
+.cal-tz-dropdown { background-color: @neo_t_float; box-shadow: 0 3px 8px alpha(#000000, 0.35); }
 .cal-tz-suggestion label { font-weight: 400; color: @neo_ink; }
 .cal-date-toggle { color: @neo_ink; }
 .cal-date-field text { font-weight: 400; color: @neo_ink; }
@@ -214,7 +214,7 @@ ct-page, .ct-ed-content, .ct-filter, .ct-settings, .ct-picker { background-color
 .ct-empty-button label { font-weight: 500; color: @neo_gold; }
 .ct-no-results, .ct-picker-empty { font-weight: 400; color: @neo_ink; }
 .ct-fab image { color: @neo_ink; }
-.ct-drawer-scrim { background-color: transparent; }
+.ct-drawer-scrim { background-color: alpha(@neo_scrim, 0.6); }
 .ct-drawer-sheet { background-color: @neo_t_float; }
 .ct-drawer-icon, .ct-drawer-my-info-icon { color: @neo_ink; }
 .ct-drawer-item.active { background-color: @neo_t_float; }
@@ -224,7 +224,7 @@ ct-page, .ct-ed-content, .ct-filter, .ct-settings, .ct-picker { background-color
 .ct-drawer-summary { font-weight: 400; color: @neo_ink; }
 .ct-drawer-divider-line { background-color: @neo_t_stroke; }
 .ct-drawer-header { font-weight: 500; color: @neo_ink; }
-.ct-qc-scrim { background-color: transparent; }
+.ct-qc-scrim { background-color: alpha(@neo_scrim, 0.784); }
 .ct-qc-cards { background-color: transparent; }
 .ct-qc-card { background-color: transparent; }
 .ct-qc-card-title { font-weight: 500; }
@@ -390,6 +390,21 @@ ct-page, .ct-ed-content, .ct-filter, .ct-settings, .ct-picker { background-color
 .msg-pref-category { font-family: inherit; font-weight: 500; color: @neo_gold; }
 .msg-add-contact-name { font-family: inherit; font-weight: 400; color: alpha(@neo_ink, 0.74); }
 .msg-out .msg-live-progress progress { background-color: alpha(@neo_gold, 0.6); }
+.msg-bs-row { background-color: alpha(@neo_t_pane, 0.06); border: 1px solid alpha(@neo_t_stroke, 0.08); }
+.msg-bs-flash .msg-bs-row { background-color: alpha(alpha(@neo_gold, 0.45), 0.22); border-color: alpha(@neo_gold, 0.6); }
+.msg-bs-who { font-weight: 500; color: @neo_ink; }
+.msg-bs-time { color: @neo_ink; }
+.msg-bs-request { color: @neo_ink; }
+.msg-bs-outcome { color: @neo_ink; }
+.msg-bs-state { font-weight: 500; }
+.msg-bs-chip { font-weight: 400; color: @neo_gold; background-color: alpha(@neo_t_pane, 0.08); }
+.msg-bs-model { background-color: alpha(alpha(@neo_gold, 0.28), 0.85); color: @neo_ink; }
+.msg-bs-cost { color: @neo_ink; }
+.msg-bs-empty { color: @neo_ink; }
+.msg-bs-section { font-weight: 500; color: @neo_gold; }
+.msg-bs-text { color: @neo_ink; }
+.msg-bs-result { font-family: inherit; color: @neo_ink; }
+.msg-bs-call { color: @neo_ink; }
 /* browser/src/browser.css */
 .nb-browser, .nb-view { background-color: transparent; }
 .nb-bar { background-color: transparent; }
@@ -401,7 +416,7 @@ entry.nb-url-entry, entry.nb-find-entry { color: @neo_ink; }
 entry.nb-url-entry > text > placeholder, entry.nb-find-entry > text > placeholder { color: @neo_ink; }
 entry.nb-url-entry selection, entry.nb-find-entry selection, entry.nb-field-entry selection { color: @neo_ink; }
 .nb-find-count { color: @neo_ink; }
-.nb-dropdown { background-color: transparent; }
+.nb-dropdown { background-color: @neo_t_float; }
 .nb-suggest-icon, .nb-suggest-title { color: @neo_ink; }
 .nb-suggest-url { color: @neo_ink; }
 .nb-menu-top { background-color: @neo_t_float; }
@@ -555,7 +570,7 @@ neo-dialog-scrim.cam-settings-dialog > .neo-dialog, neo-dialog-scrim.cam-locatio
 .fm-footer-text { font-weight: 400; color: @neo_ink; }
 .fm-footer-plus { color: @neo_ink; }
 .fm-remote-more image { color: @neo_ink; }
-fm-drawer > .fm-drawer-scrim { background-color: transparent; }
+fm-drawer > .fm-drawer-scrim { background-color: alpha(@neo_scrim, 0.6); }
 .fm-drawer-sheet { background-color: @neo_t_float; }
 .fm-nav-tabs { background-color: transparent; }
 .fm-nav-tab image { color: @neo_ink; }

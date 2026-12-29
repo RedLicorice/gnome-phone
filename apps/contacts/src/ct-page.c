@@ -54,6 +54,7 @@ ct_page_new (GtkWidget *window)
   CtPage *self = g_object_new (CT_TYPE_PAGE, NULL);
 
   self->window = window;
+  gtk_widget_add_css_class (GTK_WIDGET (self), "neo-ground");   /* it lies over the page it was opened from */
   return GTK_WIDGET (self);
 }
 
@@ -83,7 +84,10 @@ ct_page_set_translucent (CtPage *self, gboolean translucent)
 {
   self->translucent = translucent;
   if (translucent)
-    gtk_widget_add_css_class (GTK_WIDGET (self), "translucent");
+    {
+      gtk_widget_add_css_class (GTK_WIDGET (self), "translucent");
+      gtk_widget_remove_css_class (GTK_WIDGET (self), "neo-ground");
+    }
 }
 
 gboolean

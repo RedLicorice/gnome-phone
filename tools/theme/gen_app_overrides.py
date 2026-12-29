@@ -8,8 +8,9 @@ washes, the Renaissance marble), the parts libneo's look language names (neo-loo
 titles) are styled there, and this sheet takes over the colours, families and weights the apps' own sheets still
 write. For every CSS rule of the given apps that names a colour, a family or a weight, the same selector with:
   colours  the look's tokens (defined by neo-style.c before this sheet, so one sheet serves every look):
-           a dark page is transparent, a lighter surface the look's pane (@neo_t_pane), what floats over the content
-           (menus, dialogs, drawers, toasts) the look's float (@neo_t_float), a teal container gold glass, bars
+           a dark page is transparent (one laid over another carries neo-ground, neo-look.css, or the page under it
+           shows through its text), a scrim stays a scrim (the look's @neo_scrim), a lighter surface the look's pane (@neo_t_pane), what floats over the content
+           (menus, dialogs, drawers, drop-downs, toasts) the look's float (@neo_t_float), a teal container gold glass, bars
            transparent (as Settings' headers), dividers the look's stroke; text is Settings' ink and silver
            (@neo_ink, @neo_silver), teal the gold accent; other hues stay. Text is then checked at 4.5:1 on its
            surface in every look (alpha gives way first, then the dim role becomes the full one); a pair that cannot
@@ -43,7 +44,8 @@ NAMED = {
 NAMED_RE = re.compile(r"(?<![\w-])(%s)(?![\w-])" % "|".join(NAMED), re.I)
 SKIP = ("-light.css", "-black.css")
 SURFACE_PROPS = ("background", "background-color", "background-image")
-FLOATING = re.compile(r"popup|dialog|menu|drawer|sheet|toast|snackbar|disambig", re.I)
+FLOATING = re.compile(r"popup|dialog|menu|drawer|sheet|toast|snackbar|disambig|dropdown", re.I)
+SCRIM = re.compile(r"scrim[\w-]*\s*(?:,|$)", re.I)      # the scrim itself, not what stands on it
 BARS = re.compile(r"bar\b|bar[-.:\s]|tabs|toolbar|header|band", re.I)
 WEIGHTS = {"700": "400", "800": "500", "900": "700", "bold": "normal", "bolder": "normal"}
 TARGET = 4.5                                     # WCAG AA for body text
@@ -139,6 +141,8 @@ def look_colour(rgb, alpha, role, sel, prop):
             return named("neo_silver" if 0.45 < l <= 0.75 else "neo_ink", alpha)
         return fmt(rgb, alpha)                                   # other hues (red, calendar colours) stay
     if role == "surface":
+        if neutral and SCRIM.search(sel):
+            return named("neo_scrim", alpha)                     # dims what is under it: transparent, both read at once
         if re.search(r"divider|separator", sel, re.I):
             return named("neo_t_stroke", 1)
         if re.search(r"underline|indicator|-dot\b|progress", sel, re.I):
