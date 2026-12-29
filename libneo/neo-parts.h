@@ -84,6 +84,13 @@ GtkWidget *neo_button_new       (const char *label, gboolean main_action);
 #define    NEO_MAIN_BUTTON_SPACE 88
 GtkWidget *neo_main_button_new  (const char *icon, const char *name);
 
+/* ---- a search ---- */
+
+/* The search over a page's bar: a pill of a field with Back at its start and, while it holds something, a ✕ that empties
+ * it. `entry` gets its GtkText (`hint` is its placeholder and its name): connect to "changed". Put it in place of the
+ * page's bar while one searches. */
+GtkWidget *neo_search_new       (const char *hint, GCallback back, gpointer data, GtkWidget **entry);
+
 /* ---- an empty page ---- */
 
 /* `text` (a short sentence) under a big quiet badge, in the middle of the page, with a button when `action` is given */
@@ -95,5 +102,13 @@ GtkWidget *neo_empty_new        (const char *icon, const char *text, const char 
  * without one) with its first letter, or the person glyph `icon` when it starts with none. */
 void       neo_avatar_append    (GtkSnapshot *snapshot, GtkWidget *widget, double cx, double cy, double diameter,
                                  const char *key, const char *name, const char *icon, GdkTexture *photo);
+
+/* A long list's fast scroller, in the margin of its card at the end of `widget`: the thumb at `top`, and while it is `held`
+ * the bubble with the section it is at (`section`, laid out by neo_layout_set_font at 44 px; NULL: none) */
+#define    NEO_FAST_SCROLLER_THUMB 32
+void       neo_fast_scroller_append (GtkSnapshot *snapshot, GtkWidget *widget, double top, gboolean held, PangoLayout *section);
+/* A mark of selection a list draws at the end of its rows, 24 px: a quiet disc, or what the look shows for "on" with a
+ * check in it */
+void       neo_check_append     (GtkSnapshot *snapshot, GtkWidget *widget, double cx, double cy, gboolean checked);
 
 G_END_DECLS

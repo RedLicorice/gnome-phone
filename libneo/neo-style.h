@@ -142,6 +142,9 @@ void    neo_snapshot_icon (GtkSnapshot *snapshot, GtkWidget *widget, const char 
 /* Text drawn in C: `layout` (gtk_widget_create_pango_layout) in the theme's own body face, at `size` px and `weight`.
  * Never name a family: the owner picks each theme's fonts. */
 void     neo_layout_set_font (PangoLayout *layout, double size, int weight);
+/* `size` px at the owner's font size (Settings › Display): what is read as text passes it to neo_layout_set_font; what
+ * has to fit a shape (a letter in a disc, a dialpad's digit) does not. */
+double   neo_text_size       (PangoLayout *layout, double size);
 
 /* A row's round badge (neo-look.css's .neo-badge) drawn in C, an avatar's say: its disc in `disc` for the tint `color`,
  * and the colour its glyph or letter takes on it (white on the coloured disc of the stock look, the tint on the quiet

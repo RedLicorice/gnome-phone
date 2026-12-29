@@ -12,16 +12,20 @@
 #include <neo.h>
 #include <spongy-gtk.h>
 
-#define ROW             CT_ROW_H_DP
-#define COLUMN          CT_ROW_HEADER_COL_DP
-#define PHOTO           CT_ROW_PHOTO_DP
-#define CHECKBOX        32.0                    /* AppCompatCheckBox: abc_btn_check_material's 32 dp */
-#define CARD_MARGIN     14.0                    /* a theme look's card, inset as Settings' cards */
-#define NAME_STYLE      CT_TEXT (CT_ROW_NAME_SP, CT_WEIGHT_REGULAR)
-#define SNIPPET_STYLE   CT_TEXT (CT_ROW_SECONDARY_SP, CT_WEIGHT_REGULAR)
-/* SectionHeaderStyle: 16 sp bold, which Bold text takes past Roboto's heaviest; it renders at 900 */
-#define HEADER_STYLE    CT_TEXT (CT_SECTION_SP, CT_WEIGHT_BOLD)
-#define PREVIEW_STYLE   CT_TEXT (CT_FS_PREVIEW_TEXT_SP, CT_WEIGHT_REGULAR)
+#define ROW             56.0
+#define LETTERS         44.0                    /* the section letters' column, beside the card */
+#define PAD             20.0                    /* a row's own (.neo-row): the picture, 18 px, the name */
+#define PHOTO           40.0
+#define NAME_START      (PAD + PHOTO + 18)
+#define CHECK           24.0
+#define CHECK_GAP       12.0
+#define SCROLLER_MARGIN 8.0                     /* the fast scroller's, top and bottom */
+#define TOUCH_WIDTH     24.0                    /* where a touch takes the thumb */
+#define FOOT            NEO_MAIN_BUTTON_SPACE   /* under the last row, for the page's main button */
+#define NAME_STYLE      TEXT_PRIMARY
+#define SNIPPET_STYLE   TEXT_SECONDARY
+#define HEADER_STYLE    ((TextStyle) { 16, 700 })
+#define PREVIEW_STYLE   ((TextStyle) { 44, 600 })
 #define N_PRESSES       3                       /* rows whose ripple can be on screen at once */
 #define LOAD_STAGGER    (CT_LIST_LOAD_MS * CT_LIST_LOAD_DELAY_FRAC)
 
@@ -57,7 +61,7 @@ struct _CtList {
   NeoAnim *load_anim;
   double load_ms;               /* ms into it; < 0 when done */
 
-  /* the fast scroller and the search's scroll bar: shown while scrolling, then faded */
+  /* the fast scroller: shown while scrolling, then faded */
   NeoAnim *bar_anim;
   double bar_alpha;
   guint bar_hide;
@@ -86,7 +90,7 @@ n_rows (CtList *self)
 static double
 content_height (CtList *self)
 {
-  return self->top_padding + n_rows (self) * ROW;
+  return self->top_padding + n_rows (self) * ROW + FOOT;
 }
 
 /* the row at @y of the content (the view's coordinates plus the scroll offset), or −1 */
@@ -163,19 +167,20 @@ row_text_free (gpointer data)
   g_free (text);
 }
 
-/* where a row's name starts and how wide it may be */
-static void
-text_bounds (CtList *self, double width, double *x, double *text_width)
+/* the card the rows are on: beside the letters, or as wide as the page's cards in a search */
+static double
+card_left (CtList *self)
 {
-  /* the section column (none in a search), the 16 dp gap, the picture, the 15 dp gap */
-  double left = (self->search ? 0 : COLUMN) + CT_ROW_GAP_HEADER_PHOTO_DP + PHOTO + CT_ROW_GAP_PHOTO_TEXT_DP;
-  double right = width - CT_ROW_PAD_RIGHT_DP;
+  return self->search ? NEO_CARD_MARGIN : LETTERS;
+}
 
-  /* the checkbox and 15 dp more come off the name's end */
-  if (self->selected)
-    right -= CHECKBOX + CT_ROW_GAP_PHOTO_TEXT_DP;
-  *x = left;
-  *text_width = MAX (right - left, 0);
+/* how wide a row's name may be; the mark of selection comes off its end */
+static double
+name_width (CtList *self, double width)
+{
+  double end = width - NEO_CARD_MARGIN - PAD - (self->selected ? CHECK + CHECK_GAP : 0);
+
+  return MAX (end - card_left (self) - NAME_START, 0);
 }
 
 static RowText *
@@ -188,8 +193,6 @@ row_text (CtList *self, GtkWidget *widget, guint index, double width)
     return text;
   text = g_new0 (RowText, 1);
   text->width = width;
-  /* the match highlight is a bold span, which Bold text makes the same weight as the rest (§0.4, §2.4): the name is
-   * drawn as it is */
   text->name = text_layout (widget, NAME_STYLE, row->name && *row->name ? row->name : " ", width);
   if (row->match.snippet)
     text->snippet = text_layout (widget, SNIPPET_STYLE, row->match.snippet, width);
@@ -213,18 +216,15 @@ header_layout (CtList *self, GtkWidget *widget, const char *label)
   return layout;
 }
 
-/* a section letter centred in the 56 dp column of a row-high box at @top: centred, then 2 dp up
- * (list_item_text_offset_top) */
+/* a section letter in the middle of its column, in the row-high box at @top */
 static void
 draw_header (CtList *self, GtkWidget *widget, GtkSnapshot *snapshot, const char *label, double top)
 {
   PangoLayout *layout = header_layout (self, widget, label);
-  PangoRectangle logical;
-  GdkRGBA header = ct_rgba (CT_C_SECTION_HEADER), color = neo_theme_map_ink (&header);
+  GdkRGBA color = neo_color (NEO_PRIMARY);
 
-  pango_layout_get_extents (layout, NULL, &logical);
-  text_draw (snapshot, layout, HEADER_STYLE, (COLUMN - logical.width / (double) PANGO_SCALE) / 2,
-             top + (ROW - text_box_height (layout, HEADER_STYLE)) / 2 + CT_ROW_TEXT_OFFSET_TOP_DP, &color);
+  text_draw (snapshot, layout, HEADER_STYLE, (LETTERS - text_width (layout)) / 2,
+             top + (ROW - text_box_height (layout, HEADER_STYLE)) / 2, &color);
 }
 
 static Press *
@@ -240,71 +240,60 @@ static void
 draw_row (CtList *self, GtkWidget *widget, GtkSnapshot *snapshot, guint index, double top, double width)
 {
   CtRow *row = &g_array_index (self->rows->rows, CtRow, index);
-  double left = (self->search ? 0 : COLUMN) + CT_ROW_GAP_HEADER_PHOTO_DP;
-  double x, text_width, text_height, text_top;
-  GdkRGBA name = ct_rgba (CT_C_LIST_NAME), secondary = ct_rgba (CT_C_LIST_SECONDARY);
-  GdkRGBA name_color = neo_theme_map_ink (&name), snippet_color = neo_theme_map_ink (&secondary);
+  double left = card_left (self), card = width - NEO_CARD_MARGIN - left, text_height, text_top;
+  GdkRGBA name = neo_color (NEO_ON_SURFACE), secondary = neo_color (NEO_ON_SURFACE_VARIANT);
   Press *press = press_of (self, (int) index);
   RowText *text;
   GdkTexture *photo;
 
-  if (press && neo_ripple_is_active (&press->ripple))
-    {
-      graphene_rect_t bounds = GRAPHENE_RECT_INIT (0, (float) top, (float) width, (float) ROW);
-      GdkRGBA ripple = ct_rgba (CT_RIPPLE_LIST_SRC);
-
-      gtk_snapshot_push_clip (snapshot, &bounds);
-      gtk_snapshot_save (snapshot);
-      gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT (0, (float) top));
-      neo_ripple_snapshot (&press->ripple, snapshot, &GRAPHENE_RECT_INIT (0, 0, (float) width, (float) ROW), &ripple);
-      gtk_snapshot_restore (snapshot);
-      gtk_snapshot_pop (snapshot);
-    }
-
-  /* the section's first row shows its letter, or the star for the favourites (ContactListItemView.setSectionHeader) */
-  /* (a theme look shows the window under the pinned letter: a row's own letter under it would show twice) */
-  if (!self->search && row->first && row->section >= 0 && !(neo_theme_look () && top < ROW))
+  /* the section's first row shows its letter, or the star for the favourites, beside the card; while it is on top the
+   * pinned one shows there (draw_pinned_header) */
+  if (!self->search && row->first && row->section >= 0)
     {
       const CtSection *section = &g_array_index (self->rows->sections, CtSection, row->section);
 
       if (section->rank == CT_BUCKET_FAVOURITES)
         {
-          GdkRGBA star = ct_rgba (CT_C_SECTION_HEADER);
+          GdkRGBA star = neo_color (NEO_PRIMARY);
 
-          neo_snapshot_icon (snapshot, widget, "ct-star-symbolic", (COLUMN - 24) / 2, top + (ROW - 24) / 2, 24, &star);
+          neo_snapshot_icon (snapshot, widget, "ct-star-symbolic", (LETTERS - 20) / 2, top + (ROW - 20) / 2, 20, &star);
         }
-      else
+      else if (top >= 0)
         draw_header (self, widget, snapshot, section->label, top);
     }
 
-  /* the picture: centred, 1 dp up (list_item_avatar_offset_top) */
-  photo = row->entry->photo ? ct_avatar_photo (widget, row->entry->uid, row->entry->photo) : NULL;
-  ct_avatar_snapshot (snapshot, widget, left + PHOTO / 2, top + ROW / 2 + CT_ROW_PHOTO_OFFSET_TOP_DP, PHOTO,
-                      row->entry->uid, row->name, photo);
+  neo_card_push_slice (snapshot, &GRAPHENE_RECT_INIT ((float) left, (float) top, (float) card, (float) ROW), index == 0,
+                       index + 1 == n_rows (self), (float) NAME_START);
+  if (press && neo_ripple_is_active (&press->ripple))
+    {
+      GdkRGBA ripple = neo_ripple_default_color ();
 
-  /* the name, and the line that matched under it, centred together, 2 dp up */
-  text_bounds (self, width, &x, &text_width);
-  text = row_text (self, widget, index, text_width);
+      gtk_snapshot_save (snapshot);
+      gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT (0, (float) top));
+      neo_ripple_snapshot (&press->ripple, snapshot, &GRAPHENE_RECT_INIT (0, 0, (float) width, (float) ROW), &ripple);
+      gtk_snapshot_restore (snapshot);
+    }
+  photo = row->entry->photo ? ct_avatar_photo (widget, row->entry->uid, row->entry->photo) : NULL;
+  ct_avatar_snapshot (snapshot, widget, left + PAD + PHOTO / 2, top + ROW / 2, PHOTO, row->entry->uid, row->name, photo);
+
+  /* the name, and the line that matched under it, centred together */
+  text = row_text (self, widget, index, name_width (self, width));
   text_height = text_box_height (text->name, NAME_STYLE);
   if (text->snippet)
     text_height += text_box_height (text->snippet, SNIPPET_STYLE);
-  text_top = top + (ROW - text_height) / 2 + CT_ROW_TEXT_OFFSET_TOP_DP;
-  text_draw (snapshot, text->name, NAME_STYLE, x, text_top, &name_color);
+  text_top = top + (ROW - text_height) / 2;
+  text_draw (snapshot, text->name, NAME_STYLE, left + NAME_START, text_top, &name);
   if (text->snippet)
-    text_draw (snapshot, text->snippet, SNIPPET_STYLE, x, text_top + text_box_height (text->name, NAME_STYLE),
-               &snippet_color);
-
-  /* the checkbox: vertically centred, 20 px (raw, not dp) in from the end padding */
+    text_draw (snapshot, text->snippet, SNIPPET_STYLE, left + NAME_START,
+               text_top + text_box_height (text->name, NAME_STYLE), &secondary);
   if (self->selected)
-    ct_snapshot_checkbox (snapshot, width - CT_ROW_PAD_RIGHT_DP - CT_ROW_CHECKBOX_GAP_PX / 3.0 - CHECKBOX,
-                          top + (ROW - CHECKBOX) / 2,
-                          g_hash_table_contains (self->selected, row->entry->uid), CT_C_SECTION_HEADER,
-                          CT_C_LIST_SECONDARY);
+    neo_check_append (snapshot, widget, left + card - PAD - CHECK / 2, top + ROW / 2,
+                      g_hash_table_contains (self->selected, row->entry->uid));
+  gtk_snapshot_pop (snapshot);
 }
 
-/* PinnedHeaderListView.setFadingHeader: the letter of the section the top row is in, pinned over the column with
- * the list's background behind it; when the section's last row goes up past it, the letter goes up with it and
- * fades. The favourites' star is never pinned. */
+/* the letter of the section the top row is in stays at the top of its column; when the section's last row goes up past
+ * it, the letter goes up with it and fades. The favourites' star is never pinned. */
 static void
 draw_pinned_header (CtList *self, GtkWidget *widget, GtkSnapshot *snapshot, double scrolled)
 {
@@ -312,9 +301,9 @@ draw_pinned_header (CtList *self, GtkWidget *widget, GtkSnapshot *snapshot, doub
   const CtSection *section = index >= 0 ? ct_rows_section_at (self->rows, (guint) index) : NULL;
   double y = 0, alpha = 1;
   const CtSection *next;
-  GdkRGBA window_bg = ct_rgba (CT_C_WINDOW_BG), background = neo_theme_map_rgba (&window_bg);   /* a theme look: the window shows */
 
-  if (!section || section->rank == CT_BUCKET_FAVOURITES)
+  /* the list pulled down past its top: the row draws its own */
+  if (!section || section->rank == CT_BUCKET_FAVOURITES || scrolled <= self->top_padding)
     return;
   next = (guint) index + 1 < n_rows (self) ? ct_rows_section_at (self->rows, (guint) index + 1) : NULL;
   if (next && next != section)
@@ -330,7 +319,6 @@ draw_pinned_header (CtList *self, GtkWidget *widget, GtkSnapshot *snapshot, doub
         }
     }
   gtk_snapshot_push_opacity (snapshot, CLAMP (alpha, 0, 1));
-  gtk_snapshot_append_color (snapshot, &background, &GRAPHENE_RECT_INIT (0, (float) y, (float) COLUMN, (float) ROW));
   draw_header (self, widget, snapshot, section->label, y);
   gtk_snapshot_pop (snapshot);
 }
@@ -347,18 +335,6 @@ ct_list_content_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
     return;
   first = MAX (0, (int) floor ((scrolled - self->top_padding) / ROW));
   last = MIN ((int) n_rows (self) - 1, (int) floor ((scrolled + height - self->top_padding) / ROW));
-  /* a theme look: the rows on one card of the shared look language, as Settings' lists (its letter column outside) */
-  if (neo_theme_look ())
-    {
-      GskRoundedRect card;
-      double left = self->search ? CARD_MARGIN : COLUMN - CARD_MARGIN;
-
-      gsk_rounded_rect_init_from_rect (&card, &GRAPHENE_RECT_INIT ((float) left, (float) (self->top_padding - scrolled),
-                                                                   (float) (width - left - CARD_MARGIN),
-                                                                   (float) (n_rows (self) * ROW)),
-                                       neo_card_radius ());
-      neo_card_append (snapshot, &card);
-    }
   /* the texts of rows that went off screen go */
   {
     GHashTableIter iter;
@@ -627,15 +603,15 @@ on_update (GtkGesture *gesture, GdkEventSequence *sequence, CtList *self)
     on_lost (gesture, NULL, self);
 }
 
-/* ===== the fast scroller and the scroll bar ===================================================================== */
+/* ===== the fast scroller =============================================================================== */
 
-/* FastScroller shows only for a list at least four screens long (MIN_PAGES); a search has the plain scroll bar */
+/* any list longer than the view has it */
 static gboolean
 fast_scroller_enabled (CtList *self)
 {
   double page = gtk_widget_get_height (GTK_WIDGET (self));
 
-  return !self->search && page > 0 && content_height (self) >= CT_FS_MIN_PAGES * page;
+  return page > 0 && content_height (self) > page + 1;
 }
 
 static void
@@ -655,28 +631,22 @@ on_bar_hide (gpointer data)
   self->bar_hide = 0;
   if (self->dragging)
     return G_SOURCE_REMOVE;
-  neo_anim_start (self->bar_anim, self->bar_alpha, 0, fast_scroller_enabled (self) ? CT_FS_FADE_OUT_MS
-                                                                                   : CT_SCROLLBAR_FADE_MS,
-                  0, SPONGY_LINEAR);
+  neo_anim_start (self->bar_anim, self->bar_alpha, 0, CT_FS_FADE_OUT_MS, 0, SPONGY_LINEAR);
   return G_SOURCE_REMOVE;
 }
 
-/* the list moved: the bar shows, and fades once it has been still a while (1500 ms the fast scroller, 400 ms the
- * scroll bar) */
+/* the list moved: the fast scroller shows, and fades once it has been still a while */
 static void
 show_bar (CtList *self)
 {
-  gboolean fast = fast_scroller_enabled (self);
-
-  /* a list too short for the fast scroller has no bar at all: only a search has the plain one */
-  if (!fast && !self->search)
+  if (!fast_scroller_enabled (self))
     return;
   if (self->bar_alpha < 1 && !neo_anim_is_running (self->bar_anim))
-    neo_anim_start (self->bar_anim, self->bar_alpha, 1, fast ? CT_FS_FADE_IN_MS : 0, 0, SPONGY_LINEAR);
+    neo_anim_start (self->bar_anim, self->bar_alpha, 1, CT_FS_FADE_IN_MS, 0, SPONGY_LINEAR);
   else if (neo_anim_is_running (self->bar_anim) && neo_anim_get_to (self->bar_anim) < 1)
-    neo_anim_start (self->bar_anim, self->bar_alpha, 1, fast ? CT_FS_FADE_IN_MS : 0, 0, SPONGY_LINEAR);
+    neo_anim_start (self->bar_anim, self->bar_alpha, 1, CT_FS_FADE_IN_MS, 0, SPONGY_LINEAR);
   g_clear_handle_id (&self->bar_hide, g_source_remove);
-  self->bar_hide = g_timeout_add (fast ? CT_FS_HIDE_DELAY_MS : CT_SCROLLBAR_DELAY_MS, on_bar_hide, self);
+  self->bar_hide = g_timeout_add (CT_FS_HIDE_DELAY_MS, on_bar_hide, self);
 }
 
 static void
@@ -698,85 +668,13 @@ on_value_changed (GtkAdjustment *adjustment, CtListContent *content)
 
 /* the thumb's top: as far down the track as the list is scrolled */
 static double
-thumb_top (CtList *self, double thumb)
+thumb_top (CtList *self)
 {
   GtkAdjustment *adj = vadjustment (self);
-  double track = gtk_widget_get_height (GTK_WIDGET (self));
+  double track = gtk_widget_get_height (GTK_WIDGET (self)) - 2 * SCROLLER_MARGIN - NEO_FAST_SCROLLER_THUMB;
   double range = gtk_adjustment_get_upper (adj) - gtk_adjustment_get_page_size (adj);
-  double proportion = range > 0 ? CLAMP (gtk_adjustment_get_value (adj) / range, 0, 1) : 0;
 
-  return proportion * (track - thumb);
-}
-
-/* fastscroll_label_right_material: a teardrop in colorControlActivated, its square corner towards the thumb,
- * 16 dp in from it, its foot level with the thumb's top */
-static void
-draw_preview (CtList *self, GtkSnapshot *snapshot, double width, double thumb)
-{
-  PangoRectangle logical;
-  double w, h, right, bottom, corner = CT_FS_PREVIEW_CORNER_DP;
-  graphene_rect_t box;
-  graphene_size_t round = GRAPHENE_SIZE_INIT (corner, corner), square = GRAPHENE_SIZE_INIT (0, 0);
-  GskRoundedRect shape;
-  GdkRGBA fill = ct_rgba (CT_C_FASTSCROLL_THUMB_PRESSED), white = ct_rgba (CT_C_WHITE);
-
-  if (!self->preview)
-    return;
-  pango_layout_get_extents (self->preview, NULL, &logical);
-  w = MAX (logical.width / (double) PANGO_SCALE + 2 * CT_FS_PREVIEW_PAD_H_DP, CT_FS_PREVIEW_MIN_W_DP);
-  h = MAX (text_box_height (self->preview, PREVIEW_STYLE), CT_FS_PREVIEW_MIN_H_DP);
-  right = width - CT_FS_TRACK_W_DP - CT_FS_PREVIEW_INSET_DP;
-  bottom = MAX (thumb_top (self, CT_FS_THUMB_H_DP), h);
-  box = GRAPHENE_RECT_INIT ((float) (right - w), (float) (bottom - h), (float) w, (float) h);
-  gsk_rounded_rect_init (&shape, &box, &round, &round, &square, &round);
-  gtk_snapshot_push_rounded_clip (snapshot, &shape);
-  gtk_snapshot_append_color (snapshot, &fill, &box);
-  gtk_snapshot_pop (snapshot);
-  text_draw (snapshot, self->preview, PREVIEW_STYLE, box.origin.x + (w - logical.width / (double) PANGO_SCALE) / 2,
-             box.origin.y + (h - text_box_height (self->preview, PREVIEW_STYLE)) / 2, &white);
-}
-
-static void
-draw_bars (CtList *self, GtkSnapshot *snapshot)
-{
-  double width = gtk_widget_get_width (GTK_WIDGET (self)), height = gtk_widget_get_height (GTK_WIDGET (self));
-  GtkAdjustment *adj = vadjustment (self);
-
-  if (self->bar_alpha <= 0)
-    return;
-  gtk_snapshot_push_opacity (snapshot, self->bar_alpha);
-  if (fast_scroller_enabled (self))
-    {
-      /* the track the full height at the end, the 8 x 48 dp thumb on it (thumbPosition inside) */
-      GdkRGBA track = ct_rgba (CT_C_FASTSCROLL_TRACK);
-      GdkRGBA thumb = ct_rgba (self->dragging ? CT_C_FASTSCROLL_THUMB_PRESSED : CT_C_FASTSCROLL_THUMB);
-      double top = thumb_top (self, CT_FS_THUMB_H_DP);
-
-      gtk_snapshot_append_color (snapshot, &track,
-                                 &GRAPHENE_RECT_INIT ((float) (width - CT_FS_TRACK_W_DP), 0, CT_FS_TRACK_W_DP,
-                                                      (float) height));
-      gtk_snapshot_append_color (snapshot, &thumb,
-                                 &GRAPHENE_RECT_INIT ((float) (width - CT_FS_THUMB_W_DP), (float) top,
-                                                      CT_FS_THUMB_W_DP, CT_FS_THUMB_H_DP));
-      if (self->dragging)
-        draw_preview (self, snapshot, width, CT_FS_THUMB_H_DP);
-    }
-  else if (gtk_adjustment_get_upper (adj) > gtk_adjustment_get_page_size (adj) + 1)
-    {
-      /* the plain scroll bar: 4 dp, as long as the view is of the list */
-      GdkRGBA color = ct_rgba (CT_C_SCROLLBAR);
-      double length = MAX (height * gtk_adjustment_get_page_size (adj) / gtk_adjustment_get_upper (adj),
-                           2 * CT_SCROLLBAR_W_DP);
-      GskRoundedRect shape;
-      graphene_rect_t bar = GRAPHENE_RECT_INIT ((float) (width - CT_SCROLLBAR_W_DP), (float) thumb_top (self, length),
-                                                CT_SCROLLBAR_W_DP, (float) length);
-
-      gsk_rounded_rect_init_from_rect (&shape, &bar, CT_SCROLLBAR_W_DP / 2);
-      gtk_snapshot_push_rounded_clip (snapshot, &shape);
-      gtk_snapshot_append_color (snapshot, &color, &bar);
-      gtk_snapshot_pop (snapshot);
-    }
-  gtk_snapshot_pop (snapshot);
+  return SCROLLER_MARGIN + (range > 0 ? CLAMP (gtk_adjustment_get_value (adj) / range, 0, 1) : 0) * track;
 }
 
 /* the list scrolls to put the row under @y of the track at the top, and the preview shows its section */
@@ -786,7 +684,8 @@ drag_to (CtList *self, double y)
   GtkAdjustment *adj = vadjustment (self);
   double height = gtk_widget_get_height (GTK_WIDGET (self));
   double range = gtk_adjustment_get_upper (adj) - gtk_adjustment_get_page_size (adj);
-  double proportion = CLAMP ((y - CT_FS_THUMB_H_DP / 2) / MAX (height - CT_FS_THUMB_H_DP, 1), 0, 1);
+  double proportion = CLAMP ((y - SCROLLER_MARGIN - NEO_FAST_SCROLLER_THUMB / 2)
+                             / MAX (height - 2 * SCROLLER_MARGIN - NEO_FAST_SCROLLER_THUMB, 1), 0, 1);
   const CtSection *section;
   int row;
 
@@ -810,11 +709,11 @@ static void
 on_drag_begin (GtkGestureDrag *drag, double x, double y, CtList *self)
 {
   double width = gtk_widget_get_width (GTK_WIDGET (self));
-  double top = thumb_top (self, CT_FS_THUMB_H_DP);
+  double top = thumb_top (self);
 
   /* only on the thumb while it shows, with the touch slop around it */
-  if (!fast_scroller_enabled (self) || self->bar_alpha <= 0 || x < width - CT_FS_THUMB_W_DP - CT_TOUCH_SLOP_DP * 2
-      || y < top - CT_TOUCH_SLOP_DP || y > top + CT_FS_THUMB_H_DP + CT_TOUCH_SLOP_DP)
+  if (!fast_scroller_enabled (self) || self->bar_alpha <= 0 || x < width - TOUCH_WIDTH
+      || y < top - CT_TOUCH_SLOP_DP || y > top + NEO_FAST_SCROLLER_THUMB + CT_TOUCH_SLOP_DP)
     {
       gtk_gesture_set_state (GTK_GESTURE (drag), GTK_EVENT_SEQUENCE_DENIED);
       return;
@@ -866,7 +765,11 @@ ct_list_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
   CtList *self = CT_LIST (widget);
 
   gtk_widget_snapshot_child (widget, self->scroll, snapshot);
-  draw_bars (self, snapshot);
+  if (self->bar_alpha <= 0 || !fast_scroller_enabled (self))
+    return;
+  gtk_snapshot_push_opacity (snapshot, self->bar_alpha);
+  neo_fast_scroller_append (snapshot, widget, thumb_top (self), self->dragging, self->preview);
+  gtk_snapshot_pop (snapshot);
 }
 
 static void

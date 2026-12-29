@@ -2,18 +2,18 @@
  * pages are built from neo-parts.h, and what it draws takes neo_color and neo_layout_set_font. */
 
 /* the field inside the search pill (search-bar.c draws the pill) */
-.dialer-search-field { font-size: 16px; font-weight: 500; background: none; }
+.dialer-search-field { font-size: 12pt; font-weight: 500; background: none; }
 
 /* Favorites: the tiles in one card */
 .favorites-grid { padding: 6px; }
-.favorite-name { font-size: 15px; }
+.favorite-name { font-size: 11.25pt; }
 
 /* Recents: an open entry's action, in its card */
-.recents-action { font-size: 16px; font-weight: 500; }
+.recents-action { font-size: 12pt; font-weight: 500; }
 
 /* Call history's tabs */
-.history-tab { font-size: 16px; font-weight: 600; }
+.history-tab { font-size: 12pt; font-weight: 600; }
 
 /* Call statistics: the bars and their numbers in a card */
 .stats-card { padding: 16px 20px; }
-.stats-line { font-size: 16px; font-weight: 500; }
+.stats-line { font-size: 12pt; font-weight: 500; }

@@ -545,7 +545,7 @@ dialer_dialpad_new (DialpadMode mode)
       self->keys[i] = dialpad_key_new (self, key_order[i]);
       gtk_widget_set_parent (self->keys[i], GTK_WIDGET (self));
     }
-  self->close = row_button (self, "dialer-close-symbolic", _("Close keypad"));
+  self->close = row_button (self, "window-close-symbolic", _("Close keypad"));
   self->overflow = row_button (self, "dialer-more-symbolic", _("More options"));
   self->backspace = row_button (self, "dialer-backspace-symbolic", _("backspace"));
   g_signal_connect (self->close, "clicked", G_CALLBACK (on_close), self);

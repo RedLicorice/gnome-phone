@@ -32,3 +32,11 @@ msgstr "Annulla"
 #: neo-time-picker.c:504 neo-dialog.c:309
 msgid "OK"
 msgstr "OK"
+
+#: neo-parts.c
+msgid "Back"
+msgstr "Indietro"
+
+#: neo-parts.c
+msgid "Clear"
+msgstr "Cancella"

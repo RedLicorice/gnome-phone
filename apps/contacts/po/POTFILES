@@ -15,3 +15,4 @@ src/ct-window.c
 ../settings/src/ns-mc.c
 src/ct-removal.c
 src/ct-minerva.c
+src/ct-page.c

@@ -17,7 +17,7 @@ text_rgb (guint32 value)
 void
 text_layout_set_style (PangoLayout *layout, TextStyle style)
 {
-  neo_layout_set_font (layout, style.size, style.weight);
+  neo_layout_set_font (layout, neo_text_size (layout, style.size), style.weight);
 }
 
 PangoLayout *

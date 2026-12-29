@@ -3,6 +3,7 @@
 #include "ct-ui.h"
 #include "ct-window.h"
 
+#include <glib/gi18n.h>
 #include <neo.h>
 
 struct _CtPage {
@@ -103,38 +104,30 @@ on_nav (NeoPressable *button, CtPage *self)
 }
 
 GtkWidget *
-ct_page_toolbar (CtPage *self, const char *css_class, const char *nav_icon, const char *nav_name, const char *title,
-                 GtkWidget **actions, GtkWidget **title_label)
+ct_page_toolbar (CtPage *self, const char *title, gboolean close)
 {
-  GtkWidget *bar = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *end = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *label;
+  GtkWidget *bar = neo_header_new (title, FALSE);
 
-  gtk_widget_add_css_class (bar, "ct-toolbar");
-  if (css_class)
-    gtk_widget_add_css_class (bar, css_class);
-  if (nav_icon)
+  if (close)
     {
-      /* the navigation button: 56 x 56 dp, a borderless ripple of half its diagonal (#1fffffff, §1.2) */
-      GtkWidget *nav = ct_icon_button (nav_icon, nav_name, CT_TOOLBAR_NAV_W_DP, CT_TOOLBAR_H_DP,
-                                       CT_RIPPLE_APPCOMPAT);
+      GtkWidget *button = ct_icon_button ("window-close-symbolic", _("Cancel"));
 
-      gtk_widget_add_css_class (nav, "ct-toolbar-nav");
-      g_signal_connect (nav, "clicked", G_CALLBACK (on_nav), self);
-      gtk_box_append (GTK_BOX (bar), nav);
+      g_signal_connect (button, "clicked", G_CALLBACK (on_nav), self);
+      gtk_box_prepend (GTK_BOX (bar), button);
     }
-  /* contentInsetStartWithNavigation: the title starts 72 dp in, 16 dp after the 56 dp button */
-  label = ct_label (title ? title : "", "ct-toolbar-title", CT_TOOLBAR_TITLE_SP);
-  gtk_widget_add_css_class (label, "neo-head");   /* a page's title in its bar, as Settings' */
-  gtk_label_set_ellipsize (GTK_LABEL (label), PANGO_ELLIPSIZE_END);
-  gtk_widget_set_valign (label, GTK_ALIGN_CENTER);
-  gtk_widget_set_hexpand (label, TRUE);
-  gtk_box_append (GTK_BOX (bar), label);
-  gtk_widget_set_halign (end, GTK_ALIGN_END);
-  gtk_box_append (GTK_BOX (bar), end);
-  if (actions)
-    *actions = end;
-  if (title_label)
-    *title_label = label;
+  else
+    neo_header_add_back (bar, G_CALLBACK (on_nav), self);
   return bar;
+}
+
+GtkWidget *
+ct_page_column (CtPage *self, const char *title, GtkWidget **header)
+{
+  GtkWidget *content, *cards = neo_page_new (title, G_CALLBACK (on_nav), self, &content);
+
+  gtk_widget_set_vexpand (cards, TRUE);
+  gtk_box_append (GTK_BOX (self), cards);
+  if (header)
+    *header = neo_page_get_header (cards);
+  return content;
 }

@@ -19,12 +19,8 @@
 #define FIRST_ROWS      20      /* rows made at once; the rest come in chunks while idle */
 #define CHUNK_ROWS      40
 
-#define THUMB_WIDTH     4       /* fast_scroller_scroll_bar */
-#define THUMB_HEIGHT    32
-#define THUMB_END       5       /* in the card's margin */
 #define SCROLLER_MARGIN 8       /* the fast scroller's top and bottom margins */
 #define TOUCH_WIDTH     20      /* fast_scroller_touch_target_width */
-#define BUBBLE          88
 
 #define BUBBLE_STYLE    ((TextStyle) { 44, 600 })
 #define LETTER_STYLE    ((TextStyle) { 16, 700 })
@@ -378,7 +374,7 @@ thumb_top (ContactsPage *self)
   double range = gtk_adjustment_get_upper (adj) - gtk_adjustment_get_page_size (adj);
   double proportion = range > 0 ? CLAMP (gtk_adjustment_get_value (adj) / range, 0, 1) : 0;
 
-  return SCROLLER_MARGIN + proportion * (track - THUMB_HEIGHT);
+  return SCROLLER_MARGIN + proportion * (track - NEO_FAST_SCROLLER_THUMB);
 }
 
 static gboolean
@@ -388,40 +384,6 @@ scroller_shown (ContactsPage *self)
 
   return gtk_stack_get_visible_child (GTK_STACK (self->stack)) == self->scroller
          && gtk_adjustment_get_upper (adj) > gtk_adjustment_get_page_size (adj);
-}
-
-static void
-draw_fast_scroller (ContactsPage *self, GtkSnapshot *snapshot)
-{
-  double width = gtk_widget_get_width (GTK_WIDGET (self));
-  double top = thumb_top (self);
-  graphene_rect_t thumb = GRAPHENE_RECT_INIT (width - THUMB_END - THUMB_WIDTH, top, THUMB_WIDTH, THUMB_HEIGHT);
-  GskRoundedRect shape;
-  GdkRGBA color = neo_color (self->dragging ? NEO_PRIMARY : NEO_ON_SURFACE_VARIANT);
-
-  gsk_rounded_rect_init_from_rect (&shape, &thumb, 2);
-  gtk_snapshot_push_rounded_clip (snapshot, &shape);
-  gtk_snapshot_append_color (snapshot, &color, &thumb);
-  gtk_snapshot_pop (snapshot);
-
-  /* the bubble: an 88 dp teardrop pointing at the thumb, left of it, its foot level with the thumb's centre */
-  if (self->dragging && self->bubble)
-    {
-      graphene_rect_t box = GRAPHENE_RECT_INIT (thumb.origin.x - BUBBLE, top + THUMB_HEIGHT / 2.0 - BUBBLE, BUBBLE,
-                                                BUBBLE);
-      graphene_size_t round = GRAPHENE_SIZE_INIT (BUBBLE / 2.0, BUBBLE / 2.0), square = GRAPHENE_SIZE_INIT (0, 0);
-      GdkRGBA fill = neo_color (NEO_SURFACE_CONTAINER_HIGHEST), ink = neo_color (NEO_PRIMARY);
-      PangoRectangle logical;
-
-      box.origin.y = MAX (box.origin.y, 0);
-      gsk_rounded_rect_init (&shape, &box, &round, &round, &square, &round);
-      gtk_snapshot_push_rounded_clip (snapshot, &shape);
-      gtk_snapshot_append_color (snapshot, &fill, &box);
-      gtk_snapshot_pop (snapshot);
-      pango_layout_get_pixel_extents (self->bubble, NULL, &logical);
-      text_draw (snapshot, self->bubble, BUBBLE_STYLE, box.origin.x + (BUBBLE - logical.width) / 2.0 - logical.x,
-                 box.origin.y + (BUBBLE - text_box_height (self->bubble, BUBBLE_STYLE)) / 2, &ink);
-    }
 }
 
 /* the row under @y of the track, as setRecyclerViewPosition maps it: the list scrolls to put it on top */
@@ -487,7 +449,7 @@ contacts_page_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
   if (self->anchored && gtk_stack_get_visible_child (GTK_STACK (self->stack)) == self->scroller)
     draw_section (snapshot, self->anchored, 0, 0);
   if (scroller_shown (self))
-    draw_fast_scroller (self, snapshot);
+    neo_fast_scroller_append (snapshot, GTK_WIDGET (self), thumb_top (self), self->dragging, self->bubble);
 }
 
 static void

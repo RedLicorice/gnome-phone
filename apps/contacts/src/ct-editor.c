@@ -1,14 +1,13 @@
 /* The contact editor (ct-editor.h, spec §4).
  *
- * The screen top to bottom: the toolbar (✕, "Create new contact" / "Edit contact", SAVE), the photo (width / 1.96),
- * the account header ("Saving to"), then the sections in RawContactEditorView's order: name, nickname, company,
- * phone, email, address, website, event, relation, note, labels; "More fields" while any of them is hidden; and the
- * read-only IM and SIP rows ("Can't update this info").
+ * The screen top to bottom: the bar (✕, "Create new contact" / "Edit contact", Save), the photo, the account ("Saving
+ * to"), then the sections in RawContactEditorView's order: name, nickname, company, phone, email, address, website,
+ * event, relation, note, labels; "More fields" while any of them is hidden; and the read-only IM and SIP rows ("Can't
+ * update this info").
  *
- * A section is the kind's icon in a 68 dp column and its rows; a row is its fields (54 dp each, an underline 4 dp in
- * from both sides), the type spinner under them for the typed kinds, and a 56 dp column at the end with the
- * delete ✕ (or the name's chevron). Every section keeps exactly one empty row at its bottom, which is how a new
- * number or address is added (KindSectionView.updateEmptyNonNameEditors).
+ * A section is a card with the kind's badge beside its rows; a row is its fields (.neo-field), the type under them for
+ * the typed kinds, and at the end the ✕ (or the name's chevron). Every section keeps exactly one empty row at its bottom,
+ * which is how a new number or address is added (KindSectionView.updateEmptyNonNameEditors).
  *
  * Saving builds the vCard over the one that was loaded: a row that was not edited keeps its original property with
  * every parameter (ct-contact.h), so nothing the editor does not show is lost.
@@ -34,6 +33,11 @@
 #include <neo.h>
 #include <spongy-gtk.h>
 
+#define FIELD_GAP       8       /* between the fields of one row */
+#define ROW_GAP         14      /* between a kind's rows */
+#define FACE            112     /* the contact's face, as on its card */
+#define FACE_MARGIN     12
+
 typedef enum {
   S_NAME,
   S_NICKNAME,
@@ -52,7 +56,7 @@ typedef enum {
 /* what each section is (§4.9) */
 typedef struct {
   CtKind kind;
-  const char *icon;             /* NULL: the nickname's empty icon slot */
+  const char *icon, *tint;
   const char *name;             /* the icon's description and the delete button's "Delete %s" */
   const char *hints[3];
   int n_fields;
@@ -67,28 +71,28 @@ typedef struct {
 } SectionKind;
 
 static const SectionKind section_kinds[N_SECTIONS] = {
-  [S_NAME] = { CT_KIND_NICKNAME, "ct-person-symbolic", N_("Name"), { NULL }, 0 },
-  [S_NICKNAME] = { CT_KIND_NICKNAME, NULL, N_("Nickname"), { N_("Nickname") }, 1, FALSE, TRUE, FALSE, FALSE,
+  [S_NAME] = { CT_KIND_NICKNAME, "ct-person-symbolic", "blue", N_("Name"), { NULL }, 0 },
+  [S_NICKNAME] = { CT_KIND_NICKNAME, "ct-person-symbolic", "yellow", N_("Nickname"), { N_("Nickname") }, 1, FALSE, TRUE, FALSE, FALSE,
                    GTK_INPUT_PURPOSE_NAME, GTK_INPUT_HINT_UPPERCASE_WORDS },
-  [S_ORGANIZATION] = { CT_KIND_ORGANIZATION, "ct-business-symbolic", N_("Company"),
+  [S_ORGANIZATION] = { CT_KIND_ORGANIZATION, "ct-business-symbolic", "purple", N_("Company"),
                        { N_("Company"), N_("Department"), N_("Title") }, 3, FALSE, TRUE, FALSE, FALSE,
                        GTK_INPUT_PURPOSE_FREE_FORM, GTK_INPUT_HINT_UPPERCASE_WORDS },
-  [S_PHONE] = { CT_KIND_PHONE, "ct-phone-symbolic", N_("Phone"), { N_("Phone") }, 1, TRUE, FALSE, FALSE, TRUE,
+  [S_PHONE] = { CT_KIND_PHONE, "ct-phone-symbolic", "green", N_("Phone"), { N_("Phone") }, 1, TRUE, FALSE, FALSE, TRUE,
                 GTK_INPUT_PURPOSE_PHONE, GTK_INPUT_HINT_NONE, { 2, 3, 1, 12, 7 } },
-  [S_EMAIL] = { CT_KIND_EMAIL, "ct-email-symbolic", N_("Email"), { N_("Email") }, 1, TRUE, FALSE, FALSE, TRUE,
+  [S_EMAIL] = { CT_KIND_EMAIL, "ct-email-symbolic", "blue", N_("Email"), { N_("Email") }, 1, TRUE, FALSE, FALSE, TRUE,
                 GTK_INPUT_PURPOSE_EMAIL, GTK_INPUT_HINT_NONE, { 1, 2, 3 } },
-  [S_ADDRESS] = { CT_KIND_ADDRESS, "ct-place-symbolic", N_("Address"), { N_("Address") }, 1, TRUE, FALSE, TRUE,
+  [S_ADDRESS] = { CT_KIND_ADDRESS, "ct-place-symbolic", "orange", N_("Address"), { N_("Address") }, 1, TRUE, FALSE, TRUE,
                   FALSE, GTK_INPUT_PURPOSE_FREE_FORM, GTK_INPUT_HINT_UPPERCASE_WORDS, { 1, 2, 3 } },
-  [S_WEBSITE] = { CT_KIND_WEBSITE, "ct-public-symbolic", N_("Website"), { N_("Website") }, 1, FALSE, FALSE, FALSE,
+  [S_WEBSITE] = { CT_KIND_WEBSITE, "ct-public-symbolic", "blue", N_("Website"), { N_("Website") }, 1, FALSE, FALSE, FALSE,
                   FALSE, GTK_INPUT_PURPOSE_URL, GTK_INPUT_HINT_NONE },
-  [S_EVENT] = { CT_KIND_EVENT, "ct-event-symbolic", N_("Event"), { NULL }, 0, TRUE, FALSE, FALSE, FALSE,
+  [S_EVENT] = { CT_KIND_EVENT, "ct-event-symbolic", "red", N_("Event"), { NULL }, 0, TRUE, FALSE, FALSE, FALSE,
                 GTK_INPUT_PURPOSE_FREE_FORM, GTK_INPUT_HINT_NONE, { 3, 1, 2 } },
-  [S_RELATION] = { CT_KIND_RELATION, "ct-circles-ext-symbolic", N_("Relationship"), { N_("Relationship") }, 1,
+  [S_RELATION] = { CT_KIND_RELATION, "ct-circles-ext-symbolic", "green", N_("Relationship"), { N_("Relationship") }, 1,
                    TRUE, FALSE, FALSE, FALSE, GTK_INPUT_PURPOSE_NAME, GTK_INPUT_HINT_UPPERCASE_WORDS,
                    { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14 } },
-  [S_NOTE] = { CT_KIND_NOTE, "ct-insert-comment-symbolic", N_("Notes"), { N_("Notes") }, 1, FALSE, TRUE, TRUE,
+  [S_NOTE] = { CT_KIND_NOTE, "ct-insert-comment-symbolic", "grey", N_("Notes"), { N_("Notes") }, 1, FALSE, TRUE, TRUE,
                FALSE, GTK_INPUT_PURPOSE_FREE_FORM, GTK_INPUT_HINT_UPPERCASE_SENTENCES },
-  [S_LABELS] = { CT_KIND_NICKNAME, "ct-label-symbolic", N_("Labels"), { NULL }, 0 },
+  [S_LABELS] = { CT_KIND_NICKNAME, "ct-label-symbolic", "orange", N_("Labels"), { NULL }, 0 },
 };
 
 typedef struct _Editor Editor;
@@ -126,7 +130,7 @@ struct _Editor {
   EContact *original;           /* what was loaded (a duplicate), or an empty contact */
   char *book_uid;
 
-  GtkWidget *scroll, *content, *photo, *account_header, *account_name, *account_icon, *account_expander;
+  GtkWidget *scroll, *content, *photo, *account_header, *account_expander;
   GtkWidget *save;
   Section sections[N_SECTIONS];
 
@@ -141,7 +145,6 @@ struct _Editor {
 
   GBytes *photo_bytes;          /* the photo to save, NULL for none */
   GdkTexture *photo_texture;
-  guint32 photo_tint;
 
   GtkWidget *more_fields, *legacy, *channels, *channel_list;
   GPtrArray *channel_rows;      /* ChannelRow: Minerva's chat channels (people ui im_services), one row each */
@@ -238,28 +241,25 @@ on_field_touch (GtkEventControllerLegacy *controller, GdkEvent *event, GtkWidget
   return GDK_EVENT_STOP;
 }
 
-/* A framework EditText: 54 dp tall, the text 4 dp in from the column and the underline under it (1 dp #737373,
- * 2 dp #33666d when focused, 8 dp above the bottom: edit_text_material's insets). @changed runs on every edit. */
+/* A field (.neo-field: a filled box, the accent's ring while it has the focus). @changed runs on every edit. */
 static GtkWidget *
 field_new (const char *hint, const char *text, gboolean multiline, GtkInputPurpose purpose, GtkInputHints hints,
            GCallback changed, gpointer data, GtkWidget **editable)
 {
-  GtkWidget *field = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
   GtkWidget *input = gtk_overlay_new ();
+  GtkEventController *touch = gtk_event_controller_legacy_new ();
 
-  gtk_widget_add_css_class (field, "ct-ed-field");
-  gtk_widget_add_css_class (input, "ct-ed-input");
+  gtk_widget_add_css_class (input, "neo-field");
   if (multiline)
     {
       GtkWidget *view = gtk_text_view_new ();
       GtkTextBuffer *buffer = gtk_text_view_get_buffer (GTK_TEXT_VIEW (view));
-      GtkWidget *placeholder = ct_label (hint, "ct-ed-hint", 16);
+      GtkWidget *placeholder = ct_label (hint, "neo-hint");
 
       gtk_text_view_set_wrap_mode (GTK_TEXT_VIEW (view), GTK_WRAP_WORD_CHAR);
       gtk_text_view_set_input_purpose (GTK_TEXT_VIEW (view), purpose);
       gtk_text_view_set_input_hints (GTK_TEXT_VIEW (view), hints);
       gtk_text_view_set_accepts_tab (GTK_TEXT_VIEW (view), FALSE);
-      gtk_widget_add_css_class (view, "ct-ed-text");
       gtk_text_buffer_set_text (buffer, text ? text : "", -1);
       gtk_widget_set_can_target (placeholder, FALSE);
       gtk_widget_set_valign (placeholder, GTK_ALIGN_START);
@@ -279,23 +279,45 @@ field_new (const char *hint, const char *text, gboolean multiline, GtkInputPurpo
       gtk_text_set_input_purpose (GTK_TEXT (entry), purpose);
       gtk_text_set_input_hints (GTK_TEXT (entry), hints);
       gtk_editable_set_text (GTK_EDITABLE (entry), text ? text : "");
-      gtk_widget_add_css_class (entry, "ct-ed-text");
-      gtk_widget_set_valign (entry, GTK_ALIGN_CENTER);
       gtk_overlay_set_child (GTK_OVERLAY (input), entry);
       g_signal_connect_swapped (entry, "changed", changed, data);
       gtk_accessible_update_property (GTK_ACCESSIBLE (entry), GTK_ACCESSIBLE_PROPERTY_LABEL, hint, -1);
       *editable = entry;
     }
-  gtk_widget_set_vexpand (input, TRUE);
-  gtk_box_append (GTK_BOX (field), input);
-  {
-    GtkEventController *touch = gtk_event_controller_legacy_new ();
+  gtk_event_controller_set_propagation_phase (touch, GTK_PHASE_CAPTURE);
+  g_signal_connect (touch, "event", G_CALLBACK (on_field_touch), *editable);
+  gtk_widget_add_controller (input, touch);
+  return input;
+}
 
-    gtk_event_controller_set_propagation_phase (touch, GTK_PHASE_CAPTURE);
-    g_signal_connect (touch, "event", G_CALLBACK (on_field_touch), *editable);
-    gtk_widget_add_controller (input, touch);
-  }
-  return field;
+/* a field one picks for (a type, a date, labels): the same box, its text (@label) and a ▾. quiet_pick: the text is a hint */
+static GtkWidget *
+pick_new (const char *text, GtkWidget **label)
+{
+  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
+  GtkWidget *pick = neo_pressable_new (box);
+  GtkWidget *caret = gtk_image_new_from_icon_name ("ct-drop-down-symbolic");
+
+  *label = gtk_label_new (text);
+  gtk_label_set_xalign (GTK_LABEL (*label), 0);
+  gtk_label_set_ellipsize (GTK_LABEL (*label), PANGO_ELLIPSIZE_END);
+  gtk_widget_set_hexpand (*label, TRUE);
+  gtk_box_append (GTK_BOX (box), *label);
+  gtk_image_set_pixel_size (GTK_IMAGE (caret), 24);
+  gtk_widget_add_css_class (caret, "neo-row-sub");
+  gtk_box_append (GTK_BOX (box), caret);
+  gtk_widget_add_css_class (pick, "neo-field");
+  neo_pressable_set_ripple (NEO_PRESSABLE (pick), NEO_RIPPLE_BOUNDED, 14);
+  return pick;
+}
+
+static void
+quiet_pick (GtkWidget *label, gboolean quiet)
+{
+  if (quiet)
+    gtk_widget_add_css_class (label, "neo-hint");
+  else
+    gtk_widget_remove_css_class (label, "neo-hint");
 }
 
 /* ===== rows ==================================================================================================== */
@@ -337,20 +359,17 @@ static const char *
 row_type_label (Row *row)
 {
   return row->type == CT_TYPE_CUSTOM && row->label ? row->label
-                                                   : _(ct_type_label (row->section->kind->kind, row->type, row->label));
+                                                   : ct_type_label (row->section->kind->kind, row->type, row->label);
 }
 
-/* the spinner's label: #dbdbdb, or the hint colour while the row is empty (EditTypeAdapter.getView) */
+/* the type's text, a hint while the row is empty (EditTypeAdapter.getView) */
 static void
 update_spinner (Row *row)
 {
   if (!row->spinner)
     return;
   gtk_label_set_label (GTK_LABEL (row->spinner_label), row_type_label (row));
-  if (row_is_empty (row))
-    gtk_widget_add_css_class (row->spinner, "empty");
-  else
-    gtk_widget_remove_css_class (row->spinner, "empty");
+  quiet_pick (row->spinner_label, row_is_empty (row));
 }
 
 /* the ✕: invisible while the row is empty (LabeledEditorView :239-243) */
@@ -452,7 +471,7 @@ on_delete (NeoPressable *button, Row *row)
         {
           g_clear_pointer (&row->date, g_free);
           gtk_label_set_label (GTK_LABEL (row->date_label), _("Date"));
-          gtk_widget_add_css_class (gtk_widget_get_parent (row->date_label), "empty");
+          quiet_pick (row->date_label, TRUE);
         }
       on_row_changed (row);
       return;
@@ -599,41 +618,14 @@ on_spinner (NeoPressable *spinner, Row *row)
       labels[menu.n] = _(types[i].label);
       menu.types[menu.n++] = types[i].type;
     }
-  ct_popup_show (GTK_WIDGET (spinner), labels, menu.n, CT_POPUP_SPINNER, 0, 0, 0, on_type_chosen, &menu);
+  ct_popup_show (GTK_WIDGET (spinner), labels, menu.n, CT_POPUP_BELOW, on_type_chosen, &menu);
 }
 
-/* Widget.Material.Spinner.Underlined (§4.11): the label, the ▾ 12 dp from the end, the underline; as wide as the
- * widest label + 56 dp */
 static GtkWidget *
 spinner_new (Row *row)
 {
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *spinner = neo_pressable_new (box);
-  GtkWidget *caret = ct_tinted_icon_new ("ct-drop-down-symbolic", 24, CT_C_ED_UNDERLINE);
-  GdkRGBA ripple = ct_rgba (CT_RIPPLE_APPCOMPAT);
-  const CtType *types = ct_kind_types (row->section->kind->kind);
-  double widest = 0;
+  GtkWidget *spinner = pick_new ("", &row->spinner_label);
 
-  for (int i = 0; types && types[i].label && i < 15; i++)
-    if (types[i].editor)
-      {
-        g_autoptr(PangoLayout) layout = text_layout (row->section->editor->page, CT_TEXT (16, CT_WEIGHT_REGULAR),
-                                                     _(types[i].label), 0);
-
-        widest = MAX (widest, text_width (layout));
-      }
-  row->spinner_label = ct_label ("", "ct-ed-spinner-text", 16);
-  gtk_label_set_ellipsize (GTK_LABEL (row->spinner_label), PANGO_ELLIPSIZE_END);
-  gtk_widget_set_valign (row->spinner_label, GTK_ALIGN_CENTER);
-  gtk_widget_set_hexpand (row->spinner_label, TRUE);
-  gtk_box_append (GTK_BOX (box), row->spinner_label);
-  gtk_widget_set_valign (caret, GTK_ALIGN_CENTER);
-  gtk_box_append (GTK_BOX (box), caret);
-  gtk_widget_add_css_class (spinner, "ct-ed-spinner");
-  gtk_widget_set_size_request (spinner, (int) ceil (widest + CT_ED_SPINNER_EXTRA_DP), (int) CT_ED_MIN_LINE_DP);
-  gtk_widget_set_halign (spinner, GTK_ALIGN_START);
-  neo_pressable_set_ripple (NEO_PRESSABLE (spinner), NEO_RIPPLE_BOUNDED, 0);
-  neo_pressable_set_ripple_color (NEO_PRESSABLE (spinner), &ripple);
   g_signal_connect (spinner, "clicked", G_CALLBACK (on_spinner), row);
   return spinner;
 }
@@ -648,7 +640,7 @@ on_date_chosen (int year, int month, int day, gpointer data)
   row->date = ct_date_format_value (year, month, day);
   display = ct_date_format_display (row->date);
   gtk_label_set_label (GTK_LABEL (row->date_label), display);
-  gtk_widget_remove_css_class (gtk_widget_get_parent (row->date_label), "empty");
+  quiet_pick (row->date_label, FALSE);
   event_require_year (row);
   on_row_changed (row);
 }
@@ -663,46 +655,29 @@ on_date_button (NeoPressable *button, Row *row)
   ct_date_dialog (row->section->editor->page, year, month, day, row->type == 3, on_date_chosen, row);
 }
 
-/* SpinnerButtonStyle: the date (or "Date" in the hint colour) and the ▾ at the far end of the column */
 static GtkWidget *
 date_button_new (Row *row)
 {
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *button = neo_pressable_new (box);
-  GtkWidget *caret = ct_tinted_icon_new ("ct-drop-down-symbolic", 24, CT_C_ED_UNDERLINE);
   g_autofree char *display = row->date ? ct_date_format_display (row->date) : NULL;
-  GdkRGBA ripple = ct_rgba (CT_RIPPLE_APPCOMPAT);
+  GtkWidget *button = pick_new (display ? display : _("Date"), &row->date_label);
 
-  row->date_label = ct_label (display ? display : _("Date"), "ct-ed-spinner-text", 16);
-  gtk_widget_set_valign (row->date_label, GTK_ALIGN_CENTER);
-  gtk_widget_set_hexpand (row->date_label, TRUE);
-  gtk_box_append (GTK_BOX (box), row->date_label);
-  gtk_widget_set_valign (caret, GTK_ALIGN_CENTER);
-  gtk_box_append (GTK_BOX (box), caret);
-  gtk_widget_add_css_class (button, "ct-ed-spinner");
-  gtk_widget_add_css_class (button, "date");
-  if (!row->date)
-    gtk_widget_add_css_class (box, "empty");
-  gtk_widget_set_size_request (button, -1, (int) CT_ED_MIN_LINE_DP);
-  neo_pressable_set_ripple (NEO_PRESSABLE (button), NEO_RIPPLE_BOUNDED, 0);
-  neo_pressable_set_ripple_color (NEO_PRESSABLE (button), &ripple);
+  quiet_pick (row->date_label, !row->date);
   gtk_accessible_update_property (GTK_ACCESSIBLE (button), GTK_ACCESSIBLE_PROPERTY_LABEL, _("Date"), -1);
   g_signal_connect (button, "clicked", G_CALLBACK (on_date_button), row);
   return button;
 }
 
-/* the 56 dp end column's ✕ (#61000000 SRC_ATOP: #9e9e9e), centred on the whole row */
+/* the ✕ at the end of a row, beside its first field */
 static GtkWidget *
 delete_button_new (Row *row)
 {
-  GtkWidget *button = ct_icon_button ("ct-close-symbolic", _("delete"), CT_ED_END_COLUMN_DP, CT_ED_MIN_LINE_DP,
-                                      CT_RIPPLE_APPCOMPAT);
+  GtkWidget *button = ct_icon_button ("window-close-symbolic", _("delete"));
   g_autofree char *name = row->section->kind->typed
                             ? g_strdup_printf (_("Delete %1$s %2$s"), row_type_label (row), _(row->section->kind->name))
                             : g_strdup_printf (_("Delete %s"), _(row->section->kind->name));
 
-  gtk_widget_add_css_class (button, "ct-ed-delete");
-  gtk_widget_set_valign (button, GTK_ALIGN_CENTER);
+  gtk_widget_add_css_class (button, "neo-row-sub");
+  gtk_widget_set_valign (button, GTK_ALIGN_START);
   gtk_accessible_update_property (GTK_ACCESSIBLE (button), GTK_ACCESSIBLE_PROPERTY_LABEL, name, -1);
   g_signal_connect (button, "clicked", G_CALLBACK (on_delete), row);
   return button;
@@ -715,14 +690,13 @@ add_row (Section *section, CtItem *item, gboolean animate)
   const SectionKind *kind = section->kind;
   Row *row = g_new0 (Row, 1);
   GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *column = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  GtkWidget *column = gtk_box_new (GTK_ORIENTATION_VERTICAL, FIELD_GAP);
 
   row->section = section;
   row->widget = box;
   row->original = item;
   row->type = item ? item->type : new_row_type (section);
   row->label = item && item->label ? g_strdup (item->label) : NULL;
-  gtk_widget_add_css_class (box, "ct-ed-row");
   gtk_widget_set_hexpand (column, TRUE);
   if (section->id == S_EVENT)
     {
@@ -809,37 +783,37 @@ update_section (Section *section)
   update_more_fields (section->editor);
 }
 
-/* item_kind_section: the kind's icon (24 dp, 16 dp in, 14 dp down, ≈#e5e5e5) in a 68 dp column, then the rows */
+/* a card of fields under a kind's badge: the badge beside the first one, then the rows (@rows) */
+static GtkWidget *
+fields_card (const char *icon, const char *tint, const char *name, GtkWidget **rows)
+{
+  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 14);
+  GtkWidget *badge = neo_badge_new (icon, tint);
+
+  gtk_widget_add_css_class (box, "neo-card");
+  gtk_widget_add_css_class (box, "neo-group");
+  gtk_widget_add_css_class (box, "ct-ed-section");
+  gtk_widget_set_valign (badge, GTK_ALIGN_START);
+  gtk_widget_set_margin_top (badge, 4);         /* the middle of a 48 px field */
+  gtk_accessible_update_property (GTK_ACCESSIBLE (badge), GTK_ACCESSIBLE_PROPERTY_LABEL, name, -1);
+  gtk_box_append (GTK_BOX (box), badge);
+  *rows = gtk_box_new (GTK_ORIENTATION_VERTICAL, ROW_GAP);
+  gtk_widget_set_hexpand (*rows, TRUE);
+  gtk_box_append (GTK_BOX (box), *rows);
+  return box;
+}
+
 static GtkWidget *
 section_new (Editor *editor, SectionId id)
 {
   Section *section = &editor->sections[id];
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *icon_column = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
 
   section->editor = editor;
   section->id = id;
   section->kind = &section_kinds[id];
   section->row_list = g_ptr_array_new_with_free_func ((GDestroyNotify) row_free);
-  section->widget = box;
-  gtk_widget_add_css_class (box, "ct-ed-section");
-  gtk_widget_set_size_request (icon_column, (int) CT_ED_KIND_ICON_COL_DP, -1);
-  if (section->kind->icon)
-    {
-      GtkWidget *icon = ct_tinted_icon_new (section->kind->icon, 24, CT_ED_ICON_COLOR);
-
-      gtk_widget_set_halign (icon, GTK_ALIGN_START);
-      gtk_widget_set_margin_start (icon, (int) CT_ED_KIND_ICON_START_DP);
-      gtk_widget_set_margin_top (icon, (int) CT_ED_KIND_ICON_TOP_DP);
-      gtk_accessible_update_property (GTK_ACCESSIBLE (icon), GTK_ACCESSIBLE_PROPERTY_LABEL,
-                                      _(section->kind->name), -1);
-      gtk_box_append (GTK_BOX (icon_column), icon);
-    }
-  gtk_box_append (GTK_BOX (box), icon_column);
-  section->rows = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_set_hexpand (section->rows, TRUE);
-  gtk_box_append (GTK_BOX (box), section->rows);
-  return box;
+  section->widget = fields_card (section->kind->icon, section->kind->tint, _(section->kind->name), &section->rows);
+  return section->widget;
 }
 
 /* ===== the name ================================================================================================ */
@@ -929,24 +903,21 @@ name_section (Editor *editor)
   GtkWidget *section = section_new (editor, S_NAME);
   GtkWidget *rows = editor->sections[S_NAME].rows;
   GtkWidget *row = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *column = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  GtkWidget *column = gtk_box_new (GTK_ORIENTATION_VERTICAL, FIELD_GAP);
   GtkWidget *phonetic = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *phonetic_column = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  GtkWidget *phonetic_column = gtk_box_new (GTK_ORIENTATION_VERTICAL, FIELD_GAP);
   GtkWidget *spacer = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
   static const char *const phonetic_hints[3] = { N_("Phonetic last name"), N_("Phonetic middle name"),
                                                  N_("Phonetic first name") };
   const char *phonetic_values[3] = { editor->name->phonetic_family, editor->name->phonetic_middle,
                                      editor->name->phonetic_given };
 
-  gtk_widget_add_css_class (row, "ct-ed-row");
   gtk_widget_set_hexpand (column, TRUE);
   g_object_set_data (G_OBJECT (row), "ct-column", column);
   gtk_box_append (GTK_BOX (row), column);
   editor->name_row = row;
-  /* the chevron: 56 dp, beside the first field (gravity top), #eaeaea */
-  editor->chevron = ct_icon_button ("ct-expand-more-symbolic", _("Show more name fields"), CT_ED_END_COLUMN_DP,
-                                    CT_ED_MIN_LINE_DP, CT_RIPPLE_APPCOMPAT);
-  gtk_widget_add_css_class (editor->chevron, "ct-ed-chevron");
+  /* the chevron, beside the first field */
+  editor->chevron = ct_icon_button ("ct-expand-more-symbolic", _("Show more name fields"));
   gtk_widget_set_valign (editor->chevron, GTK_ALIGN_START);
   g_signal_connect (editor->chevron, "clicked", G_CALLBACK (on_chevron), editor);
   gtk_box_append (GTK_BOX (row), editor->chevron);
@@ -954,7 +925,6 @@ name_section (Editor *editor)
   build_name_fields (editor);
   update_chevron (editor);
 
-  gtk_widget_add_css_class (phonetic, "ct-ed-row");
   gtk_widget_set_hexpand (phonetic_column, TRUE);
   for (int i = 0; i < 3; i++)
     gtk_box_append (GTK_BOX (phonetic_column),
@@ -962,8 +932,8 @@ name_section (Editor *editor)
                                GTK_INPUT_HINT_NONE, G_CALLBACK (on_name_changed), editor,
                                &editor->phonetic_fields[i]));
   gtk_box_append (GTK_BOX (phonetic), phonetic_column);
-  /* no chevron and no ✕: an empty 56 dp */
-  gtk_widget_set_size_request (spacer, (int) CT_ED_END_COLUMN_DP, -1);
+  /* no chevron and no ✕: their width stays empty */
+  gtk_widget_set_size_request (spacer, 48, -1);
   gtk_box_append (GTK_BOX (phonetic), spacer);
   gtk_box_append (GTK_BOX (rows), phonetic);
   editor->phonetic_row = phonetic;
@@ -981,10 +951,7 @@ update_labels_button (Editor *editor)
   for (guint i = 0; i < editor->labels->len; i++)
     g_string_append_printf (text, "%s%s", i ? ", " : "", (char *) editor->labels->pdata[i]);
   gtk_label_set_label (GTK_LABEL (editor->labels_text), text->len ? text->str : _("Label"));
-  if (text->len)
-    gtk_widget_remove_css_class (editor->labels_button, "empty");
-  else
-    gtk_widget_add_css_class (editor->labels_button, "empty");
+  quiet_pick (editor->labels_text, !text->len);
 }
 
 typedef struct {
@@ -1065,23 +1032,8 @@ static GtkWidget *
 labels_section (Editor *editor)
 {
   GtkWidget *section = section_new (editor, S_LABELS);
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *caret = ct_tinted_icon_new ("ct-drop-down-symbolic", 24, CT_C_ED_UNDERLINE);
-  GdkRGBA ripple = ct_rgba (CT_RIPPLE_APPCOMPAT);
 
-  editor->labels_text = ct_label ("", "ct-ed-spinner-text", 16);
-  gtk_label_set_ellipsize (GTK_LABEL (editor->labels_text), PANGO_ELLIPSIZE_END);
-  gtk_widget_set_valign (editor->labels_text, GTK_ALIGN_CENTER);
-  gtk_widget_set_hexpand (editor->labels_text, TRUE);
-  gtk_box_append (GTK_BOX (box), editor->labels_text);
-  gtk_widget_set_valign (caret, GTK_ALIGN_CENTER);
-  gtk_box_append (GTK_BOX (box), caret);
-  editor->labels_button = neo_pressable_new (box);
-  gtk_widget_add_css_class (editor->labels_button, "ct-ed-spinner");
-  gtk_widget_add_css_class (editor->labels_button, "labels");
-  gtk_widget_set_size_request (editor->labels_button, -1, (int) CT_ED_MIN_LINE_DP);
-  neo_pressable_set_ripple (NEO_PRESSABLE (editor->labels_button), NEO_RIPPLE_BOUNDED, 0);
-  neo_pressable_set_ripple_color (NEO_PRESSABLE (editor->labels_button), &ripple);
+  editor->labels_button = pick_new ("", &editor->labels_text);
   g_signal_connect (editor->labels_button, "clicked", G_CALLBACK (on_labels_button), editor);
   gtk_box_append (GTK_BOX (editor->sections[S_LABELS].rows), editor->labels_button);
   update_labels_button (editor);
@@ -1104,38 +1056,30 @@ static void
 ed_photo_measure (GtkWidget *widget, GtkOrientation orientation, int for_size, int *minimum, int *natural,
                   int *minimum_baseline, int *natural_baseline)
 {
-  /* as wide as the screen, width / 1.96 tall (editor_portrait_photo_ratio) */
-  if (orientation == GTK_ORIENTATION_VERTICAL)
-    *minimum = *natural = (int) round ((for_size > 0 ? for_size : 360) / CT_ED_PHOTO_RATIO);
-  else
-    *minimum = *natural = 0;
+  *minimum = *natural = orientation == GTK_ORIENTATION_VERTICAL ? FACE + 2 * FACE_MARGIN : FACE;
 }
 
-static GtkSizeRequestMode
-ed_photo_get_request_mode (GtkWidget *widget)
-{
-  return GTK_SIZE_REQUEST_HEIGHT_FOR_WIDTH;
-}
-
+/* the contact's face, as its card shows it, with the camera's badge at its foot */
 static void
 ed_photo_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
 {
   Editor *editor = ED_PHOTO (widget)->editor;
-  double width = gtk_widget_get_width (widget), height = gtk_widget_get_height (widget);
-  graphene_rect_t bounds = GRAPHENE_RECT_INIT (0, 0, (float) width, (float) height);
-  GdkRGBA white = ct_rgba (0xFFFFFFFFu);
+  double cx = gtk_widget_get_width (widget) / 2.0, cy = FACE_MARGIN + FACE / 2.0;
+  g_autofree char *name = ct_contact_display_name (editor->original, CT_ORDER_PRIMARY);
+  GskRoundedRect disc;
+  graphene_rect_t box = GRAPHENE_RECT_INIT ((float) (cx + FACE / 2.0 - 36), (float) (cy + FACE / 2.0 - 36), 36, 36);
+  GdkRGBA ink;
 
-  ct_avatar_header_snapshot (snapshot, &bounds, editor->photo_tint, editor->photo_texture);
-  /* the camera badge: 24 dp, white, 16 dp from the bottom and the end */
-  neo_snapshot_icon (snapshot, widget, "ct-camera-alt-symbolic", width - CT_ED_PHOTO_BADGE_MARGIN_DP - 24,
-                     height - CT_ED_PHOTO_BADGE_MARGIN_DP - 24, 24, &white);
+  ct_avatar_snapshot (snapshot, widget, cx, cy, FACE, editor->uid, name, editor->photo_texture);
+  gsk_rounded_rect_init_from_rect (&disc, &box, 18);
+  ink = neo_toggle_append (snapshot, &disc, TRUE);
+  neo_snapshot_icon (snapshot, widget, "ct-camera-alt-symbolic", box.origin.x + 8, box.origin.y + 8, 20, &ink);
 }
 
 static void
 ed_photo_class_init (EdPhotoClass *klass)
 {
   GTK_WIDGET_CLASS (klass)->measure = ed_photo_measure;
-  GTK_WIDGET_CLASS (klass)->get_request_mode = ed_photo_get_request_mode;
   GTK_WIDGET_CLASS (klass)->snapshot = ed_photo_snapshot;
   gtk_widget_class_set_css_name (GTK_WIDGET_CLASS (klass), "ct-ed-photo");
 }
@@ -1264,7 +1208,7 @@ on_photo_tapped (NeoPressable *button, Editor *editor)
   if (editor->photo_bytes)
     labels[n++] = _("Remove photo");
   labels[n++] = editor->photo_bytes ? _("Select new photo") : _("Choose photo");
-  ct_list_dialog (editor->page, CT_DIALOG_APPCOMPAT, _("Change photo"), labels, n, TRUE, on_photo_action, editor);
+  ct_list_dialog (editor->page, _("Change photo"), labels, n, TRUE, on_photo_action, editor);
 }
 
 static GtkWidget *
@@ -1272,13 +1216,11 @@ photo_area (Editor *editor)
 {
   GtkWidget *photo = g_object_new (ED_TYPE_PHOTO, NULL);
   GtkWidget *button = neo_pressable_new (photo);
-  GdkRGBA ripple = ct_rgba (CT_RIPPLE_QC_TOOLBAR);
 
   ED_PHOTO (photo)->editor = editor;
   editor->photo = photo;
-  gtk_widget_add_css_class (button, "ct-ed-photo-button");
-  neo_pressable_set_ripple (NEO_PRESSABLE (button), NEO_RIPPLE_BOUNDED, 0);
-  neo_pressable_set_ripple_color (NEO_PRESSABLE (button), &ripple);
+  gtk_widget_set_halign (button, GTK_ALIGN_CENTER);
+  neo_pressable_set_ripple (NEO_PRESSABLE (button), NEO_RIPPLE_CIRCLE, FACE / 2);
   g_signal_connect (button, "clicked", G_CALLBACK (on_photo_tapped), editor);
   return button;
 }
@@ -1310,12 +1252,11 @@ update_account (Editor *editor)
     editor->book_uid = g_strdup (ct_store_default_book (editor->store));
   book = ct_store_get_book (editor->store, editor->book_uid);
   name = editor->profile ? _("My local profile") : book ? ct_book_label (book) : _("Device");
-  gtk_label_set_label (GTK_LABEL (editor->account_name), name);
+  neo_row_set_sub (editor->account_header, name);
   gtk_widget_set_visible (editor->account_expander, chooser);
-  gtk_widget_set_can_target (editor->account_header, chooser);
-  ct_tinted_icon_set (editor->account_icon, !book || book->is_local ? "ct-smartphone-symbolic"
-                                                                    : "ct-account-circle-symbolic",
-                      CT_C_ED_ACCOUNT_ICON);
+  gtk_list_box_row_set_activatable (GTK_LIST_BOX_ROW (editor->account_header), chooser);
+  gtk_image_set_from_icon_name (GTK_IMAGE (neo_row_get_badge (editor->account_header)),
+                                !book || book->is_local ? "ct-smartphone-symbolic" : "ct-account-circle-symbolic");
   description = g_strdup_printf ("%s\n%s", _("Saving to"), name);
   gtk_accessible_update_property (GTK_ACCESSIBLE (editor->account_header), GTK_ACCESSIBLE_PROPERTY_LABEL,
                                   description, -1);
@@ -1348,49 +1289,31 @@ on_account_chosen (int index, gpointer data)
 
 /* the account chooser: a new contact, not the profile, and more than one writable address book (§4.7.2) */
 static void
-on_account_header (NeoPressable *header, Editor *editor)
+on_account_header (GtkWidget *header, gpointer data)
 {
+  Editor *editor = data;
   g_autoptr(GPtrArray) books = writable_books (editor);
   const char *labels[16];
   guint n = MIN (books->len, 16);
 
   for (guint i = 0; i < n; i++)
     labels[i] = ct_book_label (books->pdata[i]);
-  ct_popup_show (GTK_WIDGET (header), labels, (int) n, CT_POPUP_BELOW, 0, 0, gtk_widget_get_width (GTK_WIDGET (header)),
-                 on_account_chosen, editor);
+  ct_popup_show (header, labels, (int) n, CT_POPUP_BELOW, on_account_chosen, editor);
 }
 
 static GtkWidget *
 account_header (Editor *editor)
 {
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *lines = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *header = neo_pressable_new (box);
-  GdkRGBA ripple = ct_rgba (CT_RIPPLE_APPCOMPAT);
+  GtkWidget *group = neo_group_new (NULL, NULL);
 
-  editor->account_icon = ct_tinted_icon_new ("ct-smartphone-symbolic", 24, CT_C_ED_ACCOUNT_ICON);
-  gtk_widget_set_valign (editor->account_icon, GTK_ALIGN_START);
-  gtk_widget_add_css_class (editor->account_icon, "ct-ed-account-icon");
-  gtk_box_append (GTK_BOX (box), editor->account_icon);
-  gtk_box_append (GTK_BOX (lines), ct_label (_("Saving to"), "ct-ed-account-type", 16));
-  editor->account_name = ct_label ("", "ct-ed-account-name", 14);
-  gtk_label_set_ellipsize (GTK_LABEL (editor->account_name), PANGO_ELLIPSIZE_END);
-  gtk_box_append (GTK_BOX (lines), editor->account_name);
-  gtk_widget_set_hexpand (lines, TRUE);
-  gtk_widget_add_css_class (lines, "ct-ed-account-lines");
-  gtk_box_append (GTK_BOX (box), lines);
-  editor->account_expander = ct_tinted_icon_new ("ct-expand-more-symbolic", 24, CT_C_ED_CHEVRON);
-  gtk_widget_add_css_class (editor->account_expander, "ct-ed-account-expander");
-  gtk_widget_set_valign (editor->account_expander, GTK_ALIGN_CENTER);
-  gtk_box_append (GTK_BOX (box), editor->account_expander);
-  gtk_widget_add_css_class (header, "ct-ed-account");
-  neo_pressable_set_ripple (NEO_PRESSABLE (header), NEO_RIPPLE_BOUNDED, 0);
-  neo_pressable_set_ripple_color (NEO_PRESSABLE (header), &ripple);
-  g_signal_connect (header, "clicked", G_CALLBACK (on_account_header), editor);
-  editor->account_header = header;
+  editor->account_header = neo_row_new (group, "ct-smartphone-symbolic", "purple", _("Saving to"), NULL);
+  editor->account_expander = gtk_image_new_from_icon_name ("ct-expand-more-symbolic");
+  gtk_image_set_pixel_size (GTK_IMAGE (editor->account_expander), 24);
+  neo_row_add_suffix (editor->account_header, editor->account_expander);
+  neo_row_on_activate (editor->account_header, on_account_header, editor);
   update_account (editor);
   g_signal_connect_swapped (editor->store, "books-changed", G_CALLBACK (update_account), editor);
-  return header;
+  return group;
 }
 
 /* ===== "More fields" and the read-only section ================================================================= */
@@ -1421,8 +1344,10 @@ on_more_fields (NeoPressable *button, Editor *editor)
 }
 
 static void
-on_legacy_long_pressed (NeoPressable *row, Editor *editor)
+on_legacy_long_pressed (GtkGestureLongPress *press, double x, double y, Editor *editor)
 {
+  GtkWidget *row = gtk_event_controller_get_widget (GTK_EVENT_CONTROLLER (press));
+
   ct_copy_text (GTK_WIDGET (row), g_object_get_data (G_OBJECT (row), "ct-copy"));
   ct_window_toast (editor->window, _("Text copied"));
 }
@@ -1447,28 +1372,16 @@ on_channel_changed (Editor *editor)
 static GtkWidget *
 channels_section (Editor *editor, EContact *prefill)
 {
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *icon_column = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *rows = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  GtkWidget *rows, *box = fields_card ("ct-message-symbolic", "green", _("Message"), &rows);
   JsonArray *services = ct_mnv_ui_ready () && im_form_usable (ct_mnv_im_form ()) ? ct_mnv_list ("im_services") : NULL;
-  GtkWidget *icon = ct_tinted_icon_new ("ct-message-symbolic", 24, CT_ED_ICON_COLOR);
 
   editor->channel_rows = g_ptr_array_new_with_free_func (channel_row_free);
-  gtk_widget_add_css_class (box, "ct-ed-section");
-  gtk_widget_set_size_request (icon_column, (int) CT_ED_KIND_ICON_COL_DP, -1);
-  gtk_widget_set_halign (icon, GTK_ALIGN_START);
-  gtk_widget_set_margin_start (icon, (int) CT_ED_KIND_ICON_START_DP);
-  gtk_widget_set_margin_top (icon, (int) CT_ED_KIND_ICON_TOP_DP);
-  gtk_box_append (GTK_BOX (icon_column), icon);
-  gtk_box_append (GTK_BOX (box), icon_column);
-  gtk_widget_set_hexpand (rows, TRUE);
-  gtk_box_append (GTK_BOX (box), rows);
   for (guint i = 0; services && i < json_array_get_length (services); i++)
     {
       JsonObject *service = json_array_get_object_element (services, i), *channel;
       ChannelRow *row = g_new0 (ChannelRow, 1);
-      GtkWidget *line = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-      GtkWidget *field, *title;
+      GtkWidget *line = gtk_box_new (GTK_ORIENTATION_VERTICAL, 6);
+      GtkWidget *field;
       g_autofree char *initial = NULL;
 
       row->id = g_strdup (ns_json_str (service, "id"));
@@ -1483,15 +1396,9 @@ channels_section (Editor *editor, EContact *prefill)
                                           : g_strdup (row->original);
       field = field_new (ns_json_str (service, "title"), initial, FALSE, GTK_INPUT_PURPOSE_FREE_FORM,
                          GTK_INPUT_HINT_NONE, G_CALLBACK (on_channel_changed), editor, &row->editable);
-      gtk_widget_set_hexpand (field, TRUE);
-      gtk_widget_add_css_class (line, "ct-ed-row");
+      /* the service's name stays over the id once the hint is gone */
+      gtk_box_append (GTK_BOX (line), ct_label (ns_json_str (service, "title"), "neo-row-sub"));
       gtk_box_append (GTK_BOX (line), field);
-      /* the service's name stays beside the id once the hint is gone, as the read-only IM rows show it */
-      title = ct_label (ns_json_str (service, "title"), "ct-ed-legacy-text", 16);
-      gtk_label_set_ellipsize (GTK_LABEL (title), PANGO_ELLIPSIZE_END);
-      gtk_widget_set_size_request (title, (int) CT_ED_TYPE_LABEL_W_DP, -1);
-      gtk_widget_set_valign (title, GTK_ALIGN_CENTER);
-      gtk_box_append (GTK_BOX (line), title);
       gtk_box_append (GTK_BOX (rows), line);
       row->line = line;
       g_ptr_array_add (editor->channel_rows, row);
@@ -1542,7 +1449,7 @@ on_imports (JsonObject *root, const char *err, gpointer data)
       if (!provider)
         continue;
       text = ct_mnv_textf ("import_link", (const char *const[]) { "provider", ns_json_str (provider, "label"), NULL });
-      button = ct_text_button (text, "ct-ed-link");
+      button = neo_text_button_new (text);
       gtk_widget_set_halign (button, GTK_ALIGN_START);
       link = g_new0 (Link, 1);
       link->editor = editor;
@@ -1558,13 +1465,11 @@ static GtkWidget *
 legacy_section (Editor *editor)
 {
   GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  g_autofree char *title = g_utf8_strup (_("Can’t update this info"), -1);
+  GtkWidget *group = neo_group_new (box, _("Can’t update this info"));
   static const CtKind kinds[] = { CT_KIND_IM, CT_KIND_SIP };
   static const char *const icons[] = { "ct-message-symbolic", "ct-dialer-sip-symbolic" };
   gboolean any = FALSE;
 
-  gtk_widget_add_css_class (box, "ct-ed-legacy");
-  gtk_box_append (GTK_BOX (box), ct_label (title, "ct-ed-legacy-title", 11));
   for (guint k = 0; k < G_N_ELEMENTS (kinds); k++)
     {
       g_autoptr(GPtrArray) items = ct_contact_get_items (editor->original, kinds[k]);
@@ -1572,33 +1477,19 @@ legacy_section (Editor *editor)
       for (guint i = 0; i < items->len; i++)
         {
           CtItem *item = items->pdata[i];
-          GtkWidget *line;
+          GtkWidget *row;
+          GtkGesture *press;
 
           /* a chat channel's id is edited in the channels' rows above, not shown again here */
           if (kinds[k] == CT_KIND_IM && channel_row_of (editor, item->value))
             continue;
-          line = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-          GtkWidget *row = neo_pressable_new (line);
-          GtkWidget *icon = ct_tinted_icon_new (icons[k], 24, CT_ED_ICON_COLOR);
-          GtkWidget *value = ct_label (item->value, "ct-ed-legacy-text", 16);
-          GtkWidget *type = ct_label (kinds[k] == CT_KIND_IM && item->value2 ? item->value2
-                                                                             : _(ct_type_label (kinds[k], item->type,
-                                                                                                item->label)),
-                                      "ct-ed-legacy-text", 16);
-
-          gtk_widget_set_opacity (icon, i == 0 ? 0.38 : 0);
-          gtk_widget_add_css_class (icon, "ct-ed-legacy-icon");
-          gtk_box_append (GTK_BOX (line), icon);
-          gtk_label_set_ellipsize (GTK_LABEL (value), PANGO_ELLIPSIZE_END);
-          gtk_widget_set_hexpand (value, TRUE);
-          gtk_box_append (GTK_BOX (line), value);
-          gtk_label_set_ellipsize (GTK_LABEL (type), PANGO_ELLIPSIZE_END);
-          gtk_widget_set_size_request (type, (int) CT_ED_TYPE_LABEL_W_DP, -1);
-          gtk_box_append (GTK_BOX (line), type);
-          gtk_widget_add_css_class (row, "ct-ed-legacy-row");
+          row = neo_row_new (group, icons[k], "grey", item->value,
+                             kinds[k] == CT_KIND_IM && item->value2 ? item->value2
+                                                                    : ct_type_label (kinds[k], item->type, item->label));
+          press = gtk_gesture_long_press_new ();
           g_object_set_data_full (G_OBJECT (row), "ct-copy", g_strdup (item->value), g_free);
-          g_signal_connect (row, "long-pressed", G_CALLBACK (on_legacy_long_pressed), editor);
-          gtk_box_append (GTK_BOX (box), row);
+          g_signal_connect (press, "pressed", G_CALLBACK (on_legacy_long_pressed), editor);
+          gtk_widget_add_controller (row, GTK_EVENT_CONTROLLER (press));
           any = TRUE;
         }
     }
@@ -2102,10 +1993,8 @@ ct_editor_new (GtkWidget *window, const char *uid, EContact *prefill)
   GtkWidget *page = ct_page_new (window);
   GtkWidget *root = g_object_new (GTK_TYPE_BOX, "orientation", GTK_ORIENTATION_VERTICAL,
                                   "accessible-role", GTK_ACCESSIBLE_ROLE_DIALOG, NULL);
-  GtkWidget *toolbar, *actions, *title, *shadow, *frame;
+  GtkWidget *toolbar;
   GtkWidget *top = ct_window_top (window);
-  GtkWidget *more_label;
-  GdkRGBA ripple = ct_rgba (CT_RIPPLE_APPCOMPAT);
   EContact *loaded = NULL;
   GBytes *photo = NULL;
   g_autoptr(GPtrArray) labels = NULL;
@@ -2158,9 +2047,6 @@ ct_editor_new (GtkWidget *window, const char *uid, EContact *prefill)
       if (picture)
         e_contact_photo_free (picture);
     }
-  /* the photo's background: the card's own colour (it was opened from QuickContact) or #607d8b */
-  editor->photo_tint = !editor->is_new ? ct_avatar_header_color (editor->profile ? CT_PROFILE_UID : uid)
-                                       : CT_C_QC_DEFAULT_TINT;
   editor->name = ct_contact_get_name (prefill && editor->is_new ? prefill : editor->original);
   labels = ct_contact_dup_labels (editor->original);
   editor->labels = g_ptr_array_new_with_free_func (g_free);
@@ -2169,19 +2055,17 @@ ct_editor_new (GtkWidget *window, const char *uid, EContact *prefill)
 
   g_object_set_data_full (G_OBJECT (page), "ct-editor", editor, editor_free);
   ct_page_set_back_handler (CT_PAGE (page), on_back, editor);
-  gtk_widget_add_css_class (page, "ct-editor");
 
-  /* the toolbar: ✕ "Cancel", the title 72 dp in, SAVE flush with the end (§4.5) */
-  toolbar = ct_page_toolbar (CT_PAGE (page), "ct-editor-toolbar", "ct-close-symbolic", _("Cancel"),
-                             editor->is_new ? _("Create new contact") : _("Edit contact"), &actions, &title);
-  editor->save = ct_text_button (_("Save"), "ct-editor-save");
+  /* the bar: ✕ "Cancel", the title, Save */
+  toolbar = ct_page_toolbar (CT_PAGE (page), editor->is_new ? _("Create new contact") : _("Edit contact"), TRUE);
+  editor->save = neo_text_button_new (_("Save"));
   gtk_widget_set_valign (editor->save, GTK_ALIGN_CENTER);
   g_signal_connect (editor->save, "clicked", G_CALLBACK (on_save), editor);
-  gtk_box_append (GTK_BOX (actions), editor->save);
+  gtk_box_append (GTK_BOX (toolbar), editor->save);
   gtk_box_append (GTK_BOX (root), toolbar);
 
   editor->content = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_add_css_class (editor->content, "ct-ed-content");
+  gtk_widget_add_css_class (editor->content, "neo-column");
   gtk_box_append (GTK_BOX (editor->content), photo_area (editor));
   set_photo (editor, photo);
   if (photo && (editor->profile || (editor->is_new && prefill)))
@@ -2199,13 +2083,9 @@ ct_editor_new (GtkWidget *window, const char *uid, EContact *prefill)
   load_rows (editor, editor->is_new && prefill ? prefill : editor->original,
              !editor->is_new ? prefill : NULL);
 
-  /* "More fields": 54 dp, 72 dp in, 16 sp #81b5bc */
-  more_label = ct_label (_("More fields"), "ct-ed-more-text", 16);
-  gtk_widget_set_valign (more_label, GTK_ALIGN_CENTER);
-  editor->more_fields = neo_pressable_new (more_label);
-  gtk_widget_add_css_class (editor->more_fields, "ct-ed-more");
-  neo_pressable_set_ripple (NEO_PRESSABLE (editor->more_fields), NEO_RIPPLE_BOUNDED, 0);
-  neo_pressable_set_ripple_color (NEO_PRESSABLE (editor->more_fields), &ripple);
+  editor->more_fields = neo_button_new (_("More fields"), FALSE);
+  gtk_widget_set_halign (editor->more_fields, GTK_ALIGN_CENTER);
+  gtk_widget_set_margin_bottom (editor->more_fields, 18);
   g_signal_connect (editor->more_fields, "clicked", G_CALLBACK (on_more_fields), editor);
   gtk_box_append (GTK_BOX (editor->content), editor->more_fields);
   editor->legacy = legacy_section (editor);
@@ -2216,16 +2096,7 @@ ct_editor_new (GtkWidget *window, const char *uid, EContact *prefill)
   editor->scroll = spongy_scroll_view_new ();
   spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (editor->scroll), editor->content);
   gtk_widget_set_vexpand (editor->scroll, TRUE);
-  frame = gtk_overlay_new ();
-  gtk_overlay_set_child (GTK_OVERLAY (frame), editor->scroll);
-  /* the toolbar's 4 dp elevation over the content */
-  shadow = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_add_css_class (shadow, "ct-ed-toolbar-shadow");
-  gtk_widget_set_valign (shadow, GTK_ALIGN_START);
-  gtk_widget_set_can_target (shadow, FALSE);
-  gtk_overlay_add_overlay (GTK_OVERLAY (frame), shadow);
-  gtk_widget_set_vexpand (frame, TRUE);
-  gtk_box_append (GTK_BOX (root), frame);
+  gtk_box_append (GTK_BOX (root), editor->scroll);
   gtk_widget_set_vexpand (root, TRUE);
   gtk_box_append (GTK_BOX (page), root);
 

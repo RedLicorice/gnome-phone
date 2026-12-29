@@ -603,6 +603,44 @@ neo_main_button_new (const char *icon, const char *name)
   return button;
 }
 
+/* ---- a search ---- */
+
+static void
+on_search_text (GtkEditable *entry, GtkWidget *clear)
+{
+  gtk_widget_set_visible (clear, *gtk_editable_get_text (entry) != '\0');
+}
+
+static void
+on_search_clear (GtkWidget *clear, GtkWidget *entry)
+{
+  gtk_editable_set_text (GTK_EDITABLE (entry), "");
+  gtk_widget_grab_focus (entry);
+}
+
+GtkWidget *
+neo_search_new (const char *hint, GCallback back, gpointer data, GtkWidget **entry)
+{
+  GtkWidget *bar = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
+  GtkWidget *clear = neo_icon_button_new ("window-close-symbolic");
+
+  *entry = gtk_text_new ();
+  gtk_widget_add_css_class (bar, "neo-field");
+  gtk_widget_add_css_class (bar, "neo-search");
+  gtk_widget_set_valign (bar, GTK_ALIGN_CENTER);
+  gtk_text_set_placeholder_text (GTK_TEXT (*entry), hint);
+  gtk_accessible_update_property (GTK_ACCESSIBLE (*entry), GTK_ACCESSIBLE_PROPERTY_LABEL, hint, -1);
+  gtk_widget_set_hexpand (*entry, TRUE);
+  neo_header_add_back (bar, back, data);
+  gtk_box_append (GTK_BOX (bar), *entry);
+  set_name (clear, _("Clear"));
+  gtk_widget_set_visible (clear, FALSE);
+  g_signal_connect (*entry, "changed", G_CALLBACK (on_search_text), clear);
+  g_signal_connect (clear, "clicked", G_CALLBACK (on_search_clear), *entry);
+  gtk_box_append (GTK_BOX (bar), clear);
+  return bar;
+}
+
 /* ---- an empty page --------------------------------------------------------------------------------------------- */
 
 GtkWidget *
@@ -687,4 +725,57 @@ neo_avatar_append (GtkSnapshot *snapshot, GtkWidget *widget, double cx, double c
     }
   else
     neo_snapshot_icon (snapshot, widget, icon, cx - diameter * 0.3, cy - diameter * 0.3, diameter * 0.6, &ink);
+}
+
+void
+neo_check_append (GtkSnapshot *snapshot, GtkWidget *widget, double cx, double cy, gboolean checked)
+{
+  GskRoundedRect disc;
+  GdkRGBA ink;
+
+  gsk_rounded_rect_init_from_rect (&disc, &GRAPHENE_RECT_INIT ((float) cx - 12, (float) cy - 12, 24, 24), 12);
+  if (checked)
+    {
+      ink = neo_toggle_append (snapshot, &disc, TRUE);
+      neo_snapshot_icon (snapshot, widget, "object-select-symbolic", cx - 8, cy - 8, 16, &ink);
+      return;
+    }
+  ink = neo_color (NEO_OUTLINE);
+  gtk_snapshot_append_border (snapshot, &disc, (float[]) { 2, 2, 2, 2 }, (GdkRGBA[]) { ink, ink, ink, ink });
+}
+
+#define THUMB_WIDTH     4
+#define THUMB_END       5       /* in the card's margin */
+#define BUBBLE          88
+
+void
+neo_fast_scroller_append (GtkSnapshot *snapshot, GtkWidget *widget, double top, gboolean held, PangoLayout *section)
+{
+  float x = gtk_widget_get_width (widget) - THUMB_END - THUMB_WIDTH;
+  graphene_rect_t thumb = GRAPHENE_RECT_INIT (x, (float) top, THUMB_WIDTH, NEO_FAST_SCROLLER_THUMB), box;
+  graphene_size_t round = GRAPHENE_SIZE_INIT (BUBBLE / 2.0f, BUBBLE / 2.0f), square = GRAPHENE_SIZE_INIT (0, 0);
+  GdkRGBA color = neo_color (held ? NEO_PRIMARY : NEO_ON_SURFACE_VARIANT), fill, ink;
+  GskRoundedRect shape;
+  int width, height;
+
+  gsk_rounded_rect_init_from_rect (&shape, &thumb, 2);
+  gtk_snapshot_push_rounded_clip (snapshot, &shape);
+  gtk_snapshot_append_color (snapshot, &color, &thumb);
+  gtk_snapshot_pop (snapshot);
+  if (!held || !section)
+    return;
+  /* the bubble: a teardrop pointing at the thumb, left of it, its foot level with the thumb's centre */
+  box = GRAPHENE_RECT_INIT (x - BUBBLE, MAX ((float) top + NEO_FAST_SCROLLER_THUMB / 2.0f - BUBBLE, 0), BUBBLE, BUBBLE);
+  fill = neo_color (NEO_SURFACE_CONTAINER_HIGHEST);
+  ink = neo_color (NEO_PRIMARY);
+  gsk_rounded_rect_init (&shape, &box, &round, &round, &square, &round);
+  gtk_snapshot_push_rounded_clip (snapshot, &shape);
+  gtk_snapshot_append_color (snapshot, &fill, &box);
+  gtk_snapshot_pop (snapshot);
+  pango_layout_get_pixel_size (section, &width, &height);
+  gtk_snapshot_save (snapshot);
+  gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT (box.origin.x + (BUBBLE - width) / 2.0f,
+                                                          box.origin.y + (BUBBLE - height) / 2.0f));
+  gtk_snapshot_append_layout (snapshot, section, &ink);
+  gtk_snapshot_restore (snapshot);
 }

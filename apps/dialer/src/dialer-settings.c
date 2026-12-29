@@ -451,7 +451,7 @@ fill_blocked (GtkWidget *rows)
     {
       g_autofree char *shown = phone_number_format (numbers[i], blocked_country ());
       GtkWidget *row = neo_row_new (rows, "dialer-block-symbolic", "grey", shown, NULL);
-      GtkWidget *unblock = neo_icon_button_new ("dialer-close-symbolic");
+      GtkWidget *unblock = neo_icon_button_new ("window-close-symbolic");
 
       gtk_accessible_update_property (GTK_ACCESSIBLE (unblock), GTK_ACCESSIBLE_PROPERTY_LABEL, _("Unblock"), -1);
       g_object_set_data_full (G_OBJECT (unblock), "number", g_strdup (numbers[i]), g_free);

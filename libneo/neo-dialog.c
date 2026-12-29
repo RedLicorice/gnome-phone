@@ -24,6 +24,8 @@ struct _NeoDialog {
   GtkEventController *keys;   /* the window's, while the dialog is up */
   gboolean   closing;
   gboolean   flush;
+  NeoDialogAccept accept;       /* may refuse a button's response, or NULL */
+  gpointer accept_data;
 };
 
 G_DEFINE_FINAL_TYPE (NeoDialog, neo_dialog, GTK_TYPE_WIDGET)
@@ -175,7 +177,10 @@ on_key (GtkEventControllerKey *keys, guint keyval, guint keycode, GdkModifierTyp
 static void
 on_button (NeoPressable *button, NeoDialog *self)
 {
-  neo_dialog_respond (self, GPOINTER_TO_INT (g_object_get_data (G_OBJECT (button), "neo-response")));
+  int response = GPOINTER_TO_INT (g_object_get_data (G_OBJECT (button), "neo-response"));
+
+  if (!self->accept || response == NEO_RESPONSE_CANCEL || self->accept (self, response, self->accept_data))
+    neo_dialog_respond (self, response);
 }
 
 /* ---- GObject --------------------------------------------------------------------------------------------------- */
@@ -283,6 +288,13 @@ neo_dialog_add_button (NeoDialog *self, const char *label, int response)
   gtk_box_append (GTK_BOX (self->buttons), button);
   gtk_widget_set_visible (self->buttons, TRUE);
   return button;
+}
+
+void
+neo_dialog_set_accept (NeoDialog *self, NeoDialogAccept accept, gpointer data)
+{
+  self->accept = accept;
+  self->accept_data = data;
 }
 
 void

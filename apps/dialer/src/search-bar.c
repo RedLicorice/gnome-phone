@@ -345,7 +345,7 @@ dialer_search_bar_init (DialerSearchBar *self)
   gtk_widget_add_css_class (self->field, "dialer-search-field");
   gtk_text_set_placeholder_text (GTK_TEXT (self->field), _("Search contacts"));
   gtk_widget_set_parent (self->field, GTK_WIDGET (self));
-  self->clear = icon_button (self, "dialer-close-symbolic", _("Clear search"));
+  self->clear = icon_button (self, "window-close-symbolic", _("Clear search"));
   gtk_widget_set_visible (self->clear, FALSE);
   g_signal_connect_swapped (self->mic, "clicked", G_CALLBACK (on_voice), self);
   g_signal_connect_swapped (self->menu, "clicked", G_CALLBACK (on_menu), self);

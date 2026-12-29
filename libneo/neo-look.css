@@ -6,7 +6,8 @@
  * First the shape and the type of each part, the same in every look; then each family of looks' colours, matched by the
  * window class libneo puts on (neo_window_mark_look): neo-stock (the default theme, by day and by night), neo-glass
  * («Vetro», «AMOLED nero») or neo-ren (Rinascimento, by day and by night). Colours are the look's (@neo_*, neo-style.c
- * from tools/theme/palette.json and neo-looks-stock.h); the alphas are the recipe.
+ * from tools/theme/palette.json and neo-looks-stock.h); the alphas are the recipe. Type is in pt (0.75 of the px it is
+ * drawn at), never px: that is what the owner's font size (Settings › Display) scales.
  *
  * The parts, by class:
  *   neo-ground                   a page or sheet laid over another page: the window's own ground, opaque
@@ -24,6 +25,8 @@
  *   neo-glyph (+ neo-tint-*)     a small glyph in a tint, with no disc
  *   neo-chip                     a small pill
  *   neo-field, neo-entry         what one types in: a filled box, the accent's ring while it has the focus
+ *   neo-search                   the search, a pill of a field over a page's bar (neo_search_new)
+ *   neo-hint                     a field's or a pick's text while it holds nothing
  *   neo-button (+ neo-on)        a pill button (neo_button_new); neo-on: the page's one main action
  *   neo-text-button              a dialog's or a bar's action in words
  *   neo-menu > neo-menu-item     a drop-down or a context menu
@@ -32,7 +35,8 @@
  *   neo-empty                    an empty page: a badge, a sentence, a button (neo_empty_new)
  *   neo-on                       what is on or the owner's own: gold glass (glass), a gold rule (Rinascimento)
  *   neo-picked, neo-strong       a selected item (the accent's ring); what wants attention in a row (unread)
- *   neo-accent, neo-danger       the accent, and the alarm colour, on text or a glyph */
+ *   neo-accent, neo-danger       the accent, and the alarm colour, on text or a glyph
+ *   neo-over-photo               buttons over a picture (with a dark gradient under them): white in every look */
 
 /* ==== every look: the shape and the type ==== */
 
@@ -49,21 +53,21 @@ window.neo { font-weight: 400; }
 .neo-header { min-height: 56px; padding: 0 4px; }
 .neo-header .neo-large-title { margin-left: 22px; }
 .neo-header .neo-icon-button + .neo-large-title { margin-left: 6px; }
-.neo-large-title { font-size: 30px; font-weight: 800; }
-.neo-head { font-size: 20px; font-weight: 700; margin-left: 4px; }
+.neo-large-title { font-size: 22.5pt; font-weight: 800; }
+.neo-head { font-size: 15pt; font-weight: 700; margin-left: 4px; }
 .neo-big-title-block { padding: 4px 26px 18px 26px; }
-.neo-big-title { font-size: 36px; font-weight: 700; }
+.neo-big-title { font-size: 27pt; font-weight: 700; }
 .neo-column { padding: 6px 0 24px 0; }
-.neo-group-title { font-size: 14px; font-weight: 600; margin: 4px 30px 8px 30px; }
-.neo-note { font-size: 14px; font-weight: 500; margin: -8px 30px 18px 30px; }
+.neo-group-title { font-size: 10.5pt; font-weight: 600; margin: 4px 30px 8px 30px; }
+.neo-note { font-size: 10.5pt; font-weight: 500; margin: -8px 30px 18px 30px; }
 
 /* --- cards and rows */
 .neo-card, .neo-list { border-radius: 18px; }
 .neo-group { margin: 0 14px 18px 14px; }
 .neo-group > row, .neo-card > row { background: transparent; }
 .neo-row { padding: 16px 20px; min-height: 24px; }
-.neo-row-title { font-size: 18px; font-weight: 600; }
-.neo-row-sub { font-size: 14px; font-weight: 500; }
+.neo-row-title { font-size: 13.5pt; font-weight: 600; }
+.neo-row-sub { font-size: 10.5pt; font-weight: 500; }
 window.neo .neo-row:disabled { opacity: 0.45; }
 /* no :hover: on a touch screen it stays on the row a swipe started on; pressed only */
 .neo-card > row:active { background-color: alpha(currentColor, 0.10); }
@@ -77,24 +81,28 @@ separator.neo-inset-icon { margin-left: 78px; }
   background-repeat: no-repeat; background-size: calc(100% - 100px) 1px; background-position: 78px 0; }
 .neo-badge { min-width: 40px; min-height: 40px; border-radius: 999px; }
 .neo-badge.large { min-width: 88px; min-height: 88px; }
-.neo-chip { border-radius: 999px; padding: 3px 10px; font-size: 13px; font-weight: 500; }
+.neo-chip { border-radius: 999px; padding: 3px 10px; font-size: 9.75pt; font-weight: 500; }
 
 /* --- buttons: words in sentence case, at least 48 px to touch */
 .neo-button { border-radius: 999px; min-height: 48px; padding: 0 24px; }
-.neo-button, .neo-button label { font-size: 16px; font-weight: 600; }
+.neo-button, .neo-button label { font-size: 12pt; font-weight: 600; }
 .neo-text-button { min-height: 48px; padding: 0 14px; border-radius: 999px; }
-.neo-text-button, .neo-text-button label { font-size: 16px; font-weight: 700; }
+.neo-text-button, .neo-text-button label { font-size: 12pt; font-weight: 700; }
 .neo-button:disabled, .neo-text-button:disabled, .neo-icon-button:disabled { opacity: 0.45; }
 
 /* --- what one types in */
 .neo-field, .neo-entry {
-  border-radius: 14px; min-height: 48px; padding: 0 14px; border: none; outline: none; font-size: 16px; font-weight: 500; }
-.neo-field text, .neo-entry text { font-size: 16px; font-weight: 500; }
+  border-radius: 14px; min-height: 48px; padding: 0 14px; border: none; outline: none; font-size: 12pt; font-weight: 500; }
+.neo-field text, .neo-entry text { font-size: 12pt; font-weight: 500; }
+.neo-field textview, .neo-field textview > text { background: none; color: inherit; }
+.neo-search { border-radius: 999px; margin: 4px 14px; padding: 0; }
+.neo-hint { font-size: 12pt; font-weight: 500; }
+.neo-hint, .neo-field placeholder, .neo-entry placeholder { color: inherit; opacity: 0.6; }
 
 /* --- what floats: dialogs, menus, toasts */
 .neo-dialog { border-radius: 26px; padding: 24px 24px 12px 24px; }
-.neo-dialog-title { font-size: 22px; font-weight: 700; margin-bottom: 12px; }
-.neo-dialog-message { font-size: 16px; font-weight: 400; }
+.neo-dialog-title { font-size: 16.5pt; font-weight: 700; margin-bottom: 12px; }
+.neo-dialog-message { font-size: 12pt; font-weight: 400; }
 .neo-dialog-buttons { margin-top: 12px; margin-right: -10px; }
 /* a dialog's rows, edge to edge in its card (neo_dialog_add_list) */
 .neo-dialog-list { margin: 0 -24px; }
@@ -104,19 +112,22 @@ separator.neo-inset-icon { margin-left: 78px; }
 .neo-dialog-list separator { min-height: 1px; margin-right: 24px; background-color: alpha(currentColor, 0.10); }
 .neo-menu { border-radius: 18px; padding: 8px 0; }
 .neo-menu-item { min-height: 48px; padding: 0 20px; }
-.neo-menu-item, .neo-menu-item label { font-size: 16px; font-weight: 500; }
-.neo-menu-title { font-size: 14px; font-weight: 600; padding: 8px 20px; }
+.neo-menu-item, .neo-menu-item label { font-size: 12pt; font-weight: 500; }
+.neo-menu-title { font-size: 10.5pt; font-weight: 600; padding: 8px 20px; }
 .neo-sheet { border-radius: 26px 26px 0 0; }
 .neo-toast { border-radius: 999px; min-height: 48px; padding: 0 20px; }
-.neo-toast, .neo-toast label { font-size: 14px; font-weight: 500; }
+.neo-toast, .neo-toast label { font-size: 10.5pt; font-weight: 500; }
 
 /* --- an empty page */
 .neo-empty { padding: 24px 32px; }
-.neo-empty-text { font-size: 18px; font-weight: 600; margin-top: 18px; }
+.neo-empty-text { font-size: 13.5pt; font-weight: 600; margin-top: 18px; }
 .neo-empty .neo-button { margin-top: 24px; }
 
 /* --- the bottom bar (drawn by NeoNavBar) */
-.neo-nav-label { font-size: 12px; font-weight: 600; }
+.neo-nav-label { font-size: 9pt; font-weight: 600; }
+
+/* --- over a picture, by day as by night */
+window.neo .neo-over-photo .neo-icon-button, window.neo .neo-over-photo .neo-icon-button image { color: white; }
 
 /* ==== the stock look: Settings' white cards on grey, dark grey ones on black, coloured badges ==== */
 
@@ -261,7 +272,7 @@ window.neo-ren .neo-li-last {
   border-bottom-left-radius: 20px; border-bottom-right-radius: 20px; }
 window.neo-ren .neo-large-title, window.neo-ren .neo-head, window.neo-ren .neo-big-title {
   font-weight: 700; color: @neo_gold_hi; letter-spacing: 0.5px; }
-window.neo-ren .neo-group-title { color: @neo_gold; font-size: 12px; letter-spacing: 2px; }
+window.neo-ren .neo-group-title { color: @neo_gold; font-size: 9pt; letter-spacing: 2px; }
 window.neo-ren .neo-row-title { color: @neo_ink; }
 window.neo-ren .neo-row-sub, window.neo-ren .neo-note, window.neo-ren .neo-empty-text { color: alpha(@neo_ink, 0.7); }
 window.neo-ren .neo-card separator, window.neo-ren .neo-li > separator { background-color: alpha(@neo_line, 0.12); }

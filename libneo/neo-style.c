@@ -864,6 +864,14 @@ neo_layout_set_font (PangoLayout *layout, double size, int weight)
   pango_font_description_free (font);
 }
 
+double
+neo_text_size (PangoLayout *layout, double size)
+{
+  double dpi = pango_cairo_context_get_resolution (pango_layout_get_context (layout));    /* 96 by the font size chosen */
+
+  return dpi > 0 ? size * dpi / 96 : size;
+}
+
 void
 neo_label_set_font_padding (GtkWidget *label, double size)
 {

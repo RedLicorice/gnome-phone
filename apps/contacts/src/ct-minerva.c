@@ -15,8 +15,8 @@
 
 typedef struct {
   GtkWidget *card, *window, *busy, *title, *body;
+  GtkWidget *group;             /* the card of rows entry_row adds to */
   char *uid, *name;             /* the contact */
-  guint32 tint;                 /* the card title's colour */
   JsonObject *person;           /* the "person" of `people by-contact` (a ref): {id, voiceprint, faces}, NULL until it
                                  * answered */
   JsonObject *voice;            /* `people voice-status` (a ref), NULL until it answered */
@@ -27,6 +27,7 @@ typedef struct {
   int ops;                      /* actions running */
   gboolean loading, again;      /* a load running, and another wanted after it */
   guint loads;                  /* loads started */
+  guint role_at;                /* which of the role's choices is chosen; past the last one: none */
   gboolean role_busy;           /* a change of the role or its flags is running, or the card was not read since */
   guint role_wait;              /* the first load that reads the card as the change left it, 0 while it runs */
   guint poll;
@@ -206,68 +207,42 @@ op_begin (M *m, const char *busy, const char *done)
 
 /* ---- widgets ---- */
 
+/* a line that is no row, as long as it takes */
 static GtkWidget *
-text_label (const char *text, const char *css_class, double size)
+text_label (const char *text, const char *css_class)
 {
-  GtkWidget *label = ct_label (text, css_class, size);
+  GtkWidget *label = ct_label (text, css_class);
 
+  gtk_label_set_ellipsize (GTK_LABEL (label), PANGO_ELLIPSIZE_NONE);
   gtk_label_set_wrap (GTK_LABEL (label), TRUE);
   gtk_label_set_wrap_mode (GTK_LABEL (label), PANGO_WRAP_WORD_CHAR);
-  gtk_label_set_xalign (GTK_LABEL (label), 0);
-  gtk_widget_set_hexpand (label, TRUE);
   return label;
 }
 
-static void
-pad (GtkWidget *widget)
-{
-  gtk_widget_set_margin_start (widget, (int) CT_QC_ENTRY_PAD_START_DP);
-  gtk_widget_set_margin_end (widget, (int) CT_QC_ENTRY_PAD_END_DP);
-}
-
+/* a card of rows under a heading: entry_row's go to it */
 static void
 heading (M *m, const char *text)
 {
-  GtkWidget *label = ct_label (text, "ct-qc-minerva-heading", CT_QC_SUB_SP);
-
-  gtk_widget_set_margin_start (label, (int) CT_QC_ENTRY_PAD_START_DP);
-  gtk_box_append (GTK_BOX (m->body), label);
+  m->group = neo_group_new (m->body, text);
 }
 
-/* a row of the section: a header and a line under it, a tap on it does @clicked (a row that does nothing, or that is
- * not offered now, is dim and does not take the tap) */
+/* a row of the card under way; a tap on it does @clicked, one that is not offered now is greyed */
 static GtkWidget *
-entry_row (M *m, const char *title, const char *sub, GCallback clicked, gboolean enabled)
+entry_row (M *m, const char *icon, const char *tint, const char *title, const char *sub, NeoRowActivate clicked,
+           gboolean enabled)
 {
-  GtkWidget *lines = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *row = neo_pressable_new (lines);
-  GdkRGBA ripple = ct_rgba (CT_RIPPLE_FRAMEWORK);
+  GtkWidget *row = neo_row_new (m->group, icon, tint, title, sub);
 
-  gtk_box_append (GTK_BOX (lines), text_label (title, "ct-qc-entry-header", CT_QC_HEADER_SP));
-  if (sub && *sub)
-    gtk_box_append (GTK_BOX (lines), text_label (sub, "ct-qc-entry-sub", CT_QC_SUB_SP));
-  pad (lines);
-  gtk_widget_set_margin_top (lines, (int) CT_QC_ENTRY_PAD_TOP_DP);
-  gtk_widget_set_margin_bottom (lines, (int) CT_QC_ENTRY_PAD_BOTTOM_DP);
-  gtk_widget_add_css_class (row, "ct-qc-entry");
-  neo_pressable_set_ripple (NEO_PRESSABLE (row), NEO_RIPPLE_BOUNDED, 0);
-  neo_pressable_set_ripple_color (NEO_PRESSABLE (row), &ripple);
-  gtk_accessible_update_property (GTK_ACCESSIBLE (row), GTK_ACCESSIBLE_PROPERTY_LABEL, title, -1);
-  if (clicked && enabled)
-    g_signal_connect (row, "clicked", clicked, m);
-  else
-    {
-      gtk_widget_set_can_target (row, FALSE);
-      gtk_widget_add_css_class (row, "ct-qc-entry-off");
-    }
-  gtk_box_append (GTK_BOX (m->body), row);
+  if (clicked)
+    neo_row_on_activate (row, clicked, m);
+  gtk_widget_set_sensitive (row, enabled);
   return row;
 }
 
 static GtkWidget *
 action_button (const char *label, GCallback clicked, M *m)
 {
-  GtkWidget *button = ct_text_button (label, "ct-qc-minerva-action");
+  GtkWidget *button = neo_text_button_new (label);
 
   g_signal_connect (button, "clicked", clicked, m);
   return button;
@@ -531,7 +506,7 @@ on_channel (GtkWidget *row, gpointer data)
     {
       const char *const labels[] = { ct_mnv_text ("channel_edit"), ct_mnv_text ("channel_remove") };
 
-      ct_list_dialog (m->window, CT_DIALOG_APPCOMPAT, ns_json_str (channel, "title"), labels, 2, TRUE, channel_action,
+      ct_list_dialog (m->window, ns_json_str (channel, "title"), labels, 2, TRUE, channel_action,
                       ask_new (m, at, value));
     }
 }
@@ -549,8 +524,8 @@ channel_rows (M *m)
       JsonObject *channel = json_array_get_object_element (channels, i);
       g_autofree char *value = contact ? ct_contact_get_channel (contact, ct_mnv_channel_scheme (channel), ns_json_str (channel, "legacy_property"), ct_mnv_im_form ())
                                        : g_strdup ("");
-      GtkWidget *row = entry_row (m, ns_json_str (channel, "title"), *value ? value : ct_mnv_text ("channel_none"),
-                                  G_CALLBACK (on_channel), contact != NULL && im_form_usable (ct_mnv_im_form ()));
+      GtkWidget *row = entry_row (m, "ct-message-symbolic", neo_tint_name (ns_json_str (channel, "title")),
+                                  ns_json_str (channel, "title"), *value ? value : ct_mnv_text ("channel_none"), on_channel, contact != NULL && im_form_usable (ct_mnv_im_form ()));
 
       g_object_set_data (G_OBJECT (row), "ct-channel", GUINT_TO_POINTER (i));
     }
@@ -561,7 +536,8 @@ channel_rows (M *m)
     {
       JsonObject *invite = json_array_get_object_element (invites, i);
 
-      entry_row (m, ns_json_str (invite, "title"), ns_json_str (invite, "note"), NULL, FALSE);
+      entry_row (m, "ct-person-add-symbolic", "green", ns_json_str (invite, "title"), ns_json_str (invite, "note"), NULL,
+                 FALSE);
     }
 }
 
@@ -600,31 +576,43 @@ role_read (M *m)
   render (m);
 }
 
-/* A role or a box was changed: all of it, as the widgets now say it, goes to the signer. The widgets wait until the
+/* A role or a flag was changed: all of it, as the widgets now say it, goes to the signer. The widgets wait until the
  * card was read again, which draws them from what it then says (also after a refusal). */
 static void
 role_changed (GtkWidget *controls)
 {
   M *m = g_object_get_data (G_OBJECT (controls), "ct-m");
-  GtkWidget *pick = gtk_widget_get_first_child (controls);
+  GPtrArray *switches = g_object_get_data (G_OBJECT (controls), "ct-switches");
   JsonArray *choices = ns_json_arr (m->role, "choices");
-  guint at = gtk_drop_down_get_selected (GTK_DROP_DOWN (pick));
   g_autoptr (GStrvBuilder) flags = g_strv_builder_new ();
   g_auto (GStrv) on = NULL;
   g_autofree char *autonomy = NULL;
 
-  if (!choices || at >= json_array_get_length (choices))
+  if (!choices || m->role_at >= json_array_get_length (choices))
     return;
-  for (GtkWidget *box = gtk_widget_get_next_sibling (pick); box; box = gtk_widget_get_next_sibling (box))
-    if (gtk_check_button_get_active (GTK_CHECK_BUTTON (box)))
-      g_strv_builder_add (flags, g_object_get_data (G_OBJECT (box), "ct-flag"));
+  for (guint i = 0; i < switches->len; i++)
+    if (gtk_switch_get_active (switches->pdata[i]))
+      g_strv_builder_add (flags, g_object_get_data (switches->pdata[i], "ct-flag"));
   gtk_widget_set_sensitive (controls, FALSE);
   m->role_busy = TRUE;
   on = g_strv_builder_end (flags);
-  autonomy = g_strjoinv (",", on);   /* the boxes are the flags people role sent, in its order */
+  autonomy = g_strjoinv (",", on);   /* the switches are the flags people role sent, in its order */
   ct_mnv_role_set (G_OBJECT (m->card), m->uid,
-                   ns_json_str (json_array_get_object_element (choices, at), "id"), autonomy,
+                   ns_json_str (json_array_get_object_element (choices, m->role_at), "id"), autonomy,
                    role_done, ask_new (m, NULL, NULL));
+}
+
+static void
+on_role (GtkWidget *row, gpointer controls)
+{
+  M *m = g_object_get_data (G_OBJECT (controls), "ct-m");
+  guint at = (guint) gtk_list_box_row_get_index (GTK_LIST_BOX_ROW (row));
+
+  if (at == m->role_at)
+    return;
+  m->role_at = at;
+  neo_row_choose (row);
+  role_changed (controls);
 }
 
 static gboolean
@@ -636,55 +624,46 @@ has_flag (JsonArray *list, const char *id)
   return FALSE;
 }
 
-/* the role's picker and a box per autonomy flag, for a contact that has them (greyed while they cannot be changed) */
+/* the roles, one chosen, and a switch per autonomy flag, for a contact that has them (greyed while they cannot be
+ * changed) */
 static void
 role_controls (M *m)
 {
   JsonArray *choices = ns_json_arr (m->role, "choices"), *flags = ns_json_arr (m->role, "flags");
   JsonArray *on = ns_json_arr (m->role, "autonomy");
-  GtkStringList *labels;
-  GtkWidget *controls, *pick;
-  guint n = choices ? json_array_get_length (choices) : 0, selected;
+  GtkWidget *controls, *group;
+  GPtrArray *switches;
+  guint n = choices ? json_array_get_length (choices) : 0;
 
   if (!n || !flags || !json_array_get_length (flags))
     return;
   controls = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  pad (controls);
+  switches = g_ptr_array_new ();
   g_object_set_data (G_OBJECT (controls), "ct-m", m);
-  labels = gtk_string_list_new (NULL);
-  /* a card that needs confirming preselects nothing, so that any pick signs, also the role it now shows; a role
-   * that is not offered: the last choice, the one that gives the least */
-  selected = n - 1;
+  g_object_set_data_full (G_OBJECT (controls), "ct-switches", switches, (GDestroyNotify) g_ptr_array_unref);
+  /* a role that is not offered: the last choice, the one that gives the least. A card that needs confirming preselects
+   * nothing, so that any pick signs, also the role it now shows */
+  m->role_at = n - 1;
   for (guint i = 0; i < n; i++)
-    {
-      JsonObject *choice = json_array_get_object_element (choices, i);
-
-      gtk_string_list_append (labels, ns_json_str (choice, "label"));
-      if (!g_strcmp0 (ns_json_str (choice, "id"), ns_json_str (m->role, "role")))
-        selected = i;
-    }
+    if (!g_strcmp0 (ns_json_str (json_array_get_object_element (choices, i), "id"), ns_json_str (m->role, "role")))
+      m->role_at = i;
   if (!g_strcmp0 (ns_json_str (m->role, "state"), "invalid"))
-    {
-      /* a GtkDropDown always selects a row: "nothing" is a blank one after the choices, which signs nothing */
-      gtk_string_list_append (labels, "");
-      selected = n;
-    }
-  pick = gtk_drop_down_new (G_LIST_MODEL (labels), NULL);
-  gtk_drop_down_set_selected (GTK_DROP_DOWN (pick), selected);
-  g_signal_connect_object (pick, "notify::selected", G_CALLBACK (role_changed), controls, G_CONNECT_SWAPPED);
-  gtk_box_append (GTK_BOX (controls), pick);
+    m->role_at = n;
+  group = neo_group_new (controls, NULL);
+  for (guint i = 0; i < n; i++)
+    neo_row_on_activate (neo_row_new_choice (group, ns_json_str (json_array_get_object_element (choices, i), "label"),
+                                             i == m->role_at), on_role, controls);
+  group = neo_group_new (controls, NULL);
   for (guint i = 0; i < json_array_get_length (flags); i++)
     {
       JsonObject *flag = json_array_get_object_element (flags, i);
-      GtkWidget *box = gtk_check_button_new ();
+      GtkWidget *row, *control = neo_row_new_switch (group, ns_json_str (flag, "label"), NULL,
+                                                     has_flag (on, ns_json_str (flag, "id")), &row);
 
-      gtk_check_button_set_child (GTK_CHECK_BUTTON (box),
-                                  text_label (ns_json_str (flag, "label"), "ct-qc-entry-sub", CT_QC_SUB_SP));
-      gtk_check_button_set_active (GTK_CHECK_BUTTON (box), has_flag (on, ns_json_str (flag, "id")));
-      gtk_widget_set_sensitive (box, selected < n);   /* a box is signed with a role */
-      g_object_set_data_full (G_OBJECT (box), "ct-flag", g_strdup (ns_json_str (flag, "id")), g_free);
-      g_signal_connect_object (box, "toggled", G_CALLBACK (role_changed), controls, G_CONNECT_SWAPPED);
-      gtk_box_append (GTK_BOX (controls), box);
+      gtk_widget_set_sensitive (row, m->role_at < n);   /* a flag is signed with a role */
+      g_object_set_data_full (G_OBJECT (control), "ct-flag", g_strdup (ns_json_str (flag, "id")), g_free);
+      g_signal_connect_object (control, "notify::active", G_CALLBACK (role_changed), controls, G_CONNECT_SWAPPED);
+      g_ptr_array_add (switches, control);
     }
   gtk_widget_set_sensitive (controls, !m->role_busy
                             && json_object_get_boolean_member_with_default (m->role, "editable", FALSE));
@@ -699,49 +678,43 @@ role_rows (M *m)
 
   if (!m->role || !*ns_json_str (m->role, "text"))
     return;
-  label = text_label (ns_json_str (m->role, "text"), json_object_get_boolean_member_with_default (m->role, "warning", FALSE)
-                      ? "ct-qc-entry-header" : "ct-qc-entry-sub", CT_QC_SUB_SP);
-  pad (label);
-  gtk_widget_set_margin_top (label, (int) CT_QC_ENTRY_PAD_TOP_DP);
+  label = text_label (ns_json_str (m->role, "text"), "neo-note");
+  if (json_object_get_boolean_member_with_default (m->role, "warning", FALSE))
+    gtk_widget_add_css_class (label, "neo-danger");
   gtk_box_append (GTK_BOX (m->body), label);
   role_controls (m);
-
   if (*ns_json_str (m->role, "note"))
-    {
-      label = text_label (ns_json_str (m->role, "note"), "ct-qc-entry-sub", CT_QC_SUB_SP);
-      pad (label);
-      gtk_widget_set_margin_bottom (label, (int) CT_QC_ENTRY_PAD_BOTTOM_DP);
-      gtk_box_append (GTK_BOX (m->body), label);
-    }
+    gtk_box_append (GTK_BOX (m->body), text_label (ns_json_str (m->role, "note"), "neo-note"));
 }
 
 static void
 notebook_rows (M *m)
 {
-  GtkWidget *scroll, *label, *buttons;
+  GtkWidget *card = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0), *scroll, *buttons;
   g_autofree char *stripped = g_strstrip (g_strdup (m->text ? m->text : ""));
   gboolean empty = !*stripped;  /* the text itself shows as it is */
 
-  heading (m, ct_mnv_text ("notebook"));
-  label = text_label (empty ? ct_mnv_text ("notebook_empty") : m->text, "ct-qc-entry-text", CT_QC_SUB_SP);
-  pad (label);
+  gtk_box_append (GTK_BOX (m->body), neo_group_title_new (ct_mnv_text ("notebook")));
+  gtk_widget_add_css_class (card, "neo-card");
+  gtk_widget_add_css_class (card, "neo-group");
+  gtk_widget_add_css_class (card, "ct-notebook");
   scroll = gtk_scrolled_window_new ();
   gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
   gtk_scrolled_window_set_max_content_height (GTK_SCROLLED_WINDOW (scroll), ct_mnv_int ("max_height_dp"));
   gtk_scrolled_window_set_propagate_natural_height (GTK_SCROLLED_WINDOW (scroll), TRUE);
-  gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (scroll), label);
-  gtk_widget_set_margin_top (scroll, (int) CT_QC_ENTRY_PAD_TOP_DP);
-  gtk_box_append (GTK_BOX (m->body), scroll);
-
+  gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (scroll),
+                                 text_label (empty ? ct_mnv_text ("notebook_empty") : m->text, "neo-row-sub"));
+  gtk_box_append (GTK_BOX (card), scroll);
   buttons = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
   gtk_widget_set_halign (buttons, GTK_ALIGN_END);
-  pad (buttons);
-  gtk_widget_set_margin_bottom (buttons, (int) CT_QC_ENTRY_PAD_END_DP);
   if (!empty)
     gtk_box_append (GTK_BOX (buttons), action_button (ct_mnv_text ("clear"), G_CALLBACK (on_clear), m));
   gtk_box_append (GTK_BOX (buttons), action_button (ct_mnv_text ("edit"), G_CALLBACK (on_edit), m));
-  gtk_box_append (GTK_BOX (m->body), buttons);
+  gtk_box_append (GTK_BOX (card), buttons);
+  gtk_box_append (GTK_BOX (m->body), card);
 }
+
+#define VOICE_ICON "audio-input-microphone-symbolic"
 
 static void
 recognition_rows (M *m)
@@ -757,17 +730,17 @@ recognition_rows (M *m)
   const char *voice_text;
 
   heading (m, ct_mnv_text ("recognition"));
-  entry_row (m, ct_mnv_text ("faces_row"), faces_text, NULL, FALSE);
+  entry_row (m, "ct-person-symbolic", "yellow", ct_mnv_text ("faces_row"), faces_text, NULL, TRUE);
 
   if (m->voice && !running)
     voice_text = ct_mnv_text ("voice_off");
   else
     voice_text = ct_mnv_text (enrolled ? "voice_enrolled" : "voice_none");
-  entry_row (m, ct_mnv_text ("voice_row"), voice_text, NULL, FALSE);
+  entry_row (m, VOICE_ICON, "orange", ct_mnv_text ("voice_row"), voice_text, NULL, TRUE);
   if (running && !voice_flag (m, "enrolling"))
-    entry_row (m, ct_mnv_text ("voice_enroll"), NULL, G_CALLBACK (on_enroll), TRUE);
+    entry_row (m, "ct-add-symbolic", "green", ct_mnv_text ("voice_enroll"), NULL, on_enroll, TRUE);
   if (running && enrolled && !enrolling_here (m))
-    entry_row (m, ct_mnv_text ("voice_forget"), NULL, G_CALLBACK (on_voice_forget), TRUE);
+    entry_row (m, "ct-delete-symbolic", "red", ct_mnv_text ("voice_forget"), NULL, on_voice_forget, TRUE);
 
   if (!learning (m))
     learn_text = g_strdup (ct_mnv_text ("learn_off"));
@@ -775,25 +748,16 @@ recognition_rows (M *m)
     learn_text = ct_mnv_textf ("learn_progress", (const char *const[]) { "clips", clips, "need", need, NULL });
   else
     learn_text = ct_mnv_textf ("learn_progress_done", (const char *const[]) { "clips", clips, NULL });
-  entry_row (m, ct_mnv_text ("learn_row"), learn_text, G_CALLBACK (on_learn), running);
+  entry_row (m, VOICE_ICON, "purple", ct_mnv_text ("learn_row"), learn_text, on_learn, running);
   if (voice_int (learn, "learned") > 0)
-    entry_row (m, ct_mnv_text ("clips_forget"), NULL, G_CALLBACK (on_clips), TRUE);
+    entry_row (m, "ct-delete-symbolic", "red", ct_mnv_text ("clips_forget"), NULL, on_clips, TRUE);
 }
 
 static void
 set_title (M *m, const char *text)
 {
-  GdkRGBA color = ct_rgba (m->tint);
-  PangoAttrList *attrs = pango_attr_list_new ();
-
   gtk_label_set_text (GTK_LABEL (m->title), text);
   gtk_widget_set_visible (m->title, text && *text);
-  /* the theme colour, which no style sheet knows (as QuickContact's card_new) */
-  pango_attr_list_insert (attrs, pango_attr_foreground_new ((guint16) (color.red * 65535),
-                                                            (guint16) (color.green * 65535),
-                                                            (guint16) (color.blue * 65535)));
-  gtk_label_set_attributes (GTK_LABEL (m->title), attrs);
-  pango_attr_list_unref (attrs);
 }
 
 static void
@@ -1007,11 +971,8 @@ ct_minerva_card_new (GtkWidget *window, const char *uid)
   m->window = window;
   m->uid = g_strdup (uid);
   m->card = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_add_css_class (m->card, "ct-qc-card");
-  gtk_widget_set_overflow (m->card, GTK_OVERFLOW_HIDDEN);
   gtk_widget_set_visible (m->card, FALSE);
-  m->title = ct_label ("", "ct-qc-card-title", CT_QC_CARD_TITLE_SP);
-  gtk_label_set_ellipsize (GTK_LABEL (m->title), PANGO_ELLIPSIZE_END);
+  m->title = neo_group_title_new ("");
   gtk_box_append (GTK_BOX (m->card), m->title);
   m->busy = ct_busy_new ();
   gtk_box_append (GTK_BOX (m->card), m->busy);
@@ -1025,7 +986,7 @@ ct_minerva_card_new (GtkWidget *window, const char *uid)
 }
 
 void
-ct_minerva_card_update (GtkWidget *card, const char *name, guint32 title_argb)
+ct_minerva_card_update (GtkWidget *card, const char *name)
 {
   M *m = g_object_get_data (G_OBJECT (card), "ct-minerva");
 
@@ -1033,7 +994,6 @@ ct_minerva_card_update (GtkWidget *card, const char *name, guint32 title_argb)
     return;
   g_free (m->name);
   m->name = g_strdup (name);
-  m->tint = title_argb;
   if (ct_mnv_ui_ready () && m->shown)
     {
       set_title (m, ct_mnv_text ("title"));
