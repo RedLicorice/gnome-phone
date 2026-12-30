@@ -116,8 +116,11 @@ on_released (GtkGestureClick *click, int n_press, double x, double y, NeoPressab
   }
   g_clear_handle_id (&self->long_press_timeout, g_source_remove);
   neo_ripple_release (&self->ripple);
-  if (!self->long_pressed)
-    g_signal_emit (self, signals[CLICKED], 0);
+  if (self->long_pressed)
+    return;
+  /* as GtkButton: the tap is this one's alone, not also the row's it stands in */
+  gtk_gesture_set_state (GTK_GESTURE (click), GTK_EVENT_SEQUENCE_CLAIMED);
+  g_signal_emit (self, signals[CLICKED], 0);
 }
 
 /* the press is lost: the finger moved away (on_stopped, on_update) or a scroll view took the touch ("cancel") */
