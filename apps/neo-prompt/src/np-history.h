@@ -17,6 +17,9 @@ void        np_history_set_doc   (NpHistory *self, NpDoc *doc);
 void        np_history_refresh   (NpHistory *self);
 /* the diff goes back to the list of snapshots: TRUE when there was a diff to close, so Back stops there */
 gboolean    np_history_back      (NpHistory *self);
+/* the diff has a bar of its own: the window's is hidden while it is open; `changed` runs when it opens and closes */
+gboolean    np_history_diff_open (NpHistory *self);
+void        np_history_set_changed_cb (NpHistory *self, void (*cb) (gpointer), gpointer data);
 /* the text the snapshot is compared with (the editor's) */
 void        np_history_set_current_cb (NpHistory *self, char *(*cb) (gpointer), gpointer data);
 /* the snapshot to put back in the editor */

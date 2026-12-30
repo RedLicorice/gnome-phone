@@ -1,12 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- the stylesheet and the icons (data/icons: Aperture's vector drawables and Material Symbols, as SVG), where
-     GtkApplication looks for icons: the resource base path + /icons; the app icon for the toast -->
+     GtkApplication looks for icons: the resource base path + /icons -->
 <gresources>
   <gresource prefix="/de/yesman/Camera">
     <file>camera.css</file>
     <file alias="icons/scalable/actions/cam-4k-symbolic.svg">icons/cam-4k-symbolic.svg</file>
     <file alias="icons/scalable/actions/cam-aspect-ratio-symbolic.svg">icons/cam-aspect-ratio-symbolic.svg</file>
-    <file alias="icons/scalable/actions/cam-back-symbolic.svg">icons/cam-back-symbolic.svg</file>
     <file alias="icons/scalable/actions/cam-battery-1-bar-symbolic.svg">icons/cam-battery-1-bar-symbolic.svg</file>
     <file alias="icons/scalable/actions/cam-battery-charging-20-symbolic.svg">icons/cam-battery-charging-20-symbolic.svg</file>
     <file alias="icons/scalable/actions/cam-book-symbolic.svg">icons/cam-book-symbolic.svg</file>
@@ -41,8 +40,6 @@
     <file alias="icons/scalable/actions/cam-pro-button-symbolic.svg">icons/cam-pro-button-symbolic.svg</file>
     <file alias="icons/scalable/actions/cam-qhd-symbolic.svg">icons/cam-qhd-symbolic.svg</file>
     <file alias="icons/scalable/actions/cam-high-res-symbolic.svg">icons/cam-high-res-symbolic.svg</file>
-    <file alias="icons/scalable/actions/cam-radio-off-symbolic.svg">icons/cam-radio-off-symbolic.svg</file>
-    <file alias="icons/scalable/actions/cam-radio-on-symbolic.svg">icons/cam-radio-on-symbolic.svg</file>
     <file alias="icons/scalable/actions/cam-sd-symbolic.svg">icons/cam-sd-symbolic.svg</file>
     <file alias="icons/scalable/actions/cam-settings-symbolic.svg">icons/cam-settings-symbolic.svg</file>
     <file alias="icons/scalable/actions/cam-share-symbolic.svg">icons/cam-share-symbolic.svg</file>
@@ -55,6 +52,5 @@
     <file alias="icons/scalable/actions/cam-timer-3-alt-1-symbolic.svg">icons/cam-timer-3-alt-1-symbolic.svg</file>
     <file alias="icons/scalable/actions/cam-timer-off-symbolic.svg">icons/cam-timer-off-symbolic.svg</file>
     <file alias="icons/scalable/actions/cam-video-frame-rate-symbolic.svg">icons/cam-video-frame-rate-symbolic.svg</file>
-    <file alias="icons/scalable/apps/de.yesman.Camera.svg">de.yesman.Camera.svg</file>
   </gresource>
 </gresources>

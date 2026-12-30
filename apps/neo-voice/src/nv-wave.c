@@ -102,13 +102,11 @@ draw (GtkDrawingArea *area, cairo_t *cr, int width, int height, gpointer data)
 {
   GtkWidget *widget = GTK_WIDGET (area);
   Wave *w = wave_of (widget);
-  GdkRGBA bg = neo_color (NEO_SURFACE_CONTAINER_HIGHEST), line = neo_color (NEO_PRIMARY);
+  GdkRGBA line = neo_color (NEO_PRIMARY);   /* on the card it is in */
   GdkRGBA dim = neo_color_alpha (NEO_ON_SURFACE_VARIANT, 0.45), word = neo_color_alpha (NEO_TERTIARY, 0.18);
   GdkRGBA handle = neo_color (NEO_ON_SURFACE), head = neo_color (NEO_ERROR);
   double mid = height / 2.0, a = 0, b = 0;
 
-  gdk_cairo_set_source_rgba (cr, &bg);
-  cairo_paint (cr);
   if (!w->samples)
     return;
   if (w->word_b > 0)

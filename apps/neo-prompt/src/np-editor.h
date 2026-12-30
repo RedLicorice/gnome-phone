@@ -45,7 +45,10 @@ void        np_editor_put_text   (NpEditor *self, const char *text);
 char       *np_editor_text       (NpEditor *self);
 void        np_editor_search     (NpEditor *self);
 gboolean    np_editor_search_open (NpEditor *self);
-void        np_editor_index      (NpEditor *self, GtkWidget *anchor);
+/* the search's field and its hits: the window shows it in the place of its bar while np_editor_search_open */
+GtkWidget  *np_editor_search_bar (NpEditor *self);
+/* the headings, in a dialog: a tap goes to one */
+void        np_editor_index      (NpEditor *self);
 void        np_editor_set_saved_cb (NpEditor *self, void (*cb) (gpointer), gpointer data);
 void        np_editor_set_changed_cb (NpEditor *self, void (*cb) (gpointer), gpointer data);
 

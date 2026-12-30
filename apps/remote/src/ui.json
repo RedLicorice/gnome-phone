@@ -11,7 +11,12 @@
     "record": "media-record-symbolic",
     "stop": "media-playback-stop-symbolic",
     "delete": "user-trash-symbolic",
-    "search": "system-search-symbolic"
+    "search": "system-search-symbolic",
+    "remote": "tv-symbolic",
+    "macro": "media-playback-start-symbolic",
+    "keys": "view-app-grid-symbolic",
+    "scan": "network-wireless-symbolic",
+    "empty": "document-new-symbolic"
   },
   "app": { "name": "Remote" },
   "home": {
@@ -21,6 +26,7 @@
     "buttons": "Buttons: %d",
     "steps": "Steps: %d",
     "macro_done": "Macro \"%s\" run",
+    "delete_macro": "Delete the macro \"%s\"?",
     "macro_deleted": "Macro \"%s\" deleted"
   },
   "add": {
@@ -39,12 +45,13 @@
   },
   "remote": {
     "empty": "No buttons. Tap + to add one.",
-    "edit_title": "Button \"%s\"",
-    "delete_button": "Delete button",
+    "delete_button": "Delete the button \"%s\"?",
     "delete_remote": "Delete the remote \"%s\"?",
     "delete": "Delete",
     "cancel": "Cancel",
     "sent": "%s sent",
+    "record": "Record a macro",
+    "record_stop": "Stop",
     "record_on": "Recording a macro: tap the buttons in order",
     "record_step": "Steps recorded: %d",
     "record_wait": "Pause",
@@ -53,21 +60,20 @@
   "button": {
     "title": "New button",
     "name": "Name",
-    "protocol": "Protocol (e.g. NEC, Samsung32; empty for a raw code)",
-    "address": "Address (e.g. 0x07)",
-    "command": "Command (e.g. 0x02)",
-    "frequency": "Carrier frequency, Hz (raw code)",
-    "raw": "Pulses and gaps in µs (raw code)",
+    "protocol": "Protocol, e.g. NEC",
+    "address": "Address, e.g. 0x07",
+    "command": "Command, e.g. 0x02",
+    "or_raw": "Or, with no protocol, a raw code:",
+    "frequency": "Frequency, Hz",
+    "raw": "Pulses and gaps, µs",
     "ok": "Save",
     "cancel": "Cancel"
   },
   "brands": {
-    "title": "Brand",
     "filter": "Search the brand",
     "none": "No brand found"
   },
   "scan": {
-    "title": "Search by brand",
     "point": "Point the top of the phone at the device.",
     "count": "Code %d of %d",
     "question": "Did the device turn on or off?",

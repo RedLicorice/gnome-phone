@@ -1,27 +1,22 @@
-/* Neo Prompt's small building blocks: a card, a tappable row, a label, a colour looked up from
- * the stylesheet (a GtkTextTag takes an RGBA, not a CSS name).
- *
- * They are the shapes the phone's own apps share (libneo's cards and ripple), private to this app: libneo has no
- * list row. */
+/* Neo Prompt's small helpers: a page of cards, a text's scroller, the fixed-width face, a path to show. Its rows, cards,
+ * bars and empty pages are libneo's (neo-parts.h). */
 #pragma once
 
 #include <gtk/gtk.h>
 
 G_BEGIN_DECLS
 
-GtkWidget  *np_label       (const char *text, const char *css);
-GtkWidget  *np_sub         (const char *text);
-/* a card: rows on the window's surfaceContainerHighest, 16 dp corners, inset from the edges */
-GtkWidget  *np_card        (void);
-/* a tappable row of a title and a second line; returns the NeoPressable */
-GtkWidget  *np_row         (const char *title, const char *subtitle, const char *css);
-void        np_row_set_sub (GtkWidget *row, const char *subtitle);
-/* a small pill of secondary text */
-GtkWidget  *np_badge       (const char *text, const char *tone);
-GtkWidget  *np_scroller    (GtkWidget *child);
-/* a stylesheet colour on `widget` ("neo_primary"), FALSE when the look has no such name */
-gboolean    np_lookup      (GtkWidget *widget, const char *name, GdkRGBA *out);
+#define NP_TEXT_MARGIN 22        /* a text's sides, where a page's title starts */
+
+/* a scrolled column of cards (.neo-column); `column` gets it */
+GtkWidget  *np_column       (GtkWidget **column);
+/* a text view in its scroller */
+GtkWidget  *np_text_scroller (GtkWidget *view);
+/* the theme's face for data and code, for `view` (a GtkTextTag names a family: np_mono_family) */
+void        np_set_mono     (GtkWidget *view, gboolean mono);
+char       *np_mono_family  (GtkWidget *mono);
+void        np_set_name     (GtkWidget *widget, const char *name);
 /* a path with the home directory as ~ (one shared buffer) */
-const char *np_short_path  (const char *path);
+const char *np_short_path   (const char *path);
 
 G_END_DECLS

@@ -1,7 +1,7 @@
 /* cam-widgets: the camera screen's small drawn pieces.
  *
  *   CamRotator      a child turned in place with the phone (§17): 300 ms AD along the shortest way
- *   CamIcon         a symbolic icon at a size, white, #444444 when insensitive (the bar buttons' tint list)
+ *   CamIcon         a symbolic icon at a size, white, fainter when insensitive
  *   CamShutter      the shutter (§4): backplate, record disc → square, capture disc; its five morphs
  *   CamFlip         the flip-camera button (§5.2): the arrows turn 0 → −180° in 500 ms AD on each flip
  *   CamPause        pause / resume (§5.3), avd_video_recording_pause / _resume
@@ -10,7 +10,7 @@
  *   CamCountdown    the timer's digit (§10)
  *   CamZoomSlider   the zoom slider (§8)
  *   CamIsland       the info island (§13)
- *   CamToast        Android's text toast: the app icon and a message, at the bottom, for 2 s (§19.3)
+ *   CamToast        a passing message (.neo-toast), at the bottom, for 2 s (§19.3)
  */
 #pragma once
 
@@ -32,8 +32,6 @@ void       cam_rotator_set_angle    (CamRotator *self, double angle, gboolean an
 G_DECLARE_FINAL_TYPE (CamIcon, cam_icon, CAM, ICON, GtkWidget)
 GtkWidget *cam_icon_new             (const char *icon_name, double size);
 void       cam_icon_set_icon        (CamIcon *self, const char *icon_name);
-/* NULL: white, #444444 when insensitive */
-void       cam_icon_set_color       (CamIcon *self, const GdkRGBA *color);
 
 #define CAM_TYPE_SHUTTER (cam_shutter_get_type ())
 G_DECLARE_FINAL_TYPE (CamShutter, cam_shutter, CAM, SHUTTER, GtkWidget)

@@ -195,72 +195,10 @@ window.neo.clock-screensaver { background-color: #000000; }
 /* weather/src/style.css */
 .wx-now { font-weight: 400; }
 /* camera/src/camera.css */
-.cam-mode-label { font-family: inherit; font-weight: normal; color: @neo_ink; }
-.cam-mode-label.selected { color: @neo_ink; }
-.cam-duration { color: @neo_ink; font-family: inherit; font-weight: 500; }
-.cam-pro-row { background-color: transparent; }
-.cam-pro-label { font-family: inherit; font-weight: normal; color: @neo_ink; }
-.cam-pro-label:disabled { color: @neo_ink; }
-.cam-tune { background-color: transparent; }
-.cam-tune-title { font-family: inherit; font-weight: normal; color: @neo_ink; }
-.cam-tune-label { font-family: inherit; color: @neo_ink; }
-.cam-tune-button { font-weight: normal; }
-.cam-toast { background-color: @neo_t_float; }
-.cam-toast-text { color: @neo_ink; font-family: inherit; }
-neo-snackbar-host.cam-snackbar .neo-snackbar-text { color: @neo_ink; font-weight: 400; }
-.cam-screen-flash { background-color: @neo_t_pane; }
-.cam-qr-sheet { background-color: @neo_t_float; }
-.cam-qr-handle { background-color: @neo_ink; }
-.cam-qr-card { background-color: @neo_t_pane; }
-.cam-qr-icon, .cam-qr-copy { color: @neo_ink; }
-.cam-qr-title { color: @neo_ink; font-weight: 700; }
-.cam-qr-data { color: @neo_ink; font-weight: 400; }
-neo-dialog-scrim.cam-settings-dialog > .neo-dialog, neo-dialog-scrim.cam-location > .neo-dialog { background-color: @neo_t_float; }
-.cam-dialog-item { font-weight: 400; color: @neo_ink; }
-.cam-radio { color: @neo_ink; }
-.cam-location-title { color: @neo_ink; font-weight: 400; }
-.cam-location-body { color: @neo_ink; font-weight: 400; }
-.cam-settings { background-color: transparent; }
-.cam-settings-toolbar { background-color: transparent; }
-.cam-settings-toolbar.lifted { background-color: @neo_t_pane; }
-.cam-settings-toolbar image { color: @neo_ink; }
-.cam-settings-large-title { color: @neo_ink; font-weight: 400; }
-.cam-settings-collapsed-title { color: @neo_ink; font-weight: 400; }
-.cam-settings-category { font-weight: 500; }
-.cam-settings-title { color: @neo_ink; font-weight: 400; }
-.cam-settings-summary { color: @neo_ink; font-weight: 400; }
+.cam-pro-row { background-color: alpha(#000000, 0.6); }
+.cam-tune { background-color: alpha(#000000, 0.6); }
 /* files/src/files.css */
 .fm-drawer-scrim { background-color: alpha(@neo_scrim, 0.6); }
 /* remote/src/neo-remote.css */
-.nr-group { font-weight: 500; color: @neo_ink; }
-.nr-row-title { font-weight: 500; color: @neo_ink; }
-.nr-sub { font-weight: 400; color: @neo_ink; }
-.nr-key { background-color: @neo_t_pane; }
-.nr-key label { font-weight: 500; color: @neo_ink; }
-.nr-scan-count { font-weight: 500; color: @neo_ink; }
-.nr-scan-question { font-weight: 400; color: @neo_ink; }
-.nr-answer label { font-weight: 500; }
 /* neo-prompt/src/neo-prompt.css */
-.np-title { font-weight: 500; color: @neo_ink; }
-.np-group { font-weight: 500; color: @neo_ink; }
-.np-row-title { font-weight: 500; color: @neo_ink; }
-.np-sub { font-weight: 400; color: @neo_ink; }
-.np-badge { font-weight: 500; }
-.np-editor { color: @neo_ink; background-color: transparent; }
-.np-hits { font-weight: 500; color: @neo_ink; }
-.np-index-popover { background-color: @neo_t_pane; }
-.np-reconstructed { font-weight: 400; color: @neo_ink; }
-.np-block-note { font-weight: 400; color: @neo_ink; }
-.np-cache-warning { font-weight: 500; color: @neo_ink; }
-.np-total { font-weight: 400; color: @neo_ink; }
-.np-diff-title { font-weight: 500; color: @neo_ink; }
-.np-side { background-color: transparent; }
-levelbar.np-budget block.empty { background-color: @neo_t_pane; }
 /* neo-voice/src/neo-voice.css */
-.nv-chip { color: @neo_ink; font-weight: 400; }
-.nv-status { font-weight: 400; color: @neo_ink; }
-.nv-card { background-color: transparent; }
-.nv-row-title { font-weight: 500; color: @neo_ink; }
-.nv-sub { font-weight: 400; color: @neo_ink; }
-.nv-heard { color: @neo_ink; }
-.nv-title { font-weight: 500; color: @neo_ink; }

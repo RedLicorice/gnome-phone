@@ -13,7 +13,7 @@
   },
   "labels_order": ["wake", "false_trigger", "not_wake_speech", "excluded"],
   "filters_order": ["all", "unlabelled", "accepted", "rejected"],
-  "app": { "name": "Detections", "empty": "No detections", "choose": "Pick a detection" },
+  "app": { "name": "Detections", "empty": "No detections", "choose": "Pick a detection", "refresh": "Refresh" },
   "status": "%.1f triggers/h · false %s · trained: %d right, %d false",
   "status_none": "—",
   "filters": { "all": "All", "unlabelled": "Unlabelled", "accepted": "Accepted", "rejected": "Rejected" },
@@ -22,7 +22,7 @@
   "band": { "match": "Your voice", "close": "Close voice", "far": "Another voice", "none": "Voice not checked" },
   "label": { "unlabelled": "Unlabelled", "wake": "Right", "false_trigger": "False trigger", "not_wake_speech": "Not a wake", "excluded": "Discard" },
   "reason": { "not_heard": "Word not heard", "low_conf": "Unclear", "speaker_far": "Voice not recognised", "speaker_close": "Voice almost yours", "screen_off_voice": "Screen off", "screen_off_refused": "Screen not turned on", "not_talking": "\"Not talking to you\"", "verify": "Verify failed", "speaker_turn": "Voice not confirmed", "busy": "Busy", "no_voiceprint": "No voiceprint", "voice_too_short": "Too short", "pin": "PIN asked", "speaker": "Voice", "timeout": "Check late" },
-  "detail": { "play": "Play", "stop": "Stop", "no_audio": "No clip: data only (clips are off in Settings).", "trim_save": "Save trim", "trim_reset": "Whole clip", "note": "Note", "note_save": "Save note", "delete": "Delete", "heard": "Heard: \"%s\"", "level": "%.0f dBFS", "score": "score %s", "turn": "Turn: %s" },
+  "detail": { "play": "Play", "stop": "Stop", "no_audio": "No clip, only the data", "no_audio_why": "Clips are off in Settings", "trim_save": "Save trim", "trim_reset": "Whole clip", "note": "Note", "note_save": "Save note", "delete": "Delete", "heard": "Heard", "level": "%.0f dBFS", "turn": "Turn: %s" },
   "confirm": { "delete_title": "Delete the detection?", "delete_msg": "The clip and its data are removed from the phone.", "cancel": "Cancel", "delete": "Delete" },
   "snack": { "labelled": "Label saved", "trimmed": "Trim saved", "deleted": "Deleted", "noted": "Note saved" },
   "errors": { "action": "That did not work", "list": "Could not read the detections" }

@@ -101,12 +101,12 @@ msgid "No buttons. Tap + to add one."
 msgstr "Nessun tasto. Tocca + per aggiungerne uno."
 
 #: src/ui.json
-msgid "Button \"%s\""
-msgstr "Tasto «%s»"
+msgid "Delete the macro \"%s\"?"
+msgstr "Eliminare la macro «%s»?"
 
 #: src/ui.json
-msgid "Delete button"
-msgstr "Elimina tasto"
+msgid "Delete the button \"%s\"?"
+msgstr "Eliminare il tasto «%s»?"
 
 #: src/ui.json
 msgid "Delete the remote \"%s\"?"
@@ -129,6 +129,14 @@ msgid "Steps recorded: %d"
 msgstr "%d passi registrati"
 
 #: src/ui.json
+msgid "Record a macro"
+msgstr "Registra una macro"
+
+#: src/ui.json
+msgid "Stop"
+msgstr "Ferma"
+
+#: src/ui.json
 msgid "Pause"
 msgstr "Pausa"
 
@@ -141,28 +149,28 @@ msgid "New button"
 msgstr "Nuovo tasto"
 
 #: src/ui.json
-msgid "Protocol (e.g. NEC, Samsung32; empty for a raw code)"
-msgstr "Protocollo (es. NEC, Samsung32; vuoto per codice grezzo)"
+msgid "Protocol, e.g. NEC"
+msgstr "Protocollo, es. NEC"
 
 #: src/ui.json
-msgid "Address (e.g. 0x07)"
-msgstr "Indirizzo (es. 0x07)"
+msgid "Address, e.g. 0x07"
+msgstr "Indirizzo, es. 0x07"
 
 #: src/ui.json
-msgid "Command (e.g. 0x02)"
-msgstr "Comando (es. 0x02)"
+msgid "Command, e.g. 0x02"
+msgstr "Comando, es. 0x02"
 
 #: src/ui.json
-msgid "Carrier frequency, Hz (raw code)"
-msgstr "Frequenza portante, Hz (codice grezzo)"
+msgid "Frequency, Hz"
+msgstr "Frequenza, Hz"
 
 #: src/ui.json
-msgid "Pulses and gaps in µs (raw code)"
-msgstr "Impulsi e pause in µs (codice grezzo)"
+msgid "Pulses and gaps, µs"
+msgstr "Impulsi e pause, µs"
 
 #: src/ui.json
-msgid "Brand"
-msgstr "Marca"
+msgid "Or, with no protocol, a raw code:"
+msgstr "Oppure, senza protocollo, un codice grezzo:"
 
 #: src/ui.json
 msgid "Search the brand"

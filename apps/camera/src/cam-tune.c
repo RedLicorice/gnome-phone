@@ -5,6 +5,7 @@
 
 #include <glib/gi18n.h>
 #include <math.h>
+#include <neo.h>
 
 /* ---- the sheet ------------------------------------------------------------------------------------------------- */
 
@@ -59,13 +60,13 @@ on_slider (CamZoomSlider *slider, double progress, CamTunePanel *self)
 }
 
 static void
-on_reset (GtkButton *button, CamTunePanel *self)
+on_reset (GtkWidget *button, CamTunePanel *self)
 {
   g_signal_emit (self, reset_signal, 0);
 }
 
 static void
-on_done (GtkButton *button, CamTunePanel *self)
+on_done (GtkWidget *button, CamTunePanel *self)
 {
   g_signal_emit (self, done_signal, 0);
 }
@@ -99,13 +100,16 @@ cam_tune_panel_class_init (CamTunePanelClass *klass)
 static void
 cam_tune_panel_init (CamTunePanel *self)
 {
-  GtkWidget *buttons, *reset, *done, *spacer;
+  g_autoptr(GtkSizeGroup) names = gtk_size_group_new (GTK_SIZE_GROUP_HORIZONTAL);
+  GtkWidget *buttons, *reset, *done;
 
   gtk_orientable_set_orientation (GTK_ORIENTABLE (self), GTK_ORIENTATION_VERTICAL);
   gtk_widget_add_css_class (GTK_WIDGET (self), "cam-tune");
+  gtk_widget_add_css_class (GTK_WIDGET (self), "neo-over-photo");
   self->tone = CAM_TONE_NEUTRAL;
   self->title = gtk_label_new (NULL);
   gtk_label_set_xalign (GTK_LABEL (self->title), 0);
+  gtk_label_set_ellipsize (GTK_LABEL (self->title), PANGO_ELLIPSIZE_END);
   gtk_widget_add_css_class (self->title, "cam-tune-title");
   gtk_box_append (GTK_BOX (self), self->title);
   for (int i = 0; i < ROWS; i++)
@@ -114,10 +118,11 @@ cam_tune_panel_init (CamTunePanel *self)
       GtkWidget *label = gtk_label_new (_(rows[i].label));
 
       gtk_label_set_xalign (GTK_LABEL (label), 0);
-      gtk_widget_set_size_request (label, CAM_TUNE_LABEL_W, -1);
+      gtk_size_group_add_widget (names, label);
       gtk_widget_add_css_class (label, "cam-tune-label");
       gtk_box_append (GTK_BOX (row), label);
       self->sliders[i] = cam_zoom_slider_new ();
+      gtk_widget_set_hexpand (self->sliders[i], TRUE);
       g_object_set_data (G_OBJECT (self->sliders[i]), "row", GINT_TO_POINTER (i));
       gtk_accessible_update_property (GTK_ACCESSIBLE (self->sliders[i]), GTK_ACCESSIBLE_PROPERTY_LABEL,
                                       _(rows[i].label), -1);
@@ -126,15 +131,11 @@ cam_tune_panel_init (CamTunePanel *self)
       gtk_box_append (GTK_BOX (self), row);
     }
   buttons = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  spacer = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  gtk_widget_set_hexpand (spacer, TRUE);
-  reset = gtk_button_new_with_label (_("Reset"));
-  done = gtk_button_new_with_label (_("Done"));
-  gtk_widget_add_css_class (reset, "cam-tune-button");
-  gtk_widget_add_css_class (done, "cam-tune-button");
+  gtk_widget_set_halign (buttons, GTK_ALIGN_END);
+  reset = neo_text_button_new (_("Reset"));
+  done = neo_text_button_new (_("Done"));
   g_signal_connect (reset, "clicked", G_CALLBACK (on_reset), self);
   g_signal_connect (done, "clicked", G_CALLBACK (on_done), self);
-  gtk_box_append (GTK_BOX (buttons), spacer);
   gtk_box_append (GTK_BOX (buttons), reset);
   gtk_box_append (GTK_BOX (buttons), done);
   gtk_box_append (GTK_BOX (self), buttons);
