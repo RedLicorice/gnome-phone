@@ -329,7 +329,10 @@ window.neo .neo-list > .neo-li { background-color: transparent; border-width: 0;
 /* what wants attention in a row (unread): the full ink, heavier */
 window.neo-stock .neo-row-sub.neo-strong, window.neo-glass .neo-row-sub.neo-strong, window.neo-ren .neo-row-sub.neo-strong {
   color: @neo_ink; font-weight: 700; }
-.neo-danger, .neo-danger label, .neo-danger .neo-row-title { color: @neo_error; }
+window.neo-stock .neo-danger, window.neo-stock .neo-danger label, window.neo-stock .neo-danger .neo-row-title,
+window.neo-glass .neo-danger, window.neo-glass .neo-danger label, window.neo-glass .neo-danger .neo-row-title,
+window.neo-ren .neo-danger, window.neo-ren .neo-danger label, window.neo-ren .neo-danger .neo-row-title {
+  color: @neo_error; }
 /* a raised button that ends or destroys (hang up): red in every look, white on it */
 window.neo .neo-elevated.neo-danger, window.neo .neo-elevated.neo-danger label { color: white; }
 /* a dialog around a picker or a list of its own: no padding of the card's */
