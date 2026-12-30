@@ -8,7 +8,6 @@
 #include <glib/gi18n.h>
 #include <spongy-gtk.h>
 
-#define FAB_HEIGHT    88        /* the list's paddingBottom, so the last card can scroll out from under the FAB */
 #define EMPTY_FADE_MS 300       /* EmptyViewController: Fade out, then Fade in */
 
 struct _AlarmPage
@@ -49,7 +48,7 @@ scroll_to_card (gpointer data)
   GtkWidget *scroller = gtk_widget_get_ancestor (GTK_WIDGET (card), SPONGY_TYPE_SCROLL_VIEW);
   graphene_point_t top;
 
-  /* scrollToPositionWithOffset (position, 0): the card's top (with its 8 dp margin) at the top of the list, as far
+  /* scrollToPositionWithOffset (position, 0): the card's top at the top of the list, as far
    * as the list can scroll */
   if (scroller && gtk_widget_compute_point (GTK_WIDGET (card), gtk_widget_get_parent (GTK_WIDGET (card)),
                                             &GRAPHENE_POINT_INIT (0, 0), &top))
@@ -327,29 +326,16 @@ alarm_page_class_init (AlarmPageClass *klass)
 static void
 alarm_page_init (AlarmPage *self)
 {
-  GtkWidget *icon, *text;
-
-  /* the list: cards 16 dp from the sides, room for the FAB under the last one */
+  /* the cards, with room for the main button under the last one */
   self->list = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_set_margin_start (self->list, 16);
-  gtk_widget_set_margin_end (self->list, 16);
-  gtk_widget_set_margin_bottom (self->list, FAB_HEIGHT);
+  gtk_widget_add_css_class (self->list, "neo-column");
+  gtk_widget_set_margin_bottom (self->list, NEO_MAIN_BUTTON_SPACE);
   gtk_widget_set_valign (self->list, GTK_ALIGN_START);
   self->scroller = spongy_scroll_view_new ();
   spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (self->scroller), self->list);
   gtk_widget_set_parent (self->scroller, GTK_WIDGET (self));
 
-  /* the empty state: ic_noalarms, 120 dp, over "No Alarms", both in white at 30 % */
-  self->empty = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_set_valign (self->empty, GTK_ALIGN_CENTER);
-  gtk_widget_set_halign (self->empty, GTK_ALIGN_CENTER);
-  gtk_widget_set_margin_bottom (self->empty, FAB_HEIGHT);
-  gtk_widget_add_css_class (self->empty, "no-alarms");
-  icon = gtk_image_new_from_icon_name ("clock-noalarms-symbolic");
-  gtk_image_set_pixel_size (GTK_IMAGE (icon), 120);
-  text = gtk_label_new (_("No Alarms"));
-  gtk_box_append (GTK_BOX (self->empty), icon);
-  gtk_box_append (GTK_BOX (self->empty), text);
+  self->empty = neo_empty_new ("clock-noalarms-symbolic", _("No alarms"), NULL, NULL, NULL);
   gtk_widget_set_parent (self->empty, GTK_WIDGET (self));
   gtk_widget_set_child_visible (self->empty, FALSE);
   self->empty_fade = neo_anim_new (GTK_WIDGET (self), on_empty_fade, self);

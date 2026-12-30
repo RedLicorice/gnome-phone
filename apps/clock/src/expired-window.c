@@ -9,8 +9,6 @@
 #include <neo.h>
 #include <spongy-gtk.h>
 
-#define CARD_MARGIN  16
-#define CARD_GAP     8
 #define UPDATE_MS    100        /* ExpiredTimersActivity's TimeUpdateRunnable */
 #define LOAD_MS      10000      /* how long to wait for the service before giving up */
 
@@ -131,6 +129,7 @@ open_window (void)
   expired.window = neo_window_new (expired.app);
   gtk_window_set_title (GTK_WINDOW (expired.window), _("Timer"));
   expired.list = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  gtk_widget_add_css_class (expired.list, "neo-column");
   spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (scroller), expired.list);
   neo_window_set_content (GTK_WINDOW (expired.window), scroller);
   g_signal_connect (keys, "key-pressed", G_CALLBACK (on_key_pressed), NULL);
@@ -164,13 +163,7 @@ sync_cards (GPtrArray *ringing)
 
       card = g_hash_table_lookup (cards, GUINT_TO_POINTER (timer->id));
       if (!card)
-        {
-          card = timer_card_new (timer->id, TRUE);
-          gtk_widget_set_margin_start (card, CARD_MARGIN);
-          gtk_widget_set_margin_end (card, CARD_MARGIN);
-          gtk_widget_set_margin_top (card, CARD_GAP);
-          gtk_widget_set_margin_bottom (card, CARD_GAP);
-        }
+        card = timer_card_new (timer->id, TRUE);
       gtk_widget_set_vexpand (card, ringing->len == 1);
       gtk_widget_set_valign (card, ringing->len == 1 ? GTK_ALIGN_CENTER : GTK_ALIGN_START);
       gtk_box_append (GTK_BOX (expired.list), card);

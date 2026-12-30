@@ -66,6 +66,12 @@ void       neo_row_set_leading  (GtkWidget *row, GtkWidget *leading);
 /* one of a closed set: a check in the accent at the end of the one chosen. neo_row_choose moves it to `row` */
 GtkWidget *neo_row_new_choice   (GtkWidget *group, const char *title, gboolean checked);
 void       neo_row_choose       (GtkWidget *row);
+/* A row of the week's days, round toggles with their letters (an alarm's days, a weekly event's). neo_days_set: from the
+ * weekday `first` on, `days` those that are on (bit 0 Monday … bit 6 Sunday, as `first`). `changed` is called with the
+ * new ones after a tap. */
+typedef void (*NeoDaysChanged) (GtkWidget *row, guint days, gpointer data);
+GtkWidget *neo_days_new         (GtkWidget *group, NeoDaysChanged changed, gpointer data);
+void       neo_days_set         (GtkWidget *row, int first, guint days);
 /* a round badge alone: a 20 px glyph in a 40 px disc */
 GtkWidget *neo_badge_new        (const char *icon, const char *color);
 /* a heading over something that is no group */

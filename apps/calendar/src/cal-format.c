@@ -239,6 +239,15 @@ cal_format_editor_date (int day)
 }
 
 char *
+cal_format_capital (char *text)
+{
+  g_autofree char *whole = text, *first = g_utf8_substring (text, 0, MIN (1, g_utf8_strlen (text, -1)));
+  g_autofree char *upper = g_utf8_strup (first, -1);
+
+  return g_strconcat (upper, text + strlen (first), NULL);
+}
+
+char *
 cal_format_picker_date (int day)
 {
   /* the date picker's header, "Nov 1, 2026" */

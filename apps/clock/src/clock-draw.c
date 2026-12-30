@@ -161,6 +161,14 @@ clock_snapshot_arcs (GtkSnapshot *snapshot, int scale, double cx, double cy, dou
   gtk_snapshot_pop (snapshot);
 }
 
+GdkRGBA
+clock_ring_color (void)
+{
+  GdkRGBA ground = neo_color (NEO_SURFACE), ink = neo_color (NEO_ON_SURFACE);
+
+  return neo_rgba_mix (&ground, &ink, 0.16f);
+}
+
 void
 clock_snapshot_dot (GtkSnapshot *snapshot, double cx, double cy, double radius, const GdkRGBA *color)
 {

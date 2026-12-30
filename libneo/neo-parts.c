@@ -410,6 +410,148 @@ neo_group_get_title (GtkWidget *group)
   return DATA (group, "neo-group-title");
 }
 
+/* a day: its letter on a disc */
+#define DAY_CIRCLE      38
+#define NEO_TYPE_DAY (neo_day_get_type ())
+G_DECLARE_FINAL_TYPE (NeoDay, neo_day, NEO, DAY, GtkWidget)
+
+struct _NeoDay {
+  GtkWidget parent;
+  int day;                      /* Monday 0 … Sunday 6 */
+  gboolean on;
+};
+
+G_DEFINE_FINAL_TYPE (NeoDay, neo_day, GTK_TYPE_WIDGET)
+
+typedef struct {
+  GtkWidget *row, *days[7];
+  guint on;
+  NeoDaysChanged changed;
+  gpointer data;
+} Days;
+
+static char *
+day_name (int day, const char *format)
+{
+  /* 2024-01-01 was a Monday */
+  g_autoptr (GDateTime) date = g_date_time_new_utc (2024, 1, 1 + day, 12, 0, 0);
+
+  return g_date_time_format (date, format);
+}
+
+static void
+neo_day_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
+{
+  NeoDay *self = NEO_DAY (widget);
+  g_autofree char *name = day_name (self->day, "%a"), *first = g_utf8_substring (name, 0, 1);
+  g_autofree char *letter = g_utf8_strup (first, -1);
+  g_autoptr (PangoLayout) layout = gtk_widget_create_pango_layout (widget, letter);
+  float w = gtk_widget_get_width (widget), h = gtk_widget_get_height (widget), size = MIN (DAY_CIRCLE, w - 2);
+  GskRoundedRect circle;
+  PangoRectangle text;
+  GdkRGBA ink;
+
+  gsk_rounded_rect_init_from_rect (&circle, &GRAPHENE_RECT_INIT ((w - size) / 2, (h - size) / 2, size, size), size / 2);
+  if (self->on)
+    ink = neo_toggle_append (snapshot, &circle, TRUE);
+  else
+    {
+      /* the quiet disc of a toggle is a card's: on a card it needs a shade of its own */
+      GdkRGBA quiet = neo_color_alpha (NEO_ON_SURFACE, 0.08f);
+
+      gtk_snapshot_push_rounded_clip (snapshot, &circle);
+      gtk_snapshot_append_color (snapshot, &quiet, &circle.bounds);
+      gtk_snapshot_pop (snapshot);
+      ink = neo_color (NEO_ON_SURFACE);
+    }
+  neo_layout_set_font (layout, 16, 600);
+  pango_layout_get_pixel_extents (layout, NULL, &text);
+  gtk_snapshot_save (snapshot);
+  gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT ((w - text.width) / 2, (h - text.height) / 2));
+  gtk_snapshot_append_layout (snapshot, layout, &ink);
+  gtk_snapshot_restore (snapshot);
+}
+
+static void
+neo_day_class_init (NeoDayClass *klass)
+{
+  GTK_WIDGET_CLASS (klass)->snapshot = neo_day_snapshot;
+  gtk_widget_class_set_accessible_role (GTK_WIDGET_CLASS (klass), GTK_ACCESSIBLE_ROLE_TOGGLE_BUTTON);
+}
+
+static void
+neo_day_init (NeoDay *self)
+{
+  gtk_widget_set_size_request (GTK_WIDGET (self), 36, 48);
+  gtk_widget_set_hexpand (GTK_WIDGET (self), TRUE);
+}
+
+static void
+day_set (NeoDay *self, int day, gboolean on)
+{
+  g_autofree char *name = day_name (day, "%A");
+
+  self->day = day;
+  self->on = on;
+  set_name (GTK_WIDGET (self), name);
+  gtk_accessible_update_state (GTK_ACCESSIBLE (self), GTK_ACCESSIBLE_STATE_PRESSED,
+                               on ? GTK_ACCESSIBLE_TRISTATE_TRUE : GTK_ACCESSIBLE_TRISTATE_FALSE, -1);
+  gtk_widget_queue_draw (GTK_WIDGET (self));
+}
+
+static void
+on_day_released (GtkGestureClick *click, int n_press, double x, double y, gpointer data)
+{
+  NeoDay *day = NEO_DAY (gtk_event_controller_get_widget (GTK_EVENT_CONTROLLER (click)));
+  Days *days = data;
+
+  days->on ^= 1u << day->day;
+  day_set (day, day->day, !day->on);
+  if (days->changed)
+    days->changed (days->row, days->on, days->data);
+}
+
+GtkWidget *
+neo_days_new (GtkWidget *group, NeoDaysChanged changed, gpointer data)
+{
+  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
+  Days *days = g_new0 (Days, 1);
+
+  days->row = gtk_list_box_row_new ();
+  days->changed = changed;
+  days->data = data;
+  gtk_list_box_row_set_activatable (GTK_LIST_BOX_ROW (days->row), FALSE);
+  gtk_widget_add_css_class (days->row, "neo-days");
+  g_object_set_data_full (G_OBJECT (days->row), "neo-days", days, g_free);
+  for (int i = 0; i < 7; i++)
+    {
+      GtkGesture *click = gtk_gesture_click_new ();
+
+      days->days[i] = g_object_new (NEO_TYPE_DAY, NULL);
+      g_signal_connect (click, "released", G_CALLBACK (on_day_released), days);
+      gtk_widget_add_controller (days->days[i], GTK_EVENT_CONTROLLER (click));
+      gtk_box_append (GTK_BOX (box), days->days[i]);
+    }
+  neo_days_set (days->row, 0, 0);
+  gtk_list_box_row_set_child (GTK_LIST_BOX_ROW (days->row), box);
+  gtk_list_box_append (GTK_LIST_BOX (group), days->row);
+  return days->row;
+}
+
+void
+neo_days_set (GtkWidget *row, int first, guint on)
+{
+  Days *days = DATA (row, "neo-days");
+
+  days->on = on;
+  for (int i = 0; i < 7; i++)
+    {
+      int day = (first + i) % 7;
+
+      day_set (NEO_DAY (days->days[i]), day, (on >> day) & 1);
+    }
+}
+
 GtkWidget *
 neo_badge_new (const char *icon, const char *color)
 {

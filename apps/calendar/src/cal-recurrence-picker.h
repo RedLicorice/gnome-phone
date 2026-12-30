@@ -1,16 +1,10 @@
-/* Etar's RecurrencePickerDialog (com.android.calendar.recurrencepicker): the editor's "Repeat".
+/* The editor's "Repeat": a page with the repeat switch; how often ("Every 2 weeks", and the weekdays of a weekly rule); for
+ * a monthly one, the same day of the month or the same weekday; and the end: never, a date, a number of events. "Done" in
+ * its bar answers; Back leaves the rule as it was.
  *
- * A dialog with no title (300 × 340 dp on a phone held upright, 500 × 281 dp on its side; 480 × 300 and 600 × 300
- * on a tablet): "REPEAT WEEKLY ▾" (the frequency) and the repeat switch on top, then "Every [1] week", the weekdays
- * as round toggles (WeekButton; four over three on a narrow screen), for a monthly rule "on the same day each month"
- * or "on every second Tuesday", and the end: "Forever ▾", "Until ▾ 12/10/2026" (a tap on the date picks another)
- * or "For ▾ [5] events". A line, then DONE across the bottom. With the switch off everything but the switch is
- * greyed, and Done means "does not repeat". A tap outside or Back closes it unchanged.
- *
- * The rule is parsed and written as Etar's EventRecurrence does it (calendarcommon2), so what it writes is what
- * Etar would: "FREQ=WEEKLY;WKST=MO;BYDAY=TU,TH", "FREQ=MONTHLY;UNTIL=20261231T090000Z;WKST=SU;BYDAY=-1FR". The
- * parts of a rule the dialog has no control for (BYMONTH, BYSETPOS, BYHOUR …) are kept; BYDAY and BYMONTHDAY are
- * rewritten from what it shows, as Etar's are. */
+ * The rule is parsed and written as EventRecurrence does it: "FREQ=WEEKLY;WKST=MO;BYDAY=TU,TH",
+ * "FREQ=MONTHLY;UNTIL=20261231T090000Z;WKST=SU;BYDAY=-1FR". The parts of a rule the page has no control for (BYMONTH,
+ * BYSETPOS, BYHOUR …) are kept; BYDAY and BYMONTHDAY are rewritten from what it shows. */
 #pragma once
 
 #include <gtk/gtk.h>
@@ -20,13 +14,13 @@ G_BEGIN_DECLS
 /* @rrule the rule chosen ("FREQ=WEEKLY;BYDAY=MO"), NULL for "does not repeat"; not called when dismissed */
 typedef void (*CalRecurrenceSet) (const char *rrule, gpointer data);
 
-/* RecurrencePickerDialog.canHandleRecurrenceRule: a rule the dialog can show (else the editor's button is off).
+/* a rule the page can show (else the editor's button is off).
  * TRUE for none (NULL); FALSE for a rule Etar's parser refuses, and for the ones its dialog would throw on. */
 gboolean cal_recurrence_picker_can_handle (const char *rrule);
 
-/* the dialog over @parent for @rrule (NULL: none yet), the event starting at @start in @tzid; @tzid NULL is an
+/* the page over @parent for @rrule (NULL: none yet), the event starting at @start in @tzid; @tzid NULL is an
  * all-day event, whose dates have no zone: its end date is written as a DATE (UNTIL=20261231), RFC 5545's rule for
- * an all-day start. Done with the rule as it opened (nothing changed in the dialog) answers that rule itself, as
+ * an all-day start. Done with the rule as it opened (nothing changed in the page) answers that rule itself, as
  * it was written. */
 void     cal_recurrence_picker_show       (GtkWidget *parent, const char *rrule, gint64 start, const char *tzid,
                                            CalRecurrenceSet done, gpointer data);
@@ -37,7 +31,7 @@ void     cal_recurrence_picker_show       (GtkWidget *parent, const char *rrule,
  * UNTIL a day early. Anything else comes back as it is. */
 char    *cal_recurrence_fit_until         (const char *rrule, gint64 start, const char *tzid);
 
-/* --- what the dialog works on, for its tests */
+/* --- what the page works on, for its tests */
 
 /* EventRecurrence's frequencies (its constants) */
 typedef enum {
@@ -71,7 +65,7 @@ typedef struct {
 /* EventRecurrence.parse: NULL for a rule it throws InvalidFormatException on (no FREQ, an unknown part, a part
  * twice, a number out of range …). X- parts are dropped, as Etar drops them. */
 CalRecurrence *cal_recurrence_parse     (const char *rrule);
-/* a rule with no parts but WKST @wkst: the one the dialog starts a new rule from */
+/* a rule with no parts but WKST @wkst: the one the page starts a new rule from */
 CalRecurrence *cal_recurrence_new       (int wkst);
 /* EventRecurrence.toString: FREQ, UNTIL, COUNT, INTERVAL, WKST, BYSECOND, BYMINUTE, BYHOUR, BYDAY, BYMONTHDAY,
  * BYYEARDAY, BYWEEKNO, BYMONTH, BYSETPOS, in that order */

@@ -1,11 +1,10 @@
-/* CalReminders: an event's reminders as rows to change, the editor's and the event info's (L/edit_reminder_item.xml,
- * E/event/EventViewUtils.java): per reminder a spinner of how long before ("10 minutes" … "4 weeks") and a remove
- * button; "Add reminder" adds one.
+/* CalReminders: an event's reminders as a card of rows to change, the editor's and the event info's: per reminder how
+ * long before it is ("10 minutes" … "4 weeks", a tap picks another) and a button that removes it; "Add reminder" at the
+ * end adds one, until there are as many as the calendar takes.
  *
- * Etar's second spinner, the method (Notification, Email, SMS, Alarm), is left out: the phone's reminder service
+ * A reminder's method (Notification, Email, SMS, Alarm) is not shown: the phone's reminder service
  * (neo-calendar-reminders) notifies for every reminder and sends no e-mail or SMS, so offering those would claim what
- * nothing does. Etar hides that spinner too when a calendar allows only one method. A reminder read from the
- * calendar keeps the method it has. */
+ * nothing does. A reminder read from the calendar keeps the method it has. */
 #pragma once
 
 #include "cal-model.h"
@@ -19,12 +18,10 @@ G_BEGIN_DECLS
 #define CAL_TYPE_REMINDERS (cal_reminders_get_type ())
 G_DECLARE_FINAL_TYPE (CalReminders, cal_reminders, CAL, REMINDERS, GtkWidget)
 
-GtkWidget *cal_reminders_new   (void);
+/* @settings: its default-reminder is the time of an added one (10 minutes for "None") */
+GtkWidget *cal_reminders_new   (GSettings *settings);
 void       cal_reminders_set   (CalReminders *self, GArray *reminders);
-/* a new GArray of CalReminder, sorted as Etar saves them (soonest first is not kept: the rows' order) */
+/* a new GArray of CalReminder, in the rows' order */
 GArray    *cal_reminders_get   (CalReminders *self);
-void       cal_reminders_add   (CalReminders *self, int minutes);
-guint      cal_reminders_count (CalReminders *self);
-/* Signals: "changed" () a row was added, removed or set */
 
 G_END_DECLS

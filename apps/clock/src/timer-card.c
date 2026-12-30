@@ -1,8 +1,6 @@
-/* TimerCard: see timer-card.h. Measured on the reference phone with a running timer (px, 3 px/dp): the card
- * 48…1031 × 307…1068, the label's text from x 144, the close circle 882…941 × 397…456, the ring 105…612 × 498…1005,
- * "+ 1:00" 671…983 × 535…759, play/pause 671…983 × 808…1008, the reset icon centred on 358, 883. On the expired
- * screen (no label, no close): the card 862…1508, the ring's dot at 358, 951. */
+/* TimerCard: see timer-card.h. */
 #include "timer-card.h"
+#include "clock-dialogs.h"
 #include "clock-draw.h"
 #include "timers-client.h"
 
@@ -11,19 +9,11 @@
 #include <neo.h>
 
 #define PADDING         16      /* the card's padding */
-#define CORNER          28      /* alarm_background */
-#define LABEL_MARGIN    8       /* the label's layout_margin, and its padding on either side */
-#define LABEL_HEIGHT    27      /* one 20 sp line with the font's padding (81 px) */
-#define ICON_BUTTON     48      /* materialIconButtonStyle: close and reset */
-#define ICON_SIZE       20      /* ... and their icons */
+#define BUTTON          48      /* the close and reset buttons, the label's row, "+ 1:00" and play/pause */
+#define BIG_BUTTON      72      /* the last two on the lock screen, where a sleepy hand looks for Stop */
+#define GAP             8       /* between them, and around the ring */
 #define STROKE          6       /* circletimer_circle_size: the ring, and twice the dot's radius */
 #define MAX_CIRCLE      240     /* max_timer_circle_size */
-#define CIRCLE_MARGIN   8       /* the ring's box: marginTop under the label, marginEnd before "+ 1:00" twice that */
-#define SPACE           8       /* the Spaces over and under "+ 1:00" */
-#define INSET           4       /* MaterialButton's insetTop and insetBottom */
-#define ADD_HEIGHT      75      /* "+ 1:00": the 20 sp line and 24 dp padding over and under it */
-#define PLAY_HEIGHT     67      /* play/pause: an 18 dp icon and its padding (measured) */
-#define BUTTON_PADDING  24      /* both buttons' padding at the sides */
 #define TIME_SIZE       40      /* timer_time_text, at most: it shrinks to fit (AutoSizingTextView) */
 #define TIME_PADDING    24      /* ... and its padding either side */
 
@@ -111,42 +101,15 @@ on_refit (gpointer data)
 /* --- the buttons (TimerViewHolder) */
 
 static void
-on_label_response (NeoDialog *dialog, int response, TimerCard *self)
+on_labelled (const char *label, gpointer data)
 {
-  GtkWidget *entry = g_object_get_data (G_OBJECT (dialog), "entry");
-
-  if (response == NEO_RESPONSE_OK)
-    timers_client_set_label (timers_client_get (), self->id, gtk_editable_get_text (GTK_EDITABLE (entry)));
+  timers_client_set_label (timers_client_get (), ((TimerCard *) data)->id, label);
 }
 
-static void
-on_label_activate (GtkEntry *entry, NeoDialog *dialog)
-{
-  /* the keyboard's Done is OK */
-  neo_dialog_respond (dialog, NEO_RESPONSE_OK);
-}
-
-/* LabelDialogFragment, as for an alarm: "Label" over one line of text, Cancel and OK; the text starts selected */
 static void
 on_label (NeoPressable *button, TimerCard *self)
 {
-  NeoDialog *dialog = neo_dialog_new (NULL);
-  GtkWidget *entry = gtk_entry_new ();
-
-  neo_dialog_set_message (dialog, _("Label"));
-  gtk_editable_set_text (GTK_EDITABLE (entry), self->label ? self->label : "");
-  gtk_entry_set_input_hints (GTK_ENTRY (entry), GTK_INPUT_HINT_UPPERCASE_SENTENCES);
-  gtk_widget_add_css_class (entry, "neo-entry");
-  gtk_widget_add_css_class (entry, "label-entry");
-  g_signal_connect (entry, "activate", G_CALLBACK (on_label_activate), dialog);
-  neo_dialog_set_content (dialog, entry);
-  neo_dialog_add_button (dialog, _("Cancel"), NEO_RESPONSE_CANCEL);
-  neo_dialog_add_button (dialog, _("OK"), NEO_RESPONSE_OK);
-  g_object_set_data (G_OBJECT (dialog), "entry", entry);
-  g_signal_connect_object (dialog, "response", G_CALLBACK (on_label_response), self, 0);
-  neo_dialog_present (dialog, GTK_WIDGET (self));
-  gtk_widget_grab_focus (entry);
-  gtk_editable_select_region (GTK_EDITABLE (entry), 0, -1);
+  clock_label_dialog (GTK_WIDGET (self), self->label, on_labelled, g_object_ref (self), g_object_unref);
 }
 
 static void
@@ -210,9 +173,9 @@ show_label (TimerCard *self, const char *label)
   /* the hint "Label" until it has one; on the expired screen no hint, and no label at all without one */
   gtk_label_set_text (GTK_LABEL (self->label_text), empty ? _("Label") : label);
   if (empty)
-    gtk_widget_add_css_class (self->label_text, "hint");
+    gtk_widget_add_css_class (self->label_text, "neo-hint");
   else
-    gtk_widget_remove_css_class (self->label_text, "hint");
+    gtk_widget_remove_css_class (self->label_text, "neo-hint");
   if (self->ringing)
     gtk_widget_set_visible (self->label_button, !empty);
 }
@@ -242,6 +205,11 @@ show_state (TimerCard *self, TimerState state)
     }
   gtk_image_set_from_icon_name (GTK_IMAGE (self->play_icon), icon);
   describe (self->play, description);
+  /* in the accent while it counts or rings */
+  if (state == TIMER_RUNNING || state == TIMER_EXPIRED || state == TIMER_MISSED)
+    gtk_widget_add_css_class (self->play, "neo-on");
+  else
+    gtk_widget_remove_css_class (self->play, "neo-on");
   /* the ring's colours go with the state */
   gtk_widget_queue_draw (GTK_WIDGET (self));
 }
@@ -286,36 +254,35 @@ typedef struct
   double height;
 } Layout;
 
-/* timer_item.xml's constraints for a card `width` wide. The right column is anchored at the bottom: play/pause,
- * a Space, "+ 1:00", a Space, the close button. The ring's box is square, as wide as the room left of "+ 1:00"
- * (at most 240 dp), and centred in the height under the label. The card is as tall as the taller column. */
+/* The label's row with the close button at its end; under it the ring, as wide as the room beside the buttons, which
+ * are "+ 1:00" over play/pause at the card's end, on its foot. */
 static void
 compute_layout (TimerCard *self, int width, Layout *layout)
 {
   double x = PADDING, right = width - PADDING, top = PADDING;
   gboolean label = gtk_widget_get_visible (self->label_button), close = gtk_widget_get_visible (self->close);
-  double label_bottom = label ? top + LABEL_MARGIN + LABEL_HEIGHT : top;
-  int pill;
-  double size, column, inner;
+  int button = self->ringing ? BIG_BUTTON : BUTTON, add, play, label_height, pill;
+  double size, body;
 
-  gtk_widget_measure (self->add, GTK_ORIENTATION_HORIZONTAL, -1, NULL, &pill, NULL, NULL);
-  size = CLAMP (right - pill - 2 * CIRCLE_MARGIN - x, 0, MAX_CIRCLE);
-  column = (close ? ICON_BUTTON : 0) + SPACE + ADD_HEIGHT + 2 * INSET + SPACE + PLAY_HEIGHT + 2 * INSET;
-  inner = MAX (column, label_bottom - top + CIRCLE_MARGIN + size);
-  layout->height = inner + 2 * PADDING;
-
-  layout->close = GRAPHENE_RECT_INIT (right - ICON_BUTTON, top, ICON_BUTTON, ICON_BUTTON);
-  layout->label = GRAPHENE_RECT_INIT (x + LABEL_MARGIN, top + LABEL_MARGIN,
-                                      (close ? right - ICON_BUTTON : right) - LABEL_MARGIN - x - LABEL_MARGIN,
-                                      LABEL_HEIGHT);
-  layout->play = GRAPHENE_RECT_INIT (right - pill, top + inner - INSET - PLAY_HEIGHT, pill, PLAY_HEIGHT);
-  layout->add = GRAPHENE_RECT_INIT (right - pill, layout->play.origin.y - INSET - SPACE - INSET - ADD_HEIGHT, pill,
-                                    ADD_HEIGHT);
-  {
-    double space_top = label_bottom + CIRCLE_MARGIN;
-
-    layout->ring = GRAPHENE_RECT_INIT (x, space_top + (top + inner - space_top - size) / 2, size, size);
-  }
+  gtk_widget_measure (self->add, GTK_ORIENTATION_HORIZONTAL, -1, NULL, &add, NULL, NULL);
+  gtk_widget_measure (self->play, GTK_ORIENTATION_HORIZONTAL, -1, NULL, &play, NULL, NULL);
+  pill = MAX (add, play);
+  if (label || close)
+    {
+      gtk_widget_measure (self->label_button, GTK_ORIENTATION_VERTICAL, -1, NULL, &label_height, NULL, NULL);
+      label_height = MAX (label_height, BUTTON);
+      /* the row's text and glyph are in the middle of its height, so it stands closer to the card's edge */
+      top = GAP;
+      layout->close = GRAPHENE_RECT_INIT (right + GAP - BUTTON, top, BUTTON, BUTTON);
+      layout->label = GRAPHENE_RECT_INIT (GAP, top, (close ? right + GAP - BUTTON : right) - GAP, label_height);
+      top += label_height + GAP / 2.0;
+    }
+  size = CLAMP (right - pill - PADDING - x, 0, MAX_CIRCLE);
+  body = MAX (size, 2 * button + GAP);
+  layout->ring = GRAPHENE_RECT_INIT (x, top + (body - size) / 2, size, size);
+  layout->play = GRAPHENE_RECT_INIT (right - pill, top + body - button, pill, button);
+  layout->add = GRAPHENE_RECT_INIT (right - pill, layout->play.origin.y - GAP - button, pill, button);
+  layout->height = top + body + PADDING;
 }
 
 static void
@@ -383,17 +350,17 @@ timer_card_size_allocate (GtkWidget *widget, int width, int height, int baseline
                                           layout.ring.origin.y + (layout.ring.size.height - time_height) / 2,
                                           time_width, time_height));
   if (gtk_widget_get_visible (self->reset))
-    place (self->reset, &GRAPHENE_RECT_INIT (layout.ring.origin.x + (layout.ring.size.width - ICON_BUTTON) / 2,
-                                             layout.ring.origin.y + layout.ring.size.height - ICON_BUTTON
+    place (self->reset, &GRAPHENE_RECT_INIT (layout.ring.origin.x + (layout.ring.size.width - BUTTON) / 2,
+                                             layout.ring.origin.y + layout.ring.size.height - BUTTON
                                                - floor ((layout.ring.size.width - 2 * STROKE) / 8),
-                                             ICON_BUTTON, ICON_BUTTON));
+                                             BUTTON, BUTTON));
 }
 
 /* --- drawing */
 
 /* TimerCircleView. A reset timer: the whole ring in primary. Running or paused: what is left in primary clockwise
- * from 12 o'clock, what has gone in the background colour the other way, the dot between them. Expired: the
- * whole ring in the background colour, the dot at the top. */
+ * from 12 o'clock, what has gone quiet the other way, the dot between them. Expired: the
+ * whole ring quiet, the dot at the top. */
 static void
 snapshot_ring (TimerCard *self, GtkSnapshot *snapshot)
 {
@@ -402,13 +369,13 @@ snapshot_ring (TimerCard *self, GtkSnapshot *snapshot)
   double half = floor (self->ring.size.width * scale / 2) / scale;
   double cx = self->ring.origin.x + half, cy = self->ring.origin.y + half;
   double radius = half - STROKE, gone;
-  GdkRGBA left = neo_color (NEO_PRIMARY), background = neo_color (NEO_SURFACE);
+  GdkRGBA left = neo_color (NEO_PRIMARY), rest = clock_ring_color ();
 
   if (radius <= 0 || self->ring_hidden || !self->state)
     return;
   gone = self->state == TIMER_RESET ? 0 : self->state == TIMER_EXPIRED ? 1 : self->elapsed;
   clock_snapshot_arcs (snapshot, scale, cx, cy, radius, STROKE,
-                       (ClockArc[]) { { 270, (1 - gone) * 360, left }, { 270, -gone * 360, background } }, 2);
+                       (ClockArc[]) { { 270, (1 - gone) * 360, left }, { 270, -gone * 360, rest } }, 2);
   clock_snapshot_dot (snapshot, cx + radius * cos ((270 - gone * 360) * G_PI / 180),
                       cy + radius * sin ((270 - gone * 360) * G_PI / 180), STROKE / 2.0, &left);
 }
@@ -417,14 +384,7 @@ static void
 timer_card_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
 {
   TimerCard *self = TIMER_CARD (widget);
-  GskRoundedRect card;
-  GdkRGBA fill = neo_color (NEO_SURFACE_CONTAINER_HIGHEST);
 
-  gsk_rounded_rect_init_from_rect (&card, &GRAPHENE_RECT_INIT (0, 0, gtk_widget_get_width (widget),
-                                                               gtk_widget_get_height (widget)), CORNER);
-  gtk_snapshot_push_rounded_clip (snapshot, &card);
-  gtk_snapshot_append_color (snapshot, &fill, &card.bounds);
-  gtk_snapshot_pop (snapshot);
   snapshot_ring (self, snapshot);
   GTK_WIDGET_CLASS (timer_card_parent_class)->snapshot (widget, snapshot);
 }
@@ -464,79 +424,47 @@ timer_card_class_init (TimerCardClass *klass)
   gtk_widget_class_set_css_name (widget_class, "timer-card");
 }
 
-/* a filled pill (a MaterialButton): its corners fully round, the ripple bounded by them */
-static GtkWidget *
-pill_new (GtkWidget *child, NeoColor fill, int height)
-{
-  GtkWidget *pill = neo_pressable_new (child);
-  GdkRGBA color = neo_color (fill);
-
-  neo_pressable_set_fill (NEO_PRESSABLE (pill), &color, FALSE);
-  neo_pressable_set_ripple (NEO_PRESSABLE (pill), NEO_RIPPLE_BOUNDED, height / 2.0);
-  return pill;
-}
-
 static void
 timer_card_init (TimerCard *self)
 {
-  GtkWidget *add_text, *close_icon;
+  gtk_widget_add_css_class (GTK_WIDGET (self), "neo-card");
 
-  /* the label: 20 sp in colorSecondary, cut at the start when long; a tap edits it */
+  /* the label, cut at the start when long; a tap edits it */
   self->label_text = gtk_label_new (NULL);
-  gtk_widget_add_css_class (self->label_text, "timer-label");
+  gtk_widget_add_css_class (self->label_text, "neo-row-title");
   gtk_label_set_ellipsize (GTK_LABEL (self->label_text), PANGO_ELLIPSIZE_START);
   gtk_label_set_single_line_mode (GTK_LABEL (self->label_text), TRUE);
   gtk_label_set_xalign (GTK_LABEL (self->label_text), 0);
-  neo_label_set_font_padding (self->label_text, 20);
-  gtk_widget_set_valign (self->label_text, GTK_ALIGN_START);
-  gtk_widget_set_margin_start (self->label_text, LABEL_MARGIN);
-  gtk_widget_set_margin_end (self->label_text, LABEL_MARGIN);
+  gtk_widget_set_margin_start (self->label_text, PADDING - GAP);
+  gtk_widget_set_margin_end (self->label_text, GAP);
   self->label_button = neo_pressable_new (self->label_text);
-  neo_pressable_set_ripple (NEO_PRESSABLE (self->label_button), NEO_RIPPLE_BOUNDED, 0);
+  neo_pressable_set_ripple (NEO_PRESSABLE (self->label_button), NEO_RIPPLE_BOUNDED, BUTTON / 2.0);
   g_signal_connect (self->label_button, "clicked", G_CALLBACK (on_label), self);
   gtk_widget_set_parent (self->label_button, GTK_WIDGET (self));
 
-  /* close: ic_close_circle, a white cross on a disc in colorOutline, 20 dp */
-  close_icon = gtk_image_new_from_icon_name ("clock-close-circle-cross-symbolic");
-  gtk_image_set_pixel_size (GTK_IMAGE (close_icon), ICON_SIZE);
-  gtk_widget_set_halign (close_icon, GTK_ALIGN_CENTER);
-  gtk_widget_set_valign (close_icon, GTK_ALIGN_CENTER);
-  gtk_widget_add_css_class (close_icon, "timer-close");
-  self->close = neo_pressable_new (close_icon);
-  neo_pressable_set_ripple (NEO_PRESSABLE (self->close), NEO_RIPPLE_CIRCLE, ICON_SIZE);
+  self->close = neo_icon_button_new ("window-close-symbolic");
   describe (self->close, _("Delete"));
   g_signal_connect (self->close, "clicked", G_CALLBACK (on_close), self);
   gtk_widget_set_parent (self->close, GTK_WIDGET (self));
 
-  /* the time, display_time at 40 sp */
   self->time = gtk_label_new ("");
   gtk_widget_add_css_class (self->time, "timer-time");
   gtk_widget_set_parent (self->time, GTK_WIDGET (self));
 
-  /* reset: ic_reset in primary, 20 dp */
   self->reset = neo_icon_button_new ("clock-reset-symbolic");
-  gtk_image_set_pixel_size (GTK_IMAGE (neo_pressable_get_child (NEO_PRESSABLE (self->reset))), ICON_SIZE);
-  gtk_widget_add_css_class (self->reset, "timer-reset");
   describe (self->reset, _("Reset"));
   g_signal_connect (self->reset, "clicked", G_CALLBACK (on_reset), self);
   gtk_widget_set_parent (self->reset, GTK_WIDGET (self));
 
-  /* "+ 1:00" in colorTertiary, and play/pause in primary under it, as wide as it */
-  add_text = gtk_label_new (_("+ 1:00"));
-  gtk_widget_add_css_class (add_text, "timer-add");
-  neo_label_set_font_padding (add_text, 20);
-  gtk_widget_set_valign (add_text, GTK_ALIGN_CENTER);
-  gtk_widget_set_margin_start (add_text, BUTTON_PADDING);
-  gtk_widget_set_margin_end (add_text, BUTTON_PADDING);
-  self->add = pill_new (add_text, NEO_TERTIARY, ADD_HEIGHT);
+  self->add = neo_button_new (_("+ 1:00"), FALSE);
   describe (self->add, _("Add 1 Minute"));
   g_signal_connect (self->add, "clicked", G_CALLBACK (on_add), self);
   gtk_widget_set_parent (self->add, GTK_WIDGET (self));
 
+  self->play = neo_button_new (NULL, FALSE);
   self->play_icon = gtk_image_new_from_icon_name ("clock-pause-play-symbolic");
-  gtk_image_set_pixel_size (GTK_IMAGE (self->play_icon), 18);
-  gtk_widget_add_css_class (self->play_icon, "timer-play");
-  self->play = pill_new (self->play_icon, NEO_PRIMARY, PLAY_HEIGHT);
+  gtk_image_set_pixel_size (GTK_IMAGE (self->play_icon), 24);
+  neo_pressable_set_child (NEO_PRESSABLE (self->play), self->play_icon);
   g_signal_connect (self->play, "clicked", G_CALLBACK (on_play), self);
   gtk_widget_set_parent (self->play, GTK_WIDGET (self));
 }

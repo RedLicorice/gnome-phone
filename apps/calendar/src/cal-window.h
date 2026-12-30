@@ -1,4 +1,4 @@
-/* The Calendar's window: Etar's AllInOneActivity (spec/calendar.md §2) with its toolbar, the four views, the FAB
+/* The Calendar's window: Etar's AllInOneActivity (spec/calendar.md §2) with its bar, the four views, the main button
  * and the drawer, and the screens opened over it (event info, the editor, settings) as pages pushed on top, each
  * with its own way back. */
 #pragma once
@@ -29,7 +29,7 @@ void       cal_window_go_to        (GtkWidget *window, int day);
 /* the event's info from a reminder: its calendar, UID and RECURRENCE-ID, near @start */
 void       cal_window_open_reminder (GtkWidget *window, const char *calendar, const char *uid, const char *rid,
                                      gint64 start);
-/* a toast over everything ("Event saved.") */
+/* a passing message over everything ("Event saved.") */
 void       cal_window_toast        (GtkWidget *window, const char *text);
 /* events from an iCalendar file, into the editor (ImportActivity) */
 void       cal_window_import       (GtkWidget *window, GFile *file);

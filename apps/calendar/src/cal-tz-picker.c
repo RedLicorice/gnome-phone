@@ -10,18 +10,14 @@
  * standard name. Each row: the name at the event's time (or one of the library's renames, "Mountain Standard -
  * Arizona"), the time now in the zone with its offset and the sun of a zone with DST, the country.
  *
- * The dialog (TimeZonePickerDialog, timezonepickerview.xml): 310 dp wide (the AppCompat dialog's 95 % of the
- * screen less its 16 dp insets), colorSurfaceContainer, 2 dp corners, as tall as its rows up to the window. On top
- * the search field (an AutoCompleteTextView: 18 sp, the hint "   " with a search icon 1.25 × the text size, then
- * "Type country name"; an underline, 2 dp colorPrimary while focused; a clear button), under it the rows. With no
- * search the list is the zone being edited, then the three zones chosen last (newest first). Typing offers
- * countries and offsets in a drop-down under the field (TimeZoneFilterTypeAdapter: "+5", "gmt-3", a country's
- * start, a word in it, its initials, "usa"); one chosen lists that country's zones or that hour's. A search with
- * nothing to offer lists "No results found". A row chosen is the zone, and the dialog closes. */
+ * The page: the search field over a card of zones. With nothing typed they are the zone being edited, then the three
+ * chosen last (newest first). Typing lists countries and offsets ("+5", "gmt-3", a country's start, a word in it, its
+ * initials, "usa"); one tapped lists that country's zones or that hour's. A zone tapped is the answer, and the page
+ * goes. */
 #include "cal-tz-picker.h"
-#include "cal-colors.h"
 #include "cal-format.h"
-#include "cal-text.h"
+#include "cal-page.h"
+#include "cal-window.h"
 
 #include <glib/gi18n.h>
 #include <neo.h>
@@ -32,22 +28,8 @@
 #include <unicode/uloc.h>
 #include <unicode/ustring.h>
 
-#define DIALOG_WIDTH 310                /* ThemeOverlay.AppCompat.Dialog: 95 % of 360 dp less 2 × 16 dp */
-#define FIELD_HEIGHT 54.0               /* the AppCompat EditText at 18 sp (the editor's, measured) */
-#define FIELD_TEXT_TOP 14.0             /* the text line's top: abc_edit_text_inset_top_material and the field's pad */
-#define FIELD_INSET 4.0                 /* abc_edit_text_inset_horizontal_material */
-#define FIELD_UNDERLINE_BOTTOM 7.0      /* abc_edit_text_inset_bottom_material */
-#define FIELD_PADDING_END 30.0          /* the search box's paddingEnd */
-#define FIELD_TEXT_SIZE 18.0
-#define HINT_ICON_SCALE 1.25            /* HINT_ICON_SIZE_ADJUSTMENT */
-#define CLEAR_SIZE 40                   /* the clear button: a 24 dp icon, padding 8 */
-#define CLEAR_MARGIN_END 8
-#define DROPDOWN_MARGIN 8               /* the drop-down stops short of the window's bottom */
-#define GMT_COLOR "#888888"             /* TimePickerUtils.GMT_TEXT_COLOR, the same in every theme */
-#define DST_COLOR "#BFBFBF"             /* DST_SYMBOL_COLOR */
-/* ☀ (U+2600) as Android draws it: from its colour emoji font, so the still shows a yellow sun that DST_COLOR's span
- * cannot tint; VS16 asks Pango for the same emoji presentation (else a grey text glyph) */
-#define DST_SYMBOL "\u2600\ufe0f"
+/* a zone with daylight saving time: a sun in the text's own colour (U+FE0E: a glyph, not an emoji) */
+#define DST_SYMBOL "\u2600\ufe0e"
 #define MAX_RECENTS 3                   /* TimeZoneResultAdapter.MAX_RECENT_TIMEZONES */
 #define OFFSET_BASE 20                  /* TimeZoneData.OFFSET_ARRAY_OFFSET: hours −20 … +19 */
 #define OFFSET_SLOTS 40
@@ -55,11 +37,6 @@
 #define MONTH_MS (30.44 * 24 * HOUR_MS)
 #define SINCE_MS 0.0                    /* hasSameRules compares the transitions from 1970 … */
 #define UNTIL_MS 2145916800000.0        /* … to 2038, the span zic writes out */
-
-/* the search icon, ic_search (24 dp viewport) */
-#define SEARCH_PATH "M15.5,14h-0.79l-0.28,-0.27C15.41,12.59 16,11.11 16,9.5 16,5.91 13.09,3 9.5,3S3,5.91 3,9.5 " \
-                    "5.91,16 9.5,16c1.61,0 3.09,-0.59 4.23,-1.57l0.27,0.28v0.79l5,4.99L20.49,19l-4.99,-5z" \
-                    "M9.5,14C7.01,14 5,11.99 5,9.5S7.01,5 9.5,5 14,7.01 14,9.5 11.99,14 9.5,14z"
 
 /* --- ICU */
 
@@ -240,9 +217,8 @@ append_gmt_offset (GString *text, int offset)
     g_string_append_printf (text, ":%02d", minutes);
 }
 
-/* TimeZonePickerUtils.getGmtDisplayName */
-static char *
-gmt_display_name (const char *tzid, gint64 at, gboolean markup, gboolean gray_gmt)
+char *
+cal_tz_label (const char *tzid, gint64 at)
 {
   g_autofree char *id = normalize_id (tzid);
   g_autofree char *name = NULL;
@@ -254,42 +230,18 @@ gmt_display_name (const char *tzid, gint64 at, gboolean markup, gboolean gray_gm
   if (!id || !calendar || !set_zone (calendar, id))
     {
       g_clear_pointer (&calendar, ucal_close);
-      return markup ? g_markup_escape_text (tzid ? tzid : "", -1) : g_strdup (tzid ? tzid : "");
+      return g_strdup (tzid ? tzid : "");
     }
   offset = offset_at (calendar, at ? (UDate) at * 1000 : now_ms (), &dst);
   name = renamed (id) ? g_strdup (renamed (id)) : display_name (calendar, dst);
   daylight = uses_daylight (calendar, year_start_ms ());
   ucal_close (calendar);
-  text = g_string_new (NULL);
-  if (markup)
-    {
-      g_autofree char *escaped = g_markup_escape_text (name ? name : id, -1);
-
-      g_string_append (text, escaped);
-    }
-  else
-    g_string_append (text, name ? name : id);
+  text = g_string_new (name ? name : id);
   g_string_append (text, "  ");
-  if (markup && gray_gmt)
-    g_string_append (text, "<span foreground=\"" GMT_COLOR "\">");
   append_gmt_offset (text, offset);
-  if (markup && gray_gmt)
-    g_string_append (text, "</span>");
   if (daylight)
-    g_string_append (text, markup ? " <span foreground=\"" DST_COLOR "\">" DST_SYMBOL "</span>" : " " DST_SYMBOL);
+    g_string_append (text, " " DST_SYMBOL);
   return g_string_free (text, FALSE);
-}
-
-char *
-cal_tz_label (const char *tzid, gint64 at)
-{
-  return gmt_display_name (tzid, at, FALSE, FALSE);
-}
-
-char *
-cal_tz_label_markup (const char *tzid, gint64 at, gboolean gray_gmt)
-{
-  return gmt_display_name (tzid, at, TRUE, gray_gmt);
 }
 
 /* --- the zones (TimeZoneData) */
@@ -721,7 +673,7 @@ save_recent (const char *id)
 
 /* --- the search (TimeZoneFilterTypeAdapter) */
 
-enum { FILTER_EMPTY = -1, FILTER_NONE = 0, FILTER_GMT = 2, FILTER_COUNTRY = 4 };
+enum { FILTER_GMT, FILTER_COUNTRY };
 
 typedef struct {
   int type;
@@ -889,558 +841,163 @@ search (Zones *zones, const char *text)
   return found;
 }
 
-/* --- the search field: the AutoCompleteTextView with its underline and hint, the clear button over its end */
-
-#define CAL_TYPE_TZ_FIELD (cal_tz_field_get_type ())
-G_DECLARE_FINAL_TYPE (CalTzField, cal_tz_field, CAL, TZ_FIELD, GtkWidget)
-
-struct _CalTzField {
-  GtkWidget parent;
-  GtkWidget *text, *clear;
-  GskPath *search_icon;
-};
-
-G_DEFINE_FINAL_TYPE (CalTzField, cal_tz_field, GTK_TYPE_WIDGET)
-
-static void
-cal_tz_field_measure (GtkWidget *widget, GtkOrientation orientation, int for_size, int *min, int *nat,
-                      int *min_baseline, int *nat_baseline)
-{
-  /* the width is the dialog's; the height the EditText's */
-  *min = *nat = orientation == GTK_ORIENTATION_VERTICAL ? (int) FIELD_HEIGHT : 0;
-}
-
-static void
-cal_tz_field_allocate (GtkWidget *widget, int width, int height, int baseline)
-{
-  CalTzField *self = CAL_TZ_FIELD (widget);
-  int text_height, ignored;
-  /* GtkText's line is the font's ascent and descent; Android's starts 0.128 of the size higher (font padding) */
-  double top = FIELD_TEXT_TOP + 0.128 * FIELD_TEXT_SIZE;
-
-  gtk_widget_measure (self->text, GTK_ORIENTATION_VERTICAL, -1, &ignored, &text_height, NULL, NULL);
-  gtk_widget_size_allocate (self->text,
-                            &(GtkAllocation) { (int) FIELD_INSET, (int) round (top),
-                                               MAX (0, width - (int) (FIELD_INSET + FIELD_PADDING_END)),
-                                               text_height }, -1);
-  gtk_widget_size_allocate (self->clear,
-                            &(GtkAllocation) { width - CLEAR_MARGIN_END - CLEAR_SIZE, (height - CLEAR_SIZE) / 2,
-                                               CLEAR_SIZE, CLEAR_SIZE }, -1);
-}
-
-static void
-cal_tz_field_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
-{
-  CalTzField *self = CAL_TZ_FIELD (widget);
-  int width = gtk_widget_get_width (widget), scale = neo_device_scale (widget);
-  gboolean focused = gtk_widget_has_focus (self->text);
-  double line = focused ? 2 : 1;
-  GdkRGBA underline = cal_argb (focused ? CAL_PRIMARY : CAL_ON_SURFACE_VARIANT);
-
-  /* abc_edit_text_material: the line 4 dp in from the sides, 7 dp over the bottom, colorControlActivated when
-   * focused, colorControlNormal else */
-  cal_fill_rect (snapshot, scale, FIELD_INSET, FIELD_HEIGHT - FIELD_UNDERLINE_BOTTOM - line, width - 2 * FIELD_INSET,
-                 line, &underline);
-
-  /* the hint: "   " with the search icon on the second space, bottom-aligned on the line, then the words */
-  if (!*gtk_editable_get_text (GTK_EDITABLE (self->text)))
-    {
-      g_autoptr(PangoLayout) space = cal_text_layout (widget, " ", FIELD_TEXT_SIZE, 700);
-      g_autoptr(PangoLayout) words = cal_text_layout (widget, _("Type country name"), FIELD_TEXT_SIZE, 700);
-      double icon = floor (FIELD_TEXT_SIZE * scale * HINT_ICON_SCALE) / scale, baseline, height, x;
-      GdkRGBA hint, tint = cal_argb (CAL_ON_SURFACE_VARIANT);
-      PangoRectangle logical;
-
-      gtk_widget_get_color (widget, &hint);
-      cal_text_line (FIELD_TEXT_SIZE, scale, &baseline, &height);
-      pango_layout_get_extents (space, NULL, &logical);
-      x = FIELD_INSET + logical.width / (double) PANGO_SCALE;
-      gtk_snapshot_save (snapshot);
-      gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT ((float) x, (float) (FIELD_TEXT_TOP + height - icon)));
-      gtk_snapshot_scale (snapshot, (float) (icon / 24), (float) (icon / 24));
-      gtk_snapshot_append_fill (snapshot, self->search_icon, GSK_FILL_RULE_WINDING, &tint);
-      gtk_snapshot_restore (snapshot);
-      x += icon + logical.width / (double) PANGO_SCALE;
-      cal_text_ellipsize (words, width - FIELD_PADDING_END - x);
-      cal_text_draw (snapshot, words, x, FIELD_TEXT_TOP + baseline, 0, &hint);
-    }
-  gtk_widget_snapshot_child (widget, self->text, snapshot);
-  if (gtk_widget_get_visible (self->clear))
-    gtk_widget_snapshot_child (widget, self->clear, snapshot);
-}
-
-static void
-cal_tz_field_dispose (GObject *object)
-{
-  CalTzField *self = CAL_TZ_FIELD (object);
-
-  g_clear_pointer (&self->text, gtk_widget_unparent);
-  g_clear_pointer (&self->clear, gtk_widget_unparent);
-  g_clear_pointer (&self->search_icon, gsk_path_unref);
-  G_OBJECT_CLASS (cal_tz_field_parent_class)->dispose (object);
-}
-
-static void
-cal_tz_field_class_init (CalTzFieldClass *klass)
-{
-  GtkWidgetClass *widget_class = GTK_WIDGET_CLASS (klass);
-
-  G_OBJECT_CLASS (klass)->dispose = cal_tz_field_dispose;
-  widget_class->measure = cal_tz_field_measure;
-  widget_class->size_allocate = cal_tz_field_allocate;
-  widget_class->snapshot = cal_tz_field_snapshot;
-}
-
-static void
-on_field_focus (GtkEventControllerFocus *focus, CalTzField *self)
-{
-  gtk_widget_queue_draw (GTK_WIDGET (self));
-}
-
-static void
-cal_tz_field_init (CalTzField *self)
-{
-  GtkEventController *focus = gtk_event_controller_focus_new ();
-  GtkWidget *icon = gtk_image_new_from_icon_name ("cal-close-symbolic");
-
-  self->search_icon = gsk_path_parse (SEARCH_PATH);
-  gtk_widget_add_css_class (GTK_WIDGET (self), "cal-tz-field");
-  self->text = gtk_text_new ();
-  gtk_text_set_input_purpose (GTK_TEXT (self->text), GTK_INPUT_PURPOSE_FREE_FORM);
-  gtk_accessible_update_property (GTK_ACCESSIBLE (self->text), GTK_ACCESSIBLE_PROPERTY_PLACEHOLDER,
-                                  _("Type country name"), -1);
-  gtk_widget_set_parent (self->text, GTK_WIDGET (self));
-  g_signal_connect (focus, "enter", G_CALLBACK (on_field_focus), self);
-  g_signal_connect (focus, "leave", G_CALLBACK (on_field_focus), self);
-  gtk_widget_add_controller (self->text, focus);
-
-  gtk_image_set_pixel_size (GTK_IMAGE (icon), 24);
-  self->clear = neo_pressable_new (icon);
-  gtk_widget_add_css_class (self->clear, "cal-tz-clear");
-  neo_pressable_set_ripple (NEO_PRESSABLE (self->clear), NEO_RIPPLE_BOUNDED, 0);
-  gtk_widget_set_focus_on_click (self->clear, FALSE);
-  gtk_accessible_update_property (GTK_ACCESSIBLE (self->clear), GTK_ACCESSIBLE_PROPERTY_LABEL, _("Clear search"), -1);
-  gtk_widget_set_visible (self->clear, FALSE);
-  gtk_widget_set_parent (self->clear, GTK_WIDGET (self));
-}
-
-/* --- a holder as wide as it is told: what a list of labels asks for no longer widens the dialog */
-
-static void
-fixed_measure (GtkWidget *holder, GtkOrientation orientation, int for_size, int *min, int *nat, int *min_base,
-               int *nat_base)
-{
-  GtkWidget *child = gtk_widget_get_first_child (holder);
-  int width = GPOINTER_TO_INT (g_object_get_data (G_OBJECT (holder), "cal-tz-width"));
-  int max_height = GPOINTER_TO_INT (g_object_get_data (G_OBJECT (holder), "cal-tz-max-height"));
-
-  if (orientation == GTK_ORIENTATION_HORIZONTAL)
-    {
-      *min = *nat = width;
-      return;
-    }
-  gtk_widget_measure (child, orientation, for_size < 0 ? width : for_size, min, nat, NULL, NULL);
-  if (max_height > 0)
-    {
-      *nat = MIN (*nat, max_height);
-      *min = MIN (*min, *nat);
-    }
-}
-
-static void
-fixed_allocate (GtkWidget *holder, int width, int height, int baseline)
-{
-  gtk_widget_allocate (gtk_widget_get_first_child (holder), width, height, baseline, NULL);
-}
-
-static GtkWidget *
-fixed_width (GtkWidget *child, int width)
-{
-  GtkWidget *holder = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-
-  gtk_widget_set_layout_manager (holder, gtk_custom_layout_new (NULL, fixed_measure, fixed_allocate));
-  g_object_set_data (G_OBJECT (holder), "cal-tz-width", GINT_TO_POINTER (width));
-  gtk_box_append (GTK_BOX (holder), child);
-  return holder;
-}
-
-/* --- the dialog (TimeZonePickerView) */
+/* --- the page */
 
 typedef struct {
-  NeoDialog *dialog;
+  GtkWidget *window;
   Zones *zones;
   CalTzChosen chosen;
   gpointer data;
-  GtkWidget *content, *field, *rows, *scroll;
-  GtkWidget *dropdown, *dropdown_rows;          /* the drop-down: on the window's overlay while it shows */
-  GtkOverlay *overlay;
-  gboolean setting_text;                         /* a suggestion's text going in: no search */
+  GtkWidget *text;              /* the search */
+  GtkWidget *views;             /* GtkStack: the list, or that there is nothing to list */
+  GtkWidget *scroll, *column;
+  gboolean setting_text;        /* a suggestion's text going in: no search */
   gboolean use_24h;
 } Picker;
 
-static GtkWidget *
-row_label (const char *css, double size, gboolean wrap, int lines)
-{
-  GtkWidget *label = gtk_label_new (NULL);
-
-  gtk_widget_add_css_class (label, css);
-  gtk_label_set_xalign (GTK_LABEL (label), 0);
-  if (wrap)
-    {
-      gtk_label_set_wrap (GTK_LABEL (label), TRUE);
-      gtk_label_set_wrap_mode (GTK_LABEL (label), PANGO_WRAP_WORD_CHAR);
-    }
-  if (lines > 0)
-    {
-      gtk_label_set_lines (GTK_LABEL (label), lines);
-      gtk_label_set_ellipsize (GTK_LABEL (label), PANGO_ELLIPSIZE_END);
-    }
-  neo_label_set_font_padding (label, size);
-  return label;
-}
-
-/* TimeZoneInfo.getGmtDisplayName: the time now in the zone, its offset in grey, the sun of a zone with DST */
-static char *
-row_offset_markup (Picker *picker, Zone *zone)
-{
-  g_autoptr(GDateTime) time = g_date_time_new_from_unix_utc (g_get_real_time () / G_USEC_PER_SEC
-                                                             + zone->offset / 1000);
-  g_autofree char *clock = g_date_time_format (time, picker->use_24h ? "%H:%M" : "%-I:%M %p");
-  g_autofree char *escaped = g_markup_escape_text (clock ? clock : "", -1);
-  GString *text = g_string_new (escaped);
-
-  g_string_append (text, "  <span foreground=\"" GMT_COLOR "\">");
-  append_gmt_offset (text, zone->offset);
-  g_string_append (text, "</span>");
-  if (zone->dst)
-    g_string_append (text, " <span foreground=\"" DST_COLOR "\">" DST_SYMBOL "</span>");
-  return g_string_free (text, FALSE);
-}
-
-/* time_zone_item: the name (two lines at most), the time and offset, the country (kept in place when none) */
-static GtkWidget *
-zone_item (const char *name, const char *offset_markup, const char *country)
-{
-  GtkWidget *item = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *label = row_label ("cal-tz-name", 18, TRUE, 2);
-
-  gtk_widget_add_css_class (item, "cal-tz-item");
-  gtk_label_set_label (GTK_LABEL (label), name);
-  gtk_box_append (GTK_BOX (item), label);
-  label = row_label ("cal-tz-offset", 14, FALSE, 1);
-  gtk_label_set_markup (GTK_LABEL (label), offset_markup);
-  gtk_box_append (GTK_BOX (item), label);
-  label = row_label ("cal-tz-location", 14, TRUE, 0);
-  gtk_label_set_label (GTK_LABEL (label), country ? country : " ");
-  /* View.INVISIBLE */
-  if (!country)
-    gtk_widget_set_opacity (label, 0);
-  gtk_box_append (GTK_BOX (item), label);
-  return item;
-}
-
-static void hide_dropdown (Picker *picker);
-
-/* onItemClick → onTimeZoneSet: the zone, kept among the recent ones, and the dialog closes */
 static void
-on_zone_row (NeoPressable *row, Picker *picker)
+picker_free (gpointer data)
 {
+  Picker *picker = data;
+
+  zones_free (picker->zones);
+  g_free (picker);
+}
+
+/* a new card for what is listed */
+static GtkWidget *
+clear_rows (Picker *picker)
+{
+  GtkWidget *child;
+
+  while ((child = gtk_widget_get_first_child (picker->column)))
+    gtk_box_remove (GTK_BOX (picker->column), child);
+  spongy_scroll_view_scroll_to (SPONGY_SCROLL_VIEW (picker->scroll), 0);
+  gtk_stack_set_visible_child_name (GTK_STACK (picker->views), "list");
+  return neo_group_new (picker->column, NULL);
+}
+
+/* a zone chosen: kept among the recent ones, and the page goes */
+static void
+on_zone_row (GtkWidget *row, gpointer data)
+{
+  Picker *picker = data;
+  GtkWidget *window = picker->window;
   Zone *zone = picker->zones->zones->pdata[GPOINTER_TO_INT (g_object_get_data (G_OBJECT (row), "cal-tz-index"))];
   g_autofree char *id = g_strdup (zone->id);
 
-  hide_dropdown (picker);
   save_recent (id);
-  if (picker->chosen)
-    picker->chosen (id, picker->data);
-  neo_dialog_respond (picker->dialog, NEO_RESPONSE_OK);
+  picker->chosen (id, picker->data);
+  cal_window_pop (window);
 }
 
+/* the zone's name; under it the time now there, its offset, its country */
 static void
-add_zone_row (Picker *picker, int index)
+add_zone_row (Picker *picker, GtkWidget *group, int index)
 {
   Zone *zone = picker->zones->zones->pdata[index];
-  g_autofree char *offset = row_offset_markup (picker, zone);
-  GtkWidget *row = neo_pressable_new (zone_item (zone->name, offset, zone->country));
+  g_autoptr(GDateTime) time = g_date_time_new_from_unix_utc (g_get_real_time () / G_USEC_PER_SEC
+                                                             + zone->offset / 1000);
+  g_autofree char *clock = g_date_time_format (time, picker->use_24h ? "%H:%M" : "%-I:%M %p");
+  GString *sub = g_string_new (clock);
+  GtkWidget *row;
 
-  gtk_widget_add_css_class (row, "cal-tz-row");
-  neo_pressable_set_ripple (NEO_PRESSABLE (row), NEO_RIPPLE_BOUNDED, 0);
-  gtk_widget_set_focus_on_click (row, FALSE);
+  g_string_append (sub, "  ");
+  append_gmt_offset (sub, zone->offset);
+  if (zone->dst)
+    g_string_append (sub, " " DST_SYMBOL);
+  if (zone->country)
+    g_string_append_printf (sub, " · %s", zone->country);
+  row = neo_row_new (group, NULL, NULL, zone->name, sub->str);
   g_object_set_data (G_OBJECT (row), "cal-tz-index", GINT_TO_POINTER (index));
-  g_signal_connect (row, "clicked", G_CALLBACK (on_zone_row), picker);
-  gtk_box_append (GTK_BOX (picker->rows), row);
+  neo_row_on_activate (row, on_zone_row, picker);
+  g_string_free (sub, TRUE);
 }
 
-/* empty_time_zone_item: "No results found" over an invisible row, 20 dp all round */
 static void
-add_empty_row (Picker *picker)
+show_zones (Picker *picker, GArray *indices)
 {
-  GtkWidget *overlay = gtk_overlay_new ();
-  GtkWidget *item = zone_item ("X", "X", "X");
-  GtkWidget *label = gtk_label_new (_("No results found"));
+  GtkWidget *group = clear_rows (picker);
 
-  gtk_widget_set_opacity (item, 0);
-  gtk_overlay_set_child (GTK_OVERLAY (overlay), item);
-  gtk_widget_add_css_class (label, "cal-tz-empty-text");
-  neo_label_set_font_padding (label, 16);
-  gtk_widget_set_halign (label, GTK_ALIGN_START);
-  gtk_widget_set_valign (label, GTK_ALIGN_CENTER);
-  gtk_widget_set_margin_top (label, 8);
-  gtk_overlay_add_overlay (GTK_OVERLAY (overlay), label);
-  gtk_widget_add_css_class (overlay, "cal-tz-empty");
-  gtk_box_append (GTK_BOX (picker->rows), overlay);
+  for (guint i = 0; indices && i < indices->len; i++)
+    add_zone_row (picker, group, g_array_index (indices, int, i));
 }
 
-/* TimeZoneResultAdapter.onSetFilter */
+/* the zone being edited, then the ones chosen last, newest first */
 static void
-show_results (Picker *picker, int type, const char *text, int hours)
+show_recent (Picker *picker)
 {
   Zones *zones = picker->zones;
-  GtkWidget *child;
-  GArray *indices = NULL;
+  g_auto(GStrv) recents = recent_zones ();
+  g_autoptr(GArray) indices = g_array_new (FALSE, FALSE, sizeof (int));
 
-  while ((child = gtk_widget_get_first_child (picker->rows)))
-    gtk_box_remove (GTK_BOX (picker->rows), child);
-  switch (type)
+  if (zones->current_index >= 0)
+    g_array_append_val (indices, zones->current_index);
+  for (int i = (int) g_strv_length (recents) - 1; i >= 0; i--)
     {
-    case FILTER_EMPTY:
-      add_empty_row (picker);
-      break;
-    case FILTER_NONE:
-      {
-        g_auto(GStrv) recents = recent_zones ();
-        int n = (int) g_strv_length (recents);
+      int index = *recents[i] && g_strcmp0 (recents[i], zones->current_id) != 0 ? find_zone (zones, recents[i]) : -1;
 
-        /* the zone being edited, then the ones chosen last, newest first */
-        if (zones->current_index >= 0)
-          add_zone_row (picker, zones->current_index);
-        for (int i = n - 1; i >= 0; i--)
-          {
-            int index;
-
-            if (!*recents[i] || g_strcmp0 (recents[i], zones->current_id) == 0)
-              continue;
-            index = find_zone (zones, recents[i]);
-            if (index >= 0)
-              add_zone_row (picker, index);
-          }
-        break;
-      }
-    case FILTER_GMT:
-      if (has_hour (zones, hours))
-        indices = zones->by_offset[hours + OFFSET_BASE];
-      break;
-    case FILTER_COUNTRY:
-      indices = text ? g_hash_table_lookup (zones->by_country, text) : NULL;
-      break;
+      if (index >= 0)
+        g_array_append_val (indices, index);
     }
-  for (guint i = 0; indices && i < indices->len; i++)
-    add_zone_row (picker, g_array_index (indices, int, i));
-  spongy_scroll_view_scroll_to (SPONGY_SCROLL_VIEW (picker->scroll), 0);
+  if (indices->len)
+    show_zones (picker, indices);
+  else
+    gtk_box_remove (GTK_BOX (picker->column), clear_rows (picker));
 }
 
-/* --- the drop-down (the AutoCompleteTextView's ListPopupWindow, as wide as the field, under it) */
-
-static GtkWidget *
-field_text (Picker *picker)
-{
-  return CAL_TZ_FIELD (picker->field)->text;
-}
-
+/* a country or an offset chosen: its text in the field, the keyboard down, its zones */
 static void
-hide_dropdown (Picker *picker)
-{
-  if (!picker->dropdown)
-    return;
-  if (picker->overlay && gtk_widget_get_parent (picker->dropdown) == GTK_WIDGET (picker->overlay))
-    gtk_overlay_remove_overlay (picker->overlay, picker->dropdown);
-  g_clear_object (&picker->dropdown);
-  picker->dropdown_rows = NULL;
-}
-
-/* the drop-down under the field wherever the dialog is (it moves when the keyboard resizes the window) */
-static gboolean
-follow_field (GtkWidget *dropdown, GdkFrameClock *clock, gpointer data)
+on_suggestion (GtkWidget *row, gpointer data)
 {
   Picker *picker = data;
-  graphene_rect_t field;
-  int top, height;
-
-  if (!picker->overlay || !gtk_widget_compute_bounds (picker->field, GTK_WIDGET (picker->overlay), &field))
-    return G_SOURCE_CONTINUE;
-  top = (int) round (field.origin.y + field.size.height);
-  height = MAX (0, gtk_widget_get_height (GTK_WIDGET (picker->overlay)) - top - DROPDOWN_MARGIN);
-  if (gtk_widget_get_margin_start (dropdown) != (int) round (field.origin.x)
-      || gtk_widget_get_margin_top (dropdown) != top
-      || GPOINTER_TO_INT (g_object_get_data (G_OBJECT (dropdown), "cal-tz-max-height")) != height
-      || GPOINTER_TO_INT (g_object_get_data (G_OBJECT (dropdown), "cal-tz-width")) != (int) field.size.width)
-    {
-      gtk_widget_set_margin_start (dropdown, (int) round (field.origin.x));
-      gtk_widget_set_margin_top (dropdown, top);
-      g_object_set_data (G_OBJECT (dropdown), "cal-tz-width", GINT_TO_POINTER ((int) field.size.width));
-      g_object_set_data (G_OBJECT (dropdown), "cal-tz-max-height", GINT_TO_POINTER (MAX (1, height)));
-      gtk_widget_queue_resize (dropdown);
-    }
-  return G_SOURCE_CONTINUE;
-}
-
-/* a country or an offset chosen: its text in the field, the keyboard down, the list filtered by it */
-static void
-on_suggestion (NeoPressable *row, Picker *picker)
-{
   Suggestion *suggestion = g_object_get_data (G_OBJECT (row), "cal-tz-suggestion");
-  g_autofree char *text = g_strdup (suggestion->text);
-  int type = suggestion->type, hours = suggestion->hours;
-  GtkWidget *entry = field_text (picker);
+  Zones *zones = picker->zones;
+  GArray *indices = suggestion->type == FILTER_GMT ? zones->by_offset[suggestion->hours + OFFSET_BASE]
+                                                   : g_hash_table_lookup (zones->by_country, suggestion->text);
 
   picker->setting_text = TRUE;
-  gtk_editable_set_text (GTK_EDITABLE (entry), text);
-  gtk_editable_set_position (GTK_EDITABLE (entry), -1);
+  gtk_editable_set_text (GTK_EDITABLE (picker->text), suggestion->text);
   picker->setting_text = FALSE;
-  hide_dropdown (picker);
-  /* hideSoftInputFromWindow, clearFocus: the focus to the dialog, where Back still reaches it */
-  gtk_widget_grab_focus (picker->content);
-  show_results (picker, type, text, hours);
-}
-
-static void
-show_dropdown (Picker *picker, GPtrArray *found)
-{
-  GtkWidget *scroll, *card;
-
-  if (!picker->overlay)
-    return;
-  if (!picker->dropdown)
-    {
-      picker->dropdown_rows = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-      scroll = spongy_scroll_view_new ();
-      spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (scroll), picker->dropdown_rows);
-      card = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-      gtk_widget_add_css_class (card, "cal-tz-dropdown");
-      gtk_widget_set_overflow (card, GTK_OVERFLOW_HIDDEN);
-      gtk_box_append (GTK_BOX (card), scroll);
-      picker->dropdown = g_object_ref_sink (fixed_width (card, gtk_widget_get_width (picker->field)));
-      gtk_widget_set_halign (picker->dropdown, GTK_ALIGN_START);
-      gtk_widget_set_valign (picker->dropdown, GTK_ALIGN_START);
-      gtk_overlay_add_overlay (picker->overlay, picker->dropdown);
-      gtk_overlay_set_clip_overlay (picker->overlay, picker->dropdown, TRUE);
-      gtk_widget_add_tick_callback (picker->dropdown, follow_field, picker, NULL);
-      follow_field (picker->dropdown, NULL, picker);
-    }
-  else
-    {
-      GtkWidget *child;
-
-      while ((child = gtk_widget_get_first_child (picker->dropdown_rows)))
-        gtk_box_remove (GTK_BOX (picker->dropdown_rows), child);
-    }
-  for (guint i = 0; i < found->len; i++)
-    {
-      Suggestion *suggestion = found->pdata[i], *copy = g_new0 (Suggestion, 1);
-      GtkWidget *label = gtk_label_new (suggestion->text);
-      GtkWidget *row;
-
-      /* time_zone_filter_item: 18 sp, two lines at most, 8 dp round a 32 dp line */
-      gtk_label_set_xalign (GTK_LABEL (label), 0);
-      gtk_label_set_wrap (GTK_LABEL (label), TRUE);
-      gtk_label_set_lines (GTK_LABEL (label), 2);
-      gtk_label_set_ellipsize (GTK_LABEL (label), PANGO_ELLIPSIZE_END);
-      gtk_widget_set_valign (label, GTK_ALIGN_CENTER);
-      neo_label_set_font_padding (label, 18);
-      row = neo_pressable_new (label);
-      gtk_widget_add_css_class (row, "cal-tz-suggestion");
-      neo_pressable_set_ripple (NEO_PRESSABLE (row), NEO_RIPPLE_BOUNDED, 0);
-      gtk_widget_set_focus_on_click (row, FALSE);
-      *copy = *suggestion;
-      copy->text = g_strdup (suggestion->text);
-      g_object_set_data_full (G_OBJECT (row), "cal-tz-suggestion", copy, suggestion_free);
-      g_signal_connect (row, "clicked", G_CALLBACK (on_suggestion), picker);
-      gtk_box_append (GTK_BOX (picker->dropdown_rows), row);
-    }
-}
-
-/* the filter's results: offered in the drop-down; none lists "No results found", or with the field empty the
- * zone being edited and the recent ones again (publishResults) */
-static void
-run_search (Picker *picker)
-{
-  const char *text = gtk_editable_get_text (GTK_EDITABLE (field_text (picker)));
-  g_autoptr(GPtrArray) found = search (picker->zones, text);
-
-  if (found->len == 0)
-    {
-      hide_dropdown (picker);
-      show_results (picker, *text ? FILTER_EMPTY : FILTER_NONE, NULL, 0);
-      return;
-    }
-  if (gtk_widget_has_focus (field_text (picker)))
-    show_dropdown (picker, found);
+  gtk_window_set_focus (GTK_WINDOW (picker->window), NULL);
+  show_zones (picker, indices);
 }
 
 static void
 on_text_changed (GtkEditable *editable, Picker *picker)
 {
-  CalTzField *field = CAL_TZ_FIELD (picker->field);
+  const char *text = gtk_editable_get_text (editable);
+  g_autoptr(GPtrArray) found = NULL;
+  GtkWidget *group;
 
-  gtk_widget_set_visible (field->clear, *gtk_editable_get_text (editable) != '\0');
-  gtk_widget_queue_draw (picker->field);
-  if (!picker->setting_text)
-    run_search (picker);
-}
-
-static void
-on_clear (NeoPressable *button, Picker *picker)
-{
-  gtk_editable_set_text (GTK_EDITABLE (field_text (picker)), "");
-}
-
-/* a touch: outside the field it closes the drop-down (and goes on to what it touched); on the field, with no
- * drop-down showing, it searches again (TimeZonePickerView.onClick) */
-static void
-on_content_pressed (GtkGestureClick *click, int n, double x, double y, Picker *picker)
-{
-  graphene_point_t point = GRAPHENE_POINT_INIT ((float) x, (float) y);
-  graphene_rect_t field, clear;
-  gboolean on_field = gtk_widget_compute_bounds (picker->field, picker->content, &field)
-                      && graphene_rect_contains_point (&field, &point);
-  GtkWidget *clear_button = CAL_TZ_FIELD (picker->field)->clear;
-
-  if (gtk_widget_get_visible (clear_button) && gtk_widget_compute_bounds (clear_button, picker->content, &clear)
-      && graphene_rect_contains_point (&clear, &point))
+  if (picker->setting_text)
     return;
-  if (!on_field)
-    hide_dropdown (picker);
-  else if (!picker->dropdown && *gtk_editable_get_text (GTK_EDITABLE (field_text (picker))))
+  if (!*text)
     {
-      gtk_widget_grab_focus (field_text (picker));
-      run_search (picker);
+      show_recent (picker);
+      return;
+    }
+  found = search (picker->zones, text);
+  if (!found->len)
+    {
+      gtk_stack_set_visible_child_name (GTK_STACK (picker->views), "none");
+      return;
+    }
+  group = clear_rows (picker);
+  while (found->len)
+    {
+      Suggestion *suggestion = g_ptr_array_steal_index (found, 0);
+      GtkWidget *row = neo_row_new (group, NULL, NULL, suggestion->text, NULL);
+
+      g_object_set_data_full (G_OBJECT (row), "cal-tz-suggestion", suggestion, suggestion_free);
+      neo_row_on_activate (row, on_suggestion, picker);
     }
 }
 
-/* Back with the drop-down showing closes the drop-down only (AutoCompleteTextView.onKeyPreIme) */
-static gboolean
-on_content_key (GtkEventControllerKey *keys, guint keyval, guint keycode, GdkModifierType state, Picker *picker)
-{
-  if ((keyval != GDK_KEY_Escape && keyval != GDK_KEY_Back) || !picker->dropdown)
-    return FALSE;
-  hide_dropdown (picker);
-  return TRUE;
-}
-
 static void
-on_response (NeoDialog *dialog, int response, Picker *picker)
+on_back (NeoPressable *button, CalPage *page)
 {
-  hide_dropdown (picker);
-}
-
-static void
-picker_free (gpointer data, GClosure *closure)
-{
-  Picker *picker = data;
-
-  hide_dropdown (picker);
-  g_clear_object (&picker->overlay);
-  zones_free (picker->zones);
-  g_free (picker);
+  cal_page_back (page);
 }
 
 void
@@ -1448,45 +1005,31 @@ cal_tz_picker_show (GtkWidget *parent, const char *current, gint64 at, CalTzChos
 {
   Picker *picker = g_new0 (Picker, 1);
   g_autofree char *id = normalize_id (current);
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkGesture *press = gtk_gesture_click_new ();
-  GtkEventController *keys = gtk_event_controller_key_new ();
-  GtkOverlay *overlay = neo_window_get_overlay (parent);
+  GtkWidget *page;
 
-  picker->dialog = neo_dialog_new (NULL);
+  picker->window = GTK_WIDGET (gtk_widget_get_root (parent));
   picker->zones = zones_new (id, at);
   picker->chosen = chosen;
   picker->data = data;
   picker->use_24h = cal_format_uses_24h ();
-  picker->overlay = overlay ? g_object_ref (overlay) : NULL;
 
-  picker->field = g_object_new (CAL_TYPE_TZ_FIELD, NULL);
-  g_signal_connect (field_text (picker), "changed", G_CALLBACK (on_text_changed), picker);
-  g_signal_connect (CAL_TZ_FIELD (picker->field)->clear, "clicked", G_CALLBACK (on_clear), picker);
-  gtk_box_append (GTK_BOX (box), picker->field);
+  page = cal_page_new (picker->window);
+  g_object_set_data_full (G_OBJECT (page), "cal-tz-picker", picker, picker_free);
+  gtk_box_append (GTK_BOX (page), neo_search_new (_("Type country name"), G_CALLBACK (on_back), page, &picker->text));
+  g_signal_connect (picker->text, "changed", G_CALLBACK (on_text_changed), picker);
 
-  picker->rows = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  picker->column = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  gtk_widget_add_css_class (picker->column, "neo-column");
   picker->scroll = spongy_scroll_view_new ();
-  spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (picker->scroll), picker->rows);
-  gtk_box_append (GTK_BOX (box), picker->scroll);
+  spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (picker->scroll), picker->column);
+  picker->views = gtk_stack_new ();
+  gtk_widget_set_vexpand (picker->views, TRUE);
+  gtk_stack_add_named (GTK_STACK (picker->views), picker->scroll, "list");
+  gtk_stack_add_named (GTK_STACK (picker->views),
+                       neo_empty_new ("cal-schedule-symbolic", _("No results found"), NULL, NULL, NULL), "none");
+  gtk_box_append (GTK_BOX (page), picker->views);
+  show_recent (picker);
 
-  picker->content = fixed_width (box, DIALOG_WIDTH);
-  gtk_widget_add_css_class (picker->content, "cal-tz-picker");
-  /* focusable: where the focus goes when a suggestion takes it from the field */
-  gtk_widget_set_focusable (picker->content, TRUE);
-  gtk_event_controller_set_propagation_phase (GTK_EVENT_CONTROLLER (press), GTK_PHASE_CAPTURE);
-  g_signal_connect (press, "pressed", G_CALLBACK (on_content_pressed), picker);
-  gtk_widget_add_controller (picker->content, GTK_EVENT_CONTROLLER (press));
-  gtk_event_controller_set_propagation_phase (keys, GTK_PHASE_CAPTURE);
-  g_signal_connect (keys, "key-pressed", G_CALLBACK (on_content_key), picker);
-  gtk_widget_add_controller (picker->content, keys);
-
-  neo_dialog_set_flush (picker->dialog, TRUE);
-  neo_dialog_set_content (picker->dialog, picker->content);
-  gtk_widget_add_css_class (gtk_widget_get_parent (picker->content), "cal-tz-card");
-  g_signal_connect_data (picker->dialog, "response", G_CALLBACK (on_response), picker, picker_free, 0);
-  show_results (picker, FILTER_NONE, NULL, 0);
-  neo_dialog_present (picker->dialog, parent);
-  /* the field first: TimeZonePickerDialog's window resizes for the keyboard, which comes up with it */
-  gtk_widget_grab_focus (field_text (picker));
+  cal_window_push (picker->window, page);
+  gtk_widget_grab_focus (picker->text);
 }

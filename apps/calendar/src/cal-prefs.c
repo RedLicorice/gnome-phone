@@ -1,186 +1,162 @@
-/* The preference rows (cal-prefs.h). */
+/* The rows the calendar's pages share (cal-prefs.h). */
 #include "cal-prefs.h"
+#include "cal-colors.h"
 #include "cal-dialogs.h"
 #include "cal-format.h"
 #include "cal-page.h"
 
 #include <glib/gi18n.h>
-#include <spongy-gtk.h>
 #include <stdlib.h>
 
-/* --- rows (androidx.preference's preference_material.xml as Material 3 lays it out: a 24 dp icon 16 dp in, the
- * title 16 sp from 72 dp, the summary 14 sp under it, 16 dp above and below) */
+/* --- a colour of the owner's */
 
-GtkWidget *
-cal_pref_icon (const char *icon_name, guint32 color)
-{
-  GtkWidget *icon = gtk_image_new_from_icon_name (icon_name);
+#define DOT 40                  /* a badge's room */
+#define DOT_DISC 22.0
+#define DOT_RING 3.0
 
-  gtk_image_set_pixel_size (GTK_IMAGE (icon), 24);
-  gtk_widget_add_css_class (icon, "cal-pref-icon");
-  if (color)
-    {
-      /* a calendar's circle: its own colour (setColorFilter SRC_IN) */
-      g_autofree char *css = g_strdup_printf ("#%06x", color & 0xffffff);
-      GtkCssProvider *provider = gtk_css_provider_new ();
-      g_autofree char *rule = g_strdup_printf ("image { color: %s; }", css);
+typedef struct {
+  guint32 rgb;
+  gboolean shown;
+} Dot;
 
-      gtk_css_provider_load_from_string (provider, rule);
-      /* a per-widget colour has no non-deprecated form short of drawing the icon itself */
-      G_GNUC_BEGIN_IGNORE_DEPRECATIONS
-      gtk_style_context_add_provider (gtk_widget_get_style_context (icon), GTK_STYLE_PROVIDER (provider),
-                                      GTK_STYLE_PROVIDER_PRIORITY_APPLICATION + 2);
-      G_GNUC_END_IGNORE_DEPRECATIONS
-      g_object_unref (provider);
-    }
-  return icon;
-}
-
-/* the summary shown or not, and its row's padding with it (calendar.css .cal-pref-texts.summary) */
 static void
-show_summary (GtkWidget *summary, gboolean shown)
+draw_dot (GtkDrawingArea *area, cairo_t *cr, int width, int height, gpointer data)
 {
-  GtkWidget *texts = gtk_widget_get_parent (summary);
+  const Dot *dot = data;
+  GdkRGBA color = cal_argb (0xff000000 | dot->rgb);
 
-  gtk_widget_set_visible (summary, shown);
-  if (texts && shown)
-    gtk_widget_add_css_class (texts, "summary");
-  else if (texts)
-    gtk_widget_remove_css_class (texts, "summary");
+  gdk_cairo_set_source_rgba (cr, &color);
+  cairo_arc (cr, width / 2.0, height / 2.0, (dot->shown ? DOT_DISC : DOT_DISC - DOT_RING) / 2, 0, 2 * G_PI);
+  cairo_set_line_width (cr, DOT_RING);
+  if (dot->shown)
+    cairo_fill (cr);
+  else
+    cairo_stroke (cr);
 }
 
-CalPref
-cal_pref_row (const char *icon_name, guint32 color, const char *title, const char *summary, GtkWidget *end)
-{
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *frame = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *texts = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  CalPref pref = { 0 };
-
-  /* the icon frame keeps its space without an icon (isIconSpaceReserved) */
-  gtk_widget_add_css_class (frame, "cal-pref-icon-frame");
-  if (icon_name)
-    gtk_box_append (GTK_BOX (frame), cal_pref_icon (icon_name, color));
-  gtk_box_append (GTK_BOX (box), frame);
-  pref.title = gtk_label_new (title);
-  gtk_label_set_xalign (GTK_LABEL (pref.title), 0);
-  gtk_label_set_wrap (GTK_LABEL (pref.title), TRUE);
-  gtk_widget_add_css_class (pref.title, "cal-pref-title");
-  neo_label_set_font_padding (pref.title, 16);
-  gtk_box_append (GTK_BOX (texts), pref.title);
-  pref.summary = gtk_label_new (summary);
-  gtk_label_set_xalign (GTK_LABEL (pref.summary), 0);
-  gtk_label_set_wrap (GTK_LABEL (pref.summary), TRUE);
-  gtk_widget_add_css_class (pref.summary, "cal-pref-summary");
-  gtk_box_append (GTK_BOX (texts), pref.summary);
-  show_summary (pref.summary, summary && *summary);
-  gtk_widget_set_hexpand (texts, TRUE);
-  gtk_widget_set_valign (texts, GTK_ALIGN_CENTER);
-  gtk_widget_add_css_class (texts, "cal-pref-texts");
-  gtk_box_append (GTK_BOX (box), texts);
-  if (end)
-    {
-      gtk_widget_set_valign (end, GTK_ALIGN_CENTER);
-      gtk_widget_add_css_class (end, "cal-pref-widget");
-      gtk_box_append (GTK_BOX (box), end);
-      pref.end = end;
-    }
-  gtk_widget_add_css_class (box, "cal-pref");
-  pref.row = neo_pressable_new (box);
-  neo_pressable_set_ripple (NEO_PRESSABLE (pref.row), NEO_RIPPLE_BOUNDED, 0);
-  gtk_accessible_update_property (GTK_ACCESSIBLE (pref.row), GTK_ACCESSIBLE_PROPERTY_LABEL, title, -1);
-  return pref;
-}
-
-void
-cal_pref_set_summary (GtkWidget *summary, const char *text)
-{
-  gtk_label_set_label (GTK_LABEL (summary), text ? text : "");
-  show_summary (summary, text && *text);
-}
-
-void
-cal_pref_set_summary_markup (GtkWidget *summary, const char *markup)
-{
-  gtk_label_set_markup (GTK_LABEL (summary), markup ? markup : "");
-  show_summary (summary, markup && *markup);
-}
-
-/* PreferenceCategory: its title 14 sp in colorPrimary, 24 dp above, 8 dp below; an account's with its icon. One
- * after other rows has a 1 dp divider at the top of that space; the first on a page ("first") has none. */
 GtkWidget *
-cal_pref_category (const char *icon_name, const char *title)
+cal_dot_new (guint32 rgb, gboolean shown)
 {
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *frame = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *label = gtk_label_new (title);
+  GtkWidget *area = gtk_drawing_area_new ();
+  Dot *dot = g_new0 (Dot, 1);
 
-  gtk_widget_add_css_class (frame, "cal-pref-icon-frame");
-  gtk_box_append (GTK_BOX (box), frame);
-  gtk_label_set_xalign (GTK_LABEL (label), 0);
-  gtk_label_set_ellipsize (GTK_LABEL (label), PANGO_ELLIPSIZE_END);
-  gtk_widget_set_hexpand (label, TRUE);
-  gtk_widget_add_css_class (label, "cal-pref-category-title");
-  neo_label_set_font_padding (label, 14);
-  gtk_box_append (GTK_BOX (box), label);
-  gtk_widget_add_css_class (box, "cal-pref-category");
-  gtk_accessible_update_property (GTK_ACCESSIBLE (box), GTK_ACCESSIBLE_PROPERTY_LABEL, title, -1);
-  if (icon_name)
-    {
-      /* The 24 dp icon is taller than the 19 dp title and adds nothing to the category's height (the title 8 dp
-       * from both ends, 35 dp in all): over the row, 8 dp above the title's top and 7 px under its bottom. */
-      GtkWidget *overlay = gtk_overlay_new ();
-      GtkWidget *icon = cal_pref_icon (icon_name, 0);
-
-      gtk_overlay_set_child (GTK_OVERLAY (overlay), box);
-      gtk_widget_set_halign (icon, GTK_ALIGN_START);
-      gtk_widget_set_valign (icon, GTK_ALIGN_END);
-      gtk_widget_add_css_class (icon, "cal-pref-category-icon");
-      gtk_overlay_add_overlay (GTK_OVERLAY (overlay), icon);
-      return overlay;
-    }
-  return box;
+  gtk_widget_set_size_request (area, DOT, DOT);
+  gtk_drawing_area_set_draw_func (GTK_DRAWING_AREA (area), draw_dot, dot, g_free);
+  g_object_set_data (G_OBJECT (area), "cal-dot", dot);
+  cal_dot_set (area, rgb, shown);
+  return area;
 }
+
+void
+cal_dot_set (GtkWidget *area, guint32 rgb, gboolean shown)
+{
+  Dot *dot = g_object_get_data (G_OBJECT (area), "cal-dot");
+
+  dot->rgb = rgb & 0xffffff;
+  dot->shown = shown;
+  gtk_widget_queue_draw (area);
+}
+
+/* --- pages and rows */
 
 GtkWidget *
 cal_pref_page (GtkWidget *window, const char *title, GtkWidget **list)
 {
   GtkWidget *page = cal_page_new (window);
-  GtkWidget *scroll = spongy_scroll_view_new ();
 
-  gtk_box_append (GTK_BOX (page), cal_page_toolbar (CAL_PAGE (page), title, NULL));
-  *list = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_add_css_class (*list, "cal-pref-list");
-  spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (scroll), *list);
-  gtk_widget_set_vexpand (scroll, TRUE);
-  gtk_box_append (GTK_BOX (page), scroll);
+  *list = cal_page_column (CAL_PAGE (page), title, NULL);
   return page;
 }
 
-/* --- a switch preference: the row toggles it, as a tap on SwitchPreference does */
-
-void
-cal_pref_toggle_row (NeoPressable *row, CalCompatSwitch *toggle)
+GtkWidget *
+cal_pref_switch (GtkWidget *group, GSettings *settings, const char *key, const char *title, const char *sub)
 {
-  cal_compat_switch_set_active (toggle, !cal_compat_switch_get_active (toggle));
+  GtkWidget *row, *control = neo_row_new_switch (group, title, sub, g_settings_get_boolean (settings, key), &row);
+
+  g_settings_bind (settings, key, control, "active", G_SETTINGS_BIND_DEFAULT);
+  return row;
+}
+
+/* --- one of a few */
+
+struct _CalPick {
+  GtkWidget *row;
+  char *title;
+  GStrv labels;
+  int selected;
+  CalPickChanged changed;
+  gpointer changed_data;
+};
+
+static void
+pick_free (gpointer data)
+{
+  CalPick *pick = data;
+
+  g_free (pick->title);
+  g_strfreev (pick->labels);
+  g_free (pick);
+}
+
+static void
+on_picked (int index, gpointer data)
+{
+  CalPick *pick = data;
+
+  if (index < 0 || index == pick->selected)
+    return;
+  pick->selected = index;
+  neo_row_set_sub (pick->row, pick->labels[index]);
+  if (pick->changed)
+    pick->changed (pick, pick->changed_data);
+}
+
+static void
+on_pick (GtkWidget *row, gpointer data)
+{
+  CalPick *pick = data;
+
+  cal_list_dialog (row, pick->title, (const char *const *) pick->labels, (int) g_strv_length (pick->labels),
+                   pick->selected, on_picked, pick);
+}
+
+CalPick *
+cal_pick_new (GtkWidget *group, const char *icon, const char *tint, const char *title, const char *const *labels,
+              int n_labels, int selected)
+{
+  CalPick *pick = g_new0 (CalPick, 1);
+
+  pick->title = g_strdup (title);
+  pick->labels = g_new0 (char *, n_labels + 1);
+  for (int i = 0; i < n_labels; i++)
+    pick->labels[i] = g_strdup (labels[i]);
+  pick->selected = selected;
+  pick->row = neo_row_new (group, icon, tint, title, selected >= 0 && selected < n_labels ? labels[selected] : NULL);
+  g_object_set_data_full (G_OBJECT (pick->row), "cal-pick", pick, pick_free);
+  neo_row_on_activate (pick->row, on_pick, pick);
+  return pick;
 }
 
 GtkWidget *
-cal_pref_switch (GSettings *settings, const char *key, const char *title)
+cal_pick_get_row (CalPick *pick)
 {
-  GtkWidget *toggle = cal_compat_switch_new ();
-  CalPref pref;
-
-  cal_compat_switch_set_active (CAL_COMPAT_SWITCH (toggle), g_settings_get_boolean (settings, key));
-  gtk_accessible_update_property (GTK_ACCESSIBLE (toggle), GTK_ACCESSIBLE_PROPERTY_LABEL, title, -1);
-  g_settings_bind (settings, key, toggle, "active", G_SETTINGS_BIND_DEFAULT);
-  pref = cal_pref_row (NULL, 0, title, NULL, toggle);
-  g_signal_connect (pref.row, "clicked", G_CALLBACK (cal_pref_toggle_row), toggle);
-  g_object_set_data (G_OBJECT (pref.row), "cal-pref-summary", pref.summary);
-  return pref.row;
+  return pick->row;
 }
 
-/* --- a list preference: the entry as the summary, a dialog of the entries (ListPreference) */
+int
+cal_pick_get_selected (CalPick *pick)
+{
+  return pick->selected;
+}
+
+void
+cal_pick_set_changed (CalPick *pick, CalPickChanged changed, gpointer data)
+{
+  pick->changed = changed;
+  pick->changed_data = data;
+}
+
+/* --- the same over a GSettings key */
 
 struct _CalListPref {
   GSettings *settings;
@@ -188,9 +164,6 @@ struct _CalListPref {
   gboolean is_string;
   GPtrArray *labels;            /* the entries */
   GPtrArray *values;            /* the values, as strings */
-  GtkWidget *summary;
-  CalListChanged changed;
-  gpointer changed_data;
 };
 
 static void
@@ -206,17 +179,11 @@ list_pref_free (gpointer data)
   g_free (list);
 }
 
-static char *
-list_value (CalListPref *list)
-{
-  return list->is_string ? g_settings_get_string (list->settings, list->key)
-                         : g_strdup_printf ("%d", g_settings_get_int (list->settings, list->key));
-}
-
 static int
 list_index (CalListPref *list)
 {
-  g_autofree char *value = list_value (list);
+  g_autofree char *value = list->is_string ? g_settings_get_string (list->settings, list->key)
+                                           : g_strdup_printf ("%d", g_settings_get_int (list->settings, list->key));
 
   for (guint i = 0; i < list->values->len; i++)
     if (g_str_equal (list->values->pdata[i], value))
@@ -225,34 +192,15 @@ list_index (CalListPref *list)
 }
 
 static void
-show_list_summary (CalListPref *list)
-{
-  int index = list_index (list);
-
-  cal_pref_set_summary (list->summary, index >= 0 ? list->labels->pdata[index] : NULL);
-}
-
-static void
-on_list_chosen (int index, gpointer data)
+on_list_picked (CalPick *pick, gpointer data)
 {
   CalListPref *list = data;
+  const char *value = list->values->pdata[cal_pick_get_selected (pick)];
 
-  if (index < 0)
-    return;
   if (list->is_string)
-    g_settings_set_string (list->settings, list->key, list->values->pdata[index]);
+    g_settings_set_string (list->settings, list->key, value);
   else
-    g_settings_set_int (list->settings, list->key, atoi (list->values->pdata[index]));
-  show_list_summary (list);
-  if (list->changed)
-    list->changed (list, list->changed_data);
-}
-
-static void
-on_list_row (NeoPressable *row, CalListPref *list)
-{
-  cal_list_dialog (GTK_WIDGET (row), list->title, (const char *const *) list->labels->pdata, (int) list->labels->len,
-                   list_index (list), on_list_chosen, list);
+    g_settings_set_int (list->settings, list->key, atoi (value));
 }
 
 CalListPref *
@@ -277,18 +225,16 @@ cal_list_pref_add (CalListPref *list, char *label, char *value)
 }
 
 GtkWidget *
-cal_list_pref_widget (CalListPref *list)
+cal_list_pref_widget (CalListPref *list, GtkWidget *group)
 {
-  CalPref pref = cal_pref_row (NULL, 0, list->title, NULL, NULL);
+  CalPick *pick = cal_pick_new (group, NULL, NULL, list->title, (const char *const *) list->labels->pdata,
+                                (int) list->labels->len, list_index (list));
 
-  list->summary = pref.summary;
-  show_list_summary (list);
-  g_object_set_data_full (G_OBJECT (pref.row), "cal-list", list, list_pref_free);
-  g_signal_connect (pref.row, "clicked", G_CALLBACK (on_list_row), list);
-  return pref.row;
+  cal_pick_set_changed (pick, on_list_picked, list);
+  g_object_set_data_full (G_OBJECT (cal_pick_get_row (pick)), "cal-list", list, list_pref_free);
+  return cal_pick_get_row (pick);
 }
 
-/* EventViewUtils.constructReminderLabel: "None" below 0 */
 char *
 cal_pref_minutes_label (int minutes)
 {
@@ -296,18 +242,12 @@ cal_pref_minutes_label (int minutes)
 }
 
 GtkWidget *
-cal_pref_minutes (GSettings *settings, const char *key, const char *title, const int *values, int n_values)
+cal_pref_minutes (GtkWidget *group, GSettings *settings, const char *key, const char *title, const int *values,
+                  int n_values)
 {
   CalListPref *list = cal_list_pref_new (settings, key, title, FALSE);
 
   for (int i = 0; i < n_values; i++)
     cal_list_pref_add (list, cal_pref_minutes_label (values[i]), g_strdup_printf ("%d", values[i]));
-  return cal_list_pref_widget (list);
-}
-
-void
-cal_list_pref_set_changed (CalListPref *list, CalListChanged changed, gpointer data)
-{
-  list->changed = changed;
-  list->changed_data = data;
+  return cal_list_pref_widget (list, group);
 }

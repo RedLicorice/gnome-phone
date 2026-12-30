@@ -2,15 +2,12 @@
 #include "event-editor.h"
 #include "cal-minerva.h"
 #include "ns-mc.h"
-#include "cal-material-switch.h"
-#include "cal-outlined-field.h"
-#include "cal-colors.h"
 #include "cal-color-picker.h"
 #include "cal-date-picker.h"
 #include "cal-dialogs.h"
 #include "cal-format.h"
 #include "cal-page.h"
-#include "cal-popup.h"
+#include "cal-prefs.h"
 #include "cal-recurrence-picker.h"
 #include "cal-reminders.h"
 #include "cal-time-picker.h"
@@ -40,15 +37,14 @@ typedef struct {
   guint32 color;                /* the event's colour: its own when own_color, else its calendar's */
   gboolean own_color;
 
-  GtkWidget *title, *calendar_row, *calendar_name, *calendar_account, *calendar_color;
-  GtkWidget *all_day_switch, *start_date, *start_time, *end_date, *end_time;
-  GtkWidget *color_button, *tz_row, *tz_button, *guests;
-  GtkWidget *location, *description, *url, *repeat_row, *repeat, *reminders, *add_reminder;
-  GtkWidget *availability, *access;
-  GtkWidget *scroll, *content;
-  GtkWidget *kind;              /* the Minerva calendar's: what the task is (minerva-config schedule ui kinds) */
-  GtkWidget *all_day_line;      /* All day and its switch: an EDS event's only */
-  GtkWidget *guests_helper;     /* "Guests are not sent an invitation", under the guests */
+  GtkWidget *title, *guests, *location, *description, *url;     /* what is typed */
+  GtkWidget *fields;            /* the card of the last four */
+  GtkWidget *calendar_row, *calendar_dot, *color_button;
+  CalPick *kind;                /* the Minerva calendar's: what the task is (minerva-config schedule ui kinds), or NULL */
+  GtkWidget *all_day_switch, *all_day_row;
+  GtkWidget *start_row, *start_time, *end_row, *end_time, *tz_row;
+  GtkWidget *repeat_row, *reminders, *status_group;
+  CalPick *availability, *access;
   gboolean saving;
 } Editor;
 
@@ -158,23 +154,19 @@ show_times (Editor *editor)
   g_autofree char *end_date = cal_format_editor_date (editor->end_day);
   g_autofree char *start = format_minute (editor->start_minute);
   g_autofree char *end = format_minute (editor->end_minute);
+  g_autofree char *zone = NULL;
 
-  set_button_text (editor->start_date, start_date);
-  set_button_text (editor->end_date, end_date);
+  neo_row_set_sub (editor->start_row, start_date);
+  neo_row_set_sub (editor->end_row, end_date);
   set_button_text (editor->start_time, start);
   set_button_text (editor->end_time, end);
   gtk_widget_set_visible (editor->start_time, !editor->all_day);
-  gtk_widget_set_visible (editor->end_time, !editor->all_day && !is_minerva (editor));
-  gtk_widget_set_visible (editor->end_date, !is_minerva (editor));
+  gtk_widget_set_visible (editor->end_time, !editor->all_day);
+  gtk_widget_set_visible (editor->end_row, !is_minerva (editor));
   /* the time zone: hidden with All day (an all-day event has none) */
-  if (editor->tz_row)
-    {
-      /* the GMT part in #888888 (the TZ button's grey text), the sun of summer time in #BFBFBF */
-      g_autofree char *zone = cal_tz_label_markup (editor->tzid, start_time (editor), TRUE);
-
-      gtk_widget_set_visible (editor->tz_row, !editor->all_day && !is_minerva (editor));
-      gtk_label_set_markup (GTK_LABEL (neo_pressable_get_child (NEO_PRESSABLE (editor->tz_button))), zone ? zone : "");
-    }
+  zone = cal_tz_label (editor->tzid, start_time (editor));
+  neo_row_set_sub (editor->tz_row, zone);
+  gtk_widget_set_visible (editor->tz_row, !editor->all_day && !is_minerva (editor));
 }
 
 static void
@@ -182,34 +174,12 @@ show_repeat (Editor *editor)
 {
   g_autofree char *text = editor->rrule ? cal_format_rrule (editor->rrule, start_time (editor)) : NULL;
 
-  /* EditEventView.populateRepeats: a rule without words is "Custom (can't customize on phone)" and the button is off,
-   * as it is for one the dialog cannot show (canHandleRecurrenceRule); either stays as it is, made elsewhere */
-  set_button_text (editor->repeat, text ? text : editor->rrule ? _("Custom (can't customize on phone)")
-                                                               : _("One-time event"));
-  gtk_widget_set_sensitive (editor->repeat, !editor->rrule
-                                            || (text && cal_recurrence_picker_can_handle (editor->rrule)));
-}
-
-/* the row of @widget: its ancestor that is a child of the editor's content */
-static GtkWidget *
-top_row (Editor *editor, GtkWidget *widget)
-{
-  while (widget && gtk_widget_get_parent (widget) != editor->content)
-    widget = gtk_widget_get_parent (widget);
-  return widget;
-}
-
-static void
-show_row (Editor *editor, GtkWidget *widget, gboolean shown)
-{
-  GtkWidget *line = top_row (editor, widget);
-  GtkWidget *next = line ? gtk_widget_get_next_sibling (line) : NULL;
-
-  if (!line)
-    return;
-  gtk_widget_set_visible (line, shown);
-  if (next && gtk_widget_has_css_class (next, "cal-edit-separator"))
-    gtk_widget_set_visible (next, shown);
+  /* a rule without words is "Custom (can't customize on phone)" and cannot be tapped, as one the dialog cannot show
+   * (canHandleRecurrenceRule); either stays as it is, made elsewhere */
+  neo_row_set_sub (editor->repeat_row, text ? text : editor->rrule ? _("Custom (can't customize on phone)")
+                                                                   : _("One-time event"));
+  gtk_widget_set_sensitive (editor->repeat_row, !editor->rrule
+                                                || (text && cal_recurrence_picker_can_handle (editor->rrule)));
 }
 
 /* The Minerva calendar takes what the scheduler does: a text, when, a repeat, and what kind of task it is; the
@@ -219,28 +189,20 @@ show_minerva (Editor *editor)
 {
   gboolean minerva = is_minerva (editor);
   JsonObject *ui = cal_store_minerva_ui (editor->store);
-  GtkWidget *eds_only[] = { editor->location, editor->url, editor->guests, editor->tz_row, editor->reminders,
-                            editor->add_reminder, editor->availability, editor->access, editor->description };
 
-  if (!editor->content)
-    return;
-  for (guint i = 0; i < G_N_ELEMENTS (eds_only); i++)
-    if (eds_only[i])
-      show_row (editor, eds_only[i], !minerva);
+  gtk_widget_set_visible (editor->fields, !minerva);
+  gtk_widget_set_visible (editor->reminders, !minerva);
+  gtk_widget_set_visible (editor->status_group, !minerva);
   gtk_widget_set_visible (editor->color_button, !minerva);
-  /* a task is due at a time: All day off (its handler shows the times again), then the line and the end hidden */
-  if (minerva && editor->all_day && editor->all_day_switch)
-    cal_material_switch_set_active (CAL_MATERIAL_SWITCH (editor->all_day_switch), FALSE);
-  if (editor->all_day_line)
-    gtk_widget_set_visible (editor->all_day_line, !minerva);
-  if (editor->guests_helper)
-    gtk_widget_set_visible (editor->guests_helper, !minerva);
-  if (editor->start_date)
-    show_times (editor);
   if (editor->kind)
-    show_row (editor, editor->kind, minerva);
-  gtk_entry_set_placeholder_text (GTK_ENTRY (editor->title), minerva && ui ? ns_json_str (ui, "text_hint_prompt")
-                                                                          : _("Event name"));
+    gtk_widget_set_visible (cal_pick_get_row (editor->kind), minerva);
+  /* a task is due at a time: All day off (its handler shows the times again) */
+  if (minerva)
+    gtk_switch_set_active (GTK_SWITCH (editor->all_day_switch), FALSE);
+  gtk_widget_set_visible (editor->all_day_row, !minerva);
+  show_times (editor);
+  gtk_text_set_placeholder_text (GTK_TEXT (editor->title), minerva && ui ? ns_json_str (ui, "text_hint_prompt")
+                                                                         : _("Event name"));
 }
 
 /* the account is said only when it adds something: a calendar named as its account ("Minerva") is its name alone */
@@ -254,15 +216,11 @@ static void
 show_calendar (Editor *editor)
 {
   const CalCalendar *calendar = cal_store_find_calendar (editor->store, editor->calendar);
-  GdkRGBA color;
 
-  gtk_label_set_label (GTK_LABEL (editor->calendar_name), calendar ? calendar->name : "");
-  gtk_label_set_label (GTK_LABEL (editor->calendar_account), calendar ? calendar->account : "");
-  gtk_widget_set_visible (editor->calendar_account, calendar && has_own_account (calendar));
-  /* the square shows the event's colour when it has its own, else the calendar's (setSpinnerBackgroundColor) */
-  color = cal_argb (0xff000000 | (editor->own_color ? editor->color : calendar ? calendar->color : 0x3f51b5));
-  g_object_set_data_full (G_OBJECT (editor->calendar_color), "cal-color", g_memdup2 (&color, sizeof color), g_free);
-  gtk_widget_queue_draw (editor->calendar_color);
+  gtk_label_set_label (GTK_LABEL (neo_row_get_title (editor->calendar_row)), calendar ? calendar->name : "");
+  neo_row_set_sub (editor->calendar_row, calendar && has_own_account (calendar) ? calendar->account : NULL);
+  /* the event's colour when it has its own, else the calendar's */
+  cal_dot_set (editor->calendar_dot, editor->own_color ? editor->color : calendar ? calendar->color : 0x3f51b5, TRUE);
   show_minerva (editor);
 }
 
@@ -343,9 +301,8 @@ edited_event (Editor *editor)
   event->own_color = editor->own_color;
   /* the zone: the one chosen, else the event's own (a UTC or floating time stays so) */
   event->tzid = editor->all_day ? NULL : g_strdup (editor->tz_changed || !source ? editor->tzid : source->tzid);
-  event->availability = cal_spinner_get_selected (CAL_SPINNER (editor->availability)) == 1 ? CAL_AVAILABILITY_FREE
-                                                                                            : CAL_AVAILABILITY_BUSY;
-  event->access = (CalAccess) MAX (0, cal_spinner_get_selected (CAL_SPINNER (editor->access)));
+  event->availability = cal_pick_get_selected (editor->availability) == 1 ? CAL_AVAILABILITY_FREE : CAL_AVAILABILITY_BUSY;
+  event->access = (CalAccess) MAX (0, cal_pick_get_selected (editor->access));
   if (source)
     {
       event->organizer = g_strdup (source->organizer);
@@ -354,7 +311,7 @@ edited_event (Editor *editor)
   if (g_strcmp0 (editor->calendar, CAL_MINERVA_CALENDAR) == 0)
     {
       JsonArray *kinds = ns_json_arr (cal_store_minerva_ui (editor->store), "kinds");
-      int k = editor->kind ? cal_spinner_get_selected (CAL_SPINNER (editor->kind)) : 0;
+      int k = editor->kind ? cal_pick_get_selected (editor->kind) : 0;
 
       event->minerva = source && source->minerva ? cal_minerva_info_copy (source->minerva)
                                                  : g_new0 (CalMinervaInfo, 1);
@@ -437,7 +394,7 @@ changed (Editor *editor)
   return FALSE;
 }
 
-/* --- Done and Cancel */
+/* --- Save and Back */
 
 static void
 on_saved (GObject *source, GAsyncResult *result, gpointer data)
@@ -495,7 +452,7 @@ on_discard_answer (int index, gpointer data)
   g_object_unref (editor->page);
 }
 
-/* Back and Cancel: "Do you want to discard changes?" when something changed */
+/* Back: "Do you want to discard changes?" when something changed */
 static gboolean
 on_back (CalPage *page, gpointer data)
 {
@@ -506,12 +463,6 @@ on_back (CalPage *page, gpointer data)
   cal_confirm_dialog (editor->page, _("Do you want to discard changes?"), _("Discard"), on_discard_answer,
                       g_object_ref (editor->page));
   return TRUE;
-}
-
-static void
-on_cancel (NeoPressable *button, Editor *editor)
-{
-  cal_page_back (CAL_PAGE (editor->page));
 }
 
 /* --- the calendar */
@@ -534,8 +485,9 @@ on_calendar_chosen (int index, gpointer data)
 }
 
 static void
-on_calendar (NeoPressable *row, Editor *editor)
+on_calendar (GtkWidget *row, gpointer data)
 {
+  Editor *editor = data;
   GPtrArray *calendars = cal_store_get_calendars (editor->store);
   g_autoptr(GPtrArray) labels = g_ptr_array_new_with_free_func (g_free);
   int selected = -1;
@@ -553,20 +505,8 @@ on_calendar (NeoPressable *row, Editor *editor)
                                ? g_strdup_printf ("%s (%s)", calendar->name, calendar->account)
                                : g_strdup (calendar->name));
     }
-  cal_popup_show (GTK_WIDGET (row), (const char *const *) labels->pdata, (int) labels->len, selected, 0, FALSE,
-                  on_calendar_chosen, editor);
-}
-
-static void
-draw_calendar_color (GtkDrawingArea *area, cairo_t *cr, int width, int height, gpointer data)
-{
-  GdkRGBA *color = g_object_get_data (G_OBJECT (area), "cal-color");
-
-  if (!color)
-    return;
-  gdk_cairo_set_source_rgba (cr, color);
-  cairo_rectangle (cr, 0, 0, width, height);
-  cairo_fill (cr);
+  cal_list_dialog (row, C_("event", "Calendar"), (const char *const *) labels->pdata, (int) labels->len, selected,
+                   on_calendar_chosen, editor);
 }
 
 /* --- dates and times (EditEventView.DateListener, TimeListener) */
@@ -574,7 +514,7 @@ draw_calendar_color (GtkDrawingArea *area, cairo_t *cr, int width, int height, g
 static void
 on_all_day (GObject *object, GParamSpec *pspec, Editor *editor)
 {
-  gboolean all_day = cal_material_switch_get_active (CAL_MATERIAL_SWITCH (object));
+  gboolean all_day = gtk_switch_get_active (GTK_SWITCH (object));
 
   if (all_day == editor->all_day)
     return;
@@ -657,16 +597,20 @@ week_start (Editor *editor)
 
 /* EditEventView titles its date pickers "Go to…" as well (R.string.goto_date, :1681) */
 static void
-on_start_date_clicked (NeoPressable *button, Editor *editor)
+on_start_date_clicked (GtkWidget *row, gpointer data)
 {
-  cal_date_picker_show (editor->page, _("Go to…"), editor->start_day, week_start (editor), on_start_date,
+  Editor *editor = data;
+
+  cal_date_picker_show (editor->page, _("Start date"), editor->start_day, week_start (editor), on_start_date,
                         editor);
 }
 
 static void
-on_end_date_clicked (NeoPressable *button, Editor *editor)
+on_end_date_clicked (GtkWidget *row, gpointer data)
 {
-  cal_date_picker_show (editor->page, _("Go to…"), editor->end_day, week_start (editor), on_end_date, editor);
+  Editor *editor = data;
+
+  cal_date_picker_show (editor->page, _("End date"), editor->end_day, week_start (editor), on_end_date, editor);
 }
 
 static void
@@ -695,27 +639,13 @@ on_repeat_chosen (const char *rrule, gpointer data)
 }
 
 static void
-on_repeat (NeoPressable *button, Editor *editor)
+on_repeat (GtkWidget *row, gpointer data)
 {
+  Editor *editor = data;
+
   /* EditEventView.onClick: the start, its zone (an all-day event's dates have none) and the rule */
   cal_recurrence_picker_show (editor->page, editor->rrule, start_time (editor), editor->all_day ? NULL : editor->tzid,
                               on_repeat_chosen, editor);
-}
-
-/* --- reminders */
-
-static void
-on_reminders_changed (CalReminders *reminders, Editor *editor)
-{
-  gtk_widget_set_visible (editor->add_reminder, cal_reminders_count (reminders) < CAL_MAX_REMINDERS);
-}
-
-static void
-on_add_reminder (NeoPressable *button, Editor *editor)
-{
-  int minutes = g_settings_get_int (editor->settings, "default-reminder");
-
-  cal_reminders_add (CAL_REMINDERS (editor->reminders), minutes >= 0 ? minutes : 10);
 }
 
 /* --- building it */
@@ -760,336 +690,173 @@ on_tz_chosen (const char *tzid, gpointer data)
 }
 
 static void
-on_tz (NeoPressable *button, Editor *editor)
+on_tz (GtkWidget *row, gpointer data)
 {
+  Editor *editor = data;
+
   cal_tz_picker_show (editor->window, editor->tzid, start_time (editor), on_tz_chosen, editor);
 }
 
-static GtkWidget *
-separator (void)
+static void
+on_description_changed (GtkTextBuffer *buffer, GtkWidget *hint)
 {
-  GtkWidget *line = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-
-  gtk_widget_add_css_class (line, "cal-edit-separator");
-  return line;
+  gtk_widget_set_visible (hint, gtk_text_buffer_get_char_count (buffer) == 0);
 }
 
-/* a row: the 24 dp icon 12 dp in, its content from 48 dp */
+/* a field for @hint in @card: its GtkText, or a GtkTextView for @lines that wrap */
 static GtkWidget *
-row (const char *icon_name, GtkWidget *content)
+add_field (GtkWidget *card, const char *hint, const char *text, gboolean lines, GtkInputPurpose purpose)
 {
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *icon = gtk_image_new_from_icon_name (icon_name);
+  GtkWidget *field = gtk_overlay_new (), *input;
 
-  gtk_image_set_pixel_size (GTK_IMAGE (icon), 24);
-  gtk_widget_add_css_class (icon, "cal-edit-icon");
-  gtk_widget_set_valign (icon, GTK_ALIGN_CENTER);
-  gtk_box_append (GTK_BOX (box), icon);
-  gtk_widget_set_hexpand (content, TRUE);
-  gtk_box_append (GTK_BOX (box), content);
-  gtk_widget_add_css_class (box, "cal-edit-row");
-  return box;
-}
-
-/* an M3 outlined button: a pill, its text in colorPrimary */
-static GtkWidget *
-outlined_button (const char *name, GCallback callback, gpointer data)
-{
-  GtkWidget *label = gtk_label_new (NULL);
-  GtkWidget *button = neo_pressable_new (label);
-
-  gtk_label_set_ellipsize (GTK_LABEL (label), PANGO_ELLIPSIZE_END);
-  /* centred as a TextView with includeFontPadding is (the font's bounding box, not its line) */
-  neo_label_set_font_padding (label, 14);
-  gtk_widget_set_valign (label, GTK_ALIGN_CENTER);
-  gtk_widget_add_css_class (button, "cal-outlined");
-  neo_pressable_set_ripple (NEO_PRESSABLE (button), NEO_RIPPLE_BOUNDED, 20);
-  gtk_accessible_update_property (GTK_ACCESSIBLE (button), GTK_ACCESSIBLE_PROPERTY_DESCRIPTION, name, -1);
-  gtk_widget_set_halign (button, GTK_ALIGN_START);
-  g_signal_connect (button, "clicked", callback, data);
-  return button;
-}
-
-/* an M3 outlined text field (a TextInputLayout's OutlinedBox) with @hint as its label, its text in *@text_widget
- * (a GtkText, or a GtkTextView for lines that wrap). The padding is 15 dp on every side: EditEventView gives every
- * field it edits the location's. Guests (RecipientEditTextView) and Location (AutoCompleteTextView) are 18 sp, the
- * others (EditText under the box's theme overlay) bodyLarge, 16 sp with 0.5 sp letter spacing: the stills' boxes
- * are 163 and 155 px tall. */
-static GtkWidget *
-text_field (const char *hint, const char *text, gboolean body, gboolean wrap, GtkWidget **text_widget)
-{
-  GtkWidget *child;
-
-  if (wrap)
+  gtk_widget_add_css_class (field, "neo-field");
+  if (lines)
     {
-      child = gtk_text_view_new ();
-      gtk_text_view_set_wrap_mode (GTK_TEXT_VIEW (child), GTK_WRAP_WORD_CHAR);
-      gtk_text_view_set_accepts_tab (GTK_TEXT_VIEW (child), FALSE);
-      gtk_text_buffer_set_text (gtk_text_view_get_buffer (GTK_TEXT_VIEW (child)), text ? text : "", -1);
+      GtkWidget *placeholder = gtk_label_new (hint);
+      GtkTextBuffer *buffer;
+
+      input = gtk_text_view_new ();
+      buffer = gtk_text_view_get_buffer (GTK_TEXT_VIEW (input));
+      gtk_text_view_set_wrap_mode (GTK_TEXT_VIEW (input), GTK_WRAP_WORD_CHAR);
+      gtk_text_view_set_accepts_tab (GTK_TEXT_VIEW (input), FALSE);
+      gtk_text_buffer_set_text (buffer, text ? text : "", -1);
+      gtk_label_set_xalign (GTK_LABEL (placeholder), 0);
+      gtk_widget_add_css_class (placeholder, "neo-hint");
+      gtk_widget_set_can_target (placeholder, FALSE);
+      gtk_overlay_set_child (GTK_OVERLAY (field), input);
+      gtk_overlay_add_overlay (GTK_OVERLAY (field), placeholder);
+      on_description_changed (buffer, placeholder);
+      g_signal_connect (buffer, "changed", G_CALLBACK (on_description_changed), placeholder);
     }
   else
     {
-      child = gtk_text_new ();
-      gtk_editable_set_text (GTK_EDITABLE (child), text ? text : "");
+      input = gtk_text_new ();
+      gtk_text_set_placeholder_text (GTK_TEXT (input), hint);
+      gtk_text_set_input_purpose (GTK_TEXT (input), purpose);
+      gtk_editable_set_text (GTK_EDITABLE (input), text ? text : "");
+      gtk_overlay_set_child (GTK_OVERLAY (field), input);
     }
-  gtk_widget_add_css_class (child, body ? "cal-field-body" : "cal-field-text");
-  *text_widget = child;
-  return cal_outlined_field_new (child, hint, body ? 16 : 18, body ? 0.5 : 0, 15);
+  gtk_accessible_update_property (GTK_ACCESSIBLE (input), GTK_ACCESSIBLE_PROPERTY_LABEL, hint, -1);
+  gtk_box_append (GTK_BOX (card), field);
+  return input;
 }
 
-/* a field's row: the icon 14 dp over the box's bottom, the box from 48 dp to 24 dp from the end */
+/* a card of fields */
 static GtkWidget *
-field_row (const char *icon_name, GtkWidget *field)
+field_card (GtkWidget *content)
 {
-  GtkWidget *line = row (icon_name, field);
-  GtkWidget *icon = gtk_widget_get_first_child (line);
+  GtkWidget *card = gtk_box_new (GTK_ORIENTATION_VERTICAL, 10);
 
-  gtk_widget_set_valign (icon, GTK_ALIGN_END);
-  gtk_widget_add_css_class (icon, "cal-edit-field-icon");
-  gtk_widget_add_css_class (field, "cal-edit-field");
-  return line;
+  gtk_widget_add_css_class (card, "neo-card");
+  gtk_widget_add_css_class (card, "neo-group");
+  gtk_widget_add_css_class (card, "cal-fields");
+  gtk_box_append (GTK_BOX (content), card);
+  return card;
 }
 
+/* a date's row, a tap on it picks the date; its time is the button at the end (*@time) */
 static GtkWidget *
-action_button (const char *icon_name, const char *label, GCallback callback, Editor *editor)
+date_row (GtkWidget *group, const char *name, const char *time_name, NeoRowActivate on_date, GCallback on_time,
+          Editor *editor, GtkWidget **time)
 {
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *icon = gtk_image_new_from_icon_name (icon_name);
-  GtkWidget *text = gtk_label_new (label);
-  GtkWidget *button;
+  GtkWidget *row = neo_row_new (group, NULL, NULL, name, NULL);
 
-  gtk_image_set_pixel_size (GTK_IMAGE (icon), 36);     /* ic_menu_cancel, ic_menu_done: 36 dp */
-  gtk_widget_add_css_class (icon, "cal-edit-action-icon");
-  gtk_widget_add_css_class (text, "cal-edit-action-text");
-  gtk_box_append (GTK_BOX (box), icon);
-  gtk_box_append (GTK_BOX (box), text);
-  gtk_widget_set_halign (box, GTK_ALIGN_CENTER);
-  button = neo_pressable_new (box);
-  gtk_widget_set_hexpand (button, TRUE);
-  neo_pressable_set_ripple (NEO_PRESSABLE (button), NEO_RIPPLE_BOUNDED, 0);
-  g_signal_connect (button, "clicked", callback, editor);
-  return button;
+  *time = neo_button_new (NULL, FALSE);
+  gtk_widget_set_valign (*time, GTK_ALIGN_CENTER);
+  gtk_accessible_update_property (GTK_ACCESSIBLE (*time), GTK_ACCESSIBLE_PROPERTY_DESCRIPTION, time_name, -1);
+  g_signal_connect (*time, "clicked", on_time, editor);
+  neo_row_add_suffix (row, *time);
+  neo_row_on_activate (row, on_date, editor);
+  return row;
 }
 
-static GtkWidget *
-title_bar (Editor *editor)
+/* the Minerva calendar's kind of task: a prompt to Minerva or a reminder (its texts from minerva-config) */
+static CalPick *
+kind_pick (Editor *editor, GtkWidget *group)
 {
-  GtkWidget *bar = gtk_center_box_new ();
-  GtkWidget *divider = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *overlay = gtk_overlay_new ();
-  GtkWidget *back = neo_icon_button_new ("cal-back-symbolic");
+  JsonObject *ui = cal_store_minerva_ui (editor->store);
+  JsonArray *kinds = ui ? ns_json_arr (ui, "kinds") : NULL;
+  g_autoptr(GPtrArray) labels = g_ptr_array_new_with_free_func (g_free);
+  int selected = 0;
 
-  /* edit_event_custom_actionbar.xml: "✕ CANCEL" and "✓ DONE" in two equal halves (weightSum 2) of the toolbar
-   * after its 16 dp content inset, the divider between (measured: at x 562, the halves centred at 305 and 822) */
-  gtk_center_box_set_start_widget (GTK_CENTER_BOX (bar),
-                                   action_button ("cal-cancel-symbolic", _("CANCEL"), G_CALLBACK (on_cancel), editor));
-  gtk_widget_add_css_class (divider, "cal-edit-action-divider");
-  gtk_center_box_set_center_widget (GTK_CENTER_BOX (bar), divider);
-  gtk_center_box_set_end_widget (GTK_CENTER_BOX (bar),
-                                 action_button ("cal-done-symbolic", _("DONE"), G_CALLBACK (on_done), editor));
-  gtk_widget_add_css_class (bar, "cal-edit-bar");
-  gtk_overlay_set_child (GTK_OVERLAY (overlay), bar);
-  /* An invisible "Back" for the shell's back gesture, which presses the button of that name in the top band (Etar's
-   * Back here is Cancel's: ask before throwing changes away). Not drawn: the bar has no arrow. */
-  gtk_accessible_update_property (GTK_ACCESSIBLE (back), GTK_ACCESSIBLE_PROPERTY_LABEL, _("Back"), -1);
-  gtk_widget_set_opacity (back, 0);
-  gtk_widget_set_halign (back, GTK_ALIGN_START);
-  gtk_widget_set_valign (back, GTK_ALIGN_START);
-  gtk_widget_set_can_target (back, FALSE);
-  g_signal_connect (back, "clicked", G_CALLBACK (on_cancel), editor);
-  gtk_overlay_add_overlay (GTK_OVERLAY (overlay), back);
-  return overlay;
+  for (guint i = 0; kinds && i < json_array_get_length (kinds); i++)
+    {
+      const char *kind = json_array_get_string_element (kinds, i);
+      g_autofree char *key = g_strdup_printf ("kind_%s", kind);
+
+      g_ptr_array_add (labels, g_strdup (ns_json_str (ui, key)));
+      if (editor->source && editor->source->minerva && g_strcmp0 (editor->source->minerva->kind, kind) == 0)
+        selected = (int) i;
+    }
+  return labels->len ? cal_pick_new (group, "cal-notify-symbolic", "purple", _("Kind"),
+                                     (const char *const *) labels->pdata, (int) labels->len, selected)
+                     : NULL;
 }
 
 static void
 build (Editor *editor)
 {
-  GtkWidget *page = editor->page, *content = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *box, *label, *calendar_text, *dates, *line, *field;
   CalEvent *source = editor->source;
-  gboolean new_event = editor->original == NULL;
+  GtkWidget *bar = cal_page_header (CAL_PAGE (editor->page), editor->original ? _("Edit event") : _("New event"));
+  GtkWidget *content = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0), *scroll = spongy_scroll_view_new ();
+  GtkWidget *save = neo_text_button_new (_("Save")), *group, *note;
+  const char *availability[] = { _("Busy"), _("Available") };
+  const char *access[] = { _("Default"), _("Confidential"), _("Private"), _("Public") };
 
-  gtk_box_append (GTK_BOX (page), title_bar (editor));
+  gtk_widget_set_valign (save, GTK_ALIGN_CENTER);
+  g_signal_connect (save, "clicked", G_CALLBACK (on_done), editor);
+  gtk_box_append (GTK_BOX (bar), save);
+  gtk_widget_add_css_class (content, "neo-column");
 
-  /* the title: "Event name", 20 sp, from 48 dp */
-  editor->title = gtk_entry_new ();
-  gtk_entry_set_placeholder_text (GTK_ENTRY (editor->title), _("Event name"));
-  gtk_editable_set_text (GTK_EDITABLE (editor->title), source && source->title ? source->title : "");
-  gtk_widget_add_css_class (editor->title, "cal-edit-title");
-  gtk_box_append (GTK_BOX (content), editor->title);
-  gtk_box_append (GTK_BOX (content), separator ());
-  editor->content = content;
+  editor->title = add_field (field_card (content), _("Event name"), source ? source->title : NULL, FALSE,
+                             GTK_INPUT_PURPOSE_FREE_FORM);
 
-  /* the Minerva calendar's kind of task: a prompt to Minerva or a reminder (its texts from minerva-config) */
-  {
-    JsonObject *ui = cal_store_minerva_ui (editor->store);
-    JsonArray *kinds = ui ? ns_json_arr (ui, "kinds") : NULL;
-    g_autoptr(GPtrArray) labels = g_ptr_array_new_with_free_func (g_free);
-    int selected = 0;
-
-    for (guint i = 0; kinds && i < json_array_get_length (kinds); i++)
-      {
-        const char *kind = json_array_get_string_element (kinds, i);
-        g_autofree char *key = g_strdup_printf ("kind_%s", kind);
-
-        g_ptr_array_add (labels, g_strdup (ns_json_str (ui, key)));
-        if (source && source->minerva && g_strcmp0 (source->minerva->kind, kind) == 0)
-          selected = (int) i;
-      }
-    if (labels->len)
-      {
-        editor->kind = cal_spinner_new ();
-        cal_spinner_set_items (CAL_SPINNER (editor->kind), (const char *const *) labels->pdata, (int) labels->len);
-        cal_spinner_set_selected (CAL_SPINNER (editor->kind), selected);
-        line = row ("cal-notify-symbolic", editor->kind);
-        gtk_widget_add_css_class (line, "cal-edit-spinner-row");
-        gtk_box_append (GTK_BOX (content), line);
-        gtk_box_append (GTK_BOX (content), separator ());
-      }
-  }
-
-  /* the calendar: chosen for a new event; an existing one stays in its calendar (Etar shows it as text) */
-  calendar_text = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  editor->calendar_name = gtk_label_new (NULL);
-  gtk_label_set_xalign (GTK_LABEL (editor->calendar_name), 0);
-  gtk_label_set_ellipsize (GTK_LABEL (editor->calendar_name), PANGO_ELLIPSIZE_END);
-  gtk_widget_add_css_class (editor->calendar_name, "cal-edit-calendar-name");
-  editor->calendar_account = gtk_label_new (NULL);
-  gtk_label_set_xalign (GTK_LABEL (editor->calendar_account), 0);
-  gtk_label_set_ellipsize (GTK_LABEL (editor->calendar_account), PANGO_ELLIPSIZE_END);
-  gtk_widget_add_css_class (editor->calendar_account, "cal-edit-calendar-account");
-  /* textAppearanceMedium over textAppearanceSmall: 24.3 dp and 19 dp with the font padding, 43 dp in all */
-  neo_label_set_font_padding (editor->calendar_name, 18);
-  neo_label_set_font_padding (editor->calendar_account, 14);
-  gtk_box_append (GTK_BOX (calendar_text), editor->calendar_name);
-  gtk_box_append (GTK_BOX (calendar_text), editor->calendar_account);
-  {
-    GtkWidget *icon_box = gtk_overlay_new ();
-    GtkWidget *icon = gtk_image_new_from_icon_name ("cal-calendar-symbolic");
-
-    gtk_image_set_pixel_size (GTK_IMAGE (icon), 24);
-    gtk_widget_add_css_class (icon, "cal-edit-icon");
-    gtk_overlay_set_child (GTK_OVERLAY (icon_box), icon);
-    /* calendar_selector_group_background: the calendar's colour in a 12 dp square at the icon's corner */
-    editor->calendar_color = gtk_drawing_area_new ();
-    gtk_drawing_area_set_draw_func (GTK_DRAWING_AREA (editor->calendar_color), draw_calendar_color, NULL, NULL);
-    gtk_widget_set_size_request (editor->calendar_color, 12, 12);
-    gtk_widget_set_halign (editor->calendar_color, GTK_ALIGN_END);
-    gtk_widget_set_valign (editor->calendar_color, GTK_ALIGN_END);
-    gtk_widget_add_css_class (editor->calendar_color, "cal-edit-calendar-color");
-    gtk_overlay_add_overlay (GTK_OVERLAY (icon_box), editor->calendar_color);
-    gtk_widget_set_valign (icon_box, GTK_ALIGN_CENTER);
-    gtk_widget_add_css_class (icon_box, "cal-edit-calendar-icon");
-    box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-    gtk_box_append (GTK_BOX (box), icon_box);
-    gtk_widget_set_hexpand (calendar_text, TRUE);
-    gtk_box_append (GTK_BOX (box), calendar_text);
-    gtk_widget_add_css_class (box, "cal-edit-row");
-    gtk_widget_add_css_class (box, "cal-edit-calendar");
-  }
-  {
-    /* change_color: outline_color_lens drawn twice its size (scaleX/Y 2) in a 48 dp button, 20 dp from the end;
-     * a writable calendar takes an event colour (the editor only opens on one) */
-    GtkWidget *lens = gtk_image_new_from_icon_name ("cal-color-symbolic");
-
-    gtk_image_set_pixel_size (GTK_IMAGE (lens), 48);
-    editor->color_button = neo_pressable_new (lens);
-    gtk_widget_add_css_class (editor->color_button, "cal-edit-color");
-    gtk_widget_set_valign (editor->color_button, GTK_ALIGN_CENTER);
-    neo_pressable_set_ripple (NEO_PRESSABLE (editor->color_button), NEO_RIPPLE_CIRCLE, 24);
-    gtk_accessible_update_property (GTK_ACCESSIBLE (editor->color_button), GTK_ACCESSIBLE_PROPERTY_LABEL,
-                                    _("Choose event color"), -1);
-    g_signal_connect (editor->color_button, "clicked", G_CALLBACK (on_color), editor);
-  }
-  if (new_event)
+  /* the calendar: chosen for a new event; an existing one stays in its calendar. The colour beside it is the event's:
+   * a writable calendar takes one (the editor only opens on one) */
+  group = neo_group_new (content, NULL);
+  editor->calendar_row = neo_row_new (group, NULL, NULL, NULL, NULL);
+  editor->calendar_dot = cal_dot_new (0, TRUE);
+  neo_row_set_leading (editor->calendar_row, editor->calendar_dot);
+  editor->color_button = cal_page_action ("cal-color-symbolic", _("Choose event color"));
+  gtk_widget_set_valign (editor->color_button, GTK_ALIGN_CENTER);
+  g_signal_connect (editor->color_button, "clicked", G_CALLBACK (on_color), editor);
+  neo_row_add_suffix (editor->calendar_row, editor->color_button);
+  if (!editor->original)
     {
-      editor->calendar_row = neo_pressable_new (box);
-      neo_pressable_set_ripple (NEO_PRESSABLE (editor->calendar_row), NEO_RIPPLE_BOUNDED, 0);
       gtk_accessible_update_property (GTK_ACCESSIBLE (editor->calendar_row), GTK_ACCESSIBLE_PROPERTY_LABEL,
-                                      _("Calendar"), -1);
-      g_signal_connect (editor->calendar_row, "clicked", G_CALLBACK (on_calendar), editor);
+                                      C_("event", "Calendar"), -1);
+      neo_row_on_activate (editor->calendar_row, on_calendar, editor);
     }
-  else
-    editor->calendar_row = box;
-  {
-    /* the colour button sits over the row's end, outside the calendar's pressable area */
-    GtkWidget *overlay = gtk_overlay_new ();
+  editor->kind = kind_pick (editor, group);
 
-    gtk_overlay_set_child (GTK_OVERLAY (overlay), editor->calendar_row);
-    gtk_widget_set_halign (editor->color_button, GTK_ALIGN_END);
-    gtk_overlay_add_overlay (GTK_OVERLAY (overlay), editor->color_button);
-    gtk_box_append (GTK_BOX (content), overlay);
-  }
-  gtk_box_append (GTK_BOX (content), separator ());
-
-  /* All day, and the dates and times */
-  box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  label = gtk_label_new (_("All day"));
-  gtk_label_set_xalign (GTK_LABEL (label), 0);
-  gtk_widget_set_hexpand (label, TRUE);
-  gtk_widget_add_css_class (label, "cal-edit-label");
-  gtk_box_append (GTK_BOX (box), label);
-  editor->all_day_switch = cal_material_switch_new ();
-  cal_material_switch_set_active (CAL_MATERIAL_SWITCH (editor->all_day_switch), editor->all_day);
+  /* when */
+  group = neo_group_new (content, NULL);
+  editor->all_day_switch = neo_row_new_switch (group, _("All day"), NULL, editor->all_day, &editor->all_day_row);
   gtk_accessible_update_property (GTK_ACCESSIBLE (editor->all_day_switch), GTK_ACCESSIBLE_PROPERTY_LABEL,
                                   _("All day event"), -1);
   g_signal_connect (editor->all_day_switch, "notify::active", G_CALLBACK (on_all_day), editor);
+  editor->start_row = date_row (group, _("Start date"), _("Start time"), on_start_date_clicked,
+                                G_CALLBACK (on_start_time_clicked), editor, &editor->start_time);
+  editor->end_row = date_row (group, _("End date"), _("End time"), on_end_date_clicked,
+                              G_CALLBACK (on_end_time_clicked), editor, &editor->end_time);
+  editor->tz_row = neo_row_new (group, NULL, NULL, _("Time zone"), NULL);
+  neo_row_on_activate (editor->tz_row, on_tz, editor);
+  /* repeat: not for one occurrence of a series (it is an exception, it repeats nothing) */
+  editor->repeat_row = neo_row_new (group, NULL, NULL, _("Repeat event"), NULL);
+  neo_row_on_activate (editor->repeat_row, on_repeat, editor);
+  gtk_widget_set_visible (editor->repeat_row, !(editor->original && editor->scope == CAL_SCOPE_THIS
+                                                && editor->original->recurring));
+
+  /* where, what, who. Nothing invites the guests: they go in with SCHEDULE-AGENT=CLIENT and no ORGANIZER, so no server
+   * mails them either, and the line under the field says so. */
+  editor->fields = field_card (content);
+  editor->location = add_field (editor->fields, _("Location"), source ? source->location : NULL, FALSE,
+                                GTK_INPUT_PURPOSE_FREE_FORM);
+  editor->description = add_field (editor->fields, _("Description"), source ? source->description : NULL, TRUE,
+                                   GTK_INPUT_PURPOSE_FREE_FORM);
+  editor->url = add_field (editor->fields, _("URL"), source ? source->url : NULL, FALSE, GTK_INPUT_PURPOSE_URL);
   {
-    /* The row is the icon's 24 dp line (16 dp under the separator, the buttons 8 dp under it); the 32 dp switch
-     * overhangs it, centred a dp under the line's middle, 24 dp from the end. An overlay, so it adds no height. */
-    GtkWidget *overlay = gtk_overlay_new ();
-
-    neo_label_set_font_padding (label, 18);
-    line = row ("cal-schedule-symbolic", box);
-    gtk_widget_add_css_class (line, "cal-edit-all-day");
-    gtk_overlay_set_child (GTK_OVERLAY (overlay), line);
-    gtk_widget_set_halign (editor->all_day_switch, GTK_ALIGN_END);
-    gtk_widget_set_valign (editor->all_day_switch, GTK_ALIGN_START);
-    gtk_widget_add_css_class (editor->all_day_switch, "cal-edit-all-day-switch");
-    gtk_overlay_add_overlay (GTK_OVERLAY (overlay), editor->all_day_switch);
-    gtk_box_append (GTK_BOX (content), overlay);
-    editor->all_day_line = overlay;
-  }
-
-  dates = gtk_grid_new ();
-  gtk_widget_add_css_class (dates, "cal-edit-dates");
-  editor->start_date = outlined_button (_("Start date"), G_CALLBACK (on_start_date_clicked), editor);
-  editor->start_time = outlined_button (_("Start time"), G_CALLBACK (on_start_time_clicked), editor);
-  editor->end_date = outlined_button (_("End date"), G_CALLBACK (on_end_date_clicked), editor);
-  editor->end_time = outlined_button (_("End time"), G_CALLBACK (on_end_time_clicked), editor);
-  gtk_grid_attach (GTK_GRID (dates), editor->start_date, 0, 0, 1, 1);
-  gtk_grid_attach (GTK_GRID (dates), editor->start_time, 1, 0, 1, 1);
-  gtk_grid_attach (GTK_GRID (dates), editor->end_date, 0, 1, 1, 1);
-  gtk_grid_attach (GTK_GRID (dates), editor->end_time, 1, 1, 1, 1);
-  gtk_box_append (GTK_BOX (content), dates);
-
-  /* the time zone: an outlined button over the row's width, the name and its GMT offset (timezone_button) */
-  editor->tz_button = outlined_button (_("Time zone"), G_CALLBACK (on_tz), editor);
-  {
-    GtkWidget *tz_label = neo_pressable_get_child (NEO_PRESSABLE (editor->tz_button));
-
-    /* its lines are spaced by the stylesheet's line height instead (lineSpacingExtra) */
-    gtk_widget_set_margin_top (tz_label, 0);
-    gtk_widget_set_margin_bottom (tz_label, 0);
-    gtk_label_set_ellipsize (GTK_LABEL (tz_label), PANGO_ELLIPSIZE_NONE);
-    gtk_label_set_wrap (GTK_LABEL (tz_label), TRUE);
-    gtk_label_set_xalign (GTK_LABEL (tz_label), 0);
-  }
-  gtk_widget_set_halign (editor->tz_button, GTK_ALIGN_FILL);
-  gtk_widget_add_css_class (editor->tz_button, "cal-edit-tz");
-  editor->tz_row = row ("cal-public-symbolic", editor->tz_button);
-  gtk_box_append (GTK_BOX (content), editor->tz_row);
-  /* view2, 8 dp under the button (view7, the response and organizer rows above it are a new event's GONE ones) */
-  line = separator ();
-  gtk_widget_add_css_class (line, "cal-edit-separator-tz");
-  gtk_box_append (GTK_BOX (content), line);
-
-  /* guests (RecipientEditTextView, "Guests"): their addresses are kept with the event. Nothing invites them: the
-   * guests go in with SCHEDULE-AGENT=CLIENT and no ORGANIZER, so no server mails them either, and the field says
-   * so under it. */
-  {
-    GString *text = g_string_new (NULL);
-    GtkWidget *helper = gtk_label_new (_("Guests are not sent an invitation"));
+    g_autoptr(GString) text = g_string_new (NULL);
 
     for (guint i = 0; source && i < source->attendees->len; i++)
       {
@@ -1098,102 +865,29 @@ build (Editor *editor)
         if (listed_guest (editor, guest))
           g_string_append_printf (text, "%s%s", text->len ? ", " : "", guest->email);
       }
-    field = text_field (_("Guests"), text->str, FALSE, FALSE, &editor->guests);
-    g_string_free (text, TRUE);
-    gtk_text_set_input_purpose (GTK_TEXT (editor->guests), GTK_INPUT_PURPOSE_EMAIL);
-    line = field_row ("cal-person-add-symbolic", field);
-    /* add_attendees_row: 10 dp under the separator's top */
-    gtk_widget_add_css_class (line, "cal-edit-guests");
-    gtk_box_append (GTK_BOX (content), line);
-    /* the helper text under the box (IndicatorViewController): at the text's start, 4 dp under the box */
-    gtk_label_set_xalign (GTK_LABEL (helper), 0);
-    gtk_label_set_wrap (GTK_LABEL (helper), TRUE);
-    neo_label_set_font_padding (helper, 12);
-    gtk_widget_add_css_class (helper, "cal-text-helper");
-    gtk_box_append (GTK_BOX (content), helper);
-    editor->guests_helper = helper;
+    editor->guests = add_field (editor->fields, _("Guests"), text->str, FALSE, GTK_INPUT_PURPOSE_EMAIL);
   }
+  note = gtk_label_new (_("Guests are not sent an invitation"));
+  gtk_label_set_xalign (GTK_LABEL (note), 0);
+  gtk_label_set_wrap (GTK_LABEL (note), TRUE);
+  gtk_widget_add_css_class (note, "neo-row-sub");
+  gtk_widget_add_css_class (note, "cal-field-note");
+  gtk_box_append (GTK_BOX (editor->fields), note);
 
-  /* location, description, URL (one under the other, no space between the boxes' layouts) */
-  field = text_field (_("Location"), source ? source->location : NULL, FALSE, FALSE, &editor->location);
-  gtk_box_append (GTK_BOX (content), field_row ("cal-place-symbolic", field));
-  field = text_field (_("Description"), source ? source->description : NULL, TRUE, TRUE, &editor->description);
-  gtk_box_append (GTK_BOX (content), field_row ("cal-notes-symbolic", field));
-  field = text_field (_("URL"), source ? source->url : NULL, TRUE, FALSE, &editor->url);
-  gtk_text_set_input_purpose (GTK_TEXT (editor->url), GTK_INPUT_PURPOSE_URL);
-  line = field_row ("cal-link-symbolic", field);
-  /* view3 12 dp under it */
-  gtk_widget_add_css_class (line, "cal-edit-url");
-  gtk_box_append (GTK_BOX (content), line);
-  gtk_box_append (GTK_BOX (content), separator ());
+  editor->reminders = cal_reminders_new (editor->settings);
+  gtk_box_append (GTK_BOX (content), editor->reminders);
 
-  /* repeat: not for one occurrence of a series (it is an exception, it repeats nothing) */
-  editor->repeat = outlined_button (_("Repeat event"), G_CALLBACK (on_repeat), editor);
-  gtk_widget_set_hexpand (editor->repeat, TRUE);
-  gtk_widget_set_halign (editor->repeat, GTK_ALIGN_FILL);
-  editor->repeat_row = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  /* rrule_icon 20 dp under view3 and over view4, the button (marginEnd 24 dp) centred on it */
-  gtk_widget_add_css_class (editor->repeat, "cal-edit-repeat-button");
-  line = row ("cal-repeat-symbolic", editor->repeat);
-  gtk_widget_add_css_class (line, "cal-edit-repeat");
-  gtk_box_append (GTK_BOX (editor->repeat_row), line);
-  gtk_box_append (GTK_BOX (editor->repeat_row), separator ());
-  gtk_widget_set_visible (editor->repeat_row, !(editor->original && editor->scope == CAL_SCOPE_THIS
-                                                && editor->original->recurring));
-  gtk_box_append (GTK_BOX (content), editor->repeat_row);
+  /* Show me as (TRANSP): Tentative is left out, iCalendar having only these two. Privacy is CLASS. */
+  group = editor->status_group = neo_group_new (content, NULL);
+  editor->availability = cal_pick_new (group, "cal-business-symbolic", "green", _("Show me as"), availability,
+                                       G_N_ELEMENTS (availability),
+                                       source && source->availability == CAL_AVAILABILITY_FREE ? 1 : 0);
+  editor->access = cal_pick_new (group, "cal-lock-symbolic", "grey", _("Privacy"), access, G_N_ELEMENTS (access),
+                                 source ? (int) source->access : 0);
 
-  /* reminders */
-  box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  editor->reminders = cal_reminders_new ();
-  g_signal_connect (editor->reminders, "changed", G_CALLBACK (on_reminders_changed), editor);
-  gtk_box_append (GTK_BOX (box), editor->reminders);
-  label = gtk_label_new (_("Add reminder"));
-  gtk_label_set_xalign (GTK_LABEL (label), 0);
-  editor->add_reminder = neo_pressable_new (label);
-  gtk_widget_add_css_class (editor->add_reminder, "cal-add-reminder");
-  neo_pressable_set_ripple (NEO_PRESSABLE (editor->add_reminder), NEO_RIPPLE_BOUNDED, 4);
-  g_signal_connect (editor->add_reminder, "clicked", G_CALLBACK (on_add_reminder), editor);
-  gtk_box_append (GTK_BOX (box), editor->add_reminder);
-  line = row ("cal-notifications-symbolic", box);
-  gtk_widget_add_css_class (line, "cal-edit-reminders");
-  gtk_box_append (GTK_BOX (content), line);
-  gtk_box_append (GTK_BOX (content), separator ());
-
-  /* Show me as (availability: TRANSP): Busy, Available; Tentative is left out as a calendar's
-   * ALLOWED_AVAILABILITY leaves it out, iCalendar's TRANSP having only those two */
-  {
-    const char *labels[] = { _("Busy"), _("Available") };
-
-    editor->availability = cal_spinner_new ();
-    cal_spinner_set_items (CAL_SPINNER (editor->availability), labels, G_N_ELEMENTS (labels));
-    cal_spinner_set_selected (CAL_SPINNER (editor->availability),
-                              source && source->availability == CAL_AVAILABILITY_FREE ? 1 : 0);
-    gtk_accessible_update_property (GTK_ACCESSIBLE (editor->availability), GTK_ACCESSIBLE_PROPERTY_LABEL,
-                                    _("Show me as"), -1);
-    line = row ("cal-business-symbolic", editor->availability);
-    gtk_widget_add_css_class (line, "cal-edit-spinner-row");
-    gtk_box_append (GTK_BOX (content), line);
-    gtk_box_append (GTK_BOX (content), separator ());
-  }
-  /* Privacy (CLASS): Default (none), Confidential, Private, Public */
-  {
-    const char *labels[] = { _("Default"), _("Confidential"), _("Private"), _("Public") };
-
-    editor->access = cal_spinner_new ();
-    cal_spinner_set_items (CAL_SPINNER (editor->access), labels, G_N_ELEMENTS (labels));
-    cal_spinner_set_selected (CAL_SPINNER (editor->access), source ? (int) source->access : 0);
-    gtk_accessible_update_property (GTK_ACCESSIBLE (editor->access), GTK_ACCESSIBLE_PROPERTY_LABEL, _("Privacy"),
-                                    -1);
-    line = row ("cal-lock-symbolic", editor->access);
-    gtk_widget_add_css_class (line, "cal-edit-spinner-row");
-    gtk_widget_add_css_class (line, "cal-edit-last");
-    gtk_box_append (GTK_BOX (content), line);
-  }
-
-  editor->scroll = spongy_scroll_view_new ();
-  spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (editor->scroll), content);
-  gtk_widget_set_vexpand (editor->scroll, TRUE);
-  gtk_box_append (GTK_BOX (page), editor->scroll);
+  spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (scroll), content);
+  gtk_widget_set_vexpand (scroll, TRUE);
+  gtk_box_append (GTK_BOX (editor->page), scroll);
 }
 
 /* the cursor at the title's end, nothing selected (an EditText's focus selects nothing; GtkText's selects all) */
@@ -1221,7 +915,6 @@ editor_page (GtkWidget *window, CalEvent *original, CalEvent *source, gint64 sta
   editor->scope = scope;
   g_object_set_data_full (G_OBJECT (page), "cal-editor", editor, editor_free);
   cal_page_set_back_handler (CAL_PAGE (page), on_back, editor);
-  gtk_widget_add_css_class (page, "cal-editor");
 
   /* the zone: the event's, else the app's (the home time zone when it is used: Utils.getTimeZone) */
   if (source && source->tzid && !source->all_day)
@@ -1288,7 +981,6 @@ editor_page (GtkWidget *window, CalEvent *original, CalEvent *source, gint64 sta
           cal_reminders_set (CAL_REMINDERS (editor->reminders), reminders);
         }
     }
-  on_reminders_changed (CAL_REMINDERS (editor->reminders), editor);
   show_calendar (editor);
   show_times (editor);
   show_repeat (editor);
