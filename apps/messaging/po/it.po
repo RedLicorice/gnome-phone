@@ -39,13 +39,11 @@ msgstr "Sblocca"
 msgid "Blocked contacts"
 msgstr "Contatti bloccati"
 
-#: src/contact-picker.c:336
-msgid "FREQUENTS"
-msgstr "FREQUENTI"
+msgid "Frequents"
+msgstr "Frequenti"
 
-#: src/contact-picker.c:336
-msgid "ALL CONTACTS"
-msgstr "TUTTI I CONTATTI"
+msgid "All contacts"
+msgstr "Tutti i contatti"
 
 #: src/contact-picker.c:529 src/contact-picker.c:535
 msgid "To"
@@ -54,10 +52,6 @@ msgstr "A"
 #: src/contact-picker.c:540
 msgid "Switch between entering text and numbers"
 msgstr "Passa dall'inserimento di testo a quello di numeri"
-
-#: src/contact-picker.c:542
-msgid "Clear text"
-msgstr "Cancella testo"
 
 #: src/conversation-list.c:227
 #, c-format
@@ -141,10 +135,6 @@ msgstr "Archiviate"
 msgid "Settings"
 msgstr "Impostazioni"
 
-#: src/conversation-list.c:887
-msgid "Start chat"
-msgstr "Avvia chat"
-
 #: src/conversation-list.c:914
 msgid "Start new conversation"
 msgstr "Avvia una nuova conversazione"
@@ -208,10 +198,6 @@ msgstr "Non inviato. Chiama i servizi di emergenza."
 #: src/conversation-view.c:185
 msgid "Edited"
 msgstr "Modificato"
-
-#: src/conversation-view.c:421 src/conversation-view.c:1137
-msgid "Me"
-msgstr "Io"
 
 #: src/conversation-view.c:589
 msgid "Delivered"
@@ -310,10 +296,6 @@ msgstr "Inoltra messaggio"
 msgid "Back"
 msgstr "Indietro"
 
-#: src/msg-action-bar.c:44
-msgid "Navigate up"
-msgstr "Torna su"
-
 #: src/msg-action-bar.c:111
 msgid "More options"
 msgstr "Altre opzioni"
@@ -321,10 +303,6 @@ msgstr "Altre opzioni"
 #: src/msg-add-contact.c:32
 msgid "Add to Contacts?"
 msgstr "Aggiungere ai contatti?"
-
-#: src/msg-add-contact.c:56
-msgid "Add Contact"
-msgstr "Aggiungi contatto"
 
 #: src/msg-dates.c:24 src/msg-dates.c:58
 msgctxt "time"
@@ -693,3 +671,12 @@ msgstr "Voce"
 
 msgid "Eyes"
 msgstr "Occhi"
+
+msgid "Nobody is blocked"
+msgstr "Nessuno è bloccato"
+
+msgid "No contacts found"
+msgstr "Nessun contatto trovato"
+
+msgid "No conversations yet"
+msgstr "Ancora nessuna conversazione"

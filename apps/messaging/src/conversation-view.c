@@ -1,19 +1,17 @@
 /* A conversation (conversation-view.h). */
 #include "conversation-view.h"
 #include "app-action.h"
-#include "msg-action-bar.h"
 #include "msg-add-contact.h"
 #include "msg-avatar.h"
 #include "msg-bubble.h"
 #include "msg-dates.h"
-#include "msg-dialog.h"
-#include "msg-image.h"
 #include "msg-markdown.h"
 #include "msg-media.h"
 #include "msg-voice.h"
 #include "msg-people.h"
 #include "msg-directory.h"
 #include "msg-sound.h"
+#include "msg-ui.h"
 #include "phone-number.h"
 #include "sms-agent.h"
 #include "msg-assistant.h"
@@ -22,31 +20,30 @@
 
 #include <glib/gi18n.h>
 #include <json-glib/json-glib.h>
+#include <math.h>
 #include <neo.h>
 #include <spongy-gtk.h>
 
-/* conversation_message_view.xml, dimens.xml */
-#define ROW_SIDE_PADDING 12
-#define AVATAR 48
-#define ARROW_GAP 9
+/* conversation_message_view.xml */
+#define SIDE NEO_CARD_MARGIN
+#define AVATAR_GAP 9
+#define OTHER_SIDE 32           /* kept free across from a bubble; a 220 px picture still fits a 360 px page */
 #define TEXT_PAD_SIDE 14
 #define TEXT_PAD_TOP 10
 #define TEXT_PAD_BOTTOM 12
 #define GAP 18                  /* before a message */
 #define GAP_CLUSTERED 2         /* before one clustered with the one above */
 #define META_TOP 4
-#define DELIVERED_START 4       /* SmsDeliverdBadge's margin; ic_sms_delivery_ok is 36 × 26 px, 12 × 8.7 dp */
-#define DELIVERED_WIDTH 12
-#define DELIVERED_HEIGHT 9
+#define LIST_BOTTOM 8           /* under the newest message, for its shadow */
+#define DELIVERED 12            /* the check after a delivered message's time */
 #define CLUSTER_MS (60 * 1000)  /* ConversationMessageData.canClusterWithMessage */
 /* compose_message_view.xml */
-#define COMPOSE_TOP 16
-#define COMPOSE_BUTTON 48
-#define FIELD_MARGIN_END 8
-#define SEND_PAD_END 12
+#define COMPOSE_TOP 4
+#define FIELD_GAP 8
+#define FIELD_PAD 14
 #define FIELD_MAX_LINES 4
+#define FIELD_LINE 19           /* of its 16 px text */
 #define COUNTER_THRESHOLD 10    /* CODEPOINTS_REMAINING_BEFORE_COUNTER_SHOWN */
-#define REVEAL_MS 300           /* UiUtils.revealOrHideViewWithAnimation */
 #define REFRESH_MS (60 * 1000)
 
 struct _ConversationView {
@@ -59,10 +56,9 @@ struct _ConversationView {
 
   GtkWidget *box, *bar, *select_bar, *call_action, *backstage_action;
   GtkWidget *forward_action, *copy_action, *resend_action, *withdraw_action;
-  GtkWidget *scroll, *messages, *shadow;
+  GtkWidget *scroll, *messages;
   GtkWidget *field, *hint, *send, *counter;
   GtkWidget *attach;            /* the photo button: an agent's conversation only */
-  NeoAnim *reveal;
   NeoSnackbar *snackbar;
   gint64 selected;              /* the message selected, or 0 */
   gint64 newest;                /* the newest message shown, for "New message" */
@@ -330,7 +326,7 @@ on_avatar_clicked (GtkWidget *pressable, gpointer data)
   const char *sender = g_object_get_data (G_OBJECT (pressable), "sender");
   g_autoptr(MsgPerson) person = msg_person_new (self->contacts, sender, sms_client_get_country (self->client));
 
-  msg_contact_show_or_add (pressable, person, self->snackbar);
+  msg_contact_show_or_add (pressable, person);
 }
 
 /* --- an external agent's message (docs/external-agents-channels.md): its origin is messaging.conf [agents] origin,
@@ -405,7 +401,7 @@ make_message (ConversationView *self, const SmsMessage *message, gboolean cluste
   g_autofree char *status = status_text (self, message, !clustered_below, &failed);
   MsgPerson *sender = incoming ? person_for (self, message->sender) : NULL;
   GtkWidget *row = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *avatar = msg_avatar_new (AVATAR);
+  GtkWidget *avatar = NULL;
   GtkWidget *content = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
   GtkWidget *text = gtk_label_new (NULL);
   g_autofree char *weight = g_settings_get_string (self->settings, "markdown-strong-weight");
@@ -413,16 +409,20 @@ make_message (ConversationView *self, const SmsMessage *message, gboolean cluste
                             msg_markdown_to_pango (message->text, weight) : NULL;
   g_auto(GStrv) unlabelled = g_settings_get_strv (self->settings, "media-unlabelled");
   GtkWidget *bubble, *pressable, *preview = NULL;
-  GdkRGBA color;
+  gboolean bare;
 
-  /* the sender's, or for the ones sent from here "Me": hidden but keeping its place within a cluster */
-  if (sender)
-    msg_avatar_set_person (MSG_AVATAR (avatar), sender->name, sender->identifier, sender->photo);
-  else
-    msg_avatar_set_person (MSG_AVATAR (avatar), NULL, incoming ? message->sender : _("Me"), NULL);
-  gtk_widget_set_opacity (avatar, clustered_above ? 0 : 1);
-  gtk_widget_set_valign (avatar, GTK_ALIGN_START);
-  /* an incoming message's, when it shows */
+  /* the sender's: hidden but keeping its place within a cluster */
+  if (incoming)
+    {
+      avatar = msg_avatar_new (MSG_AVATAR_ROW);
+      if (sender)
+        msg_avatar_set_person (MSG_AVATAR (avatar), sender->name, sender->identifier, sender->photo);
+      else
+        msg_avatar_set_person (MSG_AVATAR (avatar), NULL, message->sender, NULL);
+      gtk_widget_set_opacity (avatar, clustered_above ? 0 : 1);
+      gtk_widget_set_valign (avatar, GTK_ALIGN_START);
+    }
+  /* a tap on it, when it shows */
   if (incoming && !clustered_above && message->sender && *message->sender)
     {
       avatar = neo_pressable_new (avatar);
@@ -468,7 +468,7 @@ make_message (ConversationView *self, const SmsMessage *message, gboolean cluste
   gtk_label_set_wrap_mode (GTK_LABEL (text), PANGO_WRAP_WORD_CHAR);
   gtk_label_set_xalign (GTK_LABEL (text), 0);
   gtk_label_set_selectable (GTK_LABEL (text), FALSE);
-  gtk_widget_add_css_class (text, "msg-message-text");
+  gtk_widget_add_css_class (text, "msg-text");
   /* the message it answers, above it */
   if (message->part && message->part->quote_text)
     {
@@ -499,8 +499,7 @@ make_message (ConversationView *self, const SmsMessage *message, gboolean cluste
         who = gtk_label_new (said->str);
         gtk_label_set_wrap (GTK_LABEL (who), TRUE);
         gtk_label_set_xalign (GTK_LABEL (who), 0);
-        gtk_widget_add_css_class (who, "msg-message-status");
-        gtk_widget_add_css_class (who, "msg-message-agent");
+        gtk_widget_add_css_class (who, "msg-status");
         gtk_box_append (GTK_BOX (content), who);
       }
   }
@@ -510,8 +509,9 @@ make_message (ConversationView *self, const SmsMessage *message, gboolean cluste
       g_autofree char *line = reactions_line (message->reactions);
       GtkWidget *badge = gtk_label_new (line);
 
-      gtk_label_set_xalign (GTK_LABEL (badge), 0);
-      gtk_widget_add_css_class (badge, "msg-reactions");
+      gtk_widget_set_halign (badge, GTK_ALIGN_START);
+      gtk_widget_set_margin_top (badge, META_TOP);
+      gtk_widget_add_css_class (badge, "neo-chip");
       gtk_box_append (GTK_BOX (content), badge);
     }
   if (status || delivered)
@@ -523,19 +523,19 @@ make_message (ConversationView *self, const SmsMessage *message, gboolean cluste
           meta = gtk_label_new (status);
           gtk_label_set_wrap (GTK_LABEL (meta), TRUE);
           gtk_label_set_xalign (GTK_LABEL (meta), 0);
-          gtk_widget_add_css_class (meta, "msg-message-status");
+          gtk_widget_add_css_class (meta, "msg-status");
           if (failed)
-            gtk_widget_add_css_class (meta, "failed");
+            gtk_widget_add_css_class (meta, "neo-danger");
         }
       if (delivered)
         {
           /* message_metadata: the status (the time), then the badge centred on its line */
           GtkWidget *line = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-          GtkWidget *badge = msg_image_new ("/de/yesman/Messaging/images/ic_sms_delivery_ok.png", DELIVERED_WIDTH,
-                                            DELIVERED_HEIGHT);
+          GtkWidget *badge = gtk_image_new_from_icon_name ("object-select-symbolic");
 
-          gtk_widget_set_margin_start (badge, DELIVERED_START);
-          gtk_widget_set_valign (badge, GTK_ALIGN_CENTER);
+          gtk_image_set_pixel_size (GTK_IMAGE (badge), DELIVERED);
+          gtk_widget_set_margin_start (badge, meta ? META_TOP : 0);
+          gtk_widget_add_css_class (badge, "msg-status");
           gtk_widget_set_halign (line, GTK_ALIGN_START);
           if (meta)
             gtk_box_append (GTK_BOX (line), meta);
@@ -562,37 +562,17 @@ make_message (ConversationView *self, const SmsMessage *message, gboolean cluste
   gtk_widget_set_margin_top (content, TEXT_PAD_TOP);
   gtk_widget_set_margin_bottom (content, TEXT_PAD_BOTTOM);
   gtk_widget_set_valign (content, GTK_ALIGN_CENTER);
-  gtk_widget_add_css_class (content, incoming ? "incoming" : "outgoing");
-  if (selected)
-    gtk_widget_add_css_class (content, "selected");
 
   bubble = msg_bubble_new (content);
-  /* white for the ones sent from here, primary for an incoming one, blue when selected (§2.3; messaging.css, so the
-   * looks map them); an incoming one from a contact in the contact's colour. A sticker shown on its own is drawn
-   * without a bubble, but a selected one still shows it is selected */
-  /* a theme look draws every bubble as a card of the shared look language (neo-look.css); the owner's own and a
-   * selected one are "on" (gold glass, a gold rule) */
-  if (selected || !preview || g_strcmp0 (message->part->kind, "sticker") != 0 || message->part->caption)
-    gtk_widget_add_css_class (bubble, "neo-card");   /* a sticker alone has no bubble */
+  /* a card of the shared look language; the owner's own is "on", but for one that was not sent, whose words of alarm need
+   * the quiet card. A sticker shown on its own has no bubble, but a selected one still shows it is selected */
+  bare = preview && g_strcmp0 (message->part->kind, "sticker") == 0 && !message->part->caption;
+  if (selected || !bare)
+    gtk_widget_add_css_class (bubble, "neo-card");
+  if (!incoming && !bare && !failed)
+    gtk_widget_add_css_class (bubble, "neo-on");
   if (selected)
-    {
-      gtk_widget_add_css_class (bubble, "msg-sel");
-      gtk_widget_add_css_class (bubble, "neo-picked");
-    }
-  else if (preview && g_strcmp0 (message->part->kind, "sticker") == 0 && !message->part->caption)
-    ;
-  else if (!incoming)
-    {
-      gtk_widget_add_css_class (bubble, "msg-out");
-      gtk_widget_add_css_class (bubble, "neo-on");
-    }
-  else if (sender && sender->is_contact)
-    {
-      color = msg_avatar_color (sender->name);
-      msg_bubble_set_color (MSG_BUBBLE (bubble), &color);
-    }
-  else
-    gtk_widget_add_css_class (bubble, "msg-in");
+    gtk_widget_add_css_class (bubble, "neo-picked");
   pressable = neo_pressable_new (bubble);
   neo_pressable_set_ripple (NEO_PRESSABLE (pressable), NEO_RIPPLE_NONE, 0);
   g_object_set_data (G_OBJECT (pressable), "view", self);
@@ -612,23 +592,18 @@ make_message (ConversationView *self, const SmsMessage *message, gboolean cluste
   gtk_widget_set_hexpand (pressable, TRUE);
   gtk_widget_set_halign (pressable, incoming ? GTK_ALIGN_START : GTK_ALIGN_END);
 
-  /* incoming: [avatar] gap [bubble]; outgoing: [bubble] gap [avatar], the other side's avatar width kept free */
+  /* incoming: [avatar] gap [bubble]; outgoing: [bubble] at the other side */
   if (incoming)
     {
       gtk_box_append (GTK_BOX (row), avatar);
-      gtk_widget_set_margin_start (pressable, ARROW_GAP);
-      gtk_widget_set_margin_end (pressable, AVATAR);
-      gtk_box_append (GTK_BOX (row), pressable);
+      gtk_widget_set_margin_start (pressable, AVATAR_GAP);
+      gtk_widget_set_margin_end (pressable, OTHER_SIDE);
     }
   else
-    {
-      gtk_widget_set_margin_start (pressable, AVATAR);
-      gtk_widget_set_margin_end (pressable, ARROW_GAP);
-      gtk_box_append (GTK_BOX (row), pressable);
-      gtk_box_append (GTK_BOX (row), avatar);
-    }
-  gtk_widget_set_margin_start (row, ROW_SIDE_PADDING);
-  gtk_widget_set_margin_end (row, ROW_SIDE_PADDING);
+    gtk_widget_set_margin_start (pressable, MSG_AVATAR_ROW + AVATAR_GAP);
+  gtk_box_append (GTK_BOX (row), pressable);
+  gtk_widget_set_margin_start (row, SIDE);
+  gtk_widget_set_margin_end (row, SIDE);
   gtk_widget_set_margin_top (row, clustered_above ? GAP_CLUSTERED : GAP);
   /* dictated, then called off: there, but dimmed */
   if (g_strcmp0 (live_state (message), "cancelled") == 0)
@@ -796,7 +771,7 @@ on_details (ConversationView *self)
     }
   dialog = neo_dialog_new (_("Message details"));
   neo_dialog_set_message (dialog, body->str);
-  msg_dialog_add_button (dialog, _("OK"), NEO_RESPONSE_OK);
+  neo_dialog_add_button (dialog, _("OK"), NEO_RESPONSE_OK);
   neo_dialog_present (dialog, GTK_WIDGET (self));
   select_message (self, 0);
 }
@@ -817,8 +792,8 @@ on_delete_message (ConversationView *self)
   NeoDialog *dialog = neo_dialog_new (_("Delete this message?"));
 
   neo_dialog_set_message (dialog, _("This action cannot be undone."));
-  msg_dialog_add_button (dialog, _("Cancel"), NEO_RESPONSE_CANCEL);
-  msg_dialog_add_button (dialog, _("Delete"), NEO_RESPONSE_OK);
+  neo_dialog_add_button (dialog, _("Cancel"), NEO_RESPONSE_CANCEL);
+  neo_dialog_add_button (dialog, _("Delete"), NEO_RESPONSE_OK);
   g_object_set_data (G_OBJECT (dialog), "message", GINT_TO_POINTER (self->selected));
   g_signal_connect (dialog, "response", G_CALLBACK (on_delete_message_response), self);
   select_message (self, 0);
@@ -888,7 +863,6 @@ on_adjustment_changed (GtkAdjustment *adj, gpointer data)
   maybe_show_older (self, adj);
 }
 
-
 static void
 on_adjustment_value (GtkAdjustment *adj, gpointer data)
 {
@@ -896,8 +870,6 @@ on_adjustment_value (GtkAdjustment *adj, gpointer data)
 
   self->at_bottom = is_at_bottom (self);
   maybe_show_older (self, adj);
-  /* the shadow above the compose bar shows while the newest message is out of sight */
-  gtk_widget_set_opacity (self->shadow, self->at_bottom ? 0 : 1);
 }
 
 static void
@@ -923,7 +895,7 @@ update_title (ConversationView *self)
   gboolean callable = only && only->destination[0] && strspn (only->destination, "+0123456789")
                                                       == strlen (only->destination);
 
-  msg_action_bar_set_title (self->bar, *name ? name : _("Messaging"));
+  gtk_label_set_text (GTK_LABEL (neo_header_get_title (self->bar)), *name ? name : _("Messaging"));
   /* "Make a call": one other person with a phone number (a sender's name or a short code cannot be called) */
   gtk_widget_set_visible (self->call_action, callable && strlen (only->destination) > 6);
   /* her work behind the scenes: in her own conversation alone */
@@ -977,7 +949,8 @@ reload (ConversationView *self)
       /* scrolled up when a message came: "New message", VIEW scrolls down to it */
       if (!self->loading && newest && last->id != newest && MESSAGE_STATUS_IS_INCOMING (last->status)
           && !self->at_bottom)
-        msg_snackbar_show (self->snackbar, C_("snackbar", "New message"), _("View"), on_view_new, self);
+        neo_snackbar_show (self->snackbar, C_("snackbar", "New message"), _("View"), on_view_new, self,
+                           NEO_SNACKBAR_LONG);
     }
 }
 
@@ -1057,16 +1030,6 @@ field_text (ConversationView *self)
 }
 
 static void
-on_reveal (NeoAnim *anim, double value, gpointer data)
-{
-  ConversationView *self = data;
-
-  /* the send button is always there, greyed while there is nothing to send, and lights up as text comes */
-  gtk_widget_set_opacity (self->send, 0.38 + 0.62 * value);
-  gtk_widget_set_can_target (self->send, value > 0.5);
-}
-
-static void
 on_text_changed (GtkTextBuffer *buffer, gpointer data)
 {
   ConversationView *self = data;
@@ -1076,9 +1039,7 @@ on_text_changed (GtkTextBuffer *buffer, gpointer data)
   g_autofree char *counter = NULL;
 
   gtk_widget_set_visible (self->hint, !has_text);
-  if (has_text != (neo_anim_get_to (self->reveal) > 0.5))
-    neo_anim_start (self->reveal, neo_anim_get_value (self->reveal), has_text ? 1 : 0, REVEAL_MS, 0,
-                    SPONGY_FAST_OUT_SLOW_IN);
+  gtk_widget_set_sensitive (self->send, has_text);
   /* "62 / 2": shown once it takes more than one message, or the last 10 are left; its line is kept either way. An
    * agent's messages are no SMS: never */
   counter = g_strdup_printf ("%u / %u", length.remaining, length.segments);
@@ -1105,8 +1066,6 @@ on_send (ConversationView *self)
 
 /* --- a photo for the agent (its conversation only: SMS has no MMS here). The camera or a picture on the phone goes
  * with the field's text as its caption; the thread shows it at once, a failure comes as a popup */
-
-enum { RESPONSE_CAMERA = 2, RESPONSE_GALLERY = 3 };
 
 static void
 on_photo_sent (GObject *source, GAsyncResult *result, gpointer data)
@@ -1152,13 +1111,22 @@ on_camera_done (GObject *source, GAsyncResult *result, gpointer data)
     send_photo (self, path);
 }
 
+/* a row of the attach dialog tapped: the dialog goes */
 static void
-open_camera (ConversationView *self)
+close_attach (GtkWidget *row)
 {
+  neo_dialog_respond (NEO_DIALOG (gtk_widget_get_ancestor (row, NEO_TYPE_DIALOG)), NEO_RESPONSE_OK);
+}
+
+static void
+open_camera (GtkWidget *row, gpointer data)
+{
+  ConversationView *self = data;
   g_autoptr(GError) error = NULL;
   g_autoptr(GSubprocess) camera = g_subprocess_new (G_SUBPROCESS_FLAGS_STDOUT_PIPE, &error, "neo-camera", "--capture",
                                                     NULL);
 
+  close_attach (row);
   if (!camera)
     neo_dialog_failed (GTK_WIDGET (self), _("Camera not available"), error->message);
   else
@@ -1177,13 +1145,15 @@ on_picture_chosen (GObject *source, GAsyncResult *result, gpointer data)
 }
 
 static void
-open_gallery (ConversationView *self)
+open_gallery (GtkWidget *row, gpointer data)
 {
+  ConversationView *self = data;
   g_autoptr(GtkFileDialog) dialog = gtk_file_dialog_new ();
   g_autoptr(GtkFileFilter) filter = gtk_file_filter_new ();
   const char *pictures = g_get_user_special_dir (G_USER_DIRECTORY_PICTURES);
   g_autoptr(GFile) start = g_file_new_for_path (pictures ? pictures : g_get_home_dir ());
 
+  close_attach (row);
   gtk_file_filter_set_name (filter, _("Pictures"));
   gtk_file_filter_add_mime_type (filter, "image/*");
   gtk_file_dialog_set_default_filter (dialog, filter);
@@ -1194,24 +1164,15 @@ open_gallery (ConversationView *self)
 }
 
 static void
-on_attach_response (NeoDialog *dialog, int response, gpointer data)
-{
-  if (response == RESPONSE_CAMERA)
-    open_camera (data);
-  else if (response == RESPONSE_GALLERY)
-    open_gallery (data);
-}
-
-static void
-on_attach (ConversationView *self)
+on_attach (GtkWidget *button, gpointer data)
 {
   NeoDialog *dialog = neo_dialog_new (_("Send a photo"));
+  GtkWidget *list = neo_dialog_add_list (dialog);
 
-  msg_dialog_add_button (dialog, _("Cancel"), NEO_RESPONSE_CANCEL);
-  msg_dialog_add_button (dialog, _("Gallery"), RESPONSE_GALLERY);
-  msg_dialog_add_button (dialog, _("Camera"), RESPONSE_CAMERA);
-  g_signal_connect (dialog, "response", G_CALLBACK (on_attach_response), self);
-  neo_dialog_present (dialog, GTK_WIDGET (self));
+  neo_row_on_activate (neo_row_new (list, "camera-photo-symbolic", "blue", _("Camera"), NULL), open_camera, data);
+  neo_row_on_activate (neo_row_new (list, "image-x-generic-symbolic", "green", _("Gallery"), NULL), open_gallery, data);
+  neo_dialog_add_button (dialog, _("Cancel"), NEO_RESPONSE_CANCEL);
+  neo_dialog_present (dialog, GTK_WIDGET (data));
 }
 
 void
@@ -1231,96 +1192,98 @@ conversation_view_save_draft (ConversationView *self)
   sms_client_set_draft (self->client, self->id, text);
 }
 
+/* a text view that has grown for a new line leaves its adjustment the page size of before, and so scrolls to the caret with
+ * the first line out of sight and nothing under the last: its own height is what bounds the value */
+static void
+on_field_scrolled (GtkAdjustment *adjustment, gpointer field)
+{
+  double end = MAX (gtk_adjustment_get_upper (adjustment) - gtk_widget_get_height (field), 0);
+
+  if (gtk_adjustment_get_value (adjustment) > end)
+    gtk_adjustment_set_value (adjustment, end);
+}
+
 static GtkWidget *
 make_compose (ConversationView *self)
 {
   GtkWidget *bar = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *row = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
+  GtkWidget *row = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, FIELD_GAP);
   GtkWidget *field_box = gtk_overlay_new ();
   GtkWidget *field_scroll = gtk_scrolled_window_new ();
-  GtkWidget *right = gtk_overlay_new ();
-  GtkWidget *send_icon = gtk_image_new_from_icon_name ("messaging-send-symbolic");
-  GtkWidget *attach_icon;
-  GdkRGBA send_color;
+  GtkGesture *click = gtk_gesture_click_new ();
+  g_autoptr(PangoLayout) line = gtk_widget_create_pango_layout (field_box, NULL);
 
   /* the attach button: a photo for an agent (reload shows it there alone; SMS has no MMS here) */
-  attach_icon = gtk_image_new_from_icon_name ("messaging-attachment-symbolic");
-  gtk_image_set_pixel_size (GTK_IMAGE (attach_icon), 24);
-  self->attach = neo_pressable_new (attach_icon);
-  gtk_widget_set_size_request (self->attach, COMPOSE_BUTTON, COMPOSE_BUTTON);
-  neo_pressable_set_ripple (NEO_PRESSABLE (self->attach), NEO_RIPPLE_CIRCLE, COMPOSE_BUTTON / 2.0);
+  self->attach = msg_header_add_button (row, "messaging-attachment-symbolic", _("Send a photo"));
   gtk_widget_set_valign (self->attach, GTK_ALIGN_END);
-  gtk_widget_set_margin_start (self->attach, ROW_SIDE_PADDING / 2);
   gtk_widget_set_visible (self->attach, FALSE);
-  gtk_widget_add_css_class (self->attach, "msg-attach");
-  gtk_accessible_update_property (GTK_ACCESSIBLE (self->attach), GTK_ACCESSIBLE_PROPERTY_LABEL, _("Send a photo"), -1);
-  g_signal_connect_swapped (self->attach, "clicked", G_CALLBACK (on_attach), self);
-  gtk_box_append (GTK_BOX (row), self->attach);
+  g_signal_connect (self->attach, "clicked", G_CALLBACK (on_attach), self);
 
   self->field = gtk_text_view_new ();
   gtk_text_view_set_wrap_mode (GTK_TEXT_VIEW (self->field), GTK_WRAP_WORD_CHAR);
   gtk_text_view_set_accepts_tab (GTK_TEXT_VIEW (self->field), FALSE);
   gtk_text_view_set_input_hints (GTK_TEXT_VIEW (self->field), GTK_INPUT_HINT_UPPERCASE_SENTENCES
                                                               | GTK_INPUT_HINT_SPELLCHECK | GTK_INPUT_HINT_EMOJI);
-  gtk_widget_add_css_class (self->field, "msg-compose-text");
   gtk_accessible_update_property (GTK_ACCESSIBLE (self->field), GTK_ACCESSIBLE_PROPERTY_LABEL, _("Send message"),
                                   -1);
   g_signal_connect (gtk_text_view_get_buffer (GTK_TEXT_VIEW (self->field)), "changed",
                     G_CALLBACK (on_text_changed), self);
-  /* at most 4 lines, then it scrolls */
-  gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (field_scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+  /* at most 4 lines, then it scrolls; no scrollbar, whose own least height is more than a line's */
+  gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (field_scroll), GTK_POLICY_NEVER, GTK_POLICY_EXTERNAL);
   gtk_scrolled_window_set_propagate_natural_height (GTK_SCROLLED_WINDOW (field_scroll), TRUE);
-  gtk_scrolled_window_set_max_content_height (GTK_SCROLLED_WINDOW (field_scroll), FIELD_MAX_LINES * 19 + 26);
+  gtk_scrolled_window_set_max_content_height (GTK_SCROLLED_WINDOW (field_scroll),
+                                              (int) ceil (FIELD_MAX_LINES * neo_text_size (line, FIELD_LINE)));
   gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (field_scroll), self->field);
+  g_signal_connect (gtk_scrolled_window_get_vadjustment (GTK_SCROLLED_WINDOW (field_scroll)), "value-changed",
+                    G_CALLBACK (on_field_scrolled), self->field);
+  /* the room over and under the text is outside the scroller, which would scroll it away; a tap there is on the field */
+  gtk_widget_set_margin_top (field_scroll, FIELD_PAD);
+  gtk_widget_set_margin_bottom (field_scroll, FIELD_PAD);
+  g_signal_connect_swapped (click, "released", G_CALLBACK (gtk_widget_grab_focus), self->field);
+  gtk_widget_add_controller (field_box, GTK_EVENT_CONTROLLER (click));
   gtk_overlay_set_child (GTK_OVERLAY (field_box), field_scroll);
   self->hint = gtk_label_new (_("Send message"));
   gtk_label_set_xalign (GTK_LABEL (self->hint), 0);
+  gtk_label_set_ellipsize (GTK_LABEL (self->hint), PANGO_ELLIPSIZE_END);
   gtk_widget_set_can_target (self->hint, FALSE);
-  gtk_widget_add_css_class (self->hint, "msg-compose-hint");
+  gtk_widget_add_css_class (self->hint, "neo-hint");
   gtk_overlay_add_overlay (GTK_OVERLAY (field_box), self->hint);
-  gtk_widget_add_css_class (field_box, "msg-compose-field");
-  gtk_widget_add_css_class (field_box, "neo-card");   /* a field is a card of the shared look language */
   gtk_widget_add_css_class (field_box, "neo-field");
   gtk_widget_set_hexpand (field_box, TRUE);
   gtk_widget_set_valign (field_box, GTK_ALIGN_END);
-  gtk_widget_set_margin_start (field_box, ROW_SIDE_PADDING);
-  gtk_widget_set_margin_end (field_box, FIELD_MARGIN_END);
   gtk_box_append (GTK_BOX (row), field_box);
 
-  /* the right column: the send button, greyed while the field is empty */
-  gtk_image_set_pixel_size (GTK_IMAGE (send_icon), 24);
-  self->send = neo_pressable_new (send_icon);
-  gtk_widget_set_size_request (self->send, COMPOSE_BUTTON, COMPOSE_BUTTON);
-  gdk_rgba_parse (&send_color, "#00383f");
-  neo_pressable_set_fill (NEO_PRESSABLE (self->send), &send_color, FALSE);
-  neo_pressable_set_ripple (NEO_PRESSABLE (self->send), NEO_RIPPLE_CIRCLE, COMPOSE_BUTTON / 2.0);
-  gtk_widget_set_opacity (self->send, 0.38);
-  gtk_widget_set_can_target (self->send, FALSE);
+  self->send = msg_header_add_button (row, "messaging-send-symbolic", _("Send"));
+  gtk_widget_set_valign (self->send, GTK_ALIGN_END);
+  gtk_widget_set_sensitive (self->send, FALSE);
+  gtk_widget_add_css_class (self->send, "neo-on");
   gtk_widget_add_css_class (self->send, "msg-send");
-  gtk_accessible_update_property (GTK_ACCESSIBLE (self->send), GTK_ACCESSIBLE_PROPERTY_LABEL, _("Send"), -1);
   g_signal_connect_swapped (self->send, "clicked", G_CALLBACK (on_send), self);
-  gtk_overlay_set_child (GTK_OVERLAY (right), self->send);
-  gtk_widget_set_valign (right, GTK_ALIGN_END);
-  gtk_widget_set_margin_end (right, SEND_PAD_END);
-  gtk_box_append (GTK_BOX (row), right);
-  self->reveal = neo_anim_new (self->send, on_reveal, self);
 
   gtk_widget_set_margin_top (row, COMPOSE_TOP);
+  gtk_widget_set_margin_start (row, SIDE);
+  gtk_widget_set_margin_end (row, SIDE);
   gtk_box_append (GTK_BOX (bar), row);
   /* the counter's line, under the field's end, kept when it shows nothing */
   self->counter = gtk_label_new ("");
   gtk_label_set_xalign (GTK_LABEL (self->counter), 1);
-  gtk_widget_set_margin_end (self->counter, COMPOSE_BUTTON + SEND_PAD_END + FIELD_MARGIN_END + 16);
-  gtk_widget_add_css_class (self->counter, "msg-counter");
+  gtk_widget_set_margin_end (self->counter, SIDE + 48 + 2 * FIELD_GAP);
+  gtk_widget_add_css_class (self->counter, "msg-status");
   gtk_widget_set_opacity (self->counter, 0);
   gtk_box_append (GTK_BOX (bar), self->counter);
   return bar;
 }
 
-/* --- the action bar (§2.2) */
+/* --- the bar (§2.2) */
 
 static void
-on_up (ConversationView *self)
+on_back (GtkWidget *button, gpointer data)
+{
+  g_signal_emit (data, signals[CLOSED], 0);
+}
+
+static void
+on_title (ConversationView *self)
 {
   g_signal_emit (self, signals[CLOSED], 0);
 }
@@ -1375,8 +1338,8 @@ delete_conversation (gpointer data)
   ConversationView *self = data;
   NeoDialog *dialog = neo_dialog_new (ngettext ("Delete this conversation?", "Delete these conversations?", 1));
 
-  msg_dialog_add_button (dialog, _("Cancel"), NEO_RESPONSE_CANCEL);
-  msg_dialog_add_button (dialog, _("Delete"), NEO_RESPONSE_OK);
+  neo_dialog_add_button (dialog, _("Cancel"), NEO_RESPONSE_CANCEL);
+  neo_dialog_add_button (dialog, _("Delete"), NEO_RESPONSE_OK);
   g_signal_connect (dialog, "response", G_CALLBACK (on_delete_response), self);
   neo_dialog_present (dialog, GTK_WIDGET (self));
 }
@@ -1442,7 +1405,6 @@ conversation_view_dispose (GObject *object)
     g_signal_handlers_disconnect_by_data (self->client, self);
   if (self->contacts)
     g_signal_handlers_disconnect_by_data (self->contacts, self);
-  g_clear_pointer (&self->reveal, neo_anim_free);
   g_clear_object (&self->client);
   g_clear_object (&self->contacts);
   g_clear_pointer (&self->conversation, sms_conversation_free);
@@ -1484,7 +1446,7 @@ conversation_view_new (SmsClient *client, Contacts *contacts, gint64 conversatio
   GtkWidget *content = gtk_overlay_new ();
   GtkWidget *column = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
   GtkWidget *inner = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *cancel, *title;
+  GtkGesture *click = gtk_gesture_click_new ();
   GtkAdjustment *adj;
 
   self->client = g_object_ref (client);
@@ -1496,47 +1458,43 @@ conversation_view_new (SmsClient *client, Contacts *contacts, gint64 conversatio
   g_signal_connect_swapped (self->settings, "changed::markdown", G_CALLBACK (reload), self);
   self->box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
   gtk_widget_set_parent (self->box, GTK_WIDGET (self));
-  gtk_widget_add_css_class (self->box, "msg-page");
+  gtk_widget_add_css_class (self->box, "neo-ground");
 
-  self->bar = msg_action_bar_new (TRUE, _("Messaging"));
-  g_signal_connect_swapped (msg_action_bar_get_up (self->bar), "clicked", G_CALLBACK (on_up), self);
+  self->bar = neo_header_new (_("Messaging"), FALSE);
+  neo_header_add_back (self->bar, G_CALLBACK (on_back), self);
   /* the title is a button too, the same as the up arrow */
-  title = msg_action_bar_get_title (self->bar);
-  {
-    GtkGesture *click = gtk_gesture_click_new ();
-
-    g_signal_connect_swapped (click, "released", G_CALLBACK (on_up), self);
-    gtk_widget_add_controller (title, GTK_EVENT_CONTROLLER (click));
-  }
-  self->call_action = msg_action_bar_add_action (self->bar, "messaging-phone-symbolic", _("Make a call"));
+  g_signal_connect_swapped (click, "released", G_CALLBACK (on_title), self);
+  gtk_widget_add_controller (neo_header_get_title (self->bar), GTK_EVENT_CONTROLLER (click));
+  self->call_action = msg_header_add_button (self->bar, "messaging-phone-symbolic", _("Make a call"));
   g_signal_connect_swapped (self->call_action, "clicked", G_CALLBACK (on_call), self);
-  self->backstage_action = msg_action_bar_add_action (self->bar, "messaging-backstage-symbolic", _("Behind the scenes"));
+  self->backstage_action = msg_header_add_button (self->bar, "messaging-backstage-symbolic", _("Behind the scenes"));
   gtk_widget_set_visible (self->backstage_action, FALSE);
   g_signal_connect_swapped (self->backstage_action, "clicked", G_CALLBACK (on_backstage), self);
-  g_signal_connect (msg_action_bar_add_overflow (self->bar), "clicked", G_CALLBACK (on_overflow), self);
+  g_signal_connect (msg_header_add_button (self->bar, "messaging-more-symbolic", _("More options")), "clicked",
+                    G_CALLBACK (on_overflow), self);
   gtk_box_append (GTK_BOX (self->box), self->bar);
 
-  self->select_bar = msg_action_bar_new (FALSE, "");
-  cancel = msg_action_bar_add_close (self->select_bar, _("Done"));
-  g_signal_connect_swapped (cancel, "clicked", G_CALLBACK (conversation_view_back), self);
+  self->select_bar = neo_header_new ("", FALSE);
+  g_signal_connect_swapped (msg_header_add_close (self->select_bar, _("Done")), "clicked",
+                            G_CALLBACK (conversation_view_back), self);
   /* conversation_fragment_select_menu's order, less Share (no share sheet here) and Save/Download (no MMS) */
-  self->forward_action = msg_action_bar_add_action (self->select_bar, "messaging-forward-symbolic", _("Forward"));
+  self->forward_action = msg_header_add_button (self->select_bar, "messaging-forward-symbolic", _("Forward"));
   g_signal_connect_swapped (self->forward_action, "clicked", G_CALLBACK (on_forward), self);
-  self->copy_action = msg_action_bar_add_action (self->select_bar, "messaging-copy-symbolic", _("Copy text"));
+  self->copy_action = msg_header_add_button (self->select_bar, "messaging-copy-symbolic", _("Copy text"));
   g_signal_connect_swapped (self->copy_action, "clicked", G_CALLBACK (on_copy), self);
-  g_signal_connect_swapped (msg_action_bar_add_action (self->select_bar, "messaging-info-symbolic",
+  g_signal_connect_swapped (msg_header_add_button (self->select_bar, "messaging-info-symbolic",
                                                        _("View details")), "clicked", G_CALLBACK (on_details), self);
   {
     g_autofree char *withdraw = sms_provider_text ("agents", "withdraw_label");
 
-    self->withdraw_action = msg_action_bar_add_action (self->select_bar, "messaging-cancel-symbolic",
+    self->withdraw_action = msg_header_add_button (self->select_bar, "messaging-cancel-symbolic",
                                                        withdraw ? withdraw : _("Withdraw"));
     g_signal_connect_swapped (self->withdraw_action, "clicked", G_CALLBACK (on_withdraw), self);
     gtk_widget_set_visible (self->withdraw_action, FALSE);
   }
-  self->resend_action = msg_action_bar_add_action (self->select_bar, "messaging-send-symbolic", _("Send"));
+  self->resend_action = msg_header_add_button (self->select_bar, "messaging-send-symbolic", _("Send"));
   g_signal_connect_swapped (self->resend_action, "clicked", G_CALLBACK (on_resend), self);
-  g_signal_connect_swapped (msg_action_bar_add_action (self->select_bar, "messaging-delete-symbolic", _("Delete")),
+  g_signal_connect_swapped (msg_header_add_button (self->select_bar, "messaging-delete-symbolic", _("Delete")),
                             "clicked", G_CALLBACK (on_delete_message), self);
   gtk_widget_set_visible (self->select_bar, FALSE);
   gtk_box_append (GTK_BOX (self->box), self->select_bar);
@@ -1544,6 +1502,7 @@ conversation_view_new (SmsClient *client, Contacts *contacts, gint64 conversatio
   /* the messages, at the bottom while they are fewer than a screen (stackFromEnd) */
   self->messages = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
   gtk_widget_set_valign (self->messages, GTK_ALIGN_END);
+  gtk_widget_set_margin_bottom (self->messages, LIST_BOTTOM);
   gtk_widget_set_vexpand (self->messages, TRUE);
   gtk_box_append (GTK_BOX (inner), self->messages);
   self->scroll = spongy_scroll_view_new ();
@@ -1554,15 +1513,10 @@ conversation_view_new (SmsClient *client, Contacts *contacts, gint64 conversatio
   g_signal_connect (adj, "value-changed", G_CALLBACK (on_adjustment_value), self);
   /* the snackbar over the list's foot, above the compose bar (its anchor) */
   gtk_overlay_set_child (GTK_OVERLAY (content), self->scroll);
-  self->snackbar = msg_snackbar_new ();
+  self->snackbar = NEO_SNACKBAR (neo_snackbar_new ());
   gtk_overlay_add_overlay (GTK_OVERLAY (content), GTK_WIDGET (self->snackbar));
   gtk_widget_set_vexpand (content, TRUE);
   gtk_box_append (GTK_BOX (column), content);
-  /* the 4 dp shadow over the list's foot */
-  self->shadow = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_add_css_class (self->shadow, "msg-compose-shadow");
-  gtk_widget_set_opacity (self->shadow, 0);
-  gtk_box_append (GTK_BOX (column), self->shadow);
   gtk_box_append (GTK_BOX (column), make_compose (self));
   gtk_widget_set_vexpand (column, TRUE);
   gtk_box_append (GTK_BOX (self->box), column);

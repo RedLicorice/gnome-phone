@@ -6,8 +6,10 @@
 #include "conversation-list.h"
 #include "conversation-view.h"
 #include "msg-assistant.h"
+#include "msg-avatar.h"
 #include "msg-backstage.h"
 #include "msg-navigator.h"
+#include "msg-people.h"
 #include "msg-settings.h"
 #include "people-options.h"
 #include "sms-client.h"
@@ -245,15 +247,13 @@ on_show_options (ConversationView *view, gpointer data)
   msg_navigator_push (MSG_NAVIGATOR (shell->navigator), page);
 }
 
-/* --- Forward (§2.5): ForwardMessageActivity, a dialog over the conversation (BugleTheme.DialogActivity: the window's
- * #181c1d under 28 dp corners, titled "Forward message"; no still of it, so the card is the app's alert dialog's) */
+/* --- Forward (§2.5): the conversations over the one it comes from; the one picked, with the text as its draft, takes its
+ * place, so Back goes to the list (launchConversationActivity with FLAG_ACTIVITY_CLEAR_TOP) */
 
 typedef struct
 {
   Shell *shell;
-  NeoDialog *dialog;
   char *text;
-  gboolean picked;
 } Forward;
 
 static void
@@ -266,38 +266,54 @@ forward_free (gpointer data)
 }
 
 static void
-on_forward_picked (GtkWidget *list, gint64 id, gpointer data)
+on_forward_picked (GtkWidget *row, gpointer data)
 {
-  Forward *forward = data;
-  Shell *shell = forward->shell;
-  g_autofree char *text = g_strdup (forward->text);
-  GtkWidget *top = msg_navigator_get_top (MSG_NAVIGATOR (shell->navigator));
+  NeoDialog *dialog = data;
 
-  /* a second tap while the dialog fades */
-  if (forward->picked)
-    return;
-  forward->picked = TRUE;
-  neo_dialog_respond (forward->dialog, NEO_RESPONSE_OK);
-  /* launchConversationActivity with FLAG_ACTIVITY_CLEAR_TOP: the conversation picked, with the text as its draft,
-   * takes the place of the one it came from, so Back goes to the list */
-  open_conversation (shell, id, text, MSG_IS_CONVERSATION_VIEW (top));
+  g_object_set_data (G_OBJECT (dialog), "conversation", g_object_get_data (G_OBJECT (row), "conversation"));
+  neo_dialog_respond (dialog, NEO_RESPONSE_OK);
+}
+
+static void
+on_forward_response (NeoDialog *dialog, int response, gpointer data)
+{
+  Forward *forward = g_object_get_data (G_OBJECT (dialog), "msg-forward");
+  gint64 *id = g_object_get_data (G_OBJECT (dialog), "conversation");
+  GtkWidget *top = msg_navigator_get_top (MSG_NAVIGATOR (forward->shell->navigator));
+
+  if (response == NEO_RESPONSE_OK && id)
+    open_conversation (forward->shell, *id, forward->text, MSG_IS_CONVERSATION_VIEW (top));
 }
 
 static void
 on_forward (ConversationView *view, const char *text, gpointer data)
 {
   Shell *shell = data;
+  SmsStore *store = sms_client_get_store (shell->client);
+  g_autoptr(GPtrArray) conversations = store ? sms_store_list_conversations (store, FALSE) : NULL;
+  NeoDialog *dialog = neo_dialog_new (_("Forward message"));
+  GtkWidget *list = neo_dialog_add_list (dialog);
   Forward *forward = g_new0 (Forward, 1);
-  GtkWidget *list = conversation_list_new_forward (shell->client, shell->contacts);
 
   forward->shell = shell;
   forward->text = g_strdup (text);
-  forward->dialog = neo_dialog_new (_("Forward message"));
-  gtk_widget_add_css_class (GTK_WIDGET (forward->dialog), "msg-forward-dialog");
-  g_object_set_data_full (G_OBJECT (forward->dialog), "msg-forward", forward, forward_free);
-  g_signal_connect (list, "open-conversation", G_CALLBACK (on_forward_picked), forward);
-  neo_dialog_set_content (forward->dialog, list);
-  neo_dialog_present (forward->dialog, shell->navigator);
+  g_object_set_data_full (G_OBJECT (dialog), "msg-forward", forward, forward_free);
+  for (guint i = 0; conversations && i < conversations->len; i++)
+    {
+      const SmsConversation *conversation = conversations->pdata[i];
+      g_autoptr(GPtrArray) people = msg_people_new (shell->contacts, (const char * const *) conversation->destinations,
+                                                    sms_client_get_country (shell->client));
+      g_autofree char *name = msg_people_name (people);
+      GtkWidget *avatar = msg_avatar_new (MSG_AVATAR_ROW), *row = neo_row_new (list, NULL, NULL, name, NULL);
+
+      msg_avatar_set_people (MSG_AVATAR (avatar), people);
+      neo_row_set_leading (row, avatar);
+      g_object_set_data_full (G_OBJECT (row), "conversation", g_memdup2 (&conversation->id, sizeof conversation->id), g_free);
+      neo_row_on_activate (row, on_forward_picked, dialog);
+    }
+  neo_dialog_add_button (dialog, _("Cancel"), NEO_RESPONSE_CANCEL);
+  g_signal_connect (dialog, "response", G_CALLBACK (on_forward_response), NULL);
+  neo_dialog_present (dialog, shell->navigator);
 }
 
 /* her work behind the scenes, and one turn of it */
@@ -399,7 +415,6 @@ messaging_window_new (GtkApplication *app)
   shell->contacts = contacts_new ();
   g_object_set_data_full (G_OBJECT (window), "messaging-shell", shell, shell_free);
   gtk_window_set_title (GTK_WINDOW (window), _("Messaging"));
-  gtk_widget_add_css_class (window, "msg-window");
 
   shell->navigator = msg_navigator_new ();
   shell->list = make_list (shell, FALSE);

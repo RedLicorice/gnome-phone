@@ -1,18 +1,11 @@
 /* Blocked contacts (blocked-contacts.h). */
 #include "blocked-contacts.h"
 #include "blocked-numbers.h"
-#include "msg-action-bar.h"
 #include "msg-avatar.h"
 #include "msg-people.h"
 
 #include <glib/gi18n.h>
 #include <neo.h>
-#include <spongy-gtk.h>
-
-/* blocked_participant_list_item_view.xml */
-#define ROW_PADDING 16
-#define AVATAR 42
-#define TEXT_PADDING 16
 
 struct _BlockedContacts {
   GtkWidget parent;
@@ -20,7 +13,7 @@ struct _BlockedContacts {
   Contacts *contacts;
   BlockedNumbers *blocked;
 
-  GtkWidget *box, *list;
+  GtkWidget *page, *content;
 };
 
 G_DEFINE_FINAL_TYPE (BlockedContacts, blocked_contacts, GTK_TYPE_WIDGET)
@@ -34,8 +27,9 @@ country (BlockedContacts *self)
   return sms_client_get_country (self->client);
 }
 
+/* a tap anywhere on the row unblocks */
 static void
-on_row_clicked (GtkWidget *row, gpointer data)
+on_row (GtkWidget *row, gpointer data)
 {
   BlockedContacts *self = data;
   g_autoptr(GError) error = NULL;
@@ -45,45 +39,22 @@ on_row_clicked (GtkWidget *row, gpointer data)
     g_warning ("messaging: %s", error->message);
 }
 
-static GtkWidget *
-make_row (BlockedContacts *self, const char *number)
+static void
+add_row (BlockedContacts *self, GtkWidget *group, const char *number)
 {
   g_autoptr(MsgPerson) person = msg_person_new (self->contacts, number, country (self));
-  g_autofree char *caps = g_utf8_strup (_("Unblock"), -1);
-  GtkWidget *content = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *avatar = msg_avatar_new (AVATAR);
-  GtkWidget *name = gtk_label_new (person->name);
-  GtkWidget *unblock = gtk_label_new (caps);
-  GtkWidget *row;
+  GtkWidget *avatar = msg_avatar_new (MSG_AVATAR_ROW);
+  GtkWidget *unblock = gtk_label_new (_("Unblock"));
+  GtkWidget *row = neo_row_new (group, NULL, NULL, person->name, NULL);
 
   msg_avatar_set_person (MSG_AVATAR (avatar), person->name, person->identifier, person->photo);
-  gtk_widget_set_valign (avatar, GTK_ALIGN_CENTER);
-  gtk_box_append (GTK_BOX (content), avatar);
-  gtk_label_set_xalign (GTK_LABEL (name), 0);
-  gtk_label_set_ellipsize (GTK_LABEL (name), PANGO_ELLIPSIZE_END);
-  gtk_widget_set_hexpand (name, TRUE);
-  /* both texts have a 16 dp padding all round, which makes the row (and its touch area) 88 dp tall */
-  gtk_widget_set_margin_start (name, TEXT_PADDING);
-  gtk_widget_set_margin_end (name, TEXT_PADDING);
-  gtk_widget_set_margin_top (name, TEXT_PADDING);
-  gtk_widget_set_margin_bottom (name, TEXT_PADDING);
-  gtk_widget_add_css_class (name, "msg-blocked-name");
-  gtk_box_append (GTK_BOX (content), name);
-  gtk_widget_add_css_class (unblock, "msg-blocked-unblock");
-  gtk_widget_set_margin_start (unblock, TEXT_PADDING);
-  gtk_widget_set_margin_end (unblock, TEXT_PADDING);
-  gtk_widget_set_valign (unblock, GTK_ALIGN_CENTER);
-  gtk_box_append (GTK_BOX (content), unblock);
-  gtk_widget_set_margin_start (content, ROW_PADDING);
-  gtk_widget_set_margin_end (content, ROW_PADDING);
-  gtk_widget_set_margin_top (content, ROW_PADDING);
-  gtk_widget_set_margin_bottom (content, ROW_PADDING);
-
-  row = neo_pressable_new (content);
+  neo_row_set_leading (row, avatar);
+  gtk_widget_add_css_class (unblock, "neo-row-sub");
+  gtk_widget_add_css_class (unblock, "neo-accent");
+  neo_row_add_suffix (row, unblock);
   g_object_set_data_full (G_OBJECT (row), "number", g_strdup (number), g_free);
   gtk_accessible_update_property (GTK_ACCESSIBLE (row), GTK_ACCESSIBLE_PROPERTY_LABEL, person->name, -1);
-  g_signal_connect (row, "clicked", G_CALLBACK (on_row_clicked), self);
-  return row;
+  neo_row_on_activate (row, on_row, self);
 }
 
 /* every row again, on a change to the list (from here or another app), the contacts, or the network's country */
@@ -91,18 +62,25 @@ static void
 reload (BlockedContacts *self)
 {
   g_auto(GStrv) numbers = blocked_numbers_list (self->blocked);
-  GtkWidget *child;
+  GtkWidget *child, *group;
 
-  while ((child = gtk_widget_get_first_child (self->list)))
-    gtk_box_remove (GTK_BOX (self->list), child);
+  while ((child = gtk_widget_get_first_child (self->content)))
+    gtk_box_remove (GTK_BOX (self->content), child);
+  if (!numbers[0])
+    {
+      gtk_box_append (GTK_BOX (self->content),
+                      neo_empty_new ("messaging-block-symbolic", _("Nobody is blocked"), NULL, NULL, NULL));
+      return;
+    }
+  group = neo_group_new (self->content, NULL);
   for (guint i = 0; numbers[i]; i++)
-    gtk_box_append (GTK_BOX (self->list), make_row (self, numbers[i]));
+    add_row (self, group, numbers[i]);
 }
 
 static void
-on_up (BlockedContacts *self)
+on_back (GtkWidget *button, gpointer data)
 {
-  g_signal_emit (self, signals[CLOSED], 0);
+  g_signal_emit (data, signals[CLOSED], 0);
 }
 
 static void
@@ -119,7 +97,7 @@ blocked_contacts_dispose (GObject *object)
   g_clear_object (&self->client);
   g_clear_object (&self->contacts);
   self->blocked = NULL;
-  g_clear_pointer (&self->box, gtk_widget_unparent);
+  g_clear_pointer (&self->page, gtk_widget_unparent);
   G_OBJECT_CLASS (blocked_contacts_parent_class)->dispose (object);
 }
 
@@ -144,23 +122,12 @@ GtkWidget *
 blocked_contacts_new (SmsClient *client, Contacts *contacts)
 {
   BlockedContacts *self = g_object_new (MSG_TYPE_BLOCKED_CONTACTS, NULL);
-  GtkWidget *bar = msg_action_bar_new (TRUE, _("Blocked contacts"));
-  GtkWidget *scroll = spongy_scroll_view_new ();
 
   self->client = g_object_ref (client);
   self->contacts = g_object_ref (contacts);
   self->blocked = blocked_numbers_get_default ();
-  self->box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_set_parent (self->box, GTK_WIDGET (self));
-  gtk_widget_add_css_class (self->box, "msg-page");
-  g_signal_connect_swapped (msg_action_bar_get_up (bar), "clicked", G_CALLBACK (on_up), self);
-  gtk_box_append (GTK_BOX (self->box), bar);
-
-  /* a ListView with no dividers */
-  self->list = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (scroll), self->list);
-  gtk_widget_set_vexpand (scroll, TRUE);
-  gtk_box_append (GTK_BOX (self->box), scroll);
+  self->page = neo_page_new (_("Blocked contacts"), G_CALLBACK (on_back), self, &self->content);
+  gtk_widget_set_parent (self->page, GTK_WIDGET (self));
 
   g_signal_connect_swapped (self->blocked, "changed", G_CALLBACK (reload), self);
   g_signal_connect_swapped (contacts, "changed", G_CALLBACK (reload), self);
