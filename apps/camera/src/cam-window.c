@@ -853,12 +853,6 @@ pro_button (CamView *self, ProButton *pro, GtkWidget *row, GCallback clicked)
   gtk_widget_set_margin_top (pro->icon, CAM_PRO_ICON_TOP);
   gtk_box_append (GTK_BOX (box), pro->icon);
   pro->label = gtk_label_new (NULL);
-  gtk_label_set_wrap (GTK_LABEL (pro->label), TRUE);
-  gtk_label_set_wrap_mode (GTK_LABEL (pro->label), PANGO_WRAP_WORD_CHAR);
-  gtk_label_set_lines (GTK_LABEL (pro->label), 3);
-  gtk_label_set_ellipsize (GTK_LABEL (pro->label), PANGO_ELLIPSIZE_END);
-  gtk_label_set_justify (GTK_LABEL (pro->label), GTK_JUSTIFY_CENTER);
-  gtk_label_set_max_width_chars (GTK_LABEL (pro->label), 1);
   gtk_widget_add_css_class (pro->label, "cam-pro-label");
   gtk_box_append (GTK_BOX (box), pro->label);
   gtk_widget_set_size_request (box, CAM_PRO_BUTTON_W, -1);
@@ -897,10 +891,10 @@ update_pro_row (CamView *self)
   gboolean recording = self->state == ST_RECORDING || self->state == ST_PAUSED;
   static const char *const grid_icons[] = { "cam-grid-3x3-off-symbolic", "cam-grid-3x3-symbolic",
                                             "cam-grid-4x4-symbolic", "cam-grid-goldenratio-symbolic" };
-  const char *grid_labels[] = { _("GRID OFF"), _("GRID 3x3"), _("GRID 4x4"), _("GRID φ") };
+  const char *grid_labels[] = { _("Grid off"), _("Grid 3x3"), _("Grid 4x4"), _("Grid φ") };
   const char *timer_icon = self->timer == 3 ? "cam-timer-3-alt-1-symbolic"
                            : self->timer == 10 ? "cam-timer-10-alt-1-symbolic" : "cam-timer-off-symbolic";
-  const char *timer_label = self->timer == 3 ? _("TIMER 3s") : self->timer == 10 ? _("TIMER 10s") : _("TIMER OFF");
+  const char *timer_label = self->timer == 3 ? _("Timer 3 s") : self->timer == 10 ? _("Timer 10 s") : _("Timer off");
 
   gtk_widget_set_visible (self->p_aspect.button, photo);
   int hires_mp = self->camera ? cam_camera_high_res_mp (self->camera, NULL, NULL) : 0;
@@ -917,20 +911,20 @@ update_pro_row (CamView *self)
   pro_set (&self->p_aspect, "cam-aspect-ratio-symbolic", self->wide ? "16:9" : "4:3");
   if (hires_mp > 0)
     {
-      g_autofree char *hires_label = g_strdup_printf (self->hires ? _("%d MP ON") : _("%d MP OFF"), hires_mp);
+      g_autofree char *hires_label = g_strdup_printf (self->hires ? _("%d MP on") : _("%d MP off"), hires_mp);
       pro_set (&self->p_hires, "cam-high-res-symbolic", hires_label);
     }
   pro_set (&self->p_quality, self->quality == 720 ? "cam-hd-symbolic" : "cam-full-hd-symbolic",
            self->quality == 720 ? "720p" : "1080p");
   /* the camera's own rate: there is no other to choose, so AUTO and disabled, as Aperture shows a single option */
-  pro_set (&self->p_fps, "cam-video-frame-rate-symbolic", _("AUTO FPS"));
+  pro_set (&self->p_fps, "cam-video-frame-rate-symbolic", _("Auto fps"));
   pro_set (&self->p_hdr, "cam-hdr-off-symbolic", "SDR");
   pro_set (&self->p_mic, self->mic ? "cam-mic-on-symbolic" : "cam-mic-off-symbolic",
-           self->mic ? _("MIC ON") : _("MIC OFF"));
+           self->mic ? _("Mic on") : _("Mic off"));
   pro_set (&self->p_timer, timer_icon, timer_label);
   pro_set (&self->p_grid, grid_icons[self->grid], grid_labels[self->grid]);
-  pro_set (&self->p_tune, "cam-tune-symbolic", _("TUNE"));
-  pro_set (&self->p_settings, "cam-settings-symbolic", _("SETTINGS"));
+  pro_set (&self->p_tune, "cam-tune-symbolic", _("Tune"));
+  pro_set (&self->p_settings, "cam-settings-symbolic", _("Settings"));
 
   gtk_widget_set_sensitive (self->p_aspect.button, idle);
   gtk_widget_set_sensitive (self->p_hires.button, idle);
@@ -2669,7 +2663,7 @@ cam_view_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
   CamView *self = CAM_VIEW (widget);
   int width = gtk_widget_get_width (widget), height = gtk_widget_get_height (widget);
   int vf_h = viewfinder_height (height);
-  GdkRGBA black = CAM_C (0), divider = neo_color (NEO_OUTLINE_VARIANT);
+  GdkRGBA black = CAM_BLACK (1), divider = CAM_WHITE (CAM_A_DIVIDER);
 
   if (!self->viewfinder)
     {
@@ -2926,7 +2920,6 @@ build (CamView *self)
 
   /* the snackbar over the viewfinder's bottom, above the secondary bar (§19.4) */
   self->snackbar = neo_snackbar_new ();
-  gtk_widget_add_css_class (self->snackbar, "cam-snackbar");
   gtk_widget_set_parent (self->snackbar, widget);
 
   self->settings_page = cam_settings_new (self->settings, 0);
@@ -3103,7 +3096,6 @@ cam_window_new (GtkApplication *app)
   gtk_window_set_title (window, _("Camera"));
   neo_window_set_content (window, GTK_WIDGET (self));
   overlay = neo_window_get_overlay (GTK_WIDGET (window));
-  gtk_widget_add_css_class (GTK_WIDGET (window), "cam-window");
 
   /* the screen flash and the toast over everything */
   self->white = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);

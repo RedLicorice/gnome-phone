@@ -8,10 +8,10 @@
 #include <string.h>
 
 #define SHEET_MAX_W      640      /* M3 bottom sheet's maxWidth */
-#define SHEET_RADIUS     28
 #define SCRIM_ALPHA      0.32f
 #define ENTER_MS         250      /* BottomSheetBehavior's settle, standard curve */
 #define EXIT_MS          200
+#define DRAG_SLOP        8
 
 /* ---- what the code says (zxing's ResultParsers, as QrTextClassifier uses them) --------------------------------- */
 
@@ -528,7 +528,7 @@ action_icon (CamQrKind kind)
     case CAM_QR_VIN: return "cam-directions-car-symbolic";
     case CAM_QR_KEY: return "cam-lock-symbolic";
     case CAM_QR_PAIR: return "cam-contact-phone-symbolic";
-    default: return NULL;
+    default: return "cam-text-snippet-symbolic";
     }
 }
 
@@ -549,7 +549,7 @@ struct _CamQrSheet {
   CamQrDismissed  dismissed;
   gpointer        data;
   /* a key code: its widgets to update, the scanned text (wiped with the sheet), and whether a run is going */
-  GtkWidget      *title, *line, *import;
+  GtkWidget      *row, *import;
   char           *secret;
   gboolean        busy;
 };
@@ -661,6 +661,9 @@ on_drag_update (GtkGestureDrag *drag, double dx, double dy, CamQrSheet *self)
 {
   if (self->closing)
     return;
+  /* a drag of the sheet is no tap on its row */
+  if (dy > DRAG_SLOP)
+    gtk_gesture_set_state (GTK_GESTURE (drag), GTK_EVENT_SEQUENCE_CLAIMED);
   self->drag = MAX (0, dy);
   gtk_widget_queue_draw (GTK_WIDGET (self));
 }
@@ -696,7 +699,7 @@ static void ask_passphrase (CamQrSheet *self, const char *message);
 static void
 show_line (CamQrSheet *self, const char *text)
 {
-  gtk_label_set_text (GTK_LABEL (self->line), text);
+  neo_row_set_sub (self->row, text);
 }
 
 static void
@@ -709,7 +712,7 @@ on_import_done (CamKeyResult *key, gpointer data)
   if (key->ok)
     {
       text = g_strdup_printf (_("Key for %s saved"), key->name ? key->name : self->result->provider);
-      gtk_label_set_text (GTK_LABEL (self->title), _("Key saved"));
+      gtk_label_set_text (GTK_LABEL (neo_row_get_title (self->row)), _("Key saved"));
       show_line (self, text);
       gtk_widget_set_visible (self->import, FALSE);
       cam_scrub (g_steal_pointer (&self->secret));
@@ -749,7 +752,7 @@ on_pair_done (CamKeyResult *key, gpointer data)
   if (key->ok)
     {
       text = g_strdup (key->message && *key->message ? key->message : _("Paired"));
-      gtk_label_set_text (GTK_LABEL (self->title), _("Paired"));
+      gtk_label_set_text (GTK_LABEL (neo_row_get_title (self->row)), _("Paired"));
       show_line (self, text);
       gtk_widget_set_visible (self->import, FALSE);
       cam_scrub (g_steal_pointer (&self->secret));
@@ -810,8 +813,9 @@ on_import (NeoPressable *button, CamQrSheet *self)
 }
 
 static void
-on_card (NeoPressable *card, CamQrSheet *self)
+on_card (GtkWidget *row, gpointer data)
 {
+  CamQrSheet *self = data;
   g_autoptr(GdkAppLaunchContext) context = NULL;
   g_autoptr(GError) error = NULL;
   gboolean ok = FALSE;
@@ -898,90 +902,42 @@ build_sheet (CamQrSheet *self)
 {
   GtkWidget *sheet = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
   GtkWidget *handle = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *row = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *texts = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
   gboolean is_key = self->result->kind == CAM_QR_KEY || self->result->kind == CAM_QR_PAIR;
-  GtkWidget *title = gtk_label_new (self->app || is_key ? action_title (self->result->kind) : _("Text"));
-  GtkWidget *data = gtk_label_new (self->result->data);
-  GtkWidget *copy = neo_icon_button_new ("cam-content-copy-symbolic");
-  GtkWidget *card;
+  /* without an app for it, a code is just Text */
+  CamQrKind kind = self->app || is_key ? self->result->kind : CAM_QR_TEXT;
   GtkGesture *drag = gtk_gesture_drag_new ();
-  const char *icon_name = self->app || is_key ? action_icon (self->result->kind) : NULL;
+  GtkLabel *line;
 
-  self->title = title;
-  self->line = data;
-  gtk_widget_add_css_class (sheet, "cam-qr-sheet");
-  /* the drag handle: 32 × 4 dp, 8 dp from the top */
-  gtk_widget_set_size_request (handle, 32, 4);
+  gtk_widget_add_css_class (sheet, "neo-sheet");
   gtk_widget_set_halign (handle, GTK_ALIGN_CENTER);
-  gtk_widget_set_margin_top (handle, 8);
   gtk_widget_add_css_class (handle, "cam-qr-handle");
   gtk_box_append (GTK_BOX (sheet), handle);
 
-  if (icon_name)
+  self->row = neo_row_new (neo_group_new (sheet, NULL), action_icon (kind), kind == CAM_QR_TEXT ? "grey" : "blue",
+                           action_title (kind), self->result->data);
+  line = GTK_LABEL (neo_row_get_sub (self->row));
+  gtk_label_set_lines (line, 3);
+  gtk_label_set_ellipsize (line, PANGO_ELLIPSIZE_END);
+  if (self->app || (is_key && self->result->importable))
+    neo_row_on_activate (self->row, on_card, self);
+  /* a key and a pairing code are never copied: they hold the secret. Import takes the copy button's place */
+  if (is_key && self->result->importable)
     {
-      GtkWidget *icon = gtk_image_new_from_icon_name (icon_name);
+      self->import = neo_text_button_new (_("Import"));
+      /* the word whole, whatever the line beside it takes */
+      gtk_label_set_ellipsize (GTK_LABEL (neo_pressable_get_child (NEO_PRESSABLE (self->import))), PANGO_ELLIPSIZE_NONE);
+      g_signal_connect (self->import, "clicked", G_CALLBACK (on_import), self);
+      neo_row_add_suffix (self->row, self->import);
+    }
+  else if (!is_key)
+    {
+      GtkWidget *copy = neo_icon_button_new ("cam-content-copy-symbolic");
 
-      gtk_image_set_pixel_size (GTK_IMAGE (icon), 32);
-      gtk_widget_set_margin_start (icon, 16);
-      gtk_widget_set_valign (icon, GTK_ALIGN_CENTER);
-      gtk_widget_add_css_class (icon, "cam-qr-icon");
-      gtk_box_append (GTK_BOX (row), icon);
-    }
-  gtk_widget_set_hexpand (texts, TRUE);
-  gtk_widget_set_valign (texts, GTK_ALIGN_CENTER);
-  gtk_widget_set_margin_start (texts, 16);
-  gtk_widget_set_margin_end (texts, 16);
-  gtk_label_set_xalign (GTK_LABEL (title), 0);
-  gtk_label_set_ellipsize (GTK_LABEL (title), PANGO_ELLIPSIZE_END);
-  gtk_widget_add_css_class (title, "cam-qr-title");
-  gtk_box_append (GTK_BOX (texts), title);
-  gtk_label_set_xalign (GTK_LABEL (data), 0);
-  gtk_label_set_ellipsize (GTK_LABEL (data), PANGO_ELLIPSIZE_END);
-  gtk_label_set_single_line_mode (GTK_LABEL (data), TRUE);
-  gtk_widget_add_css_class (data, "cam-qr-data");
-  gtk_box_append (GTK_BOX (texts), data);
-  gtk_box_append (GTK_BOX (row), texts);
-  if (is_key)
-    {
-      /* a key and a pairing code are never copied: they hold the secret. Import takes the copy button's place */
-      if (self->result->importable)
-        {
-          self->import = neo_text_button_new (_("Import"));
-          gtk_widget_set_valign (self->import, GTK_ALIGN_CENTER);
-          gtk_widget_set_margin_end (self->import, 8);
-          gtk_widget_add_css_class (self->import, "cam-qr-import");
-          g_signal_connect (self->import, "clicked", G_CALLBACK (on_import), self);
-          gtk_box_append (GTK_BOX (row), self->import);
-        }
-      else
-        gtk_widget_set_margin_end (texts, 16);
-      g_object_ref_sink (copy);
-      g_object_unref (copy);
-    }
-  else
-    {
-      /* the copy button: 24 dp icon with 5 dp padding, 16 dp from the card's end */
-      gtk_widget_set_size_request (copy, 34, 34);
-      gtk_widget_set_valign (copy, GTK_ALIGN_CENTER);
-      gtk_widget_set_margin_end (copy, 16);
-      gtk_widget_add_css_class (copy, "cam-qr-copy");
       gtk_widget_set_tooltip_text (copy, _("Copy to clipboard"));
-      neo_pressable_set_ripple (NEO_PRESSABLE (copy), NEO_RIPPLE_CIRCLE, 20);
+      gtk_accessible_update_property (GTK_ACCESSIBLE (copy), GTK_ACCESSIBLE_PROPERTY_LABEL, _("Copy to clipboard"), -1);
       g_signal_connect (copy, "clicked", G_CALLBACK (on_copy), self);
-      gtk_box_append (GTK_BOX (row), copy);
+      neo_row_add_suffix (self->row, copy);
     }
-  card = neo_pressable_new (row);
-  neo_pressable_set_ripple (NEO_PRESSABLE (card), NEO_RIPPLE_BOUNDED, 12);
-  gtk_widget_set_size_request (card, -1, 72);
-  gtk_widget_set_margin_top (card, 12);
-  gtk_widget_set_margin_start (card, 16);
-  gtk_widget_set_margin_end (card, 16);
-  /* the actions grid under it is empty: every code here has one action at most, the card's */
-  gtk_widget_set_margin_bottom (card, 16);
-  gtk_widget_add_css_class (card, "cam-qr-card");
-  g_signal_connect (card, "clicked", G_CALLBACK (on_card), self);
-  gtk_box_append (GTK_BOX (sheet), card);
 
   g_signal_connect (drag, "drag-update", G_CALLBACK (on_drag_update), self);
   g_signal_connect (drag, "drag-end", G_CALLBACK (on_drag_end), self);

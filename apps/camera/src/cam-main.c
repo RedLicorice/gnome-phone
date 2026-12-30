@@ -20,18 +20,9 @@
 #include <gst/gst.h>
 #include <locale.h>
 #include <neo.h>
-#include <pango/pangocairo.h>
 #include <spongy.h>
 
 #define APP_ID "de.yesman.Camera"
-
-static const char *
-data_dir (void)
-{
-  const char *dir = g_getenv ("NEO_CAMERA_DATADIR");
-
-  return dir ? dir : DATADIR;
-}
 
 static void
 load_style (void)
@@ -45,22 +36,10 @@ load_style (void)
   g_object_unref (provider);
 }
 
-/* Droid Sans Mono, Android's "monospace" (§0.4): shipped with the app (Apache-2.0), not in Debian */
-static void
-load_font (void)
-{
-  g_autofree char *path = g_build_filename (data_dir (), "fonts", "DroidSansMono.ttf", NULL);
-  g_autoptr(GError) error = NULL;
-
-  if (!pango_font_map_add_font_file (pango_cairo_font_map_get_default (), path, &error))
-    g_warning ("camera: %s: %s", path, error->message);
-}
-
 static void
 on_startup (GApplication *app, gpointer data)
 {
   neo_init ();
-  load_font ();
   load_style ();
   spongy_set_density (1.0);
 }

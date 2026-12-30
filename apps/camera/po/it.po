@@ -27,8 +27,7 @@ msgstr "Aggiungi la posizione a foto e video"
 
 #: src/cam-dialogs.c:193
 msgid "Map your memories by including location metadata with each capture."
-msgstr ""
-"Metti i tuoi ricordi sulla mappa includendo la posizione in ogni scatto."
+msgstr "Foto e video ricorderanno dove li hai fatti."
 
 #: src/cam-dialogs.c:195
 msgid "Later"
@@ -60,23 +59,23 @@ msgstr "Il codice non indica alcun fornitore"
 
 #: src/cam-mode-selector.c:177
 msgctxt "mode"
-msgid "PHOTO"
-msgstr "FOTO"
+msgid "Photo"
+msgstr "Foto"
 
 #: src/cam-mode-selector.c:177
 msgctxt "mode"
-msgid "VIDEO"
-msgstr "VIDEO"
+msgid "Video"
+msgstr "Video"
 
 #: src/cam-mode-selector.c:177
 msgctxt "mode"
-msgid "SCAN"
-msgstr "SCANSIONE"
+msgid "Scan"
+msgstr "Scansione"
 
 #: src/cam-mode-selector.c:177
 msgctxt "mode"
-msgid "NIGHT"
-msgstr "NOTTE"
+msgid "Night"
+msgstr "Notte"
 
 #: src/cam-qr-sheet.c:249 src/cam-qr-sheet.c:282 src/cam-qr-sheet.c:296
 #: src/cam-qr-sheet.c:1008
@@ -232,10 +231,6 @@ msgstr "Predefinito di sistema"
 msgid "Nothing"
 msgstr "Nulla"
 
-#: src/cam-settings.c:510
-msgid "Navigate up"
-msgstr "Torna su"
-
 #: src/cam-settings.c:512
 msgid "Back"
 msgstr "Indietro"
@@ -377,52 +372,48 @@ msgid "Back %s"
 msgstr "Posteriore %s"
 
 #: src/cam-window.c:894
-msgid "GRID OFF"
-msgstr "GRIGLIA NO"
+msgid "Grid off"
+msgstr "Griglia no"
 
 #: src/cam-window.c:894
-msgid "GRID 3x3"
-msgstr "GRIGLIA 3x3"
+msgid "Grid 3x3"
+msgstr "Griglia 3x3"
 
 #: src/cam-window.c:894
-msgid "GRID 4x4"
-msgstr "GRIGLIA 4x4"
+msgid "Grid 4x4"
+msgstr "Griglia 4x4"
 
 #: src/cam-window.c:894
-msgid "GRID φ"
-msgstr "GRIGLIA φ"
+msgid "Grid φ"
+msgstr "Griglia φ"
 
 #: src/cam-window.c:897
-msgid "TIMER 3s"
-msgstr "TIMER 3s"
+msgid "Timer 3 s"
+msgstr "Timer 3 s"
 
 #: src/cam-window.c:897
-msgid "TIMER 10s"
-msgstr "TIMER 10s"
+msgid "Timer 10 s"
+msgstr "Timer 10 s"
 
 #: src/cam-window.c:897
-msgid "TIMER OFF"
-msgstr "TIMER NO"
+msgid "Timer off"
+msgstr "Timer no"
 
 #: src/cam-window.c:913
-msgid "AUTO FPS"
-msgstr "FPS AUTO"
+msgid "Auto fps"
+msgstr "Fps auto"
 
 #: src/cam-window.c:916
-msgid "MIC ON"
-msgstr "MICROFONO SÌ"
+msgid "Mic on"
+msgstr "Microfono sì"
 
 #: src/cam-window.c:916
-msgid "MIC OFF"
-msgstr "MICROFONO NO"
+msgid "Mic off"
+msgstr "Microfono no"
 
 #: src/cam-window.c:919
-msgid "TUNE"
-msgstr "REGOLA"
-
-#: src/cam-window.c:920
-msgid "SETTINGS"
-msgstr "IMPOSTAZIONI"
+msgid "Tune"
+msgstr "Regola"
 
 #: src/cam-window.c:1233 src/cam-window.c:1312 src/cam-window.c:2027
 #: src/cam-window.c:2998
@@ -518,12 +509,8 @@ msgstr "Importa chiave (QR)"
 
 #, c-format
 #, c-format
-msgid "%d MP ON"
-msgstr "%d MP SÌ"
-
-#, c-format
-msgid "%d MP OFF"
-msgstr "%d MP NO"
+msgid "%d MP on"
+msgstr "%d MP sì"
 
 #, c-format
 msgid "%d MP: good light only"
