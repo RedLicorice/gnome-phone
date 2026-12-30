@@ -115,7 +115,7 @@ static void
 measure_chars (CalcResult *self, int width_px)
 {
   int scale = device_scale (self);
-  PangoLayout *probe = calc_text_layout (GTK_WIDGET (self), "", self->size, CALC_WEIGHT_REGULAR);
+  PangoLayout *probe = calc_text_layout (GTK_WIDGET (self), "", self->size);
   float char_width = 0;
   char digit[2] = { 0, 0 };
 
@@ -180,10 +180,10 @@ ensure_layout (CalcResult *self)
   double size = self->size * self->text_scale;
 
   if (!self->layout)
-    self->layout = calc_text_layout (GTK_WIDGET (self), "", size, CALC_WEIGHT_REGULAR);
+    self->layout = calc_text_layout (GTK_WIDGET (self), "", size);
   if (!self->layout_dirty)
     return;
-  calc_text_set_size (self->layout, size, CALC_WEIGHT_REGULAR);
+  calc_text_set_size (self->layout, size);
   {
     PangoAttrList *attrs = pango_attr_list_new ();
 
@@ -230,7 +230,6 @@ calc_result_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
     return;
   text_position (self, &x, &baseline, &width);
   if (self->highlight) {
-    /* textColorHighlight; not measured (no still with the toolbar open): Material 3's, primary at 40 % */
     GdkRGBA color = neo_color_alpha (NEO_PRIMARY, 0.4f);
     double size = self->size * self->text_scale;
 
@@ -342,7 +341,7 @@ void
 calc_result_on_error (CalcResult *self, long index, CalcFailure failure)
 {
   const char *msg = calc_failure_message (failure);
-  PangoLayout *probe = calc_text_layout (GTK_WIDGET (self), msg, self->size, CALC_WEIGHT_REGULAR);
+  PangoLayout *probe = calc_text_layout (GTK_WIDGET (self), msg, self->size);
   double measured = calc_text_width (probe) * device_scale (self);
 
   g_object_unref (probe);
@@ -703,8 +702,8 @@ calc_result_init (CalcResult *self)
   self->text_scale = 1;
   self->l.char_width = 1;
   self->l.last_pos = SCROLL_INVALID;
-  self->color = neo_color (NEO_TERTIARY);            /* display_result_text_color: system_tertiary_dark */
-  self->exponent_color = neo_color (NEO_TERTIARY);   /* display_result_exponent_text_color */
+  self->color = neo_color (NEO_ON_SURFACE_VARIANT);
+  self->exponent_color = neo_color (NEO_ON_SURFACE_VARIANT);
   g_signal_connect (drag, "drag-begin", G_CALLBACK (on_drag_begin), self);
   g_signal_connect (drag, "drag-update", G_CALLBACK (on_drag_update), self);
   g_signal_connect (drag, "drag-end", G_CALLBACK (on_drag_end), self);

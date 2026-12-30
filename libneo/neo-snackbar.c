@@ -3,6 +3,7 @@
 #include "neo-snackbar.h"
 #include "neo-anim.h"
 #include "neo-pressable.h"
+#include "neo-style.h"
 
 #define MARGIN   8               /* the default: Material's floating bar */
 #define SLIDE_MS 250
@@ -195,4 +196,27 @@ neo_snackbar_set_margin (NeoSnackbar *self, int margin)
 {
   self->margin = margin;
   gtk_widget_queue_resize (GTK_WIDGET (self));
+}
+
+void
+neo_toast_show (GtkWidget *widget, const char *text)
+{
+  GtkOverlay *overlay = neo_window_get_overlay (widget);
+  GtkWidget *toast;
+
+  g_return_if_fail (overlay != NULL);
+  toast = g_object_get_data (G_OBJECT (overlay), "neo-toast");
+  if (!toast)
+    {
+      toast = neo_snackbar_new ();
+      /* the look language's toast (neo-look.css), not the snackbar's own style */
+      gtk_widget_remove_css_class (NEO_SNACKBAR (toast)->box, "neo-snackbar");
+      gtk_widget_add_css_class (NEO_SNACKBAR (toast)->box, "neo-toast");
+      gtk_widget_remove_css_class (NEO_SNACKBAR (toast)->text, "neo-snackbar-text");
+      gtk_widget_set_can_target (toast, FALSE);
+      gtk_overlay_add_overlay (overlay, toast);
+      gtk_overlay_set_measure_overlay (overlay, toast, FALSE);
+      g_object_set_data (G_OBJECT (overlay), "neo-toast", toast);
+    }
+  neo_snackbar_show (NEO_SNACKBAR (toast), text, NULL, NULL, NULL, NEO_SNACKBAR_SHORT);
 }

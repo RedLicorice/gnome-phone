@@ -1,8 +1,5 @@
-/* CalcDisplay: see calc-display.h. Positions in device pixels, as measured on still:calc-main, still:calc-typed
- * and still:land-calc (its view bounds): toolbar 192 px; the mode label at x 48, its 65 px box centred in the
- * toolbar (includeFontPadding); the ⋮ button 120 x 144 px at the end, 24 px down, its dots centred 66.5 px in
- * from the end and 95.5 px down; formula 198 px and result 199 px in portrait (LinearLayout gives the first
- * weighted child the share rounded down), the handle's 60 px under them. */
+/* CalcDisplay: see calc-display.h. The formula and the result are placed in device pixels: in portrait LinearLayout gives
+ * the first weighted child the share rounded down, the handle's 60 px are under them. */
 #include "calc-display.h"
 #include "calc-text.h"
 
@@ -10,26 +7,18 @@
 #include <math.h>
 #include <neo.h>
 
-#define TOOLBAR           64      /* ?actionBarSize, dp */
+#define TOOLBAR           56      /* neo_header_new's, dp */
 #define HANDLE_WIDTH      24      /* drag_handle.xml */
 #define HANDLE_HEIGHT     4
 #define HANDLE_RADIUS     2
 #define HANDLE_MARGIN     8       /* drag_handle_margin */
-#define CORNER            16      /* display_corner_radius */
-#define MODE_START        16      /* the toolbar's contentInsetStart */
-#define MODE_SIZE         16      /* sp */
-#define OVERFLOW_X        66.5    /* px from the end to the dots' centre (measured) */
-#define OVERFLOW_Y        95.5    /* px down from the toolbar's top (measured) */
-#define BUTTON            48      /* the icon button's target, dp */
 
 struct _CalcDisplay {
   GtkWidget    parent;
   gboolean     one_line;
   GtkWidget   *formula;
   GtkWidget   *result;
-  GtkWidget   *overflow;
-  char        *mode;
-  PangoLayout *mode_layout;
+  GtkWidget   *header, *mode, *overflow;
   double       exact_width, exact_height;
 
   /* onResult */
@@ -112,10 +101,8 @@ calc_display_size_allocate (GtkWidget *widget, int width, int height, int baseli
   }
   gtk_widget_allocate (self->result, (int) ceil (w - 0.001), (int) ceil (self->result_h - 0.001), -1, t);
 
-  /* the ⋮: a 48 dp icon button centred on the dots */
-  gtk_widget_allocate (self->overflow, BUTTON, BUTTON, -1,
-                       gsk_transform_translate (NULL, &GRAPHENE_POINT_INIT ((W - OVERFLOW_X) / scale - BUTTON / 2.0,
-                                                                            OVERFLOW_Y / scale - BUTTON / 2.0)));
+  gtk_widget_measure (self->header, GTK_ORIENTATION_HORIZONTAL, -1, NULL, NULL, NULL, NULL);
+  gtk_widget_allocate (self->header, width, TOOLBAR, -1, NULL);
 }
 
 static void
@@ -124,37 +111,16 @@ calc_display_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
   CalcDisplay *self = CALC_DISPLAY (widget);
   int scale = neo_device_scale (widget);
   double w = display_width (self), h = display_height (self);
-  GdkRGBA surface = neo_color (NEO_SURFACE);   /* display_background_color: system_surface_dark */
-  GdkRGBA secondary = neo_color (NEO_ON_SURFACE_VARIANT);
-  GskRoundedRect shape;
-
-  /* rounded_bottom */
-  gsk_rounded_rect_init (&shape, &GRAPHENE_RECT_INIT (0, 0, w, h), &GRAPHENE_SIZE_INIT (0, 0),
-                         &GRAPHENE_SIZE_INIT (0, 0), &GRAPHENE_SIZE_INIT (CORNER, CORNER),
-                         &GRAPHENE_SIZE_INIT (CORNER, CORNER));
-  gtk_snapshot_push_rounded_clip (snapshot, &shape);
-  gtk_snapshot_append_color (snapshot, &surface, &GRAPHENE_RECT_INIT (0, 0, w, h));
-
-  /* the mode: 16 sp sans-serif-medium, all caps; its box (yMax to yMin, rounded out) centred in the toolbar */
-  if (self->mode) {
-    double px = MODE_SIZE * scale;
-    double top = floor (-CALC_TOP * px), bottom = ceil (CALC_BOTTOM * px);
-    double box_top = floor ((TOOLBAR * scale - (bottom - top)) / 2);
-
-    if (!self->mode_layout)
-      self->mode_layout = calc_text_layout (widget, self->mode, MODE_SIZE, CALC_WEIGHT_MEDIUM);
-    pango_layout_set_text (self->mode_layout, self->mode, -1);
-    calc_text_draw (snapshot, self->mode_layout, MODE_START, (box_top - top) / scale, &secondary);
-  }
+  GdkRGBA quiet = neo_color_alpha (NEO_ON_SURFACE_VARIANT, 0.5f);
 
   /* the children: clipped to the display, as a ViewGroup clips them (the formula leaves at the top) */
   gtk_snapshot_push_clip (snapshot, &GRAPHENE_RECT_INIT (0, 0, w, h));
   gtk_widget_snapshot_child (widget, self->formula, snapshot);
   gtk_widget_snapshot_child (widget, self->result, snapshot);
   gtk_snapshot_pop (snapshot);
-  gtk_widget_snapshot_child (widget, self->overflow, snapshot);
+  gtk_widget_snapshot_child (widget, self->header, snapshot);
 
-  /* the drag handle, textColorSecondary */
+  /* the drag handle */
   {
     double hx = round ((w * scale - HANDLE_WIDTH * scale) / 2) / scale;
     double hy = h - HANDLE_MARGIN - HANDLE_HEIGHT;
@@ -163,10 +129,9 @@ calc_display_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
     gsk_rounded_rect_init_from_rect (&handle, &GRAPHENE_RECT_INIT (hx, hy, HANDLE_WIDTH, HANDLE_HEIGHT),
                                      HANDLE_RADIUS);
     gtk_snapshot_push_rounded_clip (snapshot, &handle);
-    gtk_snapshot_append_color (snapshot, &secondary, &handle.bounds);
+    gtk_snapshot_append_color (snapshot, &quiet, &handle.bounds);
     gtk_snapshot_pop (snapshot);
   }
-  gtk_snapshot_pop (snapshot);
 }
 
 static void
@@ -176,16 +141,8 @@ calc_display_dispose (GObject *object)
 
   g_clear_pointer (&self->formula, gtk_widget_unparent);
   g_clear_pointer (&self->result, gtk_widget_unparent);
-  g_clear_pointer (&self->overflow, gtk_widget_unparent);
-  g_clear_object (&self->mode_layout);
+  g_clear_pointer (&self->header, gtk_widget_unparent);
   G_OBJECT_CLASS (calc_display_parent_class)->dispose (object);
-}
-
-static void
-calc_display_finalize (GObject *object)
-{
-  g_free (CALC_DISPLAY (object)->mode);
-  G_OBJECT_CLASS (calc_display_parent_class)->finalize (object);
 }
 
 static void
@@ -194,7 +151,6 @@ calc_display_class_init (CalcDisplayClass *klass)
   GtkWidgetClass *widget_class = GTK_WIDGET_CLASS (klass);
 
   G_OBJECT_CLASS (klass)->dispose = calc_display_dispose;
-  G_OBJECT_CLASS (klass)->finalize = calc_display_finalize;
   widget_class->measure = calc_display_measure;
   widget_class->size_allocate = calc_display_size_allocate;
   widget_class->snapshot = calc_display_snapshot;
@@ -229,11 +185,14 @@ calc_display_new (gboolean one_line)
   }
   gtk_widget_set_parent (self->formula, GTK_WIDGET (self));
   gtk_widget_set_parent (self->result, GTK_WIDGET (self));
-  self->overflow = neo_icon_button_new ("calc-more-symbolic");
-  gtk_widget_add_css_class (self->overflow, "calc-toolbar-icon");
-  gtk_widget_set_tooltip_text (self->overflow, NULL);
+  self->header = neo_header_new (_("Calculator"), TRUE);
+  self->mode = gtk_label_new (NULL);
+  gtk_widget_add_css_class (self->mode, "neo-row-sub");
+  gtk_box_append (GTK_BOX (self->header), self->mode);
+  self->overflow = neo_icon_button_new ("view-more-symbolic");
   gtk_accessible_update_property (GTK_ACCESSIBLE (self->overflow), GTK_ACCESSIBLE_PROPERTY_LABEL, _("More options"), -1);
-  gtk_widget_set_parent (self->overflow, GTK_WIDGET (self));
+  gtk_box_append (GTK_BOX (self->header), self->overflow);
+  gtk_widget_set_parent (self->header, GTK_WIDGET (self));
   return GTK_WIDGET (self);
 }
 
@@ -255,18 +214,16 @@ calc_display_get_overflow (CalcDisplay *self)
   return self->overflow;
 }
 
-gboolean
-calc_display_is_one_line (CalcDisplay *self)
-{
-  return self->one_line;
-}
-
 void
 calc_display_set_mode (CalcDisplay *self, const char *mode)
 {
-  g_free (self->mode);
-  self->mode = g_strdup (mode);
-  gtk_widget_queue_draw (GTK_WIDGET (self));
+  gtk_label_set_label (GTK_LABEL (self->mode), mode);
+}
+
+void
+calc_display_set_title_opacity (CalcDisplay *self, double opacity)
+{
+  gtk_widget_set_opacity (neo_header_get_title (self->header), opacity);
 }
 
 void

@@ -27,6 +27,10 @@ void       neo_snackbar_dismiss  (NeoSnackbar *self);
 void       neo_snackbar_set_margin (NeoSnackbar *self, int margin);
 double     neo_snackbar_get_lift (NeoSnackbar *self);
 
+/* A passing message that asks nothing ("Text copied"), over the window `widget` is in (one with neo_overlay_new's overlay):
+ * a snackbar without an action, which lets the touches through to what is under it. A new one replaces it. */
+void       neo_toast_show        (GtkWidget *widget, const char *text);
+
 /* Properties: "lift" (double, read-only) */
 
 G_END_DECLS

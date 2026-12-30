@@ -48,7 +48,7 @@ msgstr[0] "Tra %d giorno"
 msgstr[1] "Tra %d giorni"
 
 #: src/calc-history.c:615
-msgid "No History"
+msgid "No history"
 msgstr "Nessuna cronologia"
 
 #: src/calc-history.c:628 src/calc-window.c:1401

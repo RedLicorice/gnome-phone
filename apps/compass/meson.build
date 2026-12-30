@@ -8,7 +8,7 @@ subdir('po')
 add_project_arguments('-DGETTEXT_PACKAGE="neo-compass"',
                       '-DLOCALEDIR="@0@"'.format(get_option('prefix') / get_option('localedir')), language: 'c')
 
-deps = [dependency('gtk4', version: '>= 4.14'), dependency('libadwaita-1', version: '>= 1.5'),
+deps = [dependency('gtk4', version: '>= 4.14'), dependency('neo-1'),
         meson.get_compiler('c').find_library('m')]
 
 executable('neo-compass', 'main.c', dependencies: deps, install: true)

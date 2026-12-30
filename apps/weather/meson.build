@@ -7,16 +7,9 @@ i18n = import('i18n')
 subdir('po')
 add_project_arguments('-DGETTEXT_PACKAGE="neo-weather"',
                       '-DLOCALEDIR="@0@"'.format(get_option('prefix') / get_option('localedir')), language: 'c')
-deps = [dependency('gtk4', version: '>= 4.12'), dependency('libadwaita-1', version: '>= 1.5'),
+deps = [dependency('gtk4', version: '>= 4.14'), dependency('neo-1'), dependency('spongy-gtk-1'),
         dependency('json-glib-1.0'), meson.get_compiler('c').find_library('m')]
-# the page scrolls the way the launcher's drawer does (gnome-phone's libspongy: the fling, the stretch at the ends),
-# where it is installed
-spongy = dependency('spongy-gtk-1', required: false)
-if spongy.found()
-  deps += spongy
-  add_project_arguments('-DHAVE_SPONGY', language: 'c')
-endif
-resources = gnome.compile_resources('wx-resources', 'src/neo-weather.gresource.xml', source_dir: 'src')
+resources = gnome.compile_resources('wx-resources', 'src/neo-weather.gresource.xml', source_dir: ['src', 'data'])
 
 executable('neo-weather', 'src/main.c', resources, dependencies: deps, install: true)
 i18n.merge_file(input: 'data/de.yesman.NeoWeather.desktop.in', output: 'de.yesman.NeoWeather.desktop', type: 'desktop',
