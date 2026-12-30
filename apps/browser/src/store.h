@@ -12,7 +12,7 @@ typedef struct {
   char  *title;
   double time;      /* seconds since the epoch */
   int    visits;    /* history only */
-  char  *color;     /* favourites: "#rrggbb", or NULL (drawn in Jelly's default) */
+  char  *color;     /* favourites: Jelly's "#rrggbb" or NULL, kept in the file and not drawn */
 } NbEntry;
 
 typedef struct {
@@ -33,12 +33,8 @@ void        nb_store_write_node   (NbStore *store, const char *name, JsonNode *n
 void        nb_store_visit        (NbStore *store, const char *url, const char *title);
 void        nb_store_retitle      (NbStore *store, const char *url, const char *title);
 void        nb_store_clear_history(NbStore *store);
-GPtrArray  *nb_store_suggest      (NbStore *store, const char *text, guint limit);   /* borrowed NbEntry */
-GPtrArray  *nb_store_top_sites    (NbStore *store, guint limit);                     /* borrowed NbEntry */
-gboolean    nb_store_is_bookmarked(NbStore *store, const char *url);
-void        nb_store_toggle_bookmark (NbStore *store, const char *url, const char *title);
 /* FavoriteProvider.addOrUpdateItem: a URL there already gets the new title (and colour), else it goes first */
-void        nb_store_add_favorite (NbStore *store, const char *url, const char *title, const char *color);
+void        nb_store_add_favorite (NbStore *store, const char *url, const char *title);
 /* the favourite `old_url` becomes `url` / `title` (Edit favorite) */
 void        nb_store_edit_favorite (NbStore *store, const char *old_url, const char *url, const char *title);
 void        nb_store_remove_favorite (NbStore *store, const char *url);
@@ -65,5 +61,3 @@ void        nb_store_set_origin   (NbStore *store, const char *key, const char *
 
 /* "example.org" from "https://www.example.org/a" (the text itself when it has no scheme) */
 char       *nb_host               (const char *url);
-/* the host's first letter, upper case: a site's stand-in icon */
-char       *nb_letter             (const char *url);

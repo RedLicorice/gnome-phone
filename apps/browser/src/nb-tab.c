@@ -6,7 +6,6 @@
 #include "nb-widgets.h"
 
 #include <neo.h>
-#include <spongy-gtk.h>
 #include <libsoup/soup.h>
 #include <math.h>
 #include <string.h>
@@ -17,8 +16,6 @@
                   "Version/18.0 Mobile/15E148 Safari/604.1"
 #define DESKTOP_UA "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) " \
                    "Version/18.0 Safari/605.1.15"
-/* material_dynamic_primary50 on the reference phone (system_accent1_500, dark) */
-#define DEFAULT_FAVORITE_COLOR "#4d7f86"
 
 static void sync_title (NbTab *t);
 
@@ -96,57 +93,14 @@ nb_tab_snackbar (NbTab *t, const char *text, const char *action, void (*cb) (gpo
   neo_snackbar_show (NEO_SNACKBAR (t->snackbar), text, action, cb, data, NEO_SNACKBAR_LONG);
 }
 
-/* ---- favourites (§7.1): the favicon's vibrant colour, else primary50 ---- */
-
-/* Palette's vibrant swatch, near enough: the most common saturated mid-light hue among the favicon's pixels */
-static char *
-vibrant_color (GdkTexture *texture)
-{
-  if (!texture)
-    return NULL;
-  int w = gdk_texture_get_width (texture), h = gdk_texture_get_height (texture);
-  if (w <= 0 || h <= 0 || w > 1024 || h > 1024)
-    return NULL;
-  g_autofree guchar *px = g_malloc ((gsize) w * h * 4);
-  gdk_texture_download (texture, px, w * 4);
-  double sum[36][3] = { { 0 } };
-  int count[36] = { 0 };
-  for (int i = 0; i < w * h; i++) {
-    /* premultiplied BGRA (GDK_MEMORY_DEFAULT on little endian) */
-    double a = px[i * 4 + 3] / 255.0;
-    if (a < 0.5)
-      continue;
-    double b = px[i * 4] / 255.0 / a, g = px[i * 4 + 1] / 255.0 / a, r = px[i * 4 + 2] / 255.0 / a;
-    double mx = MAX (r, MAX (g, b)), mn = MIN (r, MIN (g, b)), l = (mx + mn) / 2, d = mx - mn;
-    if (d < 1e-6)
-      continue;
-    double s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
-    if (s < 0.35 || l < 0.3 || l > 0.7)
-      continue;
-    double hue = mx == r ? fmod ((g - b) / d, 6) : mx == g ? (b - r) / d + 2 : (r - g) / d + 4;
-    int bin = ((int) (hue * 6 + 36)) % 36;
-    sum[bin][0] += r;
-    sum[bin][1] += g;
-    sum[bin][2] += b;
-    count[bin]++;
-  }
-  int best = -1;
-  for (int i = 0; i < 36; i++)
-    if (count[i] && (best < 0 || count[i] > count[best]))
-      best = i;
-  if (best < 0)
-    return NULL;
-  return g_strdup_printf ("#%02x%02x%02x", (int) (255 * sum[best][0] / count[best]),
-                          (int) (255 * sum[best][1] / count[best]), (int) (255 * sum[best][2] / count[best]));
-}
+/* ---- favourites (§7.1) ---- */
 
 void
 nb_tab_add_favorite (NbTab *t, const char *title, const char *url)
 {
   if (!url || !*url)
     return;
-  g_autofree char *color = vibrant_color (nb_tab_favicon (t));
-  nb_store_add_favorite (nb->store, url, title && *title ? title : url, color ? color : DEFAULT_FAVORITE_COLOR);
+  nb_store_add_favorite (nb->store, url, title && *title ? title : url);
   nb_tab_snackbar (t, _ ("Added to favorites"), NULL, NULL, NULL);
 }
 
@@ -221,10 +175,10 @@ remember_location (const char *origin, gboolean allow)
 }
 
 static void
-on_location_response (NbDialog *d, int response, Ask *ask)
+on_location_response (NeoDialog *d, int response, Ask *ask)
 {
-  /* Allow and Block are kept for the origin (GeolocationPermissions' retain); Deny for now is not */
-  if (response == NB_RESPONSE_OK) {
+  /* Allow and Block are kept for the origin (GeolocationPermissions' retain); Not now is not */
+  if (response == NEO_RESPONSE_OK) {
     remember_location (ask->origin, TRUE);
     webkit_permission_request_allow (ask->req);
   } else {
@@ -235,9 +189,9 @@ on_location_response (NbDialog *d, int response, Ask *ask)
 }
 
 static void
-on_permission_response (NbDialog *d, int response, Ask *ask)
+on_permission_response (NeoDialog *d, int response, Ask *ask)
 {
-  if (response == NB_RESPONSE_OK)
+  if (response == NEO_RESPONSE_OK)
     webkit_permission_request_allow (ask->req);
   else
     webkit_permission_request_deny (ask->req);
@@ -259,7 +213,7 @@ static gboolean
 on_permission (WebKitWebView *v, WebKitPermissionRequest *req, NbTab *t)
 {
   g_autofree char *origin = origin_of (v);
-  NbDialog *d;
+  NeoDialog *d;
 
   if (WEBKIT_IS_GEOLOCATION_PERMISSION_REQUEST (req)) {
     if (!nb_store_get_bool (nb->store, "location", TRUE)) {
@@ -275,26 +229,26 @@ on_permission (WebKitWebView *v, WebKitPermissionRequest *req, NbTab *t)
       return TRUE;
     }
     /* MainActivity.showLocationDialog */
-    d = nb_dialog_new (_ ("Provide location?"));
+    d = neo_dialog_new (_ ("Provide location?"));
     g_autofree char *msg = g_strdup_printf (_ ("%s wants to use your geolocation."), origin);
-    nb_dialog_set_message (d, msg);
-    nb_dialog_add_button (d, _ ("Deny for now"), NB_RESPONSE_NEUTRAL);
-    nb_dialog_add_button (d, _ ("Block"), NB_RESPONSE_OTHER);
-    nb_dialog_add_button (d, _ ("Allow"), NB_RESPONSE_OK);
+    neo_dialog_set_message (d, msg);
+    neo_dialog_add_button (d, _ ("Not now"), NB_RESPONSE_NEUTRAL);
+    neo_dialog_add_button (d, _ ("Block"), NB_RESPONSE_OTHER);
+    neo_dialog_add_button (d, _ ("Allow"), NEO_RESPONSE_OK);
     Ask *ask = g_new0 (Ask, 1);
     ask->req = g_object_ref (req);
     ask->origin = g_strdup (origin);
     g_object_set_data_full (G_OBJECT (d), "nb-data", ask, (GDestroyNotify) ask_free);
-g_signal_connect (d, "response", G_CALLBACK (on_location_response), ask);
-    nb_dialog_present (d, t->win);
+    g_signal_connect (d, "response", G_CALLBACK (on_location_response), ask);
+    neo_dialog_present (d, t->win);
     return TRUE;
   }
   if (WEBKIT_IS_MEDIA_KEY_SYSTEM_PERMISSION_REQUEST (req)) {
     /* MainActivity.webProtectedMedia */
-    d = nb_dialog_new (origin);
-    nb_dialog_set_message (d, _ ("Allow protected media?"));
-    nb_dialog_add_button (d, _ ("Deny"), NB_RESPONSE_CANCEL);
-    nb_dialog_add_button (d, _ ("Grant"), NB_RESPONSE_OK);
+    d = neo_dialog_new (_ ("Allow protected media?"));
+    neo_dialog_set_message (d, origin);
+    neo_dialog_add_button (d, _ ("Deny"), NEO_RESPONSE_CANCEL);
+    neo_dialog_add_button (d, _ ("Grant"), NEO_RESPONSE_OK);
   } else if (WEBKIT_IS_USER_MEDIA_PERMISSION_REQUEST (req)) {
     /* Android's runtime permission prompt for the app, in the app's dialog style (§5.2) */
     WebKitUserMediaPermissionRequest *m = WEBKIT_USER_MEDIA_PERMISSION_REQUEST (req);
@@ -303,10 +257,11 @@ g_signal_connect (d, "response", G_CALLBACK (on_location_response), ask);
     g_autofree char *msg = g_strdup_printf (audio && video ? _ ("%s wants to use your camera and microphone.")
                                             : video ? _ ("%s wants to use your camera.")
                                                     : _ ("%s wants to use your microphone."), origin);
-    d = nb_dialog_new (NULL);
-    nb_dialog_set_message (d, msg);
-    nb_dialog_add_button (d, _ ("Block"), NB_RESPONSE_CANCEL);
-    nb_dialog_add_button (d, _ ("Allow"), NB_RESPONSE_OK);
+    d = neo_dialog_new (audio && video ? _ ("Allow the camera and microphone?")
+                        : video ? _ ("Allow the camera?") : _ ("Allow the microphone?"));
+    neo_dialog_set_message (d, msg);
+    neo_dialog_add_button (d, _ ("Block"), NEO_RESPONSE_CANCEL);
+    neo_dialog_add_button (d, _ ("Allow"), NEO_RESPONSE_OK);
   } else {
     /* notifications, the clipboard …: Android's WebView offers none of them to a page */
     webkit_permission_request_deny (req);
@@ -315,8 +270,8 @@ g_signal_connect (d, "response", G_CALLBACK (on_location_response), ask);
   Ask *ask = g_new0 (Ask, 1);
   ask->req = g_object_ref (req);
   g_object_set_data_full (G_OBJECT (d), "nb-data", ask, (GDestroyNotify) ask_free);
-g_signal_connect (d, "response", G_CALLBACK (on_permission_response), ask);
-  nb_dialog_present (d, t->win);
+  g_signal_connect (d, "response", G_CALLBACK (on_permission_response), ask);
+  neo_dialog_present (d, t->win);
   return TRUE;
 }
 
@@ -333,11 +288,11 @@ auth_free (Auth *a)
 }
 
 static void
-on_auth_response (NbDialog *d, int response, Auth *a)
+on_auth_response (NeoDialog *d, int response, Auth *a)
 {
-  if (response == NB_RESPONSE_OK) {
-    WebKitCredential *c = webkit_credential_new (gtk_editable_get_text (GTK_EDITABLE (nb_field_get_entry (a->user))),
-                                                 gtk_editable_get_text (GTK_EDITABLE (nb_field_get_entry (a->pass))),
+  if (response == NEO_RESPONSE_OK) {
+    WebKitCredential *c = webkit_credential_new (gtk_editable_get_text (GTK_EDITABLE (a->user)),
+                                                 gtk_editable_get_text (GTK_EDITABLE (a->pass)),
                                                  WEBKIT_CREDENTIAL_PERSISTENCE_FOR_SESSION);
     webkit_authentication_request_authenticate (a->req, c);
     webkit_credential_free (c);
@@ -350,25 +305,22 @@ on_auth_response (NbDialog *d, int response, Auth *a)
 static gboolean
 on_authenticate (WebKitWebView *v, WebKitAuthenticationRequest *req, NbTab *t)
 {
-  NbDialog *d = nb_dialog_new (_ ("Authentication Required"));
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 8);
+  NeoDialog *d = neo_dialog_new (_ ("Authentication required"));
+  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 14);
   g_autofree char *detail = g_strdup_printf (_ ("%s requires a username and password."), webkit_web_view_get_uri (v));
   Auth *a = g_new0 (Auth, 1);
 
-  gtk_widget_add_css_class (box, "nb-dialog-form");
-  gtk_box_append (GTK_BOX (box), nb_label (detail, 14, "nb-dialog-text", FALSE));
-  gtk_label_set_wrap (GTK_LABEL (gtk_widget_get_first_child (box)), TRUE);
+  neo_dialog_set_message (d, detail);
+  gtk_widget_set_margin_top (box, 14);
   a->req = g_object_ref (req);
-  a->user = nb_field_new (_ ("User Name:"), FALSE);
-  a->pass = nb_field_new (_ ("Password:"), TRUE);
-  gtk_box_append (GTK_BOX (box), a->user);
-  gtk_box_append (GTK_BOX (box), a->pass);
-  nb_dialog_set_content (d, box);
-  nb_dialog_add_button (d, _ ("Cancel"), NB_RESPONSE_CANCEL);
-  nb_dialog_add_button (d, _ ("Log in"), NB_RESPONSE_OK);
+  gtk_box_append (GTK_BOX (box), nb_field_new (_ ("Username"), NULL, FALSE, &a->user));
+  gtk_box_append (GTK_BOX (box), nb_field_new (_ ("Password"), NULL, TRUE, &a->pass));
+  neo_dialog_set_content (d, box);
+  neo_dialog_add_button (d, _ ("Cancel"), NEO_RESPONSE_CANCEL);
+  neo_dialog_add_button (d, _ ("Log in"), NEO_RESPONSE_OK);
   g_object_set_data_full (G_OBJECT (d), "nb-data", a, (GDestroyNotify) auth_free);
-g_signal_connect (d, "response", G_CALLBACK (on_auth_response), a);
-  nb_dialog_present (d, t->win);
+  g_signal_connect (d, "response", G_CALLBACK (on_auth_response), a);
+  neo_dialog_present (d, t->win);
   return TRUE;
 }
 
@@ -387,9 +339,9 @@ download_ask_free (DownloadAsk *a)
 }
 
 static void
-on_download_response (NbDialog *d, int response, DownloadAsk *a)
+on_download_response (NeoDialog *d, int response, DownloadAsk *a)
 {
-  if (response != NB_RESPONSE_OK)
+  if (response != NEO_RESPONSE_OK)
     return;
   WebKitDownload *dl = a->t->view ? webkit_web_view_download_uri (a->t->view, a->url)
                                   : webkit_network_session_download_uri (nb_session_for (a->t->incognito), a->url);
@@ -415,18 +367,17 @@ void
 nb_tab_ask_download (NbTab *t, const char *url, const char *name)
 {
   g_autofree char *file = guess_name (url, name);
-  g_autofree char *msg = g_strdup_printf (_ ("Do you want to download %s?"), file);
-  NbDialog *d = nb_dialog_new (_ ("Download file"));
+  NeoDialog *d = neo_dialog_new (_ ("Download this file?"));
   DownloadAsk *a = g_new0 (DownloadAsk, 1);
 
   a->t = t;
   a->url = g_strdup (url);
-  nb_dialog_set_message (d, msg);
-  nb_dialog_add_button (d, _ ("Dismiss"), NB_RESPONSE_CANCEL);
-  nb_dialog_add_button (d, _ ("Download"), NB_RESPONSE_OK);
+  neo_dialog_set_message (d, file);
+  neo_dialog_add_button (d, _ ("Cancel"), NEO_RESPONSE_CANCEL);
+  neo_dialog_add_button (d, _ ("Download"), NEO_RESPONSE_OK);
   g_object_set_data_full (G_OBJECT (d), "nb-data", a, (GDestroyNotify) download_ask_free);
-g_signal_connect (d, "response", G_CALLBACK (on_download_response), a);
-  nb_dialog_present (d, t->win);
+  g_signal_connect (d, "response", G_CALLBACK (on_download_response), a);
+  neo_dialog_present (d, t->win);
 }
 
 /* ---- the certificate (§7.6) ---- */
@@ -447,25 +398,27 @@ dn_part (const char *dn, const char *key)
   return NULL;
 }
 
-static void
-cert_section (GtkWidget *box, const char *heading)
+/* who a certificate names: the name, the organization and its unit, a line each */
+static char *
+dn_lines (const char *dn)
 {
-  GtkWidget *l = nb_label (heading, 14, "nb-cert-heading", FALSE);
-  gtk_widget_set_margin_top (l, 16);
-  gtk_box_append (GTK_BOX (box), l);
+  static const char *const keys[] = { "CN", "O", "OU" };
+  g_autoptr (GPtrArray) lines = g_ptr_array_new_with_free_func (g_free);
+
+  for (guint i = 0; i < G_N_ELEMENTS (keys); i++) {
+    char *part = dn_part (dn, keys[i]);
+    if (part)
+      g_ptr_array_add (lines, part);
+  }
+  g_ptr_array_add (lines, NULL);
+  return g_strjoinv ("\n", (char **) lines->pdata);
 }
 
 static void
-cert_value (GtkWidget *box, const char *key, const char *value)
+cert_row (GtkWidget *list, const char *title, const char *value)
 {
-  if (!value || !*value)
-    return;
-  GtkWidget *k = nb_label (key, 14, "nb-cert-key", FALSE);
-  GtkWidget *v = nb_label (value, 14, "nb-cert-value", FALSE);
-  gtk_label_set_wrap (GTK_LABEL (v), TRUE);
-  gtk_widget_set_margin_top (k, 5);
-  gtk_box_append (GTK_BOX (box), k);
-  gtk_box_append (GTK_BOX (box), v);
+  if (value && *value)
+    neo_row_new (list, NULL, NULL, title, value);
 }
 
 static char *
@@ -488,9 +441,8 @@ nb_tab_show_certificate (NbTab *t)
   g_autoptr (GDateTime) from = NULL, until = NULL;
   g_object_get (t->cert, "subject-name", &subject, "issuer-name", &issuer, "not-valid-before", &from,
                 "not-valid-after", &until, NULL);
-  NbDialog *d = nb_dialog_new (_ ("SSL Certificate Details"));
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_add_css_class (box, "nb-dialog-form");
+  NeoDialog *d = neo_dialog_new (_ ("Certificate"));
+  GtkWidget *list = neo_dialog_add_list (d);
 
   const char *trust = _ ("Connection is secure");
   if (t->tls_errors & G_TLS_CERTIFICATE_EXPIRED)
@@ -503,32 +455,16 @@ nb_tab_show_certificate (NbTab *t)
     trust = _ ("This certificate isn't from a trusted authority.");
   else if (t->tls_errors)
     trust = _ ("This certificate is invalid.");
-  GtkWidget *l = nb_label (_ ("TRUST"), 14, "nb-cert-heading", FALSE);
-  gtk_widget_set_margin_top (l, 8);
-  gtk_box_append (GTK_BOX (box), l);
-  gtk_box_append (GTK_BOX (box), nb_label (trust, 14, "nb-cert-value", FALSE));
-  cert_section (box, _ ("DOMAIN"));
   g_autoptr (GUri) u = g_uri_parse (nb_tab_uri (t), G_URI_FLAGS_NONE, NULL);
-  gtk_box_append (GTK_BOX (box), nb_label (u && g_uri_get_host (u) ? g_uri_get_host (u) : "", 14, "nb-cert-value",
-                                           FALSE));
-  struct { const char *heading, *dn; } who[] = { { _ ("ISSUED TO"), subject }, { _ ("ISSUED BY"), issuer } };
-  for (guint i = 0; i < G_N_ELEMENTS (who); i++) {
-    cert_section (box, who[i].heading);
-    g_autofree char *cn = dn_part (who[i].dn, "CN"), *o = dn_part (who[i].dn, "O"), *ou = dn_part (who[i].dn, "OU");
-    cert_value (box, _ ("Common Name (CN)"), cn);
-    cert_value (box, _ ("Organization (O)"), o);
-    cert_value (box, _ ("Organizational Unit (UN)"), ou);
-  }
-  cert_section (box, _ ("VALIDITY PERIOD"));
-  g_autofree char *on = format_date (from), *off = format_date (until);
-  cert_value (box, _ ("Issued On"), on);
-  cert_value (box, _ ("Expires On"), off);
-  GtkWidget *scroll = spongy_scroll_view_new ();
-  spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (scroll), box);
-  gtk_widget_set_vexpand (scroll, TRUE);
-  nb_dialog_set_content (d, scroll);
-  nb_dialog_add_button (d, _ ("Dismiss"), NB_RESPONSE_CANCEL);
-  nb_dialog_present (d, t->win);
+  g_autofree char *to = dn_lines (subject), *by = dn_lines (issuer), *on = format_date (from), *off = format_date (until);
+  cert_row (list, _ ("Trust"), trust);
+  cert_row (list, _ ("Domain"), u ? g_uri_get_host (u) : NULL);
+  cert_row (list, _ ("Issued to"), to);
+  cert_row (list, _ ("Issued by"), by);
+  cert_row (list, _ ("Issued on"), on);
+  cert_row (list, _ ("Expires on"), off);
+  neo_dialog_add_button (d, _ ("OK"), NEO_RESPONSE_CANCEL);
+  neo_dialog_present (d, t->win);
 }
 
 /* ---- print (Jelly: the system's print UI) ---- */
@@ -630,7 +566,7 @@ on_uri_launched (GObject *src, GAsyncResult *res, gpointer data)
 {
   NbTab *t = data;
   if (!gtk_uri_launcher_launch_finish (GTK_URI_LAUNCHER (src), res, NULL) && !t->closing)
-    nb_alert (t->win, _ ("No app can handle this link"), NULL);
+    neo_dialog_alert (t->win, _ ("No app can handle this link"), NULL);
 }
 
 static gboolean
@@ -686,14 +622,16 @@ on_decide (WebKitWebView *v, WebKitPolicyDecision *d, WebKitPolicyDecisionType t
 static gboolean
 on_context_menu (WebKitWebView *v, WebKitContextMenu *menu, WebKitHitTestResult *hit, NbTab *t)
 {
-  /* a text field keeps WebKit's own menu (paste); links and images get the sheet (§5.1); elsewhere nothing */
+  /* a text field keeps WebKit's own menu (paste); links and images get theirs (§5.1); elsewhere nothing */
   if (webkit_hit_test_result_context_is_editable (hit) || webkit_hit_test_result_context_is_selection (hit))
     return FALSE;
   gboolean image = webkit_hit_test_result_context_is_image (hit);
   const char *url = webkit_hit_test_result_context_is_link (hit) ? webkit_hit_test_result_get_link_uri (hit)
                   : image ? webkit_hit_test_result_get_image_uri (hit) : NULL;
+  int x = 0, y = 0;
+  webkit_context_menu_get_position (menu, &x, &y);
   if (url && *url)
-    nb_link_sheet (t, url, image);
+    nb_link_menu (t, url, image, x, y);
   return TRUE;
 }
 
@@ -878,6 +816,9 @@ on_destroy (GtkWidget *holder, NbTab *t)
   g_ptr_array_remove (nb->tabs, t);
   if (nb->last_active == t)
     nb->last_active = NULL;
+  if (t->menu)
+    g_signal_handlers_disconnect_by_data (t->menu, t);
+  t->menu = NULL;
   if (t->suggest_cancel)
     g_cancellable_cancel (t->suggest_cancel);
   if (t->thumb_cancel)
@@ -912,7 +853,6 @@ nb_tab_new (const char *url, gboolean incognito, gboolean desktop, const char *s
   t->win = nb_window_get ();
 
   t->page = gtk_overlay_new ();
-  gtk_widget_add_css_class (t->page, "nb-browser");
   t->column = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
   gtk_overlay_set_child (GTK_OVERLAY (t->page), t->column);
   t->bar = nb_urlbar_new (t);
@@ -920,7 +860,6 @@ nb_tab_new (const char *url, gboolean incognito, gboolean desktop, const char *s
   gtk_widget_set_visible (t->bar, !t->pwa_fullscreen);
   t->view_holder = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
   gtk_widget_set_vexpand (t->view_holder, TRUE);
-  gtk_widget_add_css_class (t->view_holder, "nb-view");
   gtk_box_append (GTK_BOX (t->column), t->view_holder);
   t->view_overlay = gtk_overlay_new ();
   gtk_widget_set_vexpand (t->view_overlay, TRUE);

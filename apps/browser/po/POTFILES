@@ -7,4 +7,3 @@ src/nb-suggest.c
 src/nb-switcher.c
 src/nb-tab.c
 src/nb-urlbar.c
-src/nb-widgets.c

@@ -275,79 +275,7 @@ window.neo.clock-screensaver { background-color: #000000; }
 .msg-bs-result { font-family: inherit; color: @neo_ink; }
 .msg-bs-call { color: @neo_ink; }
 /* browser/src/browser.css */
-.nb-browser, .nb-view { background-color: transparent; }
-.nb-bar { background-color: transparent; }
-.nb-url-card { background-color: @neo_t_pane; }
-.nb-find-card { background-color: @neo_t_pane; }
-.nb-card-icon { color: @neo_ink; }
-.nb-bar-icon { color: @neo_ink; }
-entry.nb-url-entry, entry.nb-find-entry { color: @neo_ink; }
-entry.nb-url-entry > text > placeholder, entry.nb-find-entry > text > placeholder { color: @neo_ink; }
-entry.nb-url-entry selection, entry.nb-find-entry selection, entry.nb-field-entry selection { color: @neo_ink; }
-.nb-find-count { color: @neo_ink; }
-.nb-dropdown { background-color: @neo_t_float; }
-.nb-suggest-icon, .nb-suggest-title { color: @neo_ink; }
-.nb-suggest-url { color: @neo_ink; }
-.nb-menu-top { background-color: @neo_t_float; }
-.nb-menu-top-icon { color: @neo_ink; }
-.nb-menu-card { background-color: @neo_t_float; }
-.nb-menu-icon, .nb-menu-text { color: @neo_ink; }
-.nb-menu-divider { background-color: @neo_t_float; }
-.nb-sheet-box { background-color: @neo_t_float; }
-.nb-sheet-row { background-color: @neo_t_float; }
-.nb-sheet-icon { color: @neo_ink; }
-.nb-sheet-text { color: @neo_ink; }
-.nb-sheet-title { color: @neo_ink; }
-.nb-pin-sheet { background-color: @neo_t_float; }
-.nb-pin-title { color: @neo_ink; }
-.nb-pin-hint { color: alpha(@neo_ink, 0.7); }
-.nb-pin-name { color: @neo_ink; }
-.nb-pin-dims { color: @neo_ink; }
-.nb-pin-button { background-color: alpha(@neo_gold, 0.45); }
-.nb-pin-button-text { color: @neo_ink; font-weight: 500; }
-.nb-dialog { background-color: @neo_t_float; }
-.nb-dialog-title { font-weight: 400; color: @neo_ink; }
-.nb-dialog-message { color: @neo_ink; }
-.nb-dialog-text { color: @neo_ink; }
-.nb-list-text { color: @neo_ink; }
-.nb-cert-heading { font-weight: 700; color: @neo_ink; }
-.nb-cert-key { color: @neo_ink; }
-.nb-cert-value { color: @neo_ink; }
-entry.nb-field-entry { color: @neo_ink; }
-entry.nb-field-entry > text > placeholder { color: @neo_ink; }
-.nb-field-label { color: @neo_ink; background-color: transparent; }
-.nb-check-text { color: @neo_ink; }
-.nb-toast { background-color: @neo_t_float; }
-.nb-toast-text { color: @neo_ink; }
-window.nb .neo-snackbar-text { color: @neo_ink; }
-.nb-page { background-color: transparent; }
-.nb-toolbar { background-color: transparent; }
-.nb-up { color: @neo_ink; }
-.nb-toolbar-title { color: @neo_ink; }
-.nb-toolbar-action { color: @neo_ink; }
-.nb-empty-image { color: @neo_ink; }
-.nb-empty-text { color: @neo_ink; }
-.nb-history-pressable { background-color: transparent; }
-.nb-history-title { color: @neo_ink; }
-.nb-history-summary { color: @neo_ink; }
-.nb-fav-dark-text { color: @neo_ink; }
-.nb-fav-light-text { color: @neo_ink; }
-.nb-download-glyph { color: @neo_ink; }
-.nb-download-name { color: @neo_ink; }
-.nb-download-meta { color: @neo_ink; }
-.nb-shortcut-name { color: @neo_ink; }
-.nb-settings-header { background-color: transparent; }
-.nb-settings-big-title { color: @neo_ink; }
-.nb-settings-bar.collapsed { background-color: @neo_t_pane; }
-.nb-pref-title { color: @neo_ink; }
-.nb-pref-summary { color: @neo_ink; }
-.nb-pref-category { font-weight: 500; }
 .nb-tab-count { font-weight: 400; }
-.nb-tab-card { background-color: @neo_t_pane; }
-.nb-tab-card-title { color: @neo_ink; }
-.nb-tab-card-icon, .nb-tab-card-close { color: @neo_ink; }
-.nb-tab-card-thumb { background-color: @neo_t_pane; }
-.nb-tab-card-blank { background-color: @neo_t_pane; }
 /* weather/src/style.css */
 window.wx { color: @neo_ink; background-color: alpha(@neo_gold, 0.28); }
 .wx-bar button { color: @neo_ink; }

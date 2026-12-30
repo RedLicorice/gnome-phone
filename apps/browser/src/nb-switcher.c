@@ -5,7 +5,7 @@
  * tabs live in the browser, as Chrome's do on a phone: the window shows one tab at a time (nb->tab_stack), and the
  * tab count on the URL line opens the switcher over them: a grid of cards, two across, each with the tab's favicon,
  * its title, a × that closes it and a picture of its page; a tap on a card shows that tab. The toolbar's + opens a
- * new tab, the incognito one an incognito tab; its up arrow (named "Back" for the shell's gesture) goes back to the
+ * new tab, the incognito one an incognito tab; its back arrow (named "Back" for the shell's gesture) goes back to the
  * tab that was shown.
  *
  * A card's picture is the page as it was when its tab was last left (or the switcher last opened over it), scaled
@@ -151,14 +151,13 @@ card_new (NbTab *t, int width)
   GdkTexture *favicon = nb_tab_favicon (t);
   GtkWidget *icon;
 
-  gtk_widget_add_css_class (card, "nb-tab-card");
+  gtk_widget_add_css_class (card, "neo-card");
+  gtk_widget_add_css_class (card, "nb-tab");
   if (t == nb->last_active)
-    gtk_widget_add_css_class (card, "current");
-  if (t->incognito)
-    gtk_widget_add_css_class (card, "incognito");
+    gtk_widget_add_css_class (card, "neo-picked");
   gtk_widget_set_overflow (card, GTK_OVERFLOW_HIDDEN);
 
-  gtk_widget_add_css_class (head, "nb-tab-card-head");
+  gtk_widget_add_css_class (head, "nb-tab-head");
   if (t->incognito) {
     icon = nb_icon ("jelly-incognito-symbolic", 16);
   } else if (favicon) {
@@ -171,19 +170,14 @@ card_new (NbTab *t, int width)
   }
   gtk_widget_set_size_request (icon, 16, 16);
   gtk_widget_set_valign (icon, GTK_ALIGN_CENTER);
-  gtk_widget_add_css_class (icon, "nb-tab-card-icon");
   gtk_box_append (GTK_BOX (head), icon);
   g_autofree char *title = card_title (t);
-  GtkWidget *label = nb_label (title, 14, "nb-tab-card-title", TRUE);
+  GtkWidget *label = nb_label (title, "nb-tab-title");
   gtk_widget_set_hexpand (label, TRUE);
-  gtk_widget_set_valign (label, GTK_ALIGN_CENTER);
-  gtk_label_set_xalign (GTK_LABEL (label), 0);
   gtk_box_append (GTK_BOX (head), label);
-  GtkWidget *x = neo_pressable_new (nb_icon ("jelly-clear-symbolic", 18));
-  neo_pressable_set_ripple (NEO_PRESSABLE (x), NEO_RIPPLE_CIRCLE, 16);
-  gtk_widget_add_css_class (x, "nb-tab-card-close");
-  gtk_widget_set_size_request (x, 32, 32);
-  gtk_widget_set_valign (x, GTK_ALIGN_CENTER);
+  GtkWidget *x = neo_pressable_new (nb_icon ("window-close-symbolic", 20));
+  neo_pressable_set_ripple (NEO_PRESSABLE (x), NEO_RIPPLE_CIRCLE, 20);
+  gtk_widget_set_size_request (x, 48, 48);
   g_autofree char *close_name = g_strdup_printf (_ ("Close %s"), title);
   gtk_accessible_update_property (GTK_ACCESSIBLE (x), GTK_ACCESSIBLE_PROPERTY_LABEL, close_name, -1);
   g_object_set_data (G_OBJECT (x), "nb-tab", t);
@@ -199,14 +193,15 @@ card_new (NbTab *t, int width)
   } else {
     /* a tab not shown since the start: its page is not loaded, there is no picture */
     picture = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-    gtk_widget_add_css_class (picture, "nb-tab-card-blank");
+    gtk_widget_add_css_class (picture, "nb-tab-blank");
   }
-  gtk_widget_add_css_class (picture, "nb-tab-card-thumb");
+  gtk_widget_add_css_class (picture, "nb-tab-picture");
+  gtk_widget_set_overflow (picture, GTK_OVERFLOW_HIDDEN);
   gtk_widget_set_size_request (picture, -1, (int) round (width * THUMB_ASPECT));
   gtk_box_append (GTK_BOX (card), picture);
 
   GtkWidget *press = neo_pressable_new (card);
-  neo_pressable_set_ripple (NEO_PRESSABLE (press), NEO_RIPPLE_BOUNDED, 16);
+  neo_pressable_set_ripple (NEO_PRESSABLE (press), NEO_RIPPLE_BOUNDED, neo_card_radius ());
   g_object_set_data (G_OBJECT (press), "nb-tab", t);
   g_autofree char *name = t == nb->last_active ? g_strdup_printf (_ ("%s, current tab"), title)
                                                             : g_strdup (title);
@@ -248,6 +243,9 @@ rebuild (void)
     gtk_grid_remove (GTK_GRID (nb->switcher_grid), child);
   for (guint i = 0; i < n; i++)
     gtk_grid_attach (GTK_GRID (nb->switcher_grid), card_new (nb->tabs->pdata[i], width), i % 2, i / 2, 1, 1);
+  /* a lone card is half the page too: an empty cell holds the second column (GtkGrid has no empty columns) */
+  if (n == 1)
+    gtk_grid_attach (GTK_GRID (nb->switcher_grid), gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0), 1, 0, 1, 1);
   g_autofree char *title = g_strdup_printf (ngettext ("%u tab", "%u tabs", n), n);
   gtk_label_set_text (GTK_LABEL (nb->switcher_title), n ? title : _ ("Tabs"));
   gtk_widget_set_visible (switcher_scroll, n > 0);
@@ -255,7 +253,7 @@ rebuild (void)
 }
 
 static void
-on_up (gpointer data)
+on_back (GtkWidget *button, gpointer data)
 {
   if (nb->last_active)
     nb_tab_present (nb->last_active);
@@ -272,31 +270,34 @@ on_new_tab (gpointer data)
   nb_open_tab (NULL, GPOINTER_TO_INT (data), NULL, NULL);
 }
 
+static void
+on_empty_new_tab (GtkWidget *button, gpointer data)
+{
+  nb_open_tab (NULL, FALSE, NULL, NULL);
+}
+
 static GtkWidget *
 switcher_new (void)
 {
-  GtkWidget *actions = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *incognito = nb_action_button ("jelly-new-private-tab-symbolic", _ ("New incognito tab"));
-  GtkWidget *add = nb_action_button ("jelly-new-tab-symbolic", _ ("New tab"));
-  gtk_widget_add_css_class (incognito, "nb-toolbar-action");
-  gtk_widget_add_css_class (add, "nb-toolbar-action");
-  gtk_widget_set_margin_end (add, 4);
+  GtkWidget *page = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  GtkWidget *bar = neo_header_new (_ ("Tabs"), FALSE);
+  GtkWidget *incognito = neo_icon_button_new ("jelly-new-private-tab-symbolic");
+  GtkWidget *add = neo_icon_button_new ("jelly-new-tab-symbolic");
+
+  neo_header_add_back (bar, G_CALLBACK (on_back), NULL);
+  gtk_accessible_update_property (GTK_ACCESSIBLE (incognito), GTK_ACCESSIBLE_PROPERTY_LABEL, _ ("New incognito tab"), -1);
+  gtk_accessible_update_property (GTK_ACCESSIBLE (add), GTK_ACCESSIBLE_PROPERTY_LABEL, _ ("New tab"), -1);
   g_signal_connect_swapped (incognito, "clicked", G_CALLBACK (on_new_tab), GINT_TO_POINTER (TRUE));
   g_signal_connect_swapped (add, "clicked", G_CALLBACK (on_new_tab), GINT_TO_POINTER (FALSE));
-  gtk_box_append (GTK_BOX (actions), incognito);
-  gtk_box_append (GTK_BOX (actions), add);
-
-  GtkWidget *page = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_add_css_class (page, "nb-page");
-  gtk_widget_add_css_class (page, "nb-switcher");
-  GtkWidget *toolbar = nb_toolbar_new (_ ("Tabs"), 0, G_CALLBACK (on_up), NULL, actions);
-  nb->switcher_title = nb_toolbar_get_title (toolbar);
-  gtk_box_append (GTK_BOX (page), toolbar);
+  gtk_box_append (GTK_BOX (bar), incognito);
+  gtk_box_append (GTK_BOX (bar), add);
+  nb->switcher_title = neo_header_get_title (bar);
+  gtk_box_append (GTK_BOX (page), bar);
 
   GtkWidget *body = gtk_overlay_new ();
   gtk_widget_set_vexpand (body, TRUE);
   nb->switcher_grid = gtk_grid_new ();
-  gtk_widget_add_css_class (nb->switcher_grid, "nb-switcher-grid");
+  gtk_widget_add_css_class (nb->switcher_grid, "nb-tab-grid");
   gtk_grid_set_column_homogeneous (GTK_GRID (nb->switcher_grid), TRUE);
   gtk_grid_set_column_spacing (GTK_GRID (nb->switcher_grid), GRID_SPACING);
   gtk_grid_set_row_spacing (GTK_GRID (nb->switcher_grid), GRID_SPACING);
@@ -304,10 +305,8 @@ switcher_new (void)
   switcher_scroll = spongy_scroll_view_new ();
   spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (switcher_scroll), nb->switcher_grid);
   gtk_overlay_set_child (GTK_OVERLAY (body), switcher_scroll);
-  nb->switcher_empty = nb_label (_ ("No open tabs"), 14, "nb-empty-text", FALSE);
-  gtk_widget_set_valign (nb->switcher_empty, GTK_ALIGN_CENTER);
-  gtk_widget_set_halign (nb->switcher_empty, GTK_ALIGN_CENTER);
-  gtk_widget_set_can_target (nb->switcher_empty, FALSE);
+  nb->switcher_empty = neo_empty_new ("jelly-new-tab-symbolic", _ ("No open tabs"), _ ("New tab"),
+                                      G_CALLBACK (on_empty_new_tab), NULL);
   gtk_widget_set_visible (nb->switcher_empty, FALSE);
   gtk_overlay_add_overlay (GTK_OVERLAY (body), nb->switcher_empty);
   gtk_box_append (GTK_BOX (page), body);
@@ -402,7 +401,6 @@ nb_window_get (void)
     return nb->win;
   nb->quitting = FALSE;
   nb->win = neo_window_new (nb->gapp);
-  gtk_widget_add_css_class (nb->win, "nb");
   gtk_window_set_title (GTK_WINDOW (nb->win), _ ("Browser"));
   nb->root = gtk_stack_new ();
   gtk_stack_set_transition_type (GTK_STACK (nb->root), GTK_STACK_TRANSITION_TYPE_CROSSFADE);
