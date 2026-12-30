@@ -1,11 +1,9 @@
 /* «Behind the scenes» (msg-backstage.h). */
 #include "msg-backstage.h"
-#include "msg-action-bar.h"
 
 #include <glib/gi18n.h>
 #include <json-glib/json-glib.h>
 #include <neo.h>
-#include <spongy-gtk.h>
 
 #define CHAT_NAME  "org.minerva.Chat1"
 #define CHAT_PATH  "/org/minerva/Chat1"
@@ -23,7 +21,8 @@ struct _MsgBackstage {
   GCancellable *cancel;
   guint signal;
 
-  GtkWidget *box, *list, *empty;
+  GtkWidget *page, *content;
+  GtkWidget *list, *empty;     /* the list's alone */
   GHashTable *rows;            /* turn -> its GtkRevealer in the list */
 };
 
@@ -72,20 +71,6 @@ who (const char *source)
   return g_strdup_printf ("%s · %s", kind_label (kind), what);
 }
 
-static const char *
-state_mark (const char *state)
-{
-  if (g_strcmp0 (state, "done") == 0)
-    return "✓";
-  if (g_strcmp0 (state, "failed") == 0)
-    return "✕";
-  if (g_strcmp0 (state, "cut") == 0)
-    return "⏹";
-  if (g_strcmp0 (state, "lost") == 0)
-    return "⚠";
-  return "";
-}
-
 static char *
 clock_of (gint64 ms)
 {
@@ -100,7 +85,7 @@ clock_of (gint64 ms)
   return g_date_time_format (when, "%d/%m %H:%M");
 }
 
-/* "€0.0004", "free", "€?" (a model no ledger prices) */
+/* "€ 0.0004", "free", "€ ?" (a model no ledger prices); its space does not break */
 static char *
 cost_of (JsonObject *o)
 {
@@ -108,12 +93,12 @@ cost_of (JsonObject *o)
   gboolean priced = json_object_get_boolean_member_with_default (o, "priced", TRUE);
 
   if (!priced)
-    return g_strdup ("€ ?");
+    return g_strdup ("€ ?");
   if (eur <= 0)
     return g_strdup (_("free"));
   if (eur < 0.01)
-    return g_strdup_printf ("€ %.4f", eur);
-  return g_strdup_printf ("€ %.2f", eur);
+    return g_strdup_printf ("€ %.4f", eur);
+  return g_strdup_printf ("€ %.2f", eur);
 }
 
 static const char *
@@ -143,123 +128,109 @@ label (const char *text, const char *css, gboolean wrap)
     }
   else
     gtk_label_set_ellipsize (GTK_LABEL (l), PANGO_ELLIPSIZE_END);
-  if (css)
-    gtk_widget_add_css_class (l, css);
+  gtk_widget_add_css_class (l, css);
   return l;
 }
 
+/* how a turn, a tool or a model call went, as its row's badge */
 static GtkWidget *
-chip (const char *text, const char *css)
+state_badge (const char *state)
 {
-  GtkWidget *c = label (text, "msg-bs-chip", FALSE);
+  static const struct { const char *state, *icon, *tint; } badges[] = {
+    { "running", "content-loading-symbolic", "blue" }, { "done", "object-select-symbolic", "green" },
+    { "failed", "window-close-symbolic", "red" },      { "cut", "media-playback-stop-symbolic", "yellow" },
+    { "lost", "dialog-warning-symbolic", "orange" },
+  };
 
-  if (css)
-    gtk_widget_add_css_class (c, css);
-  return c;
+  for (guint i = 0; i < G_N_ELEMENTS (badges); i++)
+    if (g_strcmp0 (state, badges[i].state) == 0)
+      return neo_badge_new (badges[i].icon, badges[i].tint);
+  return neo_badge_new ("content-loading-symbolic", "grey");
 }
 
-/* the state at the row's end: a spinner while it runs, else its mark */
-static GtkWidget *
-state_widget (const char *state)
+/* a tool's or a call's state, in a turn's own words */
+static const char *
+outcome_of (JsonObject *o, gboolean done)
 {
-  GtkWidget *w;
-
-  if (g_strcmp0 (state, "running") == 0)
-    {
-      w = gtk_spinner_new ();
-      gtk_spinner_start (GTK_SPINNER (w));
-    }
-  else
-    {
-      g_autofree char *css = g_strdup_printf ("msg-bs-%s", state);
-
-      w = label (state_mark (state), "msg-bs-state", FALSE);
-      gtk_widget_add_css_class (w, css);
-    }
-  gtk_widget_set_valign (w, GTK_ALIGN_START);
-  return w;
+  return !done ? "running" : json_object_get_boolean_member_with_default (o, "ok", FALSE) ? "done" : "failed";
 }
 
-/* the chips under a turn: its models (short names), its tools ok or not, the model calls that failed, its cost */
-static GtkWidget *
-chips_of (JsonObject *o)
+/* what a turn took, in one line: its models (short names), its tools (✕ one that failed, … one still at work), the model
+ * calls that failed, its cost */
+static char *
+effort_of (JsonObject *o)
 {
-  GtkWidget *flow = gtk_flow_box_new ();
-  JsonArray *models = arr (o, "models");
-  JsonArray *tools = arr (o, "tools");
+  JsonArray *models = arr (o, "models"), *tools = arr (o, "tools");
   gint64 failed = json_object_get_int_member_with_default (o, "failed_calls", 0);
   g_autofree char *cost = cost_of (o);
+  g_autoptr(GString) line = g_string_new (NULL);
 
-  gtk_flow_box_set_selection_mode (GTK_FLOW_BOX (flow), GTK_SELECTION_NONE);
-  gtk_flow_box_set_max_children_per_line (GTK_FLOW_BOX (flow), 8);
-  gtk_flow_box_set_row_spacing (GTK_FLOW_BOX (flow), 4);
-  gtk_flow_box_set_column_spacing (GTK_FLOW_BOX (flow), 4);
-  gtk_widget_set_can_target (flow, FALSE);
   for (guint i = 0; models && i < json_array_get_length (models); i++)
     {
-      const char *m = json_array_get_string_element (models, i);
-      const char *slash = strrchr (m, '/');
+      const char *model = json_array_get_string_element (models, i), *slash = strrchr (model, '/');
 
-      gtk_flow_box_append (GTK_FLOW_BOX (flow), chip (slash ? slash + 1 : m, "msg-bs-model"));
+      g_string_append_printf (line, "%s · ", slash ? slash + 1 : model);
     }
   for (guint i = 0; tools && i < json_array_get_length (tools); i++)
     {
       JsonObject *t = json_array_get_object_element (tools, i);
-      gboolean done = json_object_get_boolean_member_with_default (t, "done", FALSE);
-      gboolean ok = json_object_get_boolean_member_with_default (t, "ok", FALSE);
-      g_autofree char *text = g_strdup_printf ("%s %s", str (t, "name"), done ? (ok ? "✓" : "✕") : "…");
+      const char *state = outcome_of (t, json_object_get_boolean_member_with_default (t, "done", FALSE));
 
-      gtk_flow_box_append (GTK_FLOW_BOX (flow), chip (text, done ? (ok ? "msg-bs-ok" : "msg-bs-err") : NULL));
+      g_string_append_printf (line, "%s%s · ", str (t, "name"),
+                              g_str_equal (state, "done") ? "" : g_str_equal (state, "failed") ? " ✕" : "…");
     }
   if (failed > 0)
-    {
-      g_autofree char *text = g_strdup_printf ("↻ %" G_GINT64_FORMAT, failed);
-
-      gtk_flow_box_append (GTK_FLOW_BOX (flow), chip (text, "msg-bs-retry"));
-    }
-  gtk_flow_box_append (GTK_FLOW_BOX (flow), chip (cost, "msg-bs-cost"));
-  return flow;
+    g_string_append_printf (line, "↻ %" G_GINT64_FORMAT " · ", failed);
+  g_string_append (line, cost);
+  return g_string_free (g_steal_pointer (&line), FALSE);
 }
 
 /* --- the list */
 
 static void on_row_clicked (GtkWidget *row, gpointer data);
 
-/* one turn's row: who and when, its state; what it was asked, what came of it; its chips */
+/* one turn's row: how it went; who and when; what it was asked, what came of it; what it took */
 static GtkWidget *
 row_content (JsonObject *o)
 {
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 4);
+  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 18);
+  GtkWidget *lines = gtk_box_new (GTK_ORIENTATION_VERTICAL, 2);
   GtkWidget *head = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
+  GtkWidget *badge = state_badge (str (o, "state"));
   g_autofree char *name = who (str (o, "source"));
   g_autofree char *time = clock_of (json_object_get_int_member_with_default (o, "started", 0));
-  GtkWidget *title = label (name, "msg-bs-who", FALSE);
+  g_autofree char *effort = effort_of (o);
+  GtkWidget *title = label (name, "neo-row-title", FALSE), *when = label (time, "neo-row-sub", FALSE);
   const char *request = str (o, "request"), *outcome = str (o, "outcome");
 
+  gtk_widget_set_valign (badge, GTK_ALIGN_START);
+  gtk_box_append (GTK_BOX (box), badge);
   gtk_widget_set_hexpand (title, TRUE);
+  gtk_label_set_ellipsize (GTK_LABEL (when), PANGO_ELLIPSIZE_NONE);
   gtk_box_append (GTK_BOX (head), title);
-  gtk_box_append (GTK_BOX (head), label (time, "msg-bs-time", FALSE));
-  gtk_box_append (GTK_BOX (head), state_widget (str (o, "state")));
-  gtk_box_append (GTK_BOX (box), head);
+  gtk_box_append (GTK_BOX (head), when);
+  gtk_box_append (GTK_BOX (lines), head);
   if (*request)
-    gtk_box_append (GTK_BOX (box), label (request, "msg-bs-request", FALSE));
+    gtk_box_append (GTK_BOX (lines), label (request, "neo-row-sub", FALSE));
   if (*outcome)
     {
-      GtkWidget *l = label (outcome, "msg-bs-outcome", FALSE);
+      gboolean bad = g_strcmp0 (str (o, "state"), "failed") == 0 || g_strcmp0 (str (o, "state"), "lost") == 0;
+      GtkWidget *l = label (outcome, bad ? "neo-danger" : "neo-row-sub", FALSE);
 
-      if (g_strcmp0 (str (o, "state"), "failed") == 0 || g_strcmp0 (str (o, "state"), "lost") == 0)
-        gtk_widget_add_css_class (l, "msg-bs-outcome-bad");
-      gtk_box_append (GTK_BOX (box), l);
+      gtk_widget_add_css_class (l, "msg-outcome");
+      gtk_box_append (GTK_BOX (lines), l);
     }
-  gtk_box_append (GTK_BOX (box), chips_of (o));
-  gtk_widget_add_css_class (box, "msg-bs-row");
+  gtk_box_append (GTK_BOX (lines), label (effort, "msg-status", TRUE));
+  gtk_widget_set_hexpand (lines, TRUE);
+  gtk_box_append (GTK_BOX (box), lines);
+  gtk_widget_add_css_class (box, "neo-row");
   return box;
 }
 
 static gboolean
 unflash (gpointer data)
 {
-  gtk_widget_remove_css_class (GTK_WIDGET (data), "msg-bs-flash");
+  gtk_widget_remove_css_class (GTK_WIDGET (data), "msg-flash");
   g_object_unref (data);
   return G_SOURCE_REMOVE;
 }
@@ -275,6 +246,7 @@ put_row (MsgBackstage *self, JsonObject *o, gboolean live)
   if (!*turn)
     return;
   g_object_set_data_full (G_OBJECT (row), "turn", g_strdup (turn), g_free);
+  gtk_widget_add_css_class (row, "msg-turn");
   {
     g_autofree char *name = who (str (o, "source"));
 
@@ -282,11 +254,13 @@ put_row (MsgBackstage *self, JsonObject *o, gboolean live)
   }
   g_signal_connect (row, "clicked", G_CALLBACK (on_row_clicked), self);
   gtk_widget_set_visible (self->empty, FALSE);
+  gtk_widget_set_visible (self->list, TRUE);
   if (revealer)
     gtk_revealer_set_child (GTK_REVEALER (revealer), row);
   else
     {
       revealer = gtk_revealer_new ();
+      gtk_widget_add_css_class (revealer, "neo-li");
       gtk_revealer_set_transition_type (GTK_REVEALER (revealer), GTK_REVEALER_TRANSITION_TYPE_SLIDE_DOWN);
       gtk_revealer_set_transition_duration (GTK_REVEALER (revealer), REVEAL_MS);
       gtk_revealer_set_child (GTK_REVEALER (revealer), row);
@@ -302,7 +276,7 @@ put_row (MsgBackstage *self, JsonObject *o, gboolean live)
   if (live)
     {
       /* what changed glows a moment: the owner sees it happen */
-      gtk_widget_add_css_class (row, "msg-bs-flash");
+      gtk_widget_add_css_class (row, "msg-flash");
       g_timeout_add (FLASH_MS, unflash, g_object_ref (row));
     }
 }
@@ -401,24 +375,33 @@ on_row_clicked (GtkWidget *row, gpointer data)
 
 /* --- one turn whole */
 
+/* a text the owner may copy, in a card under its heading */
 static void
-section (MsgBackstage *self, const char *title, GtkWidget *content)
+add_text (MsgBackstage *self, const char *title, const char *text)
 {
-  gtk_box_append (GTK_BOX (self->list), label (title, "msg-bs-section", FALSE));
-  gtk_box_append (GTK_BOX (self->list), content);
-}
+  GtkWidget *l = gtk_label_new (text), *row = gtk_list_box_row_new ();
 
-static GtkWidget *
-text_block (const char *text, const char *css)
-{
-  GtkWidget *l = label (text, "msg-bs-text", TRUE);
-
+  gtk_label_set_xalign (GTK_LABEL (l), 0);
+  gtk_label_set_wrap (GTK_LABEL (l), TRUE);
+  gtk_label_set_wrap_mode (GTK_LABEL (l), PANGO_WRAP_WORD_CHAR);
   gtk_label_set_selectable (GTK_LABEL (l), TRUE);
   /* copyable, but never selected whole by the focus the page gives its first label when it opens */
   gtk_widget_set_focusable (l, FALSE);
-  if (css)
-    gtk_widget_add_css_class (l, css);
-  return l;
+  gtk_widget_add_css_class (l, "msg-text");
+  gtk_list_box_row_set_child (GTK_LIST_BOX_ROW (row), l);
+  gtk_list_box_row_set_activatable (GTK_LIST_BOX_ROW (row), FALSE);
+  gtk_widget_add_css_class (row, "neo-row");
+  gtk_list_box_append (GTK_LIST_BOX (neo_group_new (self->content, title)), row);
+}
+
+/* a row of a turn's page: how it went, its name, the line under it */
+static GtkWidget *
+state_row (GtkWidget *group, const char *state, const char *title, const char *sub)
+{
+  GtkWidget *row = neo_row_new (group, NULL, NULL, title, sub);
+
+  neo_row_set_leading (row, state_badge (state));
+  return row;
 }
 
 static void
@@ -437,70 +420,61 @@ on_turn (GObject *source, GAsyncResult *res, gpointer data)
   if (!(root = parse (json)))
     return;
   o = json_node_get_object (root);
-  gtk_widget_set_visible (self->empty, FALSE);
   {
     g_autofree char *name = who (str (o, "source"));
-    g_autofree char *head = g_strdup_printf ("%s  %s", name, state_mark (str (o, "state")));
     g_autoptr(GDateTime) started = g_date_time_new_from_iso8601 (str (o, "started"), NULL);
-    g_autofree char *when = started ? g_date_time_format (started, "%d/%m %H:%M:%S") : g_strdup ("");
+    g_autofree char *when = started ? g_date_time_format (started, "%d/%m %H:%M:%S") : NULL;
 
-    gtk_box_append (GTK_BOX (self->list), label (head, "msg-bs-who", FALSE));
-    gtk_box_append (GTK_BOX (self->list), label (when, "msg-bs-time", FALSE));
+    state_row (neo_group_new (self->content, NULL), str (o, "state"), name, when);
   }
   if (*str (o, "text"))
-    section (self, _("Request"), text_block (str (o, "text"), NULL));
+    add_text (self, _("Request"), str (o, "text"));
   if (*str (o, "reply"))
-    section (self, _("Answer"), text_block (str (o, "reply"), NULL));
+    add_text (self, _("Answer"), str (o, "reply"));
   if (*str (o, "error"))
-    section (self, _("Error"), text_block (str (o, "error"), "msg-bs-outcome-bad"));
+    add_text (self, _("Error"), str (o, "error"));
   tools = arr (o, "tools");
   if (tools && json_array_get_length (tools) > 0)
     {
-      GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 6);
+      GtkWidget *group = neo_group_new (self->content, _("Tools"));
 
       for (guint i = 0; i < json_array_get_length (tools); i++)
         {
           JsonObject *t = json_array_get_object_element (tools, i);
-          gboolean ok = json_object_get_boolean_member_with_default (t, "ok", FALSE);
           gboolean done = json_object_get_boolean_member_with_default (t, "done", FALSE);
-          g_autofree char *name = g_strdup_printf ("%s %s", str (t, "name"), done ? (ok ? "✓" : "✕") : "…");
-          GtkWidget *c = chip (name, done ? (ok ? "msg-bs-ok" : "msg-bs-err") : NULL);
+          GtkWidget *sub = neo_row_get_sub (state_row (group, outcome_of (t, done), str (t, "name"), str (t, "result")));
 
-          gtk_widget_set_halign (c, GTK_ALIGN_START);
-          gtk_box_append (GTK_BOX (box), c);
-          if (*str (t, "result"))
-            gtk_box_append (GTK_BOX (box), text_block (str (t, "result"), "msg-bs-result"));
+          gtk_widget_add_css_class (sub, "neo-tabular");
+          gtk_label_set_selectable (GTK_LABEL (sub), TRUE);
+          gtk_widget_set_focusable (sub, FALSE);
         }
-      section (self, _("Tools"), box);
     }
   calls = arr (o, "calls");
   if (calls && json_array_get_length (calls) > 0)
     {
-      GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 4);
+      GtkWidget *group = neo_group_new (self->content, _("Models"));
 
       for (guint i = 0; i < json_array_get_length (calls); i++)
         {
           JsonObject *c = json_array_get_object_element (calls, i);
           gboolean ok = json_object_get_boolean_member_with_default (c, "ok", FALSE);
           g_autofree char *cost = cost_of (c);
-          g_autofree char *line = ok ? g_strdup_printf ("%s ✓  %" G_GINT64_FORMAT " → %" G_GINT64_FORMAT "  %s",
-                                                        str (c, "model"),
+          g_autofree char *line = ok ? g_strdup_printf ("%" G_GINT64_FORMAT " → %" G_GINT64_FORMAT " · %s",
                                                         json_object_get_int_member_with_default (c, "in", 0),
                                                         json_object_get_int_member_with_default (c, "out", 0), cost)
-                                     : g_strdup_printf ("%s ✕  %s", str (c, "model"), str (c, "why"));
+                                     : g_strdup (str (c, "why"));
 
-          gtk_box_append (GTK_BOX (box), label (line, ok ? "msg-bs-call" : "msg-bs-outcome-bad", TRUE));
+          state_row (group, outcome_of (c, TRUE), str (c, "model"), line);
         }
-      section (self, _("Models"), box);
     }
 }
 
 /* --- the page */
 
 static void
-on_up (MsgBackstage *self)
+on_back (GtkWidget *button, gpointer data)
 {
-  g_signal_emit (self, signals[CLOSED], 0);
+  g_signal_emit (data, signals[CLOSED], 0);
 }
 
 static void
@@ -518,7 +492,7 @@ msg_backstage_dispose (GObject *object)
   g_clear_pointer (&self->rows, g_hash_table_unref);
   g_clear_pointer (&self->destination, g_free);
   g_clear_pointer (&self->turn, g_free);
-  g_clear_pointer (&self->box, gtk_widget_unparent);
+  g_clear_pointer (&self->page, gtk_widget_unparent);
   G_OBJECT_CLASS (msg_backstage_parent_class)->dispose (object);
 }
 
@@ -544,32 +518,15 @@ msg_backstage_init (MsgBackstage *self)
 }
 
 static MsgBackstage *
-page (const char *destination, const char *turn, const char *title, const char *empty)
+page_new (const char *destination, const char *turn)
 {
   MsgBackstage *self = g_object_new (MSG_TYPE_BACKSTAGE, NULL);
-  GtkWidget *bar = msg_action_bar_new (TRUE, title);
-  GtkWidget *scroll = spongy_scroll_view_new ();
-  GtkWidget *content = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
   g_autoptr(GError) error = NULL;
 
   self->destination = g_strdup (destination);
   self->turn = g_strdup (turn);
-  self->box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_set_parent (self->box, GTK_WIDGET (self));
-  gtk_widget_add_css_class (self->box, "msg-page");
-  g_signal_connect_swapped (msg_action_bar_get_up (bar), "clicked", G_CALLBACK (on_up), self);
-  gtk_box_append (GTK_BOX (self->box), bar);
-
-  self->list = gtk_box_new (GTK_ORIENTATION_VERTICAL, turn ? 6 : 0);
-  gtk_widget_add_css_class (self->list, turn ? "msg-bs-turn" : "msg-bs-list");
-  self->empty = label (empty, "msg-bs-empty", TRUE);
-  gtk_label_set_xalign (GTK_LABEL (self->empty), 0.5);
-  gtk_box_append (GTK_BOX (content), self->empty);
-  gtk_box_append (GTK_BOX (content), self->list);
-  spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (scroll), content);
-  gtk_widget_set_vexpand (scroll, TRUE);
-  gtk_box_append (GTK_BOX (self->box), scroll);
-
+  self->page = neo_page_new (_("Behind the scenes"), G_CALLBACK (on_back), self, &self->content);
+  gtk_widget_set_parent (self->page, GTK_WIDGET (self));
   self->bus = g_bus_get_sync (G_BUS_TYPE_SESSION, NULL, &error);
   if (!self->bus)
     g_warning ("messaging: no session bus: %s", error->message);
@@ -579,7 +536,15 @@ page (const char *destination, const char *turn, const char *title, const char *
 GtkWidget *
 msg_backstage_new (const char *destination)
 {
-  MsgBackstage *self = page (destination, NULL, _("Behind the scenes"), _("Nothing behind the scenes yet"));
+  MsgBackstage *self = page_new (destination, NULL);
+
+  self->empty = neo_empty_new ("messaging-backstage-symbolic", _("Nothing behind the scenes yet"), NULL, NULL, NULL);
+  gtk_box_append (GTK_BOX (self->content), self->empty);
+  self->list = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  gtk_widget_add_css_class (self->list, "neo-list");
+  gtk_widget_set_overflow (self->list, GTK_OVERFLOW_HIDDEN);
+  gtk_widget_set_visible (self->list, FALSE);
+  gtk_box_append (GTK_BOX (self->content), self->list);
 
   if (self->bus)
     {
@@ -595,9 +560,8 @@ msg_backstage_new (const char *destination)
 GtkWidget *
 msg_backstage_new_turn (const char *destination, const char *turn)
 {
-  MsgBackstage *self = page (destination, turn, _("Behind the scenes"), "");
+  MsgBackstage *self = page_new (destination, turn);
 
-  gtk_widget_set_visible (self->empty, FALSE);
   if (self->bus)
     g_dbus_connection_call (self->bus, CHAT_NAME, CHAT_PATH, CHAT_IFACE, "BackstageTurn",
                             g_variant_new ("(ssb)", destination, turn, FALSE), G_VARIANT_TYPE ("(s)"),

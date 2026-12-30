@@ -2,36 +2,16 @@
 #include "msg-bubble.h"
 
 #include <math.h>
-#include <neo.h>
 
-#define RADIUS 28               /* message_bubble_*_no_arrow */
 #define SNAP 20                 /* message_bubble_width_snap */
 #define MIN_HEIGHT 48
 
 struct _MsgBubble {
   GtkWidget parent;
   GtkWidget *child;
-  GdkRGBA color;
-  int max_width;
 };
 
 G_DEFINE_FINAL_TYPE (MsgBubble, msg_bubble, GTK_TYPE_WIDGET)
-
-void
-msg_bubble_set_color (MsgBubble *self, const GdkRGBA *color)
-{
-  self->color = *color;
-  gtk_widget_queue_draw (GTK_WIDGET (self));
-}
-
-void
-msg_bubble_set_max_width (MsgBubble *self, int max_width)
-{
-  if (self->max_width == max_width)
-    return;
-  self->max_width = max_width;
-  gtk_widget_queue_resize (GTK_WIDGET (self));
-}
 
 static void
 msg_bubble_measure (GtkWidget *widget, GtkOrientation orientation, int for_size, int *min, int *nat,
@@ -47,12 +27,9 @@ msg_bubble_measure (GtkWidget *widget, GtkOrientation orientation, int for_size,
        * width at the row's height; passing that height on makes every wrapping label search the narrowest width
        * that fits it (GtkLabel's width-for-height, a full Pango relayout per step), about 30 relayouts per message */
       gtk_widget_measure (self->child, orientation, -1, &child_min, &child_nat, NULL, NULL);
-      /* MessageBubbleBackground.onMeasure: the width rounded up to the snap, within the most it may take */
-      child_nat = (int) ceil (child_nat / (double) SNAP) * SNAP;
-      if (self->max_width > 0)
-        child_nat = MIN (child_nat, self->max_width);
-      *min = MIN (child_min, child_nat);
-      *nat = MAX (*min, child_nat);
+      /* MessageBubbleBackground.onMeasure: the width rounded up to the snap */
+      *min = child_min;
+      *nat = (int) ceil (child_nat / (double) SNAP) * SNAP;
     }
   else
     {
@@ -76,25 +53,6 @@ msg_bubble_size_allocate (GtkWidget *widget, int width, int height, int baseline
 }
 
 static void
-msg_bubble_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
-{
-  MsgBubble *self = MSG_BUBBLE (widget);
-  GskRoundedRect shape;
-
-  gsk_rounded_rect_init_from_rect (&shape, &GRAPHENE_RECT_INIT (0, 0, gtk_widget_get_width (widget),
-                                                                gtk_widget_get_height (widget)), RADIUS);
-  /* the CSS background is drawn already: messaging.css's bubbles in the stock look, a card of the shared look language
-   * in a theme look (neo-look.css). A contact's own colour is the stock look's alone */
-  if (self->color.alpha > 0 && !neo_theme_look ())
-    {
-      gtk_snapshot_push_rounded_clip (snapshot, &shape);
-      gtk_snapshot_append_color (snapshot, &self->color, &shape.bounds);
-      gtk_snapshot_pop (snapshot);
-    }
-  gtk_widget_snapshot_child (widget, self->child, snapshot);
-}
-
-static void
 msg_bubble_dispose (GObject *object)
 {
   g_clear_pointer (&MSG_BUBBLE (object)->child, gtk_widget_unparent);
@@ -110,7 +68,6 @@ msg_bubble_class_init (MsgBubbleClass *klass)
   widget_class->get_request_mode = msg_bubble_get_request_mode;
   widget_class->measure = msg_bubble_measure;
   widget_class->size_allocate = msg_bubble_size_allocate;
-  widget_class->snapshot = msg_bubble_snapshot;
   gtk_widget_class_set_css_name (widget_class, "msg-bubble");
 }
 

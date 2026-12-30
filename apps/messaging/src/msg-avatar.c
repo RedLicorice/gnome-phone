@@ -1,5 +1,6 @@
 /* Messaging's avatar (msg-avatar.h). */
 #include "msg-avatar.h"
+#include "msg-people.h"
 
 #include <math.h>
 #include <neo.h>
@@ -20,12 +21,6 @@ struct _MsgAvatar {
 };
 
 G_DEFINE_FINAL_TYPE (MsgAvatar, msg_avatar, GTK_TYPE_WIDGET)
-
-GdkRGBA
-msg_avatar_color (const char *name)
-{
-  return neo_tint_color (neo_tint_name (name));
-}
 
 static void
 clear_people (MsgAvatar *self)
@@ -58,12 +53,15 @@ msg_avatar_set_person (MsgAvatar *self, const char *name, const char *identifier
 }
 
 void
-msg_avatar_set_group (MsgAvatar *self, const char * const *names, const char * const *identifiers,
-                      GBytes * const *photos)
+msg_avatar_set_people (MsgAvatar *self, const GPtrArray *people)
 {
   clear_people (self);
-  for (int i = 0; names && names[i] && i < MAX_PEOPLE; i++, self->count++)
-    set_one (&self->people[i], names[i], identifiers ? identifiers[i] : NULL, photos ? photos[i] : NULL);
+  for (; self->count < MAX_PEOPLE && self->count < (int) people->len; self->count++)
+    {
+      const MsgPerson *person = people->pdata[self->count];
+
+      set_one (&self->people[self->count], person->name, person->identifier, person->photo);
+    }
   gtk_widget_queue_draw (GTK_WIDGET (self));
 }
 
@@ -93,20 +91,12 @@ msg_avatar_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
 
   if (self->checked)
     {
-      /* picked: the main action's disc with a check on it */
-      GdkRGBA accent = neo_accent_fill (), white = neo_color (NEO_ON_PRIMARY);
       GskRoundedRect disc;
+      GdkRGBA ink;
 
       gsk_rounded_rect_init_from_rect (&disc, &GRAPHENE_RECT_INIT (0, 0, w, w), w / 2);
-      if (neo_theme_is_glass ())
-        neo_glass_append (snapshot, &disc, 1);
-      else
-        {
-          gtk_snapshot_push_rounded_clip (snapshot, &disc);
-          gtk_snapshot_append_color (snapshot, &accent, &disc.bounds);
-          gtk_snapshot_pop (snapshot);
-        }
-      neo_snapshot_icon (snapshot, widget, "messaging-checkmark-symbolic", w / 4, w / 4, w / 2, &white);
+      ink = neo_toggle_append (snapshot, &disc, TRUE);
+      neo_snapshot_icon (snapshot, widget, "object-select-symbolic", w / 4, w / 4, w / 2, &ink);
       return;
     }
   switch (self->count)

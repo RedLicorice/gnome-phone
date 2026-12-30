@@ -1,22 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- the app's stylesheet, its images and its icons (data/icons, from the Messaging's vector drawables),
+<!-- the app's stylesheet, and its icons (data/icons, from the Messaging's vector drawables),
      where GtkApplication looks for icons: the resource base path + /icons -->
 <gresources>
   <gresource prefix="/de/yesman/Messaging">
     <file>messaging.css</file>
-    <file alias="images/ic_failed_status_red.png">images/ic_failed_status_red.png</file>
-    <file alias="images/ic_oobe_conv_list.png">images/ic_oobe_conv_list.png</file>
-    <file alias="images/ic_oobe_freq_list.png">images/ic_oobe_freq_list.png</file>
-    <file alias="images/ic_sms_delivery_ok.png">images/ic_sms_delivery_ok.png</file>
     <file alias="icons/scalable/actions/messaging-archive-symbolic.svg">icons/messaging-archive-symbolic.svg</file>
-    <file alias="icons/scalable/actions/messaging-arrow-back-symbolic.svg">icons/messaging-arrow-back-symbolic.svg</file>
     <file alias="icons/scalable/actions/messaging-attachment-symbolic.svg">icons/messaging-attachment-symbolic.svg</file>
-    <file alias="icons/scalable/actions/messaging-back-symbolic.svg">icons/messaging-back-symbolic.svg</file>
     <file alias="icons/scalable/actions/messaging-backstage-symbolic.svg">icons/messaging-backstage-symbolic.svg</file>
     <file alias="icons/scalable/actions/messaging-block-symbolic.svg">icons/messaging-block-symbolic.svg</file>
     <file alias="icons/scalable/actions/messaging-cancel-symbolic.svg">icons/messaging-cancel-symbolic.svg</file>
-    <file alias="icons/scalable/actions/messaging-checkmark-circle-symbolic.svg">icons/messaging-checkmark-circle-symbolic.svg</file>
-    <file alias="icons/scalable/actions/messaging-checkmark-symbolic.svg">icons/messaging-checkmark-symbolic.svg</file>
     <file alias="icons/scalable/actions/messaging-copy-symbolic.svg">icons/messaging-copy-symbolic.svg</file>
     <file alias="icons/scalable/actions/messaging-delete-symbolic.svg">icons/messaging-delete-symbolic.svg</file>
     <file alias="icons/scalable/actions/messaging-dialpad-symbolic.svg">icons/messaging-dialpad-symbolic.svg</file>
@@ -28,8 +20,6 @@
     <file alias="icons/scalable/actions/messaging-person-symbolic.svg">icons/messaging-person-symbolic.svg</file>
     <file alias="icons/scalable/actions/messaging-phone-symbolic.svg">icons/messaging-phone-symbolic.svg</file>
     <file alias="icons/scalable/actions/messaging-send-symbolic.svg">icons/messaging-send-symbolic.svg</file>
-    <file alias="icons/scalable/actions/messaging-share-symbolic.svg">icons/messaging-share-symbolic.svg</file>
-    <file alias="icons/scalable/actions/messaging-sms-symbolic.svg">icons/messaging-sms-symbolic.svg</file>
     <file alias="icons/scalable/actions/messaging-unarchive-symbolic.svg">icons/messaging-unarchive-symbolic.svg</file>
   </gresource>
 </gresources>

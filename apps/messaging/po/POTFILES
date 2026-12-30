@@ -5,7 +5,7 @@ src/conversation-list.c
 src/conversation-view.c
 src/msg-backstage.c
 src/messaging-window.c
-src/msg-action-bar.c
+src/msg-ui.c
 src/msg-add-contact.c
 src/msg-dates.c
 src/msg-settings.c
