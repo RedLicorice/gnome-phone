@@ -222,7 +222,9 @@ neo_dialog_init (NeoDialog *self)
 
   self->title = gtk_label_new (NULL);
   gtk_label_set_xalign (GTK_LABEL (self->title), 0);
+  /* a file's name is one long word: it breaks, and never widens the card past the window */
   gtk_label_set_wrap (GTK_LABEL (self->title), TRUE);
+  gtk_label_set_wrap_mode (GTK_LABEL (self->title), PANGO_WRAP_WORD_CHAR);
   gtk_widget_add_css_class (self->title, "neo-dialog-title");
   gtk_widget_set_visible (self->title, FALSE);
   gtk_box_append (GTK_BOX (self->card), self->title);
@@ -230,6 +232,7 @@ neo_dialog_init (NeoDialog *self)
   self->message = gtk_label_new (NULL);
   gtk_label_set_xalign (GTK_LABEL (self->message), 0);
   gtk_label_set_wrap (GTK_LABEL (self->message), TRUE);
+  gtk_label_set_wrap_mode (GTK_LABEL (self->message), PANGO_WRAP_WORD_CHAR);
   gtk_widget_add_css_class (self->message, "neo-dialog-message");
   gtk_widget_set_visible (self->message, FALSE);
   gtk_box_append (GTK_BOX (self->card), self->message);
@@ -285,9 +288,10 @@ neo_dialog_add_button (NeoDialog *self, const char *label, int response)
   GtkWidget *button = neo_text_button_new (label);
   GtkLabel *text = GTK_LABEL (gtk_widget_get_first_child (button));
 
-  /* what a button does is read whole: words over two lines rather than cut */
+  /* what a button does is read whole: words over two lines rather than cut, on one while there is room */
   gtk_label_set_ellipsize (text, PANGO_ELLIPSIZE_NONE);
   gtk_label_set_wrap (text, TRUE);
+  gtk_label_set_natural_wrap_mode (text, GTK_NATURAL_WRAP_NONE);
   gtk_label_set_justify (text, GTK_JUSTIFY_CENTER);
   g_object_set_data (G_OBJECT (button), "neo-response", GINT_TO_POINTER (response));
   g_signal_connect (button, "clicked", G_CALLBACK (on_button), self);
