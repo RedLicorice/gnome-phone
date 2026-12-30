@@ -288,6 +288,9 @@ neo_dialog_add_button (NeoDialog *self, const char *label, int response)
   /* what a button does is read whole: words over two lines rather than cut */
   gtk_label_set_ellipsize (text, PANGO_ELLIPSIZE_NONE);
   gtk_label_set_wrap (text, TRUE);
+  /* only where it has to: a button 48 px tall has room for two lines, and a label asked for its width at that height
+   * would take the narrow one */
+  gtk_label_set_natural_wrap_mode (text, GTK_NATURAL_WRAP_NONE);
   gtk_label_set_justify (text, GTK_JUSTIFY_CENTER);
   g_object_set_data (G_OBJECT (button), "neo-response", GINT_TO_POINTER (response));
   g_signal_connect (button, "clicked", G_CALLBACK (on_button), self);
