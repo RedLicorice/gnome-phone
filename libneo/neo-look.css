@@ -134,7 +134,8 @@ switch slider {
 .neo-nav-label { font-size: 9pt; font-weight: 600; }
 
 /* --- over a picture, by day as by night */
-window.neo .neo-over-photo .neo-icon-button, window.neo .neo-over-photo .neo-icon-button image { color: white; }
+window.neo .neo-over-photo .neo-icon-button, window.neo .neo-over-photo .neo-icon-button image,
+window.neo .neo-over-photo .neo-text-button, window.neo .neo-over-photo .neo-text-button label { color: white; }
 
 /* ==== the stock look: Settings' white cards on grey, dark grey ones on black, coloured badges ==== */
 
