@@ -9,7 +9,6 @@
  * The reminders are not here: the reminder service notifies for them, and wakes the phone for them, whether or not
  * this app runs. */
 #include "cal-alert-page.h"
-#include "cal-colors.h"
 #include "cal-store.h"
 #include "cal-window.h"
 
@@ -20,89 +19,23 @@
 #define APP_ID "de.yesman.Calendar"
 
 static GSettings *settings;
-static GSettings *interface;            /* org.gnome.desktop.interface, where installed: "System default" */
 static CalStore *store;
 
 static void
 load_style (void)
 {
-  /* the app's sheet, then the pickers', the search screen's and the account screens' over it */
-  static const char *sheets[] = { "calendar.css", "calendar-pickers.css", "calendar-search.css",
-                                  "calendar-accounts.css", "calendar-recurrence.css", "calendar-alerts.css" };
+  g_autoptr(GtkCssProvider) provider = gtk_css_provider_new ();
 
-  for (guint i = 0; i < G_N_ELEMENTS (sheets); i++)
-    {
-      GtkCssProvider *provider = gtk_css_provider_new ();
-      g_autofree char *path = g_strconcat ("/de/yesman/Calendar/", sheets[i], NULL);
-
-      gtk_css_provider_load_from_resource (provider, path);
-      /* over libneo's, which is at APPLICATION priority too: the later provider wins at equal priority */
-      gtk_style_context_add_provider_for_display (gdk_display_get_default (), GTK_STYLE_PROVIDER (provider),
-                                                  GTK_STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
-      g_object_unref (provider);
-    }
-}
-
-/* Theme (DynamicTheme.applyTheme): light, dark, or the system's, read where GNOME keeps it (color-scheme
- * "prefer-dark"; "default" and "prefer-light" are light, as Android's day mode); Pure black night mode makes a dark
- * look the black one. Etar recreates its activities on a change; here every window is redrawn in the new colours. */
-static void
-apply_look (GApplication *app)
-{
-  g_autofree char *theme = g_settings_get_string (settings, "theme");
-  g_autofree char *scheme = interface ? g_settings_get_string (interface, "color-scheme") : NULL;
-  gboolean dark = g_str_equal (theme, "dark")
-                  || (g_str_equal (theme, "system") && g_strcmp0 (scheme, "prefer-dark") == 0);
-  CalLook look = !dark ? CAL_LOOK_LIGHT : g_settings_get_boolean (settings, "pure-black") ? CAL_LOOK_BLACK
-                                                                                            : CAL_LOOK_DARK;
-  gboolean light = !neo_theme_look () && g_str_equal (theme, "light");
-  static gboolean applied;
-
-  const char *neo = neo_theme_look ();
-  static const char *applied_neo;
-
-  if (applied && look == cal_palette_look () && light == cal_theme_light && neo == applied_neo)
-    return;
-  applied = TRUE;
-  applied_neo = neo;
-  cal_theme_light = light;
-  cal_palette_set (look);
-  for (GList *l = gtk_application_get_windows (GTK_APPLICATION (app)); l; l = l->next)
-    cal_palette_restyle (l->data);
-}
-
-/* the Neo look changed (libneo): the palette follows it, live */
-static void
-on_neo_look_changed (gpointer app)
-{
-  apply_look (app);
-}
-
-static void
-on_look_changed (GSettings *source, const char *key, gpointer app)
-{
-  apply_look (app);
+  gtk_css_provider_load_from_resource (provider, "/de/yesman/Calendar/calendar.css");
+  gtk_style_context_add_provider_for_display (gdk_display_get_default (), GTK_STYLE_PROVIDER (provider),
+                                              GTK_STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
 }
 
 static void
 on_startup (GApplication *app, gpointer data)
 {
-  GSettingsSchemaSource *schemas = g_settings_schema_source_get_default ();
-  g_autoptr(GSettingsSchema) schema = schemas ? g_settings_schema_source_lookup (schemas,
-                                                                                 "org.gnome.desktop.interface", TRUE)
-                                              : NULL;
-
   neo_init ();
   load_style ();
-  if (schema && g_settings_schema_has_key (schema, "color-scheme"))
-    {
-      interface = g_settings_new ("org.gnome.desktop.interface");
-      g_signal_connect (interface, "changed::color-scheme", G_CALLBACK (on_look_changed), app);
-    }
-  g_signal_connect (settings, "changed::theme", G_CALLBACK (on_look_changed), app);
-  g_signal_connect (settings, "changed::pure-black", G_CALLBACK (on_look_changed), app);
-  neo_on_look_changed (on_neo_look_changed, app);
-  apply_look (app);
   store = cal_store_new (FALSE);
   cal_store_enable_minerva (store);   /* the harness scheduler as the "Minerva" calendar, when minerva-config is here */
 }
@@ -111,7 +44,6 @@ static void
 on_shutdown (GApplication *app, gpointer data)
 {
   g_clear_object (&store);
-  g_clear_object (&interface);
 }
 
 static GtkWidget *

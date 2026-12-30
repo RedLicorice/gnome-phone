@@ -2,6 +2,7 @@
 #include "day-view.h"
 #include "cal-colors.h"
 #include "cal-format.h"
+#include "cal-text.h"
 
 #include <glib/gi18n.h>
 #include <math.h>
@@ -10,11 +11,10 @@
 
 /* --- dimensions, dp (V/dimens.xml; E/DayView.java:114-451). Etar scales most of them by the density itself and
  * keeps HOUR_GAP and DAY_GAP at 1 device pixel: `px` below. */
-#define MULTI_DAY_HEADER_HEIGHT 48.0    /* day_header_height */
-#define DAY_HEADER_BOTTOM_MARGIN 4.0    /* day_header_bottom_margin */
-#define DAY_HEADER_RIGHT_MARGIN 4.0     /* the labels' left inset in their column */
-#define DATE_HEADER_FONT_SIZE 16.0      /* date_header_text_size */
-#define DAY_HEADER_FONT_SIZE 11.0       /* day_label_text_size */
+#define HEADER_PAD 4.0                  /* the week's header: a weekday over its date, today's date in a disc */
+#define DATE_HEADER_FONT_SIZE 16.0
+#define DATE_DISC_PAD 4.0               /* around the date */
+#define DAY_HEADER_FONT_SIZE 11.0
 #define HOURS_TEXT_SIZE 12.0
 #define HOURS_LEFT_MARGIN 4.0
 #define HOURS_RIGHT_MARGIN 4.0
@@ -32,11 +32,10 @@
 #define ALLDAY_TOP_MARGIN 1.0
 #define MIN_HOURS_HEIGHT 180.0
 #define EXPAND_ALL_DAY_BOTTOM_MARGIN 8.0        /* all_day_bottom_margin */
-#define EVENT_SQUARE_WIDTH 10.0
 #define EVENT_RECT_STROKE_WIDTH 2.0
-#define EVENT_LINE_PADDING 4.0
-#define CURRENT_TIME_LINE_SIDE_BUFFER 4.0
-#define CURRENT_TIME_LINE_TOP_OFFSET 2.0
+#define EVENT_RADIUS 5.0
+#define NOW_LINE_HEIGHT 2.0
+#define NOW_LINE_DOT 8.0                /* at the line's start */
 #define NEW_EVENT_MARGIN 4.0
 #define NEW_EVENT_WIDTH 2.0
 #define NEW_EVENT_MAX_LENGTH 16.0
@@ -75,7 +74,7 @@ struct _CalDayView {
 
   gboolean has_selection, selection_all_day;
   int selection_day, selection_hour;
-  CalEvent *clicked;            /* flashing #8033B5E5 before its info opens */
+  CalEvent *clicked;            /* in the accent for a moment before its info opens */
   guint click_timeout;
 
   TouchMode touch;
@@ -87,6 +86,7 @@ struct _CalDayView {
   double page_from, page_to;
   double pinch_cell_height, pinch_focus;
 
+  double text_scale;            /* the owner's font size over the default one */
   double hours_text_width;      /* the widest hour label, unrounded (dp) */
   PangoLayout *hour_layouts[24];
   gboolean hours_24;
@@ -98,28 +98,12 @@ G_DEFINE_FINAL_TYPE (CalDayView, cal_day_view, GTK_TYPE_WIDGET)
 enum { EVENT_ACTIVATED, CREATE_EVENT, DAY_ACTIVATED, PAGE, CELL_HEIGHT_CHANGED, N_SIGNALS };
 static guint signals[N_SIGNALS];
 
-/* --- fonts: DayView's Paint draws Roboto as asked, Regular or Bold; the Bold-text setting is TextView's and does
- * not reach a canvas (measured: the hour labels are Regular on the still) */
-
-static PangoFontDescription *
-font (double size, int weight)
-{
-  PangoFontDescription *description = pango_font_description_from_string ("Neo Roboto, Roboto");
-
-  pango_font_description_set_absolute_size (description, size * PANGO_SCALE);
-  pango_font_description_set_weight (description, weight);
-  return description;
-}
+/* --- text, its @size at the owner's font size */
 
 static PangoLayout *
 make_layout (CalDayView *self, const char *text, double size, int weight)
 {
-  PangoLayout *layout = gtk_widget_create_pango_layout (GTK_WIDGET (self), text);
-  PangoFontDescription *description = font (size, weight);
-
-  pango_layout_set_font_description (layout, description);
-  pango_font_description_free (description);
-  return layout;
+  return cal_text_layout (GTK_WIDGET (self), text, size * self->text_scale, weight);
 }
 
 /* Paint.FontMetrics bottom − top + 1, as DayView measures its event font: Roboto's bounding box is 1.327 em */
@@ -169,6 +153,13 @@ page_all_day_rows (CalDayView *self, int first_day)
   return rows;
 }
 
+/* today's disc in the week's header, with room for two digits */
+static double
+date_disc (CalDayView *self)
+{
+  return ceil (DATE_HEADER_FONT_SIZE * self->text_scale * 1.2) + 2 * DATE_DISC_PAD;
+}
+
 static void
 measure_page (CalDayView *self, int first_day, Metrics *m)
 {
@@ -178,14 +169,21 @@ measure_page (CalDayView *self, int first_day, Metrics *m)
   m->px = 1.0 / MAX (scale, 1);
   m->width = gtk_widget_get_width (GTK_WIDGET (self));
   m->height = gtk_widget_get_height (GTK_WIDGET (self));
-  m->header_height = self->num_days > 1 ? MULTI_DAY_HEADER_HEIGHT : 0;
+  m->header_height = 0;
+  if (self->num_days > 1)
+    {
+      double name;
+
+      cal_paint_line (DAY_HEADER_FONT_SIZE * self->text_scale, scale, NULL, &name);
+      m->header_height = 2 * HEADER_PAD + name + date_disc (self);
+    }
   /* computeMaxStringWidth rounds the widest label to a whole device pixel: 127 px measured, where a width rounded
    * up to a whole dp made it 129 */
   m->hours_width = HOURS_LEFT_MARGIN + round (self->hours_text_width * MAX (scale, 1)) * m->px + HOURS_RIGHT_MARGIN;
   m->pitch = self->cell_height + m->px;
   m->event_text_size = self->num_days > 1 ? WEEK_EVENT_TEXT_SIZE : DAY_EVENT_TEXT_SIZE;
   /* MIN_EVENT_HEIGHT: a line of event text and its margins (E/DayView.java:753) */
-  m->min_unexpanded = event_font_height (m->event_text_size, m->px) + EVENT_RECT_TOP_MARGIN
+  m->min_unexpanded = event_font_height (m->event_text_size * self->text_scale, m->px) + EVENT_RECT_TOP_MARGIN
                       + 2 * EVENT_TEXT_VERTICAL_MARGIN + ALL_DAY_EVENT_RECT_BOTTOM_MARGIN;
 
   /* shrink to fit, but at least two events */
@@ -228,6 +226,7 @@ update_hour_labels (CalDayView *self)
   double widest = 0;
   const char *wide[] = { "12 AM", "12 PM", "22:00" };
 
+  self->text_scale = cal_text_size (GTK_WIDGET (self), 1);
   self->hours_24 = cal_format_uses_24h ();
   for (int hour = 0; hour < 24; hour++)
     {
@@ -236,13 +235,13 @@ update_hour_labels (CalDayView *self)
                                                                 hour < 12 ? "AM" : "PM");
 
       g_clear_object (&self->hour_layouts[hour]);
-      self->hour_layouts[hour] = make_layout (self, text, HOURS_TEXT_SIZE, PANGO_WEIGHT_NORMAL);
+      self->hour_layouts[hour] = make_layout (self, text, HOURS_TEXT_SIZE, 500);
     }
   /* mHoursWidth: the margins and the widest label, the 12-hour ones included whatever the setting
    * (computeMaxStringWidth over "12 AM", "12 PM" and "22:00"; measured 127 px) */
   for (guint i = 0; i < G_N_ELEMENTS (wide); i++)
     {
-      g_autoptr(PangoLayout) layout = make_layout (self, wide[i], HOURS_TEXT_SIZE, PANGO_WEIGHT_NORMAL);
+      g_autoptr(PangoLayout) layout = make_layout (self, wide[i], HOURS_TEXT_SIZE, 500);
       PangoRectangle logical;
 
       pango_layout_get_extents (layout, NULL, &logical);
@@ -254,28 +253,19 @@ update_hour_labels (CalDayView *self)
 /* --- drawing */
 
 static void
-fill (GtkSnapshot *snapshot, guint32 argb, double x, double y, double w, double h)
+fill (GtkSnapshot *snapshot, GdkRGBA color, double x, double y, double w, double h)
 {
-  GdkRGBA rgba = cal_argb (argb);
-
   if (w > 0 && h > 0)
-    gtk_snapshot_append_color (snapshot, &rgba, &GRAPHENE_RECT_INIT (x, y, w, h));
+    gtk_snapshot_append_color (snapshot, &color, &GRAPHENE_RECT_INIT (x, y, w, h));
 }
 
 static void
-draw_text (GtkSnapshot *snapshot, PangoLayout *layout, double x, double baseline, guint32 argb)
+draw_text (GtkSnapshot *snapshot, PangoLayout *layout, double x, double baseline, GdkRGBA color)
 {
-  GdkRGBA rgba = cal_argb (argb);
-
-  gtk_snapshot_save (snapshot);
-  gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT (x, baseline - pango_layout_get_baseline (layout)
-                                                                         / (double) PANGO_SCALE));
-  gtk_snapshot_append_layout (snapshot, layout, &rgba);
-  gtk_snapshot_restore (snapshot);
+  cal_text_draw (snapshot, layout, x, baseline, 0, &color);
 }
 
-/* the event's text, DayView.getEventLayout: the title bold, a space, the place; wrapped to the rect, and only the
- * lines that fit whole (drawEventText); centred vertically in the all-day area */
+/* the event's text: the title bold, a space, the place; centred vertically in the all-day area */
 static void
 draw_event_text (CalDayView *self, GtkSnapshot *snapshot, const Metrics *m, CalEvent *event, double left,
                  double top, double right, double bottom, gboolean center)
@@ -285,20 +275,17 @@ draw_event_text (CalDayView *self, GtkSnapshot *snapshot, const Metrics *m, CalE
   /* a cancelled event's title struck through (setStrikeThruText; the place too, as the paint draws both) */
   g_autofree char *markup = g_strdup_printf ("%s<b>%s</b>%s%s%s", event->cancelled ? "<s>" : "", title,
                                              place ? " " : "", place ? place : "", event->cancelled ? "</s>" : "");
-  guint32 display = 0xff000000 | cal_event_display_color (event);
-  /* the text: an unanswered invitation's in the event's colour, any other adaptive (white, or with real event
-   * colours black or white by the colour's brightness); a declined event's alpha Etar sets is undone by the
-   * setColor after it */
-  guint32 text = event->self_status == CAL_STATUS_INVITED
-                 ? (cal_adaptive_text_color (0xffffffff, display) & 0xff000000) | (display & 0xffffff)
-                 : cal_adaptive_text_color (0xffffffff, display);
+  /* over the event's own colour, black or white by its brightness (or white over the darkened one); an unanswered
+   * invitation's or a faded one's stands on the look's ground */
+  GdkRGBA color = event->self_status == CAL_STATUS_INVITED || cal_event_faded (event)
+                  ? cal_ink () : cal_argb (cal_adaptive_text_color (0xffffffff, cal_event_display_color (event)));
   g_autoptr(PangoLayout) layout = NULL;
-  PangoLayoutIter *iter;
-  double width = right - left, height = bottom - top, fits = 0;
+  PangoRectangle logical;
+  double width = right - left, height = bottom - top, fits;
 
   if (width < MIN_CELL_WIDTH_FOR_TEXT || height <= 0)
     return;
-  layout = make_layout (self, NULL, m->event_text_size, PANGO_WEIGHT_NORMAL);
+  layout = make_layout (self, NULL, m->event_text_size, 500);
   pango_layout_set_markup (layout, markup, -1);
   {
     /* StaticLayout's default hyphenation is NONE: a word too long for the line breaks without a hyphen */
@@ -311,28 +298,16 @@ draw_event_text (CalDayView *self, GtkSnapshot *snapshot, const Metrics *m, CalE
   }
   pango_layout_set_width (layout, (int) (width * PANGO_SCALE));
   pango_layout_set_wrap (layout, PANGO_WRAP_WORD_CHAR);
-  iter = pango_layout_get_iter (layout);
-  do
-    {
-      PangoRectangle line;
-
-      pango_layout_iter_get_line_extents (iter, NULL, &line);
-      if ((line.y + line.height) / (double) PANGO_SCALE <= height)
-        fits = (line.y + line.height) / (double) PANGO_SCALE;
-      else
-        break;
-    }
-  while (pango_layout_iter_next_line (iter));
-  pango_layout_iter_free (iter);
-  if (fits <= 0)
+  /* as many lines as there is room for, the last one with an ellipsis when there is more */
+  pango_layout_set_height (layout, (int) (height * PANGO_SCALE));
+  pango_layout_set_ellipsize (layout, PANGO_ELLIPSIZE_END);
+  pango_layout_get_extents (layout, NULL, &logical);
+  fits = logical.height / (double) PANGO_SCALE;
+  if (fits > height)
     return;
   gtk_snapshot_save (snapshot);
-  gtk_snapshot_push_clip (snapshot, &GRAPHENE_RECT_INIT (left, top + (center ? (height - fits) / 2 : 0), width, fits));
   gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT (left, top + (center ? (height - fits) / 2 : 0)));
-  gtk_snapshot_append_layout (snapshot, layout, &(GdkRGBA) { ((text >> 16) & 0xff) / 255.f,
-                                                             ((text >> 8) & 0xff) / 255.f, (text & 0xff) / 255.f,
-                                                             (text >> 24) / 255.f });
-  gtk_snapshot_pop (snapshot);
+  gtk_snapshot_append_layout (snapshot, layout, &color);
   gtk_snapshot_restore (snapshot);
 }
 
@@ -391,38 +366,38 @@ event_text_top (CalDayView *self, CalEvent *event, const graphene_rect_t *rect)
   return rect->origin.y + (int) (event->text_offset / 60.0 * self->cell_height / 60);
 }
 
-/* drawEventRect's colour: the clicked colour, else the event's, faded when declined */
-static guint32
+/* the event's colour, thin when it is declined or history; the accent for the moment it is tapped */
+static GdkRGBA
 event_color (CalDayView *self, CalEvent *event)
 {
-  if (event == self->clicked)
-    return CAL_CLICKED;
-  if (cal_event_faded (event))
-    return cal_declined_color (cal_event_display_color (event));
-  return 0xff000000 | cal_event_display_color (event);
+  GdkRGBA color = event == self->clicked ? cal_accent () : cal_argb (0xff000000 | cal_event_display_color (event));
+
+  if (cal_event_faded (event) && event != self->clicked)
+    color.alpha = 0.35f;
+  return color;
 }
 
-/* drawEventRect: filled; an invitation not answered yet (ATTENDEE_STATUS_INVITED) as a 2 dp frame (Style.STROKE
- * on the rect moved in by half the stroke: the frame's outside is the filled rect's) */
+/* filled; an invitation not answered yet as a frame */
 static void
 draw_event_rect (CalDayView *self, GtkSnapshot *snapshot, CalEvent *event, double left, double top, double right,
                  double bottom)
 {
-  guint32 color = event_color (self, event);
-  double w = right - left, h = bottom - top, stroke = EVENT_RECT_STROKE_WIDTH;
+  GdkRGBA color = event_color (self, event);
+  float stroke = EVENT_RECT_STROKE_WIDTH;
+  GskRoundedRect box;
 
-  if (event->self_status != CAL_STATUS_INVITED || event == self->clicked)
+  if (right <= left || bottom <= top)
+    return;
+  gsk_rounded_rect_init_from_rect (&box, &GRAPHENE_RECT_INIT (left, top, right - left, bottom - top), EVENT_RADIUS);
+  if (event->self_status == CAL_STATUS_INVITED && event != self->clicked)
     {
-      fill (snapshot, color, left, top, w, h);
+      gtk_snapshot_append_border (snapshot, &box, (float[4]) { stroke, stroke, stroke, stroke },
+                                  (GdkRGBA[4]) { color, color, color, color });
       return;
     }
-  fill (snapshot, color, left, top, w, MIN (stroke, h));
-  fill (snapshot, color, left, MAX (top, bottom - stroke), w, MIN (stroke, h));
-  if (h > 2 * stroke)
-    {
-      fill (snapshot, color, left, top + stroke, MIN (stroke, w), h - 2 * stroke);
-      fill (snapshot, color, MAX (left, right - stroke), top + stroke, MIN (stroke, w), h - 2 * stroke);
-    }
+  gtk_snapshot_push_rounded_clip (snapshot, &box);
+  gtk_snapshot_append_color (snapshot, &color, &box.bounds);
+  gtk_snapshot_pop (snapshot);
 }
 
 /* the highest column a timed event of the page takes: staggered events draw column by column, the higher ones over
@@ -452,14 +427,12 @@ draw_timed_event (CalDayView *self, GtkSnapshot *snapshot, const Metrics *m, Cal
   right = r->origin.x + r->size.width;
   if (event->staggered && event->column > 0)
     {
-      /* setShadowLayer(4 dp, staggered_event_shadow_color): Skia's blur sigma 0.57735 r + 0.5 px, a CSS blur
-       * radius twice the sigma */
+      /* over the one below it: its shadow */
       GskRoundedRect box;
-      GdkRGBA shadow = cal_argb (CAL_STAGGERED_SHADOW);
+      GdkRGBA shadow = neo_color_alpha (NEO_SURFACE, 0.8f);
 
-      gsk_rounded_rect_init_from_rect (&box, &GRAPHENE_RECT_INIT (left, top, right - left, bottom - top), 0);
-      gtk_snapshot_append_outset_shadow (snapshot, &box, &shadow, 0, 0, 0,
-                                         2 * (0.57735 * STAGGERED_EVENT_SHADOW_WIDTH + 0.5 * m->px));
+      gsk_rounded_rect_init_from_rect (&box, &GRAPHENE_RECT_INIT (left, top, right - left, bottom - top), EVENT_RADIUS);
+      gtk_snapshot_append_outset_shadow (snapshot, &box, &shadow, 0, 0, 0, STAGGERED_EVENT_SHADOW_WIDTH);
     }
   draw_event_rect (self, snapshot, event, left, top, right, bottom);
   /* getEventTextRect: the text from textTop down */
@@ -496,7 +469,7 @@ draw_timed_events (CalDayView *self, GtkSnapshot *snapshot, const Metrics *m, in
         }
 }
 
-/* the all-day events of a page (drawAllDayEvents), with "□ +N" for those that do not fit unexpanded; @skipped is
+/* the all-day events of a page (drawAllDayEvents), with "+N" for those that do not fit unexpanded; @skipped is
  * filled per day */
 static void
 draw_all_day_events (CalDayView *self, GtkSnapshot *snapshot, const Metrics *m, int first_day)
@@ -568,52 +541,39 @@ draw_all_day_events (CalDayView *self, GtkSnapshot *snapshot, const Metrics *m, 
       draw_event_text (self, snapshot, m, event, left, top, right, bottom, TRUE);
     }
 
-  /* drawMoreAlldayEvents: a 10 dp square outlined 2 dp, then "+N" in the event font, #666666 */
+  /* how many more there are, under each day */
   if (more)
     for (int d = 0; d < self->num_days; d++)
       {
         g_autofree char *text = NULL;
         g_autoptr(PangoLayout) layout = NULL;
-        double x, sy;
+        double mid;
 
         if (!skipped[d])
           continue;
-        x = day_left (m, self->num_days, d) + EVENT_TEXT_HORIZONTAL_MARGIN;
-        sy = m->all_day_height - 0.5 * m->min_unexpanded - 0.5 * EVENT_SQUARE_WIDTH + m->header_height
-             + ALLDAY_TOP_MARGIN;
-        fill (snapshot, CAL_MORE_EVENTS, x - 1, sy - 1, EVENT_SQUARE_WIDTH + 2, EVENT_RECT_STROKE_WIDTH);
-        fill (snapshot, CAL_MORE_EVENTS, x - 1, sy + EVENT_SQUARE_WIDTH - 1, EVENT_SQUARE_WIDTH + 2,
-              EVENT_RECT_STROKE_WIDTH);
-        fill (snapshot, CAL_MORE_EVENTS, x - 1, sy - 1, EVENT_RECT_STROKE_WIDTH, EVENT_SQUARE_WIDTH + 2);
-        fill (snapshot, CAL_MORE_EVENTS, x + EVENT_SQUARE_WIDTH - 1, sy - 1, EVENT_RECT_STROKE_WIDTH,
-              EVENT_SQUARE_WIDTH + 2);
+        mid = m->header_height + ALLDAY_TOP_MARGIN + m->all_day_height - 0.5 * m->min_unexpanded;
         /* month_more_events: "+%d" */
         text = g_strdup_printf (C_("more events", "+%d"), skipped[d]);
-        layout = make_layout (self, text, m->event_text_size, PANGO_WEIGHT_NORMAL);
-        draw_text (snapshot, layout, x + EVENT_SQUARE_WIDTH + EVENT_LINE_PADDING, sy + EVENT_SQUARE_WIDTH,
-                   CAL_MORE_EVENTS);
+        layout = make_layout (self, text, m->event_text_size, 600);
+        draw_text (snapshot, layout, day_left (m, self->num_days, d) + EVENT_TEXT_HORIZONTAL_MARGIN,
+                   mid + m->event_text_size * self->text_scale * 0.35, cal_quiet ());
       }
 }
 
-/* the red line at now: timeline_indicator_holo_light, 2 dp of red over a soft shadow, across the day ± 4 dp */
+/* now: a line in the accent across the day, a dot at its start */
 static void
-draw_now_line (CalDayView *self, GtkSnapshot *snapshot, const Metrics *m, int index, double line_y)
+draw_now_line (CalDayView *self, GtkSnapshot *snapshot, const Metrics *m, int index, double y)
 {
   double left = day_left (m, self->num_days, index), right = day_left (m, self->num_days, index + 1);
-  double top = line_y - CURRENT_TIME_LINE_TOP_OFFSET + 3 * m->px;
+  GdkRGBA accent = cal_accent ();
+  GskRoundedRect dot;
 
-  if (self->num_days > 1)
-    {
-      left = MAX (left - CURRENT_TIME_LINE_SIDE_BUFFER, m->hours_width) + m->px;
-      right = MIN (right + CURRENT_TIME_LINE_SIDE_BUFFER, m->width);
-    }
-  else
-    left += m->px;
-  /* the 9-patch's shadow: measured #231616 under the line, fading over ~4 dp */
-  for (int i = 0; i < 4; i++)
-    fill (snapshot, ((guint32) (0x60 - i * 0x18) << 24) | 0x3a0000, left, top + 5 * m->px + i * m->px * 3, right - left,
-          3 * m->px);
-  fill (snapshot, CAL_NOW_LINE, left, top, right - left, 5 * m->px);
+  fill (snapshot, accent, left, y - NOW_LINE_HEIGHT / 2, right - left, NOW_LINE_HEIGHT);
+  gsk_rounded_rect_init_from_rect (&dot, &GRAPHENE_RECT_INIT (left - NOW_LINE_DOT / 2, y - NOW_LINE_DOT / 2,
+                                                              NOW_LINE_DOT, NOW_LINE_DOT), NOW_LINE_DOT / 2);
+  gtk_snapshot_push_rounded_clip (snapshot, &dot);
+  gtk_snapshot_append_color (snapshot, &accent, &dot.bounds);
+  gtk_snapshot_pop (snapshot);
 }
 
 /* where Minerva's run history begins: a line across its day at its time, the text over the line's start */
@@ -629,37 +589,50 @@ draw_history_line (CalDayView *self, GtkSnapshot *snapshot, const Metrics *m, in
   y = (minute / 60) * m->pitch + (minute % 60) * self->cell_height / 60 + m->px;
   left = day_left (m, self->num_days, index) + m->px;
   right = day_left (m, self->num_days, index + 1);
-  fill (snapshot, CAL_HOUR_LABEL, left, y, right - left, 2 * m->px);
+  fill (snapshot, cal_quiet (), left, y, right - left, 2 * m->px);
   if (self->history_text && right - left >= MIN_CELL_WIDTH_FOR_TEXT)
     {
-      g_autoptr(PangoLayout) layout = make_layout (self, self->history_text, m->event_text_size, PANGO_WEIGHT_NORMAL);
+      g_autoptr(PangoLayout) layout = make_layout (self, self->history_text, m->event_text_size, 500);
 
       pango_layout_set_width (layout, (int) ((right - left - 2 * EVENT_TEXT_HORIZONTAL_MARGIN) * PANGO_SCALE));
       pango_layout_set_ellipsize (layout, PANGO_ELLIPSIZE_END);
-      draw_text (snapshot, layout, left + EVENT_TEXT_HORIZONTAL_MARGIN, y - EVENT_TEXT_VERTICAL_MARGIN, CAL_HOUR_LABEL);
+      draw_text (snapshot, layout, left + EVENT_TEXT_HORIZONTAL_MARGIN, y - EVENT_TEXT_VERTICAL_MARGIN, cal_quiet ());
     }
 }
 
 static void
 draw_header (CalDayView *self, GtkSnapshot *snapshot, const Metrics *m, int first_day, int today)
 {
+  int scale = neo_device_scale (GTK_WIDGET (self));
+  double disc = date_disc (self), name_ascent, name_height, date_ascent, date_height;
+
+  cal_paint_line (DAY_HEADER_FONT_SIZE * self->text_scale, scale, &name_ascent, &name_height);
+  cal_paint_line (DATE_HEADER_FONT_SIZE * self->text_scale, scale, &date_ascent, &date_height);
   for (int index = 0; index < self->num_days; index++)
     {
-      int day = first_day + index, weekday = cal_day_of_week (day);
+      int day = first_day + index;
       g_autoptr(GDateTime) date = g_date_time_new_from_unix_local (cal_day_start (day));
       g_autofree char *number = g_strdup_printf ("%d", g_date_time_get_day_of_month (date));
-      g_autofree char *name = cal_format_weekday_short (day);
-      g_autoptr(PangoLayout) number_layout = make_layout (self, number, DATE_HEADER_FONT_SIZE,
-                                                          day == today ? PANGO_WEIGHT_BOLD : PANGO_WEIGHT_NORMAL);
-      g_autoptr(PangoLayout) name_layout = make_layout (self, name, DAY_HEADER_FONT_SIZE, PANGO_WEIGHT_NORMAL);
-      double x = day_left (m, self->num_days, index) + DAY_HEADER_RIGHT_MARGIN;
-      double y = m->header_height - DAY_HEADER_BOTTOM_MARGIN;
-      /* today's in the today colour; Saturday and Sunday in theirs (measured #FAFAFA), the rest #B2FFFFFF */
-      guint32 color = day == today ? CAL_WEEK_TODAY
-                      : weekday == 0 || weekday == 6 ? CAL_WEEKEND_LABEL : CAL_DAY_LABEL;
+      g_autofree char *name = cal_format_capital (cal_format_weekday_short (day));
+      g_autoptr(PangoLayout) number_layout = make_layout (self, number, DATE_HEADER_FONT_SIZE, 600);
+      g_autoptr(PangoLayout) name_layout = make_layout (self, name, DAY_HEADER_FONT_SIZE, 500);
+      double left = day_left (m, self->num_days, index), right = day_left (m, self->num_days, index + 1);
+      double x = (left + right) / 2, y = HEADER_PAD + name_height;
+      GdkRGBA accent = cal_accent (), quiet = cal_quiet (), ink = day == today ? cal_on_accent () : cal_ink ();
 
-      draw_text (snapshot, number_layout, x, y, color);
-      draw_text (snapshot, name_layout, x, y - DATE_HEADER_FONT_SIZE, color);
+      if (day == today)
+        {
+          GskRoundedRect circle;
+
+          gsk_rounded_rect_init_from_rect (&circle, &GRAPHENE_RECT_INIT (x - disc / 2, y, disc, disc), disc / 2);
+          gtk_snapshot_push_rounded_clip (snapshot, &circle);
+          gtk_snapshot_append_color (snapshot, &accent, &circle.bounds);
+          gtk_snapshot_pop (snapshot);
+        }
+      cal_text_ellipsize (name_layout, right - left);
+      pango_layout_set_alignment (name_layout, PANGO_ALIGN_CENTER);
+      cal_text_draw (snapshot, name_layout, left, HEADER_PAD + name_ascent, 0, day == today ? &accent : &quiet);
+      cal_text_draw (snapshot, number_layout, x, y + (disc - date_height) / 2 + date_ascent, 0.5, &ink);
     }
 }
 
@@ -677,7 +650,7 @@ draw_hours (CalDayView *self, GtkSnapshot *snapshot, const Metrics *m)
     hour++;
   for (; hour < 24; hour++)
     draw_text (snapshot, self->hour_layouts[hour], HOURS_LEFT_MARGIN, hour * m->pitch + ascent / 2 - m->px,
-               CAL_HOUR_LABEL);
+               cal_quiet ());
 }
 
 static void
@@ -696,35 +669,26 @@ draw_page (CalDayView *self, GtkSnapshot *snapshot, int first_day)
     now_y = (minute / 60) * m.pitch + (minute % 60) * self->cell_height / 60 + m.px;
   }
 
-  /* the view's own background: the past (day_activity's background under the grid) */
-  fill (snapshot, CAL_PAST_BG, 0, 0, m.width, m.height);
-  /* the hours column, its whole height */
-  fill (snapshot, CAL_HOUR_BG, 0, 0, m.hours_width, m.height);
-
   /* --- the scrolled grid */
   gtk_snapshot_push_clip (snapshot, &GRAPHENE_RECT_INIT (0, m.first_cell, m.width, m.grid_height));
   gtk_snapshot_save (snapshot);
   gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT (0, m.first_cell - self->view_start_y));
 
-  /* drawBgColors: later than now is the future colour */
-  if (today_index >= 0 && today_index < self->num_days)
+  /* what has passed is on a shade: the days before today, and today up to now */
+  if (today_index >= 0)
     {
-      double left = self->num_days == 1 ? m.hours_width : day_left (&m, self->num_days, today_index) + m.px;
-      double right = self->num_days == 1 ? m.width : day_left (&m, self->num_days, today_index + 1);
+      double before = today_index < self->num_days ? day_left (&m, self->num_days, today_index) : m.width;
 
-      fill (snapshot, CAL_FUTURE_BG, left, now_y, right - left, 24 * m.pitch - now_y + m.px);
-      if (today_index + 1 < self->num_days)
-        fill (snapshot, CAL_FUTURE_BG, day_left (&m, self->num_days, today_index + 1) + m.px, 0,
-              m.width - day_left (&m, self->num_days, today_index + 1) - m.px, 24 * m.pitch + m.px);
+      fill (snapshot, cal_shade (), m.hours_width, 0, before - m.hours_width, 24 * m.pitch);
+      if (today_index < self->num_days)
+        fill (snapshot, cal_shade (), before, 0, day_left (&m, self->num_days, today_index + 1) - before, now_y);
     }
-  else if (today_index < 0)
-    fill (snapshot, CAL_FUTURE_BG, m.hours_width + m.px, 0, m.width - m.hours_width - m.px, 24 * m.pitch + m.px);
 
   /* drawGridBackground: a line at every hour, one between days */
   for (int hour = 0; hour <= 24; hour++)
-    fill (snapshot, CAL_GRID_LINE, m.hours_width, hour * m.pitch, m.width - m.hours_width, m.px);
+    fill (snapshot, cal_line (), m.hours_width, hour * m.pitch, m.width - m.hours_width, m.px);
   for (int day = 0; day < self->num_days; day++)
-    fill (snapshot, CAL_GRID_LINE, day_left (&m, self->num_days, day), 0, m.px, 24 * m.pitch + m.px);
+    fill (snapshot, cal_line (), day_left (&m, self->num_days, day), 0, m.px, 24 * m.pitch + m.px);
 
   /* drawSelectedRect */
   if (self->has_selection && !self->selection_all_day
@@ -735,24 +699,24 @@ draw_page (CalDayView *self, GtkSnapshot *snapshot, int first_day)
       double right = day_left (&m, self->num_days, index + 1) + m.px - m.px;
       double top = self->selection_hour * m.pitch + m.px;
 
-      fill (snapshot, CAL_GRID_SELECTED, left, top, right - left, self->cell_height);
+      fill (snapshot, cal_press (), left, top, right - left, self->cell_height);
       if (self->num_days > 1)
         {
           double width = right - left, length = MIN (MIN (self->cell_height, width) - 2 * NEW_EVENT_MARGIN,
                                                      NEW_EVENT_MAX_LENGTH);
           double mid_x = left + width / 2, mid_y = top + self->cell_height / 2;
 
-          fill (snapshot, CAL_NEW_EVENT_HINT, mid_x - length / 2, mid_y - NEW_EVENT_WIDTH / 2, length, NEW_EVENT_WIDTH);
-          fill (snapshot, CAL_NEW_EVENT_HINT, mid_x - NEW_EVENT_WIDTH / 2, mid_y - length / 2, NEW_EVENT_WIDTH, length);
+          fill (snapshot, cal_ink (), mid_x - length / 2, mid_y - NEW_EVENT_WIDTH / 2, length, NEW_EVENT_WIDTH);
+          fill (snapshot, cal_ink (), mid_x - NEW_EVENT_WIDTH / 2, mid_y - length / 2, NEW_EVENT_WIDTH, length);
         }
       else
         {
           g_autoptr(PangoLayout) hint = make_layout (self, _("+ New event"), NEW_EVENT_HINT_FONT_SIZE,
-                                                     PANGO_WEIGHT_BOLD);
+                                                     600);
 
           draw_text (snapshot, hint, left + EVENT_TEXT_HORIZONTAL_MARGIN,
                      top + pango_layout_get_baseline (hint) / (double) PANGO_SCALE + EVENT_TEXT_VERTICAL_MARGIN,
-                     CAL_NEW_EVENT_HINT);
+                     cal_ink ());
         }
     }
 
@@ -773,14 +737,13 @@ draw_page (CalDayView *self, GtkSnapshot *snapshot, int first_day)
   gtk_snapshot_pop (snapshot);
 
   /* --- drawAfterScroll: the header, the all-day area, the line above the grid */
-  fill (snapshot, CAL_HOUR_BG, 0, 0, m.width, m.header_height);
   if (m.max_all_day > 0)
     {
       double stop = m.header_height + m.all_day_height + ALLDAY_TOP_MARGIN;
 
-      fill (snapshot, CAL_GRID_LINE, m.hours_width, m.header_height, m.width - m.hours_width, m.px);
+      fill (snapshot, cal_line (), m.hours_width, m.header_height, m.width - m.hours_width, m.px);
       for (int day = 0; day <= self->num_days; day++)
-        fill (snapshot, CAL_GRID_LINE, day_left (&m, self->num_days, day), m.header_height, m.px,
+        fill (snapshot, cal_line (), day_left (&m, self->num_days, day), m.header_height, m.px,
               stop - m.header_height);
       gtk_snapshot_push_clip (snapshot, &GRAPHENE_RECT_INIT (0, m.header_height, m.width, stop - m.header_height));
       draw_all_day_events (self, snapshot, &m, first_day);
@@ -788,7 +751,7 @@ draw_page (CalDayView *self, GtkSnapshot *snapshot, int first_day)
       /* drawUpperLeftCorner: the expand chevron while not all fit */
       if (m.max_all_day > m.max_unexpanded_count)
         {
-          GdkRGBA color = cal_argb (CAL_EXPAND_ICON);
+          GdkRGBA color = cal_quiet ();
           double x = MAX ((m.hours_width - EXPAND_ICON_SIZE) / 2, EVENT_TEXT_HORIZONTAL_MARGIN);
 
           neo_snapshot_icon (snapshot, GTK_WIDGET (self),
@@ -798,7 +761,7 @@ draw_page (CalDayView *self, GtkSnapshot *snapshot, int first_day)
         }
     }
   /* drawScrollLine */
-  fill (snapshot, CAL_GRID_LINE, m.hours_width, m.first_cell - m.px, m.width - m.hours_width, m.px);
+  fill (snapshot, cal_line (), m.hours_width, m.first_cell - m.px, m.width - m.hours_width, m.px);
   if (self->num_days > 1)
     draw_header (self, snapshot, &m, first_day, today);
 }
@@ -809,10 +772,6 @@ cal_day_view_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
   CalDayView *self = CAL_DAY_VIEW (widget);
   double width = gtk_widget_get_width (widget), height = gtk_widget_get_height (widget);
 
-  /* day_activity.xml: the FrameLayout around the ViewSwitcher has paddingTop 1dip on day_past_background_color, a
-   * 1 dp strip above the header (measured: #2E2D32 at y 308…310, the view from 311). It is calendar.css's 1 px
-   * padding on cal-day-view, painted here. */
-  fill (snapshot, CAL_PAST_BG, 0, -1, width, 1);
   gtk_snapshot_push_clip (snapshot, &GRAPHENE_RECT_INIT (0, 0, width, height));
   /* a horizontal drag: this period moved aside, the next or previous one beside it (DayView.onDraw's nextView) */
   gtk_snapshot_save (snapshot);

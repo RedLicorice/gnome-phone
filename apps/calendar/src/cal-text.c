@@ -1,19 +1,15 @@
-/* Etar's text and rectangles in device pixels (cal-text.h). */
+/* Text and rectangles in device pixels (cal-text.h). */
 #include "cal-text.h"
 
 #include <math.h>
+#include <neo.h>
 
-void
-cal_text_line (double size, int scale, double *baseline, double *height)
+double
+cal_text_size (GtkWidget *widget, double size)
 {
-  double px = size * scale;
-  double top = ceil (px * 2163 / 2048 - 0.001), bottom = ceil (px * 555 / 2048 - 0.001);
+  g_autoptr(PangoLayout) layout = gtk_widget_create_pango_layout (widget, NULL);
 
-  /* FontMetricsInt rounds the box outward: 18 sp at 3x is 58 + 15 = 73 px, as the stills measure */
-  if (baseline)
-    *baseline = top / scale;
-  if (height)
-    *height = (top + bottom) / scale;
+  return neo_text_size (layout, size);
 }
 
 void
@@ -31,12 +27,8 @@ PangoLayout *
 cal_text_layout (GtkWidget *widget, const char *text, double size, int weight)
 {
   PangoLayout *layout = gtk_widget_create_pango_layout (widget, text);
-  PangoFontDescription *font = pango_font_description_from_string (CAL_FONT);
 
-  pango_font_description_set_absolute_size (font, size * PANGO_SCALE);
-  pango_font_description_set_weight (font, weight);
-  pango_layout_set_font_description (layout, font);
-  pango_font_description_free (font);
+  neo_layout_set_font (layout, size, weight);
   return layout;
 }
 

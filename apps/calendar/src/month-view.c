@@ -12,29 +12,26 @@
 #include <spongy.h>
 
 /* --- dimensions, dp (E/month/MonthWeekEventsView.java:76-108, L/full_month_header.xml, V/integers.xml) */
-#define HEADER_ROW 16.0                 /* full_month_header: 16 dp tall … */
-#define HEADER_MARGIN 10.0              /* … with 10 dp under it */
-#define HEADER_TOP_PADDING 1.0          /* full_month_by_week's paddingTop */
-#define DAY_NAME_SIZE 11.0              /* day_label_text_size */
-#define DAY_NAME_END_MARGIN 6.0
+#define HEADER_MARGIN 6.0               /* over and under the weekdays' names */
+#define DAY_NAME_SIZE 11.0
 #define WEEKS_SHOWN 6
-#define MONTH_NUMBER_SIZE 20.0          /* text_size_month_number */
-#define MONTH_NUMBER_TOP 3.0            /* mTopPaddingMonthNumber */
-#define MONTH_NUMBER_SIDE 4.0           /* month_day_number_margin */
+#define MONTH_NUMBER_SIZE 15.0
+#define MONTH_NUMBER_TOP 3.0
+#define MONTH_NUMBER_PAD 3.0            /* around it, today's disc */
 #define SEPARATOR_WIDTH 1.0             /* mDaySeparatorInnerWidth */
 #define EVENT_TITLE_SIZE 10.0           /* text_size_event_title */
 #define EXTRAS_SIZE 12.0                /* mTextSizeEvent: the "+N" */
 #define EVENT_Y_OFFSET 2.0              /* mEventYOffsetPortrait */
+#define EVENT_RADIUS 3.0
 #define EVENT_SQUARE_WIDTH 3.0
 #define EVENT_SQUARE_HEIGHT 10.0
 #define EVENT_LINE_PADDING 2.0
 #define EVENT_RIGHT_PADDING 4.0
 #define EVENT_SQUARE_BORDER 0.0         /* mEventSquareBorder */
 #define EVENT_BOTTOM_PADDING 1.0        /* mEventBottomPadding: under "+N" and the last event */
-#define CLICKED_ALPHA (128 / 255.0)
 #define WEEK_NUMBER_SIZE 9.0            /* mTextSizeWeekNum */
 #define WEEK_NUMBER_TOP 4.0             /* mTopPaddingWeekNumber */
-#define WEEK_NUMBER_SIDE 12.0           /* mSidePaddingWeekNumber: the number's right edge */
+#define WEEK_NUMBER_SIDE 2.0
 
 /* MonthListView: below 1500 dp/s the list flings freely; above, it snaps to the start of a month, one month below
  * 2000 dp/s and one more per 500 dp/s above that, in 1000 ms */
@@ -61,6 +58,7 @@ struct _CalMonthView {
   GPtrArray *events;
   int clicked_day;              /* the pressed day, drawn in the clicked colour; 0 for none */
   gboolean show_week_number;
+  double text_scale;            /* the owner's font size over the default one */
   Details details;
   gboolean h24;                 /* the times in 24-hour form */
   GHashTable *weeks;            /* first day → Week: the formatted weeks (the size they were formatted for below) */
@@ -124,11 +122,34 @@ scale_of (CalMonthView *self)
   return neo_device_scale (GTK_WIDGET (self));
 }
 
-/* the top of the list of weeks: the names, their margin and the 1 px line under them */
+/* the height of a line of @size, and its ascent, at the owner's font size */
+static double
+line_of (CalMonthView *self, double size, double *ascent)
+{
+  double height;
+
+  cal_paint_line (size * self->text_scale, scale_of (self), ascent, &height);
+  return height;
+}
+
+/* today's disc, with room for two digits */
+static double
+number_disc (CalMonthView *self)
+{
+  return ceil (MONTH_NUMBER_SIZE * self->text_scale * 1.2) + 2 * MONTH_NUMBER_PAD;
+}
+
+static PangoLayout *
+make_layout (CalMonthView *self, const char *text, double size, int weight)
+{
+  return cal_text_layout (GTK_WIDGET (self), text, size * self->text_scale, weight);
+}
+
+/* the top of the list of weeks: the names and the line under them */
 static double
 list_top (CalMonthView *self)
 {
-  return HEADER_TOP_PADDING + HEADER_ROW + HEADER_MARGIN + 1.0 / scale_of (self);
+  return 2 * HEADER_MARGIN + line_of (self, DAY_NAME_SIZE, NULL) + 1.0 / scale_of (self);
 }
 
 /* each week is a sixth of the list, in whole device pixels (MonthByWeekAdapter: list height / 6) */
@@ -176,33 +197,18 @@ set_top_week (CalMonthView *self, double top_week)
 static void
 draw_header (CalMonthView *self, GtkSnapshot *snapshot, int scale, double width)
 {
-  /* the 1 px View under the names (L/full_month_by_week.xml): @color/calendar_grid_line_inner_vertical_color from the
-   * layout, so the plain #CCCCCC in every look (DynamicTheme only reaches colours read in code); the land-cal-month
-   * still has it */
-  GdkRGBA line = cal_argb (0xffcccccc);
-  double baseline;
+  GdkRGBA line = cal_line (), quiet = cal_quiet ();
+  double ascent;
 
-  /* the weekday names (TextViews: Regular + 300 = 700), uppercase, at the end of each column less 6 dp */
-  cal_text_line (DAY_NAME_SIZE, scale, &baseline, NULL);
+  line_of (self, DAY_NAME_SIZE, &ascent);
   for (int i = 0; i < 7; i++)
     {
-      int weekday = (self->week_start + i) % 7;
-      g_autofree char *name = NULL, *upper = NULL;
-      g_autoptr(PangoLayout) layout = NULL;
-      /* Sunday and Saturday: month_sunday_dark / month_saturday_dark */
-      GdkRGBA color = cal_argb (weekday == 0 || weekday == 6 ? CAL_MONTH_WEEKEND_NAMES : CAL_MONTH_DAY_NAMES);
       /* any week's day with that weekday: the base is a week's first day */
-      int day = self->base + i;
+      g_autofree char *name = cal_format_capital (cal_format_weekday_short (self->base + i));
+      g_autoptr(PangoLayout) layout = make_layout (self, name, DAY_NAME_SIZE, 500);
 
-      {
-        g_autoptr(GDateTime) date = g_date_time_new_from_unix_local (cal_day_start (day));
-
-        name = g_date_time_format (date, "%a");
-      }
-      upper = g_utf8_strup (name, -1);
-      layout = cal_text_layout (GTK_WIDGET (self), upper, DAY_NAME_SIZE, 700);
-      cal_text_draw (snapshot, layout, day_left (self, i + 1) - DAY_NAME_END_MARGIN, HEADER_TOP_PADDING + baseline, 1,
-                     &color);
+      cal_text_draw (snapshot, layout, (day_left (self, i) + day_left (self, i + 1)) / 2, HEADER_MARGIN + ascent, 0.5,
+                     &quiet);
     }
   cal_fill_rect (snapshot, scale, 0, list_top (self) - 1.0 / scale, width, 1.0 / scale, &line);
 }
@@ -231,25 +237,24 @@ typedef struct {
 } Px;
 
 static void
-px_init (Px *px, int scale, double width, double height)
+px_init (CalMonthView *self, Px *px, int scale, double width, double height)
 {
   double ascent, line;
 
   px->scale = scale;
   px->height = (int) lround (height * scale);
   px->x_width = (int) lround (width * scale) / 7;
-  cal_paint_line (MONTH_NUMBER_SIZE, scale, NULL, &line);
-  px->top = (int) (EVENT_Y_OFFSET * scale) + (int) lround (line * scale) + (int) (MONTH_NUMBER_TOP * scale);
-  cal_paint_line (EVENT_TITLE_SIZE, scale, &ascent, &line);
+  px->top = (int) lround ((MONTH_NUMBER_TOP + number_disc (self) + EVENT_Y_OFFSET) * scale);
+  line = line_of (self, EVENT_TITLE_SIZE, &ascent);
   px->event_ascent = (int) lround (ascent * scale);
   px->event_height = (int) lround (line * scale);
-  cal_paint_line (EXTRAS_SIZE, scale, NULL, &line);
+  line = line_of (self, EXTRAS_SIZE, NULL);
   px->extras_height = (int) lround (line * scale);
-  px->extras_descent = (int) floor (EXTRAS_SIZE * scale * 500 / 2048 + 0.5);
+  px->extras_descent = (int) floor (EXTRAS_SIZE * self->text_scale * scale * 500 / 2048 + 0.5);
   px->border_space = (int) (EVENT_SQUARE_BORDER * scale) + 1;
   px->line_padding = (int) (EVENT_LINE_PADDING * scale);
   px->square_width = (int) (EVENT_SQUARE_WIDTH * scale);
-  px->square_height = (int) (EVENT_SQUARE_HEIGHT * scale);
+  px->square_height = (int) (EVENT_SQUARE_HEIGHT * self->text_scale * scale);
   px->right_padding = (int) (EVENT_RIGHT_PADDING * scale);
   px->bottom_padding = (int) (EVENT_BOTTOM_PADDING * scale);
 }
@@ -543,7 +548,7 @@ static void
 pre_format (CalMonthView *self, const Px *px, Formatted *formatted, const Details *details, int span)
 {
   g_autofree char *text = base_text (self, px, formatted, details);
-  g_autoptr(PangoLayout) layout = cal_text_layout (GTK_WIDGET (self), text, EVENT_TITLE_SIZE, 700);
+  g_autoptr(PangoLayout) layout = make_layout (self, text, EVENT_TITLE_SIZE, 500);
   GSList *lines;
 
   pango_layout_set_width (layout, (int) (MAX (1, text_width (px, formatted->bounds, span)) * PANGO_SCALE
@@ -953,26 +958,20 @@ week_format (CalMonthView *self, const Px *px, int first_day)
 
 /* --- FormattedEvent.draw */
 
-static void
-fill_px (GtkSnapshot *snapshot, const Px *px, int left, int top, int right, int bottom, guint32 argb)
-{
-  GdkRGBA color = cal_argb (argb);
-  double s = px->scale;
-
-  cal_fill_rect (snapshot, px->scale, left / s, top / s, (right - left) / s, (bottom - top) / s, &color);
-}
-
-/* drawEventRectangle: filled (Style.FILL_AND_STROKE at stroke width 0 is a fill), or for an invitation not yet
- * answered a hairline frame (Style.STROKE at width 0: the pixels of both edges) */
+/* a bar or a square in the event's colour, thin for a declined one or one that is history; a frame for an invitation not
+ * answered yet */
 static void
 draw_rectangle (GtkSnapshot *snapshot, const Px *px, const Box *box, const Formatted *formatted, int day)
 {
   const CalEvent *event = formatted->event;
   int span = format_span (formatted->format, day), lines = formatted->format->lines;
   int left, right, top, bottom;
-  guint32 rgb = cal_event_display_color (event);
-  guint32 color = 0xff000000 | (cal_event_faded (event) ? cal_declined_color (rgb) : rgb);
+  float s = px->scale;
+  GdkRGBA color = cal_argb (0xff000000 | cal_event_display_color (event));
+  GskRoundedRect shape;
 
+  if (cal_event_faded (event))
+    color.alpha = 0.35f;
   left = box->x;
   if (formatted->bounds == BOUNDS_ALL_DAY)
     {
@@ -988,42 +987,37 @@ draw_rectangle (GtkSnapshot *snapshot, const Px *px, const Box *box, const Forma
       top = box_y (box) + px->event_ascent - px->square_height;
       bottom = box_y (box) + px->event_ascent + (lines - 1) * px->event_height;
     }
+  gsk_rounded_rect_init_from_rect (&shape, &GRAPHENE_RECT_INIT (left / s, top / s, (right - left) / s,
+                                                                (bottom - top) / s),
+                                   MIN (EVENT_RADIUS, (right - left) / s / 2));
   if (event->self_status == CAL_STATUS_INVITED)
     {
-      fill_px (snapshot, px, left, top, right + 1, top + 1, color);
-      fill_px (snapshot, px, left, bottom, right + 1, bottom + 1, color);
-      fill_px (snapshot, px, left, top, left + 1, bottom + 1, color);
-      fill_px (snapshot, px, right, top, right + 1, bottom + 1, color);
+      gtk_snapshot_append_border (snapshot, &shape, (float[4]) { 1, 1, 1, 1 },
+                                  (GdkRGBA[4]) { color, color, color, color });
+      return;
     }
-  else
-    fill_px (snapshot, px, left, top, right, bottom, color);
+  gtk_snapshot_push_rounded_clip (snapshot, &shape);
+  gtk_snapshot_append_color (snapshot, &color, &shape.bounds);
+  gtk_snapshot_pop (snapshot);
 }
 
-/* getTextPaint */
-static guint32
+/* on a filled bar black or white by its brightness (or white over the darkened colour); else the look's ink */
+static GdkRGBA
 text_color (const Formatted *formatted)
 {
   const CalEvent *event = formatted->event;
-  guint32 rgb = cal_event_display_color (event);
   gboolean bar = cal_event_draws_as_all_day (event);
 
-  if (event->self_status != CAL_STATUS_INVITED && bar)
-    /* on the bar: white, or black or white by the bar's brightness with real event colours */
-    return cal_adaptive_text_color (0xffffffff, rgb);
-  if (cal_event_faded (event))
-    return CAL_AGENDA_DECLINED_TITLE;
-  if (bar)
-    /* an invitation's frame: the text in the frame's colour */
-    return 0xff000000 | rgb;
-  return CAL_MONTH_EVENT_TEXT;
+  if (bar && event->self_status != CAL_STATUS_INVITED && !cal_event_faded (event))
+    return cal_argb (cal_adaptive_text_color (0xffffffff, cal_event_display_color (event)));
+  return cal_event_faded (event) && !bar ? cal_quiet () : cal_ink ();
 }
 
 static void
 draw_line (CalMonthView *self, GtkSnapshot *snapshot, const Px *px, const char *text, double size, int weight,
-           int x, int baseline, int ellipsize_width, gboolean strike, guint32 argb)
+           int x, int baseline, int ellipsize_width, gboolean strike, GdkRGBA color)
 {
-  g_autoptr(PangoLayout) layout = cal_text_layout (GTK_WIDGET (self), text, size, weight);
-  GdkRGBA color = cal_argb (argb);
+  g_autoptr(PangoLayout) layout = make_layout (self, text, size, weight);
 
   if (ellipsize_width >= 0)
     cal_text_ellipsize (layout, ellipsize_width / (double) px->scale);
@@ -1057,7 +1051,7 @@ draw_text (CalMonthView *self, GtkSnapshot *snapshot, const Px *px, Box *box, Fo
   int x = box->x + border + bounds_x_padding (px, formatted->bounds);
   int width = box_right (box, span) - border - x;
   gsize length = strlen (text);
-  guint32 color = text_color (formatted);
+  GdkRGBA color = text_color (formatted);
 
   if (formatted->format->partially_hidden)
     pre_format (self, px, formatted, details, span);
@@ -1072,7 +1066,7 @@ draw_text (CalMonthView *self, GtkSnapshot *snapshot, const Px *px, Box *box, Fo
       if (i == lines - 1)
         end = length;
       line = one_line (text + start, MAX (start, MIN (end, length)) - start);
-      draw_line (self, snapshot, px, line, EVENT_TITLE_SIZE, 700, x, box_y (box) + px->event_ascent,
+      draw_line (self, snapshot, px, line, EVENT_TITLE_SIZE, 500, x, box_y (box) + px->event_ascent,
                  i == lines - 1 ? width : -1, formatted->event->cancelled, color);
       box->y_offset += px->event_height;
     }
@@ -1089,7 +1083,7 @@ draw_times (CalMonthView *self, GtkSnapshot *snapshot, const Px *px, Box *box, c
 
   draw_line (self, snapshot, px, time, EXTRAS_SIZE, 400, x, box_y (box) + px->event_ascent,
              box_right (box, 1) - border - x, FALSE,
-             cal_event_faded (formatted->event) ? CAL_AGENDA_DECLINED_WHEN : CAL_MONTH_EVENT_EXTRA);
+             cal_quiet ());
   box->y_offset += px->extras_height;
 }
 
@@ -1124,12 +1118,12 @@ draw_day (CalMonthView *self, GtkSnapshot *snapshot, const Px *px, Box *box, Wee
     }
   if (week->hidden[day] > 0)
     {
-      /* drawMoreEvents: "+N", 12 sp fake bold, in month_event_extra_color */
+      /* drawMoreEvents: "+N" */
       int n = week->hidden[day];
       g_autofree char *text = g_strdup_printf (g_dngettext (NULL, "+%d", "+%d", n), n);
 
-      draw_line (self, snapshot, px, text, EXTRAS_SIZE, 700, box->x,
-                 px->height - (px->extras_descent + px->bottom_padding), -1, FALSE, CAL_MONTH_EVENT_EXTRA);
+      draw_line (self, snapshot, px, text, EXTRAS_SIZE, 600, box->x,
+                 px->height - (px->extras_descent + px->bottom_padding), -1, FALSE, cal_quiet ());
     }
 }
 
@@ -1164,7 +1158,7 @@ draw_events (CalMonthView *self, GtkSnapshot *snapshot, int scale, int first_day
   Box box;
   Week *week;
 
-  px_init (&px, scale, gtk_widget_get_width (GTK_WIDGET (self)), height);
+  px_init (self, &px, scale, gtk_widget_get_width (GTK_WIDGET (self)), height);
   week = week_for (self, &px, first_day);
   box_init (&box, &px);
   for (int d = 0; d < 7; d++)
@@ -1179,74 +1173,52 @@ draw_week (CalMonthView *self, GtkSnapshot *snapshot, int scale, int first_day, 
            int today)
 {
   double width = gtk_widget_get_width (GTK_WIDGET (self)), px = 1.0 / scale;
-  GdkRGBA line = cal_argb (CAL_MONTH_GRID_LINE);
-  double number_ascent;
-
-  cal_paint_line (MONTH_NUMBER_SIZE, scale, &number_ascent, NULL);
+  GdkRGBA line = cal_line (), quiet = cal_quiet (), faint = cal_faint (), accent = cal_accent ();
+  double ascent, disc = number_disc (self), number = line_of (self, MONTH_NUMBER_SIZE, &ascent);
 
   gtk_snapshot_save (snapshot);
   gtk_snapshot_push_clip (snapshot, &GRAPHENE_RECT_INIT (0, (float) y0, (float) width, (float) height));
   gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT (0, (float) y0));
 
-  /* drawBackground: the month in focus #212121; other months alternate black and the list's #141414 by the parity
-   * of their month (mOddMonth); today month_today_bgcolor over it, or colorPrimary at alpha 72 when the Theme
-   * setting is exactly "light" (not "system" in a light look) */
-  for (int i = 0; i < 7; i++)
-    {
-      int day = first_day + i, month = month_of (day);
-      double x = day_left (self, i), w = day_left (self, i + 1) - x;
-
-      if (month == self->focus_month)
-        {
-          GdkRGBA bg = cal_argb (CAL_MONTH_FOCUS_BG);
-
-          cal_fill_rect (snapshot, scale, x, SEPARATOR_WIDTH, w, height - SEPARATOR_WIDTH, &bg);
-        }
-      else if ((month % 12) % 2 == 0)
-        {
-          GdkRGBA bg = cal_argb (CAL_MONTH_OTHER_BG);
-
-          cal_fill_rect (snapshot, scale, x, SEPARATOR_WIDTH, w, height - SEPARATOR_WIDTH, &bg);
-        }
-      if (day == today)
-        {
-          GdkRGBA bg = cal_argb (cal_theme_light ? (CAL_PRIMARY & 0xffffff) | (72u << 24) : CAL_MONTH_TODAY_BG);
-
-          cal_fill_rect (snapshot, scale, x, SEPARATOR_WIDTH, w, height - SEPARATOR_WIDTH, &bg);
-        }
-    }
-
-  /* drawWeekNums: the day numbers, 20 sp Regular (bold for today), right-aligned 4 dp in from the column's end */
+  /* the day numbers: the month in focus in the ink, the others faint, today on a disc in the accent */
   for (int i = 0; i < 7; i++)
     {
       int day = first_day + i;
+      double x = (day_left (self, i) + day_left (self, i + 1)) / 2;
+      GdkRGBA color = day == today ? cal_on_accent () : month_of (day) == self->focus_month ? cal_ink () : faint;
       GDate date;
-      g_autofree char *number = NULL;
+      g_autofree char *text = NULL;
       g_autoptr(PangoLayout) layout = NULL;
-      GdkRGBA color = cal_argb (month_of (day) == self->focus_month || day == today ? CAL_MONTH_NUMBER
-                                                                                    : CAL_MONTH_OTHER_NUMBER);
 
+      if (day == today)
+        {
+          GskRoundedRect circle;
+
+          gsk_rounded_rect_init_from_rect (&circle, &GRAPHENE_RECT_INIT (x - disc / 2, MONTH_NUMBER_TOP, disc, disc),
+                                           disc / 2);
+          gtk_snapshot_push_rounded_clip (snapshot, &circle);
+          gtk_snapshot_append_color (snapshot, &accent, &circle.bounds);
+          gtk_snapshot_pop (snapshot);
+        }
       g_date_clear (&date, 1);
       g_date_set_julian (&date, day);
-      number = g_strdup_printf ("%d", g_date_get_day (&date));
-      layout = cal_text_layout (GTK_WIDGET (self), number, MONTH_NUMBER_SIZE, day == today ? 700 : 400);
-      cal_text_draw (snapshot, layout, day_left (self, i + 1) - MONTH_NUMBER_SIDE, number_ascent + MONTH_NUMBER_TOP, 1,
-                     &color);
+      text = g_strdup_printf ("%d", g_date_get_day (&date));
+      layout = make_layout (self, text, MONTH_NUMBER_SIZE, 600);
+      cal_text_draw (snapshot, layout, x, MONTH_NUMBER_TOP + (disc - number) / 2 + ascent, 0.5, &color);
     }
 
-  /* drawWeekNums with mShowWeekNum: the week's number, 9 sp, right-aligned 12 dp in, over the first day (the days
+  /* mShowWeekNum: the week's number, small, over the first day (the days
    * keep their columns); SimpleWeekView numbers a week by its Monday */
   if (self->show_week_number)
     {
-      double ascent, line_height;
+      double week_ascent;
       int monday = first_day + (1 - self->week_start + 7) % 7;
       g_autoptr(GDateTime) time = g_date_time_new_from_unix_local (cal_day_start (monday) + 12 * 3600);
-      g_autofree char *number = g_strdup_printf ("%d", g_date_time_get_week_of_year (time));
-      g_autoptr(PangoLayout) layout = cal_text_layout (GTK_WIDGET (self), number, WEEK_NUMBER_SIZE, 400);
-      GdkRGBA color = cal_argb (CAL_MONTH_WEEK_NUMBER);
+      g_autofree char *text = g_strdup_printf ("%d", g_date_time_get_week_of_year (time));
+      g_autoptr(PangoLayout) layout = make_layout (self, text, WEEK_NUMBER_SIZE, 500);
 
-      cal_paint_line (WEEK_NUMBER_SIZE, scale, &ascent, &line_height);
-      cal_text_draw (snapshot, layout, WEEK_NUMBER_SIDE, ascent + WEEK_NUMBER_TOP, 1, &color);
+      line_of (self, WEEK_NUMBER_SIZE, &week_ascent);
+      cal_text_draw (snapshot, layout, WEEK_NUMBER_SIDE, week_ascent + WEEK_NUMBER_TOP, 0, &quiet);
     }
 
   /* drawDaySeparators: 1 dp lines, the horizontal one along the top, centred on y 0 and x of each column (the
@@ -1264,13 +1236,12 @@ draw_week (CalMonthView *self, GtkSnapshot *snapshot, int scale, int first_day, 
   /* drawEvents */
   draw_events (self, snapshot, scale, first_day, height);
 
-  /* drawClick: the tapped day in #33B5E5 at half alpha */
+  /* the tapped day */
   if (self->clicked_day >= first_day && self->clicked_day < first_day + 7)
     {
       int i = self->clicked_day - first_day;
-      GdkRGBA clicked = cal_argb (0xff33b5e5);
+      GdkRGBA clicked = cal_press ();
 
-      clicked.alpha = CLICKED_ALPHA;
       cal_fill_rect (snapshot, scale, day_left (self, i), SEPARATOR_WIDTH, day_left (self, i + 1) - day_left (self, i),
                      height - SEPARATOR_WIDTH, &clicked);
     }
@@ -1285,15 +1256,10 @@ cal_month_view_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
   int scale = scale_of (self);
   double width = gtk_widget_get_width (widget), height = gtk_widget_get_height (widget);
   double top = list_top (self), row = row_height (self);
-  GdkRGBA bg = cal_argb (CAL_FUTURE_BG);         /* month_bgcolor_dark: bg_dark */
-  GdkRGBA surface = cal_argb (CAL_SURFACE);
   int first_week = (int) floor (self->top_week);
   double offset = (self->top_week - first_week) * row;
   int today = cal_day_number (g_get_real_time () / G_USEC_PER_SEC);
 
-  gtk_snapshot_append_color (snapshot, &surface, &GRAPHENE_RECT_INIT (0, 0, (float) width, (float) top));
-  gtk_snapshot_append_color (snapshot, &bg, &GRAPHENE_RECT_INIT (0, (float) top, (float) width,
-                                                                 (float) (height - top)));
   draw_header (self, snapshot, scale, width);
   gtk_snapshot_push_clip (snapshot, &GRAPHENE_RECT_INIT (0, (float) top, (float) width, (float) (height - top)));
   for (int w = 0; top - offset + w * row < height; w++)
@@ -1523,6 +1489,17 @@ cal_month_view_dispose (GObject *object)
   G_OBJECT_CLASS (cal_month_view_parent_class)->dispose (object);
 }
 
+/* the font or its size changed: the text is laid out again */
+static void
+cal_month_view_css_changed (GtkWidget *widget, GtkCssStyleChange *change)
+{
+  CalMonthView *self = CAL_MONTH_VIEW (widget);
+
+  GTK_WIDGET_CLASS (cal_month_view_parent_class)->css_changed (widget, change);
+  self->text_scale = cal_text_size (widget, 1);
+  g_hash_table_remove_all (self->weeks);
+}
+
 static void
 cal_month_view_class_init (CalMonthViewClass *klass)
 {
@@ -1530,6 +1507,7 @@ cal_month_view_class_init (CalMonthViewClass *klass)
 
   G_OBJECT_CLASS (klass)->dispose = cal_month_view_dispose;
   widget_class->snapshot = cal_month_view_snapshot;
+  widget_class->css_changed = cal_month_view_css_changed;
   gtk_widget_class_set_accessible_role (widget_class, GTK_ACCESSIBLE_ROLE_GRID);
   signals[DAY_ACTIVATED] = g_signal_new ("day-activated", G_TYPE_FROM_CLASS (klass), G_SIGNAL_RUN_LAST, 0, NULL,
                                          NULL, NULL, G_TYPE_NONE, 2, G_TYPE_INT, G_TYPE_BOOLEAN);
@@ -1544,6 +1522,7 @@ cal_month_view_init (CalMonthView *self)
   GtkGesture *click = gtk_gesture_click_new ();
   GtkEventController *scroll = gtk_event_controller_scroll_new (GTK_EVENT_CONTROLLER_SCROLL_VERTICAL);
 
+  self->text_scale = 1;
   self->events = g_ptr_array_new_with_free_func ((GDestroyNotify) cal_event_unref);
   self->weeks = g_hash_table_new_full (NULL, NULL, NULL, (GDestroyNotify) week_free);
   /* a phone's Display options: 7 lines, no time, no location (show_time_in_month false) */

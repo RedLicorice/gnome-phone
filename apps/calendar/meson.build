@@ -29,15 +29,17 @@ core = static_library('calcore', 'src/cal-model.c', 'src/cal-format.c', 'src/cal
                       c_args: gettext_args, dependencies: [gio, ecal, m, json, icu])
 
 # the app
-resources = gnome.compile_resources('calendar-resources', 'src/calendar.gresource.xml', source_dir: ['src', 'data'])
+resources = gnome.compile_resources('calendar-resources', 'src/calendar.gresource.xml',
+                                    source_dir: ['src', 'data', '../dialer/data/icons'])
+# the guests' faces are the Dialer's (avatar.c), as Contacts'
 executable('neo-calendar', 'src/cal-main.c', 'src/cal-window.c', 'src/cal-text.c', 'src/day-view.c',
-           'src/month-view.c', 'src/agenda-view.c', 'src/cal-popup.c', 'src/cal-dialogs.c', 'src/cal-page.c',
-           'src/cal-date-picker.c', 'src/cal-reminders.c', 'src/event-info.c', 'src/event-editor.c',
-           'src/cal-settings.c', 'src/cal-compat-switch.c', 'src/cal-time-picker.c', 'src/cal-colors.c',
-           'src/cal-prefs.c', 'src/cal-tz-picker.c', 'src/cal-search.c', 'src/cal-accounts.c',
-           'src/cal-color-picker.c', 'src/cal-material-switch.c', 'src/cal-recurrence-picker.c',
-           'src/cal-alert-page.c', 'src/cal-outlined-field.c', resources,
-           link_with: core, install: true, c_args: gettext_args, include_directories: settings,
+           'src/month-view.c', 'src/agenda-view.c', 'src/cal-dialogs.c', 'src/cal-page.c', 'src/cal-date-picker.c',
+           'src/cal-reminders.c', 'src/event-info.c', 'src/event-editor.c', 'src/cal-settings.c',
+           'src/cal-time-picker.c', 'src/cal-prefs.c', 'src/cal-tz-picker.c', 'src/cal-search.c',
+           'src/cal-accounts.c', 'src/cal-color-picker.c', 'src/cal-recurrence-picker.c', 'src/cal-alert-page.c',
+           '../dialer/src/avatar.c', resources,
+           link_with: core, install: true, c_args: gettext_args,
+           include_directories: [settings, include_directories('../dialer/src')],
            dependencies: [gio, ecal, m, json, dependency('gtk4', version: '>= 4.14'), dependency('neo-1'),
                           dependency('spongy-gtk-1'), icu])
 

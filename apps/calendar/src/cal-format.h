@@ -24,13 +24,15 @@ char *cal_format_time (gint64 time);
 /* "10:00 – 11:00" (FORMAT_SHOW_TIME): the en dash between thin spaces, as ICU's interval format */
 char *cal_format_time_range (gint64 start, gint64 end);
 
+/* takes @text: its first letter a capital (a title: Italian writes its days and months small) */
+char *cal_format_capital (char *text);
 char *cal_format_month_year (int day);      /* "November 2026" */
 char *cal_format_full_date (int day);       /* "November 7, 2026" */
 char *cal_format_month_day (int day);       /* "November 7" */
 char *cal_format_weekday (int day);         /* "Saturday" */
 char *cal_format_weekday_short (int day);   /* "Sat" */
 char *cal_format_editor_date (int day);     /* "Sun, Nov 1, 2026" (EditEventView.setDate's flags) */
-char *cal_format_picker_date (int day);     /* "Nov 1, 2026" (MaterialDatePicker's header) */
+char *cal_format_picker_date (int day);     /* "Nov 1, 2026" (the day's and the agenda's title, the date picker) */
 
 /* "Today, Saturday" / "Yesterday, Friday" / "Tomorrow, Sunday" / "Monday" (agenda and the toolbar's subtitle) */
 char *cal_format_relative_weekday (int day, int today);

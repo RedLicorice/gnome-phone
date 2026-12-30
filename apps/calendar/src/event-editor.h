@@ -1,17 +1,16 @@
-/* The event editor: Etar's EditEventActivity (EditEventFragment, EditEventView; spec/calendar.md §7).
+/* The event editor: a page over the views, "Save" in its bar, Back asks before it throws changes away.
  *
- * "✕ CANCEL │ ✓ DONE" at the top; the title; the calendar (chosen for a new event, shown for an existing one) and
- * the event's colour (EventColorPickerDialog); All day; the start and end dates and times; the time zone
- * (cal-tz-picker); guests, location, description and URL in Material 3 outlined fields (cal-outlined-field); the
- * repeat rule; the reminders; Show me as (TRANSP) and Privacy (CLASS).
+ * Cards of fields and rows: the title; the calendar (chosen for a new event, shown for an existing one) and the event's
+ * colour; All day, the dates and times, the time zone, the repeat rule; the place, the description, the URL and the
+ * guests; the reminders; Show me as (TRANSP) and Privacy (CLASS).
  *
- * Guests are kept with the event and never invited: they go in with SCHEDULE-AGENT=CLIENT and no ORGANIZER, so no
- * server mails them either, and a helper line under the field says so (Etar has none: its provider invites).
+ * Guests are kept with the event and never invited: they go in with SCHEDULE-AGENT=CLIENT and no ORGANIZER, so no server
+ * mails them either, and a line under the field says so.
  * Left out, each because nothing behind it would do what it shows:
- *  - the reminders' method spinner (cal-reminders.h);
+ *  - the reminders' method (cal-reminders.h);
  *  - "Tentative" in Show me as: iCalendar's TRANSP has only OPAQUE (Busy) and TRANSPARENT (Available).
- * The repeat button opens RecurrencePickerDialog (cal-recurrence-picker.h); it is off for a rule the dialog cannot
- * show or has no words for, as Etar's is, and a rule made elsewhere is kept as it is unless another is chosen. */
+ * The repeat row is off for a rule its page cannot show or has no words for, and a rule made elsewhere is kept as it is
+ * unless another is chosen. */
 #pragma once
 
 #include "cal-model.h"

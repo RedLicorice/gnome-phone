@@ -1,15 +1,14 @@
-/* The Calendar's window (cal-window.h): AllInOneActivity, its toolbar, views, FAB and drawer (spec/calendar.md §2). */
+/* The Calendar's window (cal-window.h): its bar, the four views, the main button and the drawer (spec/calendar.md §2). */
 #include "cal-window.h"
 #include "cal-minerva.h"
 #include "ns-mc.h"
 #include "agenda-view.h"
-#include "cal-colors.h"
 #include "cal-date-picker.h"
 #include "cal-format.h"
 #include "cal-page.h"
-#include "cal-popup.h"
 #include "cal-search.h"
 #include "cal-settings.h"
+#include "cal-text.h"
 #include "day-view.h"
 #include "event-editor.h"
 #include "event-info.h"
@@ -17,12 +16,13 @@
 
 #include <glib/gi18n.h>
 #include <neo.h>
+#include <spongy-gtk.h>
 
 typedef enum { VIEW_DAY, VIEW_WEEK, VIEW_MONTH, VIEW_AGENDA, N_VIEWS } ViewType;
 
 static const char *view_names[N_VIEWS] = { "day", "week", "month", "agenda" };
 
-#define DRAWER_WIDTH 296.0              /* measured 888 px */
+#define DRAWER_WIDTH 296.0
 #define DRAWER_MS 250                   /* DrawerLayout's settle, at most */
 #define VIEW_FADE_MS 150                /* FragmentTransaction.TRANSIT_FRAGMENT_FADE */
 #define PAGE_MS 300                     /* an activity opening over the main one */
@@ -42,15 +42,14 @@ typedef struct {
   GtkWidget *views;
   GtkWidget *view_widgets[N_VIEWS];
   GtkWidget *fab;
-  GtkWidget *drawer, *drawer_scrim, *drawer_sheet, *drawer_slide, *drawer_items[N_VIEWS];
+  int fab_margin;
+  GtkWidget *drawer, *drawer_scrim, *drawer_slide, *drawer_checks[N_VIEWS];
   NeoAnim *drawer_anim;
   double drawer_open;                   /* 0 closed … 1 open */
   gboolean drawer_dragging;             /* a drag on the sheet past the touch slop */
   double drawer_drag_from;
-  GtkWidget *menu;                      /* the overflow menu while it shows */
-  GtkWidget *toast, *toast_label;
-  NeoAnim *toast_anim;
-  guint toast_timeout;
+  GtkWidget *more;                      /* the ⋮ button, its menu's anchor */
+  NeoSnackbar *snackbar;                /* over every page: a message outlives the one that said it */
 
   ViewType view, previous_view;
   gboolean back_to_previous;            /* Back returns to the view before (Month → a day) */
@@ -112,11 +111,12 @@ update_title (Shell *shell)
     case VIEW_DAY:
     case VIEW_AGENDA:
       /* the date, and "Today, Saturday" under it */
-      title = cal_format_full_date (day);
+      title = cal_format_picker_date (day);
       subtitle = cal_format_relative_weekday (day, today ());
       break;
     case VIEW_WEEK:
-      title = cal_format_month_year (cal_day_view_get_first_day (CAL_DAY_VIEW (shell->view_widgets[VIEW_WEEK])));
+      title = cal_format_capital (cal_format_month_year (cal_day_view_get_first_day (
+                                                           CAL_DAY_VIEW (shell->view_widgets[VIEW_WEEK]))));
       /* "Show week number": "Week 46" under it (buildWeekNum, from the selected time) */
       if (g_settings_get_boolean (shell->settings, "show-week-number"))
         subtitle = cal_format_week_number (cal_week_number (cal_day_view_get_first_day (
@@ -125,7 +125,8 @@ update_title (Shell *shell)
       break;
     case VIEW_MONTH:
     default:
-      title = cal_format_month_year (cal_month_view_get_focus_day (CAL_MONTH_VIEW (shell->view_widgets[VIEW_MONTH])));
+      title = cal_format_capital (cal_format_month_year (cal_month_view_get_focus_day (
+                                                           CAL_MONTH_VIEW (shell->view_widgets[VIEW_MONTH]))));
       break;
     }
   gtk_label_set_label (GTK_LABEL (shell->title), title);
@@ -241,10 +242,7 @@ static void
 select_drawer_item (Shell *shell)
 {
   for (int i = 0; i < N_VIEWS; i++)
-    if (i == (int) shell->view)
-      gtk_widget_add_css_class (shell->drawer_items[i], "selected");
-    else
-      gtk_widget_remove_css_class (shell->drawer_items[i], "selected");
+    gtk_widget_set_visible (shell->drawer_checks[i], i == (int) shell->view);
 }
 
 static void
@@ -376,7 +374,7 @@ on_cell_height (CalDayView *view, double height, Shell *shell)
       cal_day_view_set_cell_height (CAL_DAY_VIEW (shell->view_widgets[i]), height);
 }
 
-/* --- the FAB: a new event at the selected hour, else now rounded up to the next :00 or :30 */
+/* --- the main button: a new event at the selected hour, else now rounded up to the next :00 or :30 */
 
 static void
 on_fab (NeoPressable *fab, Shell *shell)
@@ -394,7 +392,7 @@ on_fab (NeoPressable *fab, Shell *shell)
       int minute = g_date_time_get_minute (now);
       int day = shell->selected_day;
 
-      /* AllInOneActivity's FAB: the shown day, the time now rounded up to the half hour */
+      /* the shown day, the time now rounded up to the half hour */
       start = cal_day_start (day) + g_date_time_get_hour (now) * 3600 + (minute <= 30 ? 30 : 60) * 60;
       if (minute == 0)
         start -= 30 * 60;
@@ -487,24 +485,29 @@ open_drawer (Shell *shell, gboolean open)
 }
 
 static void
-on_drawer_item (NeoPressable *item, Shell *shell)
+on_drawer_item (GtkWidget *row, gpointer data)
 {
-  int index = GPOINTER_TO_INT (g_object_get_data (G_OBJECT (item), "view"));
+  Shell *shell = data;
+  int index = gtk_list_box_row_get_index (GTK_LIST_BOX_ROW (row));
 
   open_drawer (shell, FALSE);
   switch_view (shell, index);
 }
 
 static void
-on_settings_item (NeoPressable *item, Shell *shell)
+on_settings_item (GtkWidget *row, gpointer data)
 {
+  Shell *shell = data;
+
   open_drawer (shell, FALSE);
   cal_window_push (shell->window, cal_settings_page_new (shell->window));
 }
 
 static void
-on_about_item (NeoPressable *item, Shell *shell)
+on_about_item (GtkWidget *row, gpointer data)
 {
+  Shell *shell = data;
+
   open_drawer (shell, FALSE);
   cal_window_push (shell->window, cal_about_page_new (shell->window));
 }
@@ -522,8 +525,9 @@ on_sheet_drag_update (GtkGestureDrag *gesture, double dx, double dy, Shell *shel
 {
   if (!shell->drawer_dragging)
     {
-      if (fabs (dx) < 8)
+      if (fabs (dx) < 8 || fabs (dy) > fabs (dx))
         return;
+      gtk_gesture_set_state (GTK_GESTURE (gesture), GTK_EVENT_SEQUENCE_CLAIMED);
       shell->drawer_dragging = TRUE;
       neo_anim_stop (shell->drawer_anim);
       shell->drawer_drag_from = shell->drawer_open;
@@ -547,45 +551,21 @@ on_sheet_drag_end (GtkGestureDrag *gesture, double dx, double dy, Shell *shell)
 }
 
 static GtkWidget *
-drawer_item (Shell *shell, const char *icon, const char *label, GCallback callback, int view)
-{
-  GtkWidget *row = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *image = gtk_image_new_from_icon_name (icon);
-  GtkWidget *text = gtk_label_new (label);
-  GtkWidget *item = neo_pressable_new (row);
-
-  gtk_image_set_pixel_size (GTK_IMAGE (image), 24);
-  gtk_widget_add_css_class (row, "cal-drawer-row");
-  gtk_widget_add_css_class (image, "cal-drawer-icon");
-  gtk_widget_add_css_class (text, "cal-drawer-label");
-  gtk_label_set_xalign (GTK_LABEL (text), 0);
-  neo_label_set_font_padding (text, 14);
-  gtk_widget_set_valign (text, GTK_ALIGN_CENTER);
-  gtk_box_append (GTK_BOX (row), image);
-  gtk_box_append (GTK_BOX (row), text);
-  gtk_widget_add_css_class (item, "cal-drawer-item");
-  /* the item's pill: a full radius, 12 dp in from the sheet's edges (36 px measured) */
-  neo_pressable_set_ripple (NEO_PRESSABLE (item), NEO_RIPPLE_BOUNDED, 24);
-  g_object_set_data (G_OBJECT (item), "view", GINT_TO_POINTER (view));
-  g_signal_connect (item, "clicked", callback, shell);
-  return item;
-}
-
-static GtkWidget *
 make_drawer (Shell *shell)
 {
   GtkWidget *overlay = gtk_overlay_new ();
   GtkWidget *scrim = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *sheet = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  GtkWidget *sheet = spongy_scroll_view_new ();
+  GtkWidget *rows = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  GtkWidget *group;
   GtkGesture *press = gtk_gesture_click_new ();
   GtkGesture *drag = gtk_gesture_drag_new ();
-  static const struct { const char *icon, *label; } items[N_VIEWS] = {
-    { "cal-view-day-symbolic", N_("Day") },
-    { "cal-view-week-symbolic", N_("Week") },
-    { "cal-view-month-symbolic", N_("Month") },
-    { "cal-view-agenda-symbolic", N_("Agenda") },
+  static const struct { const char *icon, *tint, *label; } items[N_VIEWS] = {
+    { "cal-view-day-symbolic", "blue", N_("Day") },
+    { "cal-view-week-symbolic", "green", N_("Week") },
+    { "cal-view-month-symbolic", "orange", N_("Month") },
+    { "cal-view-agenda-symbolic", "purple", N_("Agenda") },
   };
-  GtkWidget *divider = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
 
   gtk_widget_add_css_class (scrim, "neo-scrim");
   gtk_widget_set_hexpand (scrim, TRUE);
@@ -594,26 +574,35 @@ make_drawer (Shell *shell)
   gtk_widget_add_controller (scrim, GTK_EVENT_CONTROLLER (press));
   gtk_overlay_set_child (GTK_OVERLAY (overlay), scrim);
 
-  gtk_widget_add_css_class (sheet, "cal-drawer");
-  gtk_widget_set_size_request (sheet, (int) DRAWER_WIDTH, -1);
-  gtk_widget_set_halign (sheet, GTK_ALIGN_START);
-  gtk_widget_set_valign (sheet, GTK_ALIGN_FILL);
-  /* to assistive technology (and the shell's back gesture) the open drawer is a dialog: Back closes it */
-  gtk_accessible_update_property (GTK_ACCESSIBLE (sheet), GTK_ACCESSIBLE_PROPERTY_LABEL, _("Calendar"), -1);
+  /* the views, the one that shows with the check of a chosen row; then the app's own pages */
+  group = neo_group_new (rows, NULL);
   for (int i = 0; i < N_VIEWS; i++)
     {
-      shell->drawer_items[i] = drawer_item (shell, items[i].icon, _(items[i].label), G_CALLBACK (on_drawer_item), i);
-      gtk_box_append (GTK_BOX (sheet), shell->drawer_items[i]);
+      GtkWidget *row = neo_row_new (group, items[i].icon, items[i].tint, _(items[i].label), NULL);
+
+      shell->drawer_checks[i] = gtk_image_new_from_icon_name ("object-select-symbolic");
+      gtk_widget_add_css_class (shell->drawer_checks[i], "neo-accent");
+      neo_row_add_suffix (row, shell->drawer_checks[i]);
+      neo_row_on_activate (row, on_drawer_item, shell);
     }
-  gtk_widget_add_css_class (divider, "cal-drawer-divider");
-  gtk_box_append (GTK_BOX (sheet), divider);
-  gtk_box_append (GTK_BOX (sheet), drawer_item (shell, "cal-settings-symbolic", _("Settings"),
-                                                G_CALLBACK (on_settings_item), -1));
-  gtk_box_append (GTK_BOX (sheet), drawer_item (shell, "cal-info-symbolic", _("About Calendar"),
-                                                G_CALLBACK (on_about_item), -1));
+  group = neo_group_new (rows, NULL);
+  neo_row_on_activate (neo_row_new (group, "cal-settings-symbolic", "grey", _("Settings"), NULL), on_settings_item,
+                       shell);
+  neo_row_on_activate (neo_row_new (group, "cal-info-symbolic", "grey", _("About Calendar"), NULL), on_about_item,
+                       shell);
+  gtk_widget_add_css_class (rows, "cal-drawer-rows");
+  spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (sheet), rows);
+
+  gtk_widget_add_css_class (sheet, "neo-ground");
+  gtk_widget_add_css_class (sheet, "cal-drawer");
+  gtk_widget_set_size_request (sheet, (int) DRAWER_WIDTH, -1);
+  gtk_widget_set_overflow (sheet, GTK_OVERFLOW_HIDDEN);
+  /* to assistive technology (and the shell's back gesture) the open drawer is a dialog: Back closes it */
+  gtk_accessible_update_property (GTK_ACCESSIBLE (sheet), GTK_ACCESSIBLE_PROPERTY_LABEL, _("Calendar"), -1);
   g_signal_connect (drag, "drag-begin", G_CALLBACK (on_sheet_drag_begin), shell);
   g_signal_connect (drag, "drag-update", G_CALLBACK (on_sheet_drag_update), shell);
   g_signal_connect (drag, "drag-end", G_CALLBACK (on_sheet_drag_end), shell);
+  gtk_event_controller_set_propagation_phase (GTK_EVENT_CONTROLLER (drag), GTK_PHASE_CAPTURE);
   gtk_widget_add_controller (sheet, GTK_EVENT_CONTROLLER (drag));
   shell->drawer_slide = g_object_new (CAL_TYPE_SLIDE, NULL);
   gtk_widget_set_parent (sheet, shell->drawer_slide);
@@ -622,7 +611,6 @@ make_drawer (Shell *shell)
   gtk_overlay_add_overlay (GTK_OVERLAY (overlay), shell->drawer_slide);
 
   shell->drawer_scrim = scrim;
-  shell->drawer_sheet = sheet;
   gtk_widget_set_visible (overlay, FALSE);
   gtk_accessible_update_property (GTK_ACCESSIBLE (overlay), GTK_ACCESSIBLE_PROPERTY_LABEL, _("Calendar"), -1);
   return overlay;
@@ -659,8 +647,6 @@ on_edge_drag_end (GtkGestureDrag *gesture, double dx, double dy, Shell *shell)
 
 /* --- the overflow menu (all_in_one_title_bar.xml) */
 
-static void close_menu (Shell *shell);
-
 static void
 on_date_chosen (int day, gpointer data)
 {
@@ -670,16 +656,11 @@ on_date_chosen (int day, gpointer data)
 }
 
 static void
-go_to (Shell *shell)
+go_to (gpointer data)
 {
-  cal_date_picker_show (shell->window, _("Go to…"), shell->selected_day, week_start (shell), on_date_chosen, shell);
-}
+  Shell *shell = data;
 
-static void
-on_menu_go_to (NeoPressable *item, Shell *shell)
-{
-  close_menu (shell);
-  go_to (shell);
+  cal_date_picker_show (shell->window, _("Go to…"), shell->selected_day, week_start (shell), on_date_chosen, shell);
 }
 
 static void
@@ -693,11 +674,11 @@ on_refreshed (GObject *client, GAsyncResult *result, gpointer data)
 }
 
 static void
-on_menu_refresh (NeoPressable *item, Shell *shell)
+on_menu_refresh (gpointer data)
 {
+  Shell *shell = data;
   GPtrArray *calendars = cal_store_get_calendars (shell->store);
 
-  close_menu (shell);
   /* Etar's Refresh asks every account to sync (ContentResolver.requestSync); EDS's is e_client_refresh, which a
    * local calendar does not support */
   for (guint i = 0; i < calendars->len; i++)
@@ -711,16 +692,18 @@ on_menu_refresh (NeoPressable *item, Shell *shell)
 }
 
 static void
-on_menu_view_settings (NeoPressable *item, Shell *shell)
+on_menu_view_settings (gpointer data)
 {
-  close_menu (shell);
+  Shell *shell = data;
+
   cal_window_push (shell->window, cal_display_options_page_new (shell->window));
 }
 
 static void
-on_menu_search (NeoPressable *item, Shell *shell)
+on_menu_search (gpointer data)
 {
-  close_menu (shell);
+  Shell *shell = data;
+
   cal_search_open (shell->window);
 }
 
@@ -738,13 +721,13 @@ on_import_chosen (GObject *dialog, GAsyncResult *result, gpointer data)
 /* Import event: Etar asks for a text/calendar document (ACTION_GET_CONTENT) and opens ImportActivity with it; here
  * the file chooser (the portal's when there is one) and then the same import as opening an .ics with the app */
 static void
-on_menu_import (NeoPressable *item, Shell *shell)
+on_menu_import (gpointer data)
 {
+  Shell *shell = data;
   g_autoptr(GtkFileDialog) dialog = gtk_file_dialog_new ();
   g_autoptr(GtkFileFilter) filter = gtk_file_filter_new ();
   g_autoptr(GListStore) filters = g_list_store_new (GTK_TYPE_FILE_FILTER);
 
-  close_menu (shell);
   gtk_file_filter_set_name (filter, _("Calendar files"));
   gtk_file_filter_add_mime_type (filter, "text/calendar");
   gtk_file_filter_add_suffix (filter, "ics");
@@ -755,63 +738,18 @@ on_menu_import (NeoPressable *item, Shell *shell)
 }
 
 static void
-on_menu_scrim (GtkGestureClick *gesture, int n, double x, double y, Shell *shell)
-{
-  close_menu (shell);
-}
-
-static void
-close_menu (Shell *shell)
-{
-  if (!shell->menu)
-    return;
-  gtk_overlay_remove_overlay (neo_window_get_overlay (shell->window), shell->menu);
-  shell->menu = NULL;
-}
-
-static GtkWidget *
-menu_item (Shell *shell, const char *label, GCallback callback)
-{
-  GtkWidget *text = gtk_label_new (label);
-  GtkWidget *item = neo_pressable_new (text);
-
-  gtk_label_set_xalign (GTK_LABEL (text), 0);
-  /* TextView's font padding: the title sits where ListMenuItemView puts it (measured: 2 px lower than without) */
-  neo_label_set_font_padding (text, 16);
-  gtk_widget_set_valign (text, GTK_ALIGN_CENTER);
-  gtk_widget_add_css_class (item, "cal-menu-item");
-  neo_pressable_set_ripple (NEO_PRESSABLE (item), NEO_RIPPLE_BOUNDED, 0);
-  g_signal_connect (item, "clicked", callback, shell);
-  return item;
-}
-
-static void
 on_more (NeoPressable *button, Shell *shell)
 {
-  GtkWidget *scrim = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *menu = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *layer = gtk_overlay_new ();
-  GtkGesture *press = gtk_gesture_click_new ();
+  NeoMenu *menu = neo_menu_new ();
 
-  close_menu (shell);
-  g_signal_connect (press, "pressed", G_CALLBACK (on_menu_scrim), shell);
-  gtk_widget_add_controller (scrim, GTK_EVENT_CONTROLLER (press));
-  gtk_overlay_set_child (GTK_OVERLAY (layer), scrim);
-  gtk_widget_add_css_class (menu, "cal-menu");
-  gtk_widget_add_css_class (menu, "cal-overflow-menu");
-  gtk_widget_set_halign (menu, GTK_ALIGN_END);
-  gtk_widget_set_valign (menu, GTK_ALIGN_START);
-  gtk_accessible_update_property (GTK_ACCESSIBLE (menu), GTK_ACCESSIBLE_PROPERTY_LABEL, _("More options"), -1);
-  gtk_box_append (GTK_BOX (menu), menu_item (shell, _("Go to…"), G_CALLBACK (on_menu_go_to)));
-  gtk_box_append (GTK_BOX (menu), menu_item (shell, _("Refresh"), G_CALLBACK (on_menu_refresh)));
-  gtk_box_append (GTK_BOX (menu), menu_item (shell, _("Search"), G_CALLBACK (on_menu_search)));
-  gtk_box_append (GTK_BOX (menu), menu_item (shell, _("Import event"), G_CALLBACK (on_menu_import)));
+  neo_menu_append (menu, _("Go to…"), go_to, shell);
+  neo_menu_append (menu, _("Refresh"), on_menu_refresh, shell);
+  neo_menu_append (menu, _("Search"), on_menu_search, shell);
+  neo_menu_append (menu, _("Import event"), on_menu_import, shell);
   /* updateViewSettingsVisiblility: the Month view only */
   if (shell->view == VIEW_MONTH)
-    gtk_box_append (GTK_BOX (menu), menu_item (shell, _("View settings"), G_CALLBACK (on_menu_view_settings)));
-  gtk_overlay_add_overlay (GTK_OVERLAY (layer), menu);
-  shell->menu = layer;
-  gtk_overlay_add_overlay (neo_window_get_overlay (shell->window), layer);
+    neo_menu_append (menu, _("View settings"), on_menu_view_settings, shell);
+  neo_menu_present (menu, GTK_WIDGET (button), NEO_MENU_END);
 }
 
 /* --- the Today button: a calendar with today's date in it (DayOfMonthDrawable) */
@@ -829,29 +767,17 @@ G_DEFINE_TYPE (CalTodayIcon, cal_today_icon, GTK_TYPE_WIDGET)
 static void
 cal_today_icon_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
 {
-  GdkRGBA color = cal_argb (CAL_ON_SURFACE_VARIANT);
-  double size = 28;     /* ic_baseline_calendar_dayofmonth */
-  double x = (gtk_widget_get_width (widget) - size) / 2, y = (gtk_widget_get_height (widget) - size) / 2 - 2;
+  const double size = 24;
+  double x = (gtk_widget_get_width (widget) - size) / 2, y = (gtk_widget_get_height (widget) - size) / 2;
   g_autoptr(GDateTime) now = g_date_time_new_now_local ();
   g_autofree char *number = g_strdup_printf ("%d", g_date_time_get_day_of_month (now));
-  PangoLayout *layout = gtk_widget_create_pango_layout (widget, number);
-  PangoFontDescription *font = pango_font_description_from_string ("Neo Roboto, Roboto");
-  int w, h;
+  PangoLayout *layout = cal_text_layout (widget, number, 10, PANGO_WEIGHT_BOLD);
+  GdkRGBA color;
 
-  /* today_icon.xml: the outline, 4 dp off the bottom; the date bold 12 sp in it, at (bottom + height + 1) / 1.75 */
+  /* an empty calendar's sheet, the date under its head */
+  gtk_widget_get_color (widget, &color);
   neo_snapshot_icon (snapshot, widget, "cal-today-symbolic", x, y, size, &color);
-  pango_font_description_set_absolute_size (font, 12 * PANGO_SCALE);
-  pango_font_description_set_weight (font, PANGO_WEIGHT_BOLD);
-  pango_layout_set_font_description (layout, font);
-  pango_layout_get_pixel_size (layout, &w, &h);
-  gtk_snapshot_save (snapshot);
-  gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT (x + (size - w) / 2.0,
-                                                          y + (size + 12 * 0.711 + 1) / 1.75
-                                                            - pango_layout_get_baseline (layout) / (double) PANGO_SCALE
-                                                            + 2));
-  gtk_snapshot_append_layout (snapshot, layout, &color);
-  gtk_snapshot_restore (snapshot);
-  pango_font_description_free (font);
+  cal_text_draw (snapshot, layout, x + size / 2, y + 17.5, 0.5, &color);
   g_object_unref (layout);
 }
 
@@ -864,7 +790,7 @@ cal_today_icon_class_init (CalTodayIconClass *klass)
 static void
 cal_today_icon_init (CalTodayIcon *self)
 {
-  gtk_widget_set_size_request (GTK_WIDGET (self), 48, 48);
+  gtk_widget_set_size_request (GTK_WIDGET (self), 24, 24);
 }
 
 static void
@@ -888,51 +814,44 @@ on_title_pressed (GtkGestureClick *gesture, int n, double x, double y, Shell *sh
 static GtkWidget *
 make_toolbar (Shell *shell)
 {
-  GtkWidget *bar = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *nav = neo_icon_button_new ("cal-menu-symbolic");
+  GtkWidget *bar = neo_header_new (NULL, FALSE);
+  GtkWidget *nav = cal_page_action ("cal-menu-symbolic", _("Open navigation drawer"));
   GtkWidget *titles = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *today_button, *more;
+  GtkWidget *today_button;
   GtkGesture *press = gtk_gesture_click_new ();
 
-  gtk_widget_add_css_class (bar, "cal-toolbar");
-  gtk_accessible_update_property (GTK_ACCESSIBLE (nav), GTK_ACCESSIBLE_PROPERTY_LABEL, _("Open navigation drawer"), -1);
-  gtk_widget_add_css_class (nav, "cal-toolbar-nav");
-  g_signal_connect (nav, "clicked", G_CALLBACK (on_nav), shell);
-  gtk_box_append (GTK_BOX (bar), nav);
-
-  shell->title = gtk_label_new (NULL);
+  /* the shown period under the bar's title: "Today, Saturday"; a tap on either goes to another date */
+  shell->title = neo_header_get_title (bar);
   shell->subtitle = gtk_label_new (NULL);
-  gtk_widget_add_css_class (shell->title, "cal-toolbar-title");
-  gtk_widget_add_css_class (shell->title, "neo-head");   /* a page's title in its bar, as Settings' */
-  gtk_widget_add_css_class (shell->subtitle, "cal-toolbar-subtitle");
-  gtk_label_set_xalign (GTK_LABEL (shell->title), 0);
   gtk_label_set_xalign (GTK_LABEL (shell->subtitle), 0);
-  gtk_label_set_ellipsize (GTK_LABEL (shell->title), PANGO_ELLIPSIZE_END);
   gtk_label_set_ellipsize (GTK_LABEL (shell->subtitle), PANGO_ELLIPSIZE_END);
-  /* TextView's font padding: the two lines 88 and 65 px tall, as measured (still:cal-agenda) */
-  neo_label_set_font_padding (shell->title, 22);
-  neo_label_set_font_padding (shell->subtitle, 16);
+  gtk_widget_add_css_class (shell->subtitle, "neo-row-sub");
+  gtk_widget_add_css_class (shell->subtitle, "cal-subtitle");
+  g_object_ref (shell->title);
+  gtk_box_remove (GTK_BOX (bar), shell->title);
   gtk_box_append (GTK_BOX (titles), shell->title);
+  g_object_unref (shell->title);
   gtk_box_append (GTK_BOX (titles), shell->subtitle);
   gtk_widget_set_hexpand (titles, TRUE);
   gtk_widget_set_valign (titles, GTK_ALIGN_CENTER);
-  gtk_widget_add_css_class (titles, "cal-toolbar-titles");
   g_signal_connect (press, "released", G_CALLBACK (on_title_pressed), shell);
   gtk_widget_add_controller (titles, GTK_EVENT_CONTROLLER (press));
+
+  g_signal_connect (nav, "clicked", G_CALLBACK (on_nav), shell);
+  gtk_box_append (GTK_BOX (bar), nav);
   gtk_box_append (GTK_BOX (bar), titles);
 
   shell->today_icon = g_object_new (cal_today_icon_get_type (), NULL);
   today_button = neo_pressable_new (shell->today_icon);
+  gtk_widget_add_css_class (today_button, "neo-icon-button");
   neo_pressable_set_ripple (NEO_PRESSABLE (today_button), NEO_RIPPLE_CIRCLE, 20);
   gtk_accessible_update_property (GTK_ACCESSIBLE (today_button), GTK_ACCESSIBLE_PROPERTY_LABEL, _("Today"), -1);
   g_signal_connect (today_button, "clicked", G_CALLBACK (on_today), shell);
   gtk_box_append (GTK_BOX (bar), today_button);
 
-  more = neo_icon_button_new ("cal-more-symbolic");
-  gtk_widget_add_css_class (more, "cal-toolbar-more");
-  gtk_accessible_update_property (GTK_ACCESSIBLE (more), GTK_ACCESSIBLE_PROPERTY_LABEL, _("More options"), -1);
-  g_signal_connect (more, "clicked", G_CALLBACK (on_more), shell);
-  gtk_box_append (GTK_BOX (bar), more);
+  shell->more = cal_page_action ("cal-more-symbolic", _("More options"));
+  g_signal_connect (shell->more, "clicked", G_CALLBACK (on_more), shell);
+  gtk_box_append (GTK_BOX (bar), shell->more);
   return bar;
 }
 
@@ -983,7 +902,7 @@ cal_window_push (GtkWidget *window, GtkWidget *page)
   Shell *shell = shell_of (window);
   g_autofree char *name = g_strdup_printf ("page-%u", ++shell->page_serial);
 
-  close_menu (shell);
+  neo_menu_dismiss (window);
   /* A page opens with nothing focused, as an Android activity does unless it asks: with the focus still in the
    * stack, GtkStack would hand it to the new page's first entry, which selects its text and calls up the keyboard. */
   gtk_window_set_focus (GTK_WINDOW (window), NULL);
@@ -1106,69 +1025,19 @@ cal_window_import (GtkWidget *window, GFile *file)
   event_editor_import (window, file);
 }
 
-/* --- toasts: "Event created.", "Event saved." (Toast.LENGTH_SHORT) */
+/* --- a passing message: "Event created.", "Event saved." */
 
-#define TOAST_MS 2000                   /* Toast.LENGTH_SHORT */
-#define TOAST_FADE_MS 250
-
-static void
-on_toast_anim (NeoAnim *anim, double value, gpointer data)
-{
-  Shell *shell = data;
-
-  gtk_widget_set_opacity (shell->toast, value);
-  gtk_widget_set_visible (shell->toast, value > 0);
-}
-
-static gboolean
-on_toast_timeout (gpointer data)
-{
-  Shell *shell = data;
-
-  shell->toast_timeout = 0;
-  neo_anim_start (shell->toast_anim, neo_anim_get_value (shell->toast_anim), 0, TOAST_FADE_MS, 0, SPONGY_LINEAR);
-  return G_SOURCE_REMOVE;
-}
-
-/* SystemUI's text toast (text_toast.xml): the app's icon and the text in a 28 dp pill, 48 dp above the bottom
- * (toast_y_offset), 300 dp wide at most. It outlives the page that showed it, so it belongs to the window. */
 void
 cal_window_toast (GtkWidget *window, const char *text)
 {
-  Shell *shell = shell_of (window);
-
-  gtk_label_set_label (GTK_LABEL (shell->toast_label), text);
-  g_clear_handle_id (&shell->toast_timeout, g_source_remove);
-  neo_anim_start (shell->toast_anim, neo_anim_get_value (shell->toast_anim), 1, TOAST_FADE_MS, 0, SPONGY_LINEAR);
-  shell->toast_timeout = g_timeout_add (TOAST_FADE_MS + TOAST_MS, on_toast_timeout, shell);
+  neo_snackbar_show (shell_of (window)->snackbar, text, NULL, NULL, NULL, NEO_SNACKBAR_LONG);
 }
 
-static GtkWidget *
-make_toast (Shell *shell)
+/* it raises the main button by what it covers */
+static void
+on_lift (NeoSnackbar *snackbar, GParamSpec *pspec, Shell *shell)
 {
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *icon = gtk_image_new_from_icon_name ("de.yesman.Calendar");
-
-  gtk_image_set_pixel_size (GTK_IMAGE (icon), 24);
-  gtk_widget_add_css_class (icon, "cal-toast-icon");
-  gtk_box_append (GTK_BOX (box), icon);
-  shell->toast_label = gtk_label_new (NULL);
-  gtk_label_set_wrap (GTK_LABEL (shell->toast_label), TRUE);
-  gtk_label_set_lines (GTK_LABEL (shell->toast_label), 2);
-  gtk_label_set_ellipsize (GTK_LABEL (shell->toast_label), PANGO_ELLIPSIZE_END);
-  gtk_label_set_max_width_chars (GTK_LABEL (shell->toast_label), 30);
-  gtk_label_set_xalign (GTK_LABEL (shell->toast_label), 0);
-  gtk_widget_add_css_class (shell->toast_label, "cal-toast-text");
-  gtk_box_append (GTK_BOX (box), shell->toast_label);
-  gtk_widget_add_css_class (box, "cal-toast");
-  gtk_widget_set_halign (box, GTK_ALIGN_CENTER);
-  gtk_widget_set_valign (box, GTK_ALIGN_END);
-  gtk_widget_set_can_target (box, FALSE);
-  gtk_widget_set_visible (box, FALSE);
-  gtk_accessible_update_property (GTK_ACCESSIBLE (box), GTK_ACCESSIBLE_PROPERTY_LABEL, _("Message"), -1);
-  shell->toast = box;
-  shell->toast_anim = neo_anim_new (box, on_toast_anim, shell);
-  return box;
+  gtk_widget_set_margin_bottom (shell->fab, shell->fab_margin + (int) neo_snackbar_get_lift (snackbar));
 }
 
 /* --- Back */
@@ -1178,11 +1047,9 @@ on_escape (GtkWidget *widget, GVariant *args, gpointer data)
 {
   Shell *shell = data;
 
-  if (cal_popup_dismiss (shell->window))
+  if (neo_menu_dismiss (shell->window))
     return TRUE;
-  if (shell->menu)
-    close_menu (shell);
-  else if (shell->drawer_open > 0)
+  if (shell->drawer_open > 0)
     open_drawer (shell, FALSE);
   else if (shell->pushed->len)
     /* a page may ask first (the editor's "discard changes?") */
@@ -1205,8 +1072,6 @@ shell_free (gpointer data)
   Shell *shell = data;
 
   g_clear_handle_id (&shell->midnight, g_source_remove);
-  g_clear_handle_id (&shell->toast_timeout, g_source_remove);
-  g_clear_pointer (&shell->toast_anim, neo_anim_free);
   g_cancellable_cancel (shell->query);
   g_clear_object (&shell->query);
   g_signal_handlers_disconnect_by_data (shell->store, shell);
@@ -1316,14 +1181,12 @@ cal_window_new (GtkApplication *app, CalStore *store, GSettings *settings)
   GtkWidget *root = gtk_overlay_new ();
   GtkWidget *content = gtk_overlay_new ();
   GtkWidget *main = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *image = gtk_image_new_from_icon_name ("cal-add-symbolic");
   GtkEventController *shortcuts = gtk_shortcut_controller_new ();
   GtkGesture *edge = gtk_gesture_drag_new ();
   g_autofree char *default_view = g_settings_get_string (settings, "default-view");
   /* "Default view": "Previously used view" is the one shown last (AllInOneActivity's KEY_START_VIEW) */
   g_autofree char *view_name = g_str_equal (default_view, "previous") ? g_settings_get_string (settings, "view")
                                                                       : g_strdup (default_view);
-  GdkRGBA fab_fill = cal_argb (CAL_PRIMARY);
   ViewType view = VIEW_WEEK;
 
   cal_set_real_event_colors (g_settings_get_boolean (settings, "real-event-colors"));
@@ -1336,7 +1199,6 @@ cal_window_new (GtkApplication *app, CalStore *store, GSettings *settings)
   shell->drawer_anim = neo_anim_new (window, on_drawer_anim, shell);
   g_object_set_data_full (G_OBJECT (window), "cal-shell", shell, shell_free);
   gtk_window_set_title (GTK_WINDOW (window), _("Calendar"));
-  gtk_widget_add_css_class (window, "cal-window");
 
   /* the views */
   shell->views = gtk_stack_new ();
@@ -1387,15 +1249,8 @@ cal_window_new (GtkApplication *app, CalStore *store, GSettings *settings)
   gtk_box_append (GTK_BOX (main), shell->views);
   gtk_overlay_set_child (GTK_OVERLAY (content), main);
 
-  /* the FAB: an M3 FAB, a 16 dp corner (measured a rounded square), colorAccent, the white plus */
-  gtk_image_set_pixel_size (GTK_IMAGE (image), 24);
-  shell->fab = neo_pressable_new (image);
-  gtk_widget_add_css_class (shell->fab, "cal-fab");
-  neo_pressable_set_fill (NEO_PRESSABLE (shell->fab), &fab_fill, TRUE);
-  neo_pressable_set_ripple (NEO_PRESSABLE (shell->fab), NEO_RIPPLE_BOUNDED, 16);
-  gtk_widget_set_halign (shell->fab, GTK_ALIGN_END);
-  gtk_widget_set_valign (shell->fab, GTK_ALIGN_END);
-  gtk_accessible_update_property (GTK_ACCESSIBLE (shell->fab), GTK_ACCESSIBLE_PROPERTY_LABEL, _("New event"), -1);
+  shell->fab = neo_main_button_new ("cal-add-symbolic", _("New event"));
+  shell->fab_margin = gtk_widget_get_margin_bottom (shell->fab);
   g_signal_connect (shell->fab, "clicked", G_CALLBACK (on_fab), shell);
   gtk_overlay_add_overlay (GTK_OVERLAY (content), shell->fab);
 
@@ -1414,7 +1269,9 @@ cal_window_new (GtkApplication *app, CalStore *store, GSettings *settings)
   gtk_stack_add_named (GTK_STACK (shell->pages), content, "main");
   g_signal_connect (shell->pages, "notify::transition-running", G_CALLBACK (on_page_transition_done), shell);
   gtk_overlay_set_child (GTK_OVERLAY (root), shell->pages);
-  gtk_overlay_add_overlay (GTK_OVERLAY (root), make_toast (shell));
+  shell->snackbar = NEO_SNACKBAR (neo_snackbar_new ());
+  g_signal_connect (shell->snackbar, "notify::lift", G_CALLBACK (on_lift), shell);
+  gtk_overlay_add_overlay (GTK_OVERLAY (root), GTK_WIDGET (shell->snackbar));
   neo_window_set_content (GTK_WINDOW (window), root);
 
   /* Escape is Back (a keyboard's; the shell's gesture presses a page's "Back" button, or sends Escape over the

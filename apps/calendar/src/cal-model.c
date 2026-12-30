@@ -241,17 +241,6 @@ cal_event_display_color (const CalEvent *event)
 }
 
 guint32
-cal_declined_color (guint32 rgb)
-{
-  /* as Etar's integer arithmetic: each channel (c × 0x66 + 0xff × 0x99) >> 8 */
-  guint32 out = 0xff000000;
-
-  for (int shift = 0; shift <= 16; shift += 8)
-    out |= ((((rgb >> shift) & 0xff) * 0x66 + 0xff * (0xff - 0x66)) >> 8) << shift;
-  return out;
-}
-
-guint32
 cal_adaptive_text_color (guint32 argb, guint32 event_rgb)
 {
   double r = (event_rgb >> 16) & 0xff, g = (event_rgb >> 8) & 0xff, b = event_rgb & 0xff;

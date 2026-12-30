@@ -14,7 +14,6 @@
 #endif
 #include "cal-accounts.h"
 #include "cal-color-picker.h"
-#include "cal-compat-switch.h"
 #include "cal-dialogs.h"
 #include "cal-page.h"
 #include "cal-prefs.h"
@@ -27,152 +26,34 @@
 #include <spongy-gtk.h>
 #include <dlfcn.h>
 
-/* --- a text field: Material 3's TextInputLayout as Etar's dialog has it (Theme.Material3's textInputStyle,
- * Widget.Material3.TextInputLayout.OutlinedBox): a 56 dp box with a 1 dp outline, 4 dp corners, 2 dp in primary with
- * focus; the text 16 sp 16 dp in; the hint resting where the text goes and floating, at 12 sp, into a gap in the top
- * outline when the field has focus or text; an error in the error colour, 12 sp under the box with the error icon at
- * its end. The text stays in the middle of the box (outlined fields do not move it down). */
+/* --- a text field: what is wrong with it is told in a popup, never a line under it, and the field takes the focus */
 
-typedef struct {
-  GtkWidget *box, *field, *hint, *text, *error_icon;
-} Field;
-
-static void
-field_update (Field *field, gboolean focus)
-{
-  const char *value = gtk_editable_get_text (GTK_EDITABLE (field->text));
-
-  if (focus || (value && *value))
-    gtk_widget_add_css_class (field->field, "floating");
-  else
-    gtk_widget_remove_css_class (field->field, "floating");
-  if (focus)
-    gtk_widget_add_css_class (field->field, "focused");
-  else
-    gtk_widget_remove_css_class (field->field, "focused");
-}
-
-/* a field that is wrong: red, with the icon; why is a popup (field_refuse), never a line under it */
-static void
-field_set_invalid (Field *field, gboolean invalid)
-{
-  gtk_widget_set_visible (field->error_icon, invalid);
-  if (invalid)
-    gtk_widget_add_css_class (field->field, "error");
-  else
-    gtk_widget_remove_css_class (field->field, "error");
-}
-
-static void
-on_field_changed (GtkEditable *editable, Field *field)
-{
-  /* typing clears the error (Etar's TextWatcher sets error = null) */
-  field_set_invalid (field, FALSE);
-  field_update (field, gtk_widget_has_focus (field->text));
-}
-
-static void
-field_refuse (Field *field, const char *why)
-{
-  field_set_invalid (field, TRUE);
-  neo_dialog_alert (field->box, why, NULL);
-}
-
-static void
-on_field_enter (GtkEventControllerFocus *focus, Field *field)
-{
-  field_update (field, TRUE);
-}
-
-static void
-on_field_leave (GtkEventControllerFocus *focus, Field *field)
-{
-  field_update (field, FALSE);
-}
-
-/* mtrl_ic_error: a disc with an exclamation mark cut out of it, 24 dp, in the CSS colour */
-static void
-draw_error_icon (GtkDrawingArea *area, cairo_t *cr, int width, int height, gpointer data)
-{
-  GdkRGBA color;
-
-  gtk_widget_get_color (GTK_WIDGET (area), &color);
-  cairo_translate (cr, (width - 24) / 2.0, (height - 24) / 2.0);
-  cairo_set_fill_rule (cr, CAIRO_FILL_RULE_EVEN_ODD);
-  cairo_arc (cr, 12, 12, 10, 0, 2 * G_PI);
-  cairo_rectangle (cr, 11, 7, 2, 6);
-  cairo_rectangle (cr, 11, 15, 2, 2);
-  gdk_cairo_set_source_rgba (cr, &color);
-  cairo_fill (cr);
-}
-
-static Field *
+static GtkWidget *
 field_new (const char *hint, gboolean password, GtkInputPurpose purpose)
 {
-  Field *field = g_new0 (Field, 1);
-  GtkWidget *overlay = gtk_overlay_new (), *outline = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkEventController *focus = gtk_event_controller_focus_new ();
+  GtkWidget *field = gtk_text_new ();
 
-  field->text = gtk_text_new ();
-  gtk_text_set_visibility (GTK_TEXT (field->text), !password);
-  gtk_text_set_input_purpose (GTK_TEXT (field->text), password ? GTK_INPUT_PURPOSE_PASSWORD : purpose);
+  gtk_text_set_visibility (GTK_TEXT (field), !password);
+  gtk_text_set_input_purpose (GTK_TEXT (field), password ? GTK_INPUT_PURPOSE_PASSWORD : purpose);
   if (purpose == GTK_INPUT_PURPOSE_URL || purpose == GTK_INPUT_PURPOSE_EMAIL || password)
-    gtk_text_set_input_hints (GTK_TEXT (field->text), GTK_INPUT_HINT_NO_SPELLCHECK | GTK_INPUT_HINT_LOWERCASE);
-  gtk_widget_add_css_class (field->text, "cal-field-text");
-  gtk_widget_set_hexpand (field->text, TRUE);
-  gtk_widget_set_valign (field->text, GTK_ALIGN_CENTER);
-  gtk_box_append (GTK_BOX (outline), field->text);
-  field->error_icon = gtk_drawing_area_new ();
-  gtk_widget_set_size_request (field->error_icon, 24, 24);
-  gtk_drawing_area_set_draw_func (GTK_DRAWING_AREA (field->error_icon), draw_error_icon, NULL, NULL);
-  gtk_widget_set_valign (field->error_icon, GTK_ALIGN_CENTER);
-  gtk_widget_add_css_class (field->error_icon, "cal-field-error-icon");
-  gtk_widget_set_visible (field->error_icon, FALSE);
-  gtk_box_append (GTK_BOX (outline), field->error_icon);
-  gtk_widget_add_css_class (outline, "cal-field-outline");
-  gtk_overlay_set_child (GTK_OVERLAY (overlay), outline);
-  field->hint = gtk_label_new (hint);
-  gtk_label_set_xalign (GTK_LABEL (field->hint), 0);
-  gtk_label_set_ellipsize (GTK_LABEL (field->hint), PANGO_ELLIPSIZE_END);
-  gtk_widget_set_halign (field->hint, GTK_ALIGN_START);
-  gtk_widget_set_valign (field->hint, GTK_ALIGN_START);
-  gtk_widget_set_can_target (field->hint, FALSE);
-  gtk_widget_add_css_class (field->hint, "cal-field-hint");
-  gtk_overlay_add_overlay (GTK_OVERLAY (overlay), field->hint);
-  gtk_widget_add_css_class (overlay, "cal-field");
-  field->field = overlay;
-  field->box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_box_append (GTK_BOX (field->box), overlay);
-  gtk_accessible_update_property (GTK_ACCESSIBLE (field->text), GTK_ACCESSIBLE_PROPERTY_LABEL, hint, -1);
-  g_signal_connect (field->text, "changed", G_CALLBACK (on_field_changed), field);
-  g_signal_connect (focus, "enter", G_CALLBACK (on_field_enter), field);
-  g_signal_connect (focus, "leave", G_CALLBACK (on_field_leave), field);
-  gtk_widget_add_controller (field->text, focus);
-  g_object_set_data_full (G_OBJECT (field->box), "cal-field", field, g_free);
+    gtk_text_set_input_hints (GTK_TEXT (field), GTK_INPUT_HINT_NO_SPELLCHECK | GTK_INPUT_HINT_LOWERCASE);
+  gtk_text_set_placeholder_text (GTK_TEXT (field), hint);
+  gtk_widget_add_css_class (field, "neo-field");
+  gtk_accessible_update_property (GTK_ACCESSIBLE (field), GTK_ACCESSIBLE_PROPERTY_LABEL, hint, -1);
   return field;
 }
 
-static char *
-field_get (Field *field)
+static void
+field_refuse (GtkWidget *field, const char *why)
 {
-  return g_strstrip (g_strdup (gtk_editable_get_text (GTK_EDITABLE (field->text))));
+  gtk_widget_grab_focus (field);
+  neo_dialog_alert (field, why, NULL);
 }
 
-/* the dialog's own buttons (AlertDialog's button bar: the negative one, then the positive one, at the end), for a
- * dialog that stays open when its positive button finds something wrong (AddOfflineCalendarDialogFragment sets its
- * listener in onResume for that) */
-static GtkWidget *
-dialog_buttons (GtkWidget **negative, const char *negative_label, GtkWidget **positive, const char *positive_label)
+static char *
+field_get (GtkWidget *field)
 {
-  GtkWidget *buttons = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-
-  gtk_widget_set_halign (buttons, GTK_ALIGN_END);
-  gtk_widget_add_css_class (buttons, "neo-dialog-buttons");
-  *negative = neo_text_button_new (negative_label);
-  *positive = neo_text_button_new (positive_label);
-  gtk_box_append (GTK_BOX (buttons), *negative);
-  gtk_box_append (GTK_BOX (buttons), *positive);
-  return buttons;
+  return g_strstrip (g_strdup (gtk_editable_get_text (GTK_EDITABLE (field))));
 }
 
 /* "rgb(r,g,b)", as GNOME Calendar writes ESourceSelectable's colour (gdk_rgba_to_string) */
@@ -190,12 +71,6 @@ registry_of (GtkWidget *window)
 
 /* --- Add offline calendar (AddOfflineCalendarDialogFragment) */
 
-typedef struct {
-  GtkWidget *window;
-  NeoDialog *dialog;
-  Field *name;
-} Offline;
-
 static void
 on_offline_committed (GObject *registry, GAsyncResult *result, gpointer data)
 {
@@ -211,24 +86,16 @@ on_offline_committed (GObject *registry, GAsyncResult *result, gpointer data)
 }
 
 static void
-on_offline_add (NeoPressable *button, Offline *offline)
+add_offline (GtkWidget *window, const char *name)
 {
-  ESourceRegistry *registry = registry_of (offline->window);
-  /* nameEditText.text as typed: only an empty one is refused (displayName.isEmpty()) */
-  g_autofree char *name = g_strdup (gtk_editable_get_text (GTK_EDITABLE (offline->name->text)));
-  g_autofree char *color = NULL;
+  ESourceRegistry *registry = registry_of (window);
+  g_autofree char *color = color_string (CAL_COLOR_PICKER_OFFLINE_DEFAULT);
   g_autoptr(ESource) source = NULL;
   ESourceBackend *calendar;
 
-  if (!*name)
-    {
-      field_refuse (offline->name, _("Enter a calendar name!"));
-      return;
-    }
   if (!registry || !(source = e_source_new (NULL, NULL, NULL)))
     {
-      neo_dialog_alert (offline->window, _("The calendar could not be added."), NULL);
-      neo_dialog_respond (offline->dialog, NEO_RESPONSE_CANCEL);
+      neo_dialog_alert (window, _("The calendar could not be added."), NULL);
       return;
     }
   /* CalendarDataSource.buildLocalCalendarContentValues: visible, the colour of key "1"; GNOME Calendar's local
@@ -237,49 +104,49 @@ on_offline_add (NeoPressable *button, Offline *offline)
   e_source_set_parent (source, "local-stub");
   calendar = e_source_get_extension (source, E_SOURCE_EXTENSION_CALENDAR);
   e_source_backend_set_backend_name (calendar, "local");
-  color = color_string (CAL_COLOR_PICKER_OFFLINE_DEFAULT);
   e_source_selectable_set_color (E_SOURCE_SELECTABLE (calendar), color);
   e_source_selectable_set_selected (E_SOURCE_SELECTABLE (calendar), TRUE);
-  e_source_registry_commit_source (registry, source, NULL, on_offline_committed, g_object_ref (offline->window));
-  neo_dialog_respond (offline->dialog, NEO_RESPONSE_OK);
+  e_source_registry_commit_source (registry, source, NULL, on_offline_committed, g_object_ref (window));
+}
+
+/* only an empty name is refused */
+static gboolean
+offline_accept (NeoDialog *dialog, int response, gpointer field)
+{
+  if (response != NEO_RESPONSE_OK || *gtk_editable_get_text (GTK_EDITABLE (field)))
+    return TRUE;
+  field_refuse (field, _("Enter a calendar name!"));
+  return FALSE;
 }
 
 static void
-on_offline_cancel (NeoPressable *button, Offline *offline)
+on_offline_response (NeoDialog *dialog, int response, GtkWidget *field)
 {
-  neo_dialog_respond (offline->dialog, NEO_RESPONSE_CANCEL);
+  if (response == NEO_RESPONSE_OK)
+    add_offline (GTK_WIDGET (gtk_widget_get_root (field)), gtk_editable_get_text (GTK_EDITABLE (field)));
 }
 
 static void
-on_offline_activate (GtkText *text, Offline *offline)
+on_offline_activate (GtkText *text, NeoDialog *dialog)
 {
-  on_offline_add (NULL, offline);
+  neo_dialog_respond (dialog, NEO_RESPONSE_OK);
 }
 
 void
 cal_accounts_add_offline (GtkWidget *window)
 {
-  Offline *offline = g_new0 (Offline, 1);
-  GtkWidget *content = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0), *frame = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *cancel, *add;
+  NeoDialog *dialog = neo_dialog_new (_("Add offline calendar"));
+  GtkWidget *name = field_new (_("Name"), FALSE, GTK_INPUT_PURPOSE_FREE_FORM);
 
-  offline->window = window;
-  offline->dialog = neo_dialog_new (_("Add offline calendar"));
-  /* add_offline_calendar_dialog.xml: the field in a 16 dp padded frame */
-  offline->name = field_new (_("Name"), FALSE, GTK_INPUT_PURPOSE_FREE_FORM);
-  gtk_text_set_input_hints (GTK_TEXT (offline->name->text), GTK_INPUT_HINT_UPPERCASE_SENTENCES);
-  g_signal_connect (offline->name->text, "activate", G_CALLBACK (on_offline_activate), offline);
-  gtk_widget_add_css_class (frame, "cal-offline-frame");
-  gtk_box_append (GTK_BOX (frame), offline->name->box);
-  gtk_box_append (GTK_BOX (content), frame);
-  gtk_box_append (GTK_BOX (content), dialog_buttons (&cancel, _("Cancel"), &add, _("Add calendar")));
-  g_signal_connect (cancel, "clicked", G_CALLBACK (on_offline_cancel), offline);
-  g_signal_connect (add, "clicked", G_CALLBACK (on_offline_add), offline);
-  neo_dialog_set_content (offline->dialog, content);
-  g_object_set_data_full (G_OBJECT (offline->dialog), "cal-offline", offline, g_free);
-  gtk_widget_add_css_class (GTK_WIDGET (offline->dialog), "cal-offline-dialog");
-  neo_dialog_present (offline->dialog, window);
-  gtk_widget_grab_focus (offline->name->text);
+  gtk_text_set_input_hints (GTK_TEXT (name), GTK_INPUT_HINT_UPPERCASE_SENTENCES);
+  g_signal_connect (name, "activate", G_CALLBACK (on_offline_activate), dialog);
+  neo_dialog_set_content (dialog, name);
+  neo_dialog_add_button (dialog, _("Cancel"), NEO_RESPONSE_CANCEL);
+  neo_dialog_add_button (dialog, _("Add"), NEO_RESPONSE_OK);
+  neo_dialog_set_accept (dialog, offline_accept, name);
+  g_signal_connect (dialog, "response", G_CALLBACK (on_offline_response), name);
+  neo_dialog_present (dialog, window);
+  gtk_widget_grab_focus (name);
 }
 
 /* --- Add CalDAV calendar */
@@ -328,13 +195,12 @@ cal_accounts_can_caldav (void)
 }
 
 typedef struct {
-  GtkWidget *window, *page, *list;
-  Field *url, *user, *password, *account;
-  GtkWidget *login, *create, *status, *found_title, *found;
+  GtkWidget *window, *page;
+  GtkWidget *url, *user, *password, *account;
+  GtkWidget *login, *status, *found, *create_card, *create;
   GCancellable *cancellable;
   ESource *probe;               /* the discovery's source, not in the registry */
   char *uri;                    /* the URL discovered from */
-  GPtrArray *calendars;         /* EWebDAVDiscoveredSource's display names, for the list */
   gboolean busy;
 } Caldav;
 
@@ -347,7 +213,6 @@ caldav_free (gpointer data)
   g_object_unref (caldav->cancellable);
   g_clear_object (&caldav->probe);
   g_free (caldav->uri);
-  g_clear_pointer (&caldav->calendars, g_ptr_array_unref);
   g_free (caldav);
 }
 
@@ -364,9 +229,9 @@ caldav_busy (Caldav *caldav, gboolean busy)
   caldav->busy = busy;
   gtk_widget_set_sensitive (caldav->login, !busy);
   gtk_widget_set_sensitive (caldav->create, !busy);
-  gtk_widget_set_sensitive (caldav->url->text, !busy);
-  gtk_widget_set_sensitive (caldav->user->text, !busy);
-  gtk_widget_set_sensitive (caldav->password->text, !busy);
+  gtk_widget_set_sensitive (caldav->url, !busy);
+  gtk_widget_set_sensitive (caldav->user, !busy);
+  gtk_widget_set_sensitive (caldav->password, !busy);
 }
 
 /* the URL as typed, with https:// when it has no scheme (DAVx⁵ wants one; a bare host is meant as https) */
@@ -402,31 +267,26 @@ set_auth (ESource *source, GUri *uri, const char *user)
 static void
 show_found (Caldav *caldav, GSList *found)
 {
-  GtkWidget *child;
+  GtkWidget *child, *group;
 
   while ((child = gtk_widget_get_first_child (caldav->found)))
     gtk_box_remove (GTK_BOX (caldav->found), child);
+  group = neo_group_new (caldav->found, _("Calendars"));
   for (GSList *l = found; l; l = l->next)
     {
       EWebDAVDiscoveredSource *source = l->data;
-      guint32 color = 0;
+      guint32 color = CAL_COLOR_PICKER_OFFLINE_DEFAULT;
       GdkRGBA rgba;
-      CalPref pref;
+      GtkWidget *row;
 
       if (source->color && gdk_rgba_parse (&rgba, source->color))
-        color = 0xff000000 | ((guint32) (rgba.red * 255) << 16) | ((guint32) (rgba.green * 255) << 8)
-                | (guint32) (rgba.blue * 255);
-      pref = cal_pref_row ("cal-circle-symbolic", color ? color : 0xff000000 | CAL_COLOR_PICKER_OFFLINE_DEFAULT,
-                           source->display_name && *source->display_name ? source->display_name
-                                                                         : _("Unnamed calendar"),
-                           NULL, NULL);
-      gtk_widget_set_can_target (pref.row, FALSE);
-      gtk_box_append (GTK_BOX (caldav->found), pref.row);
+        color = ((guint32) (rgba.red * 255) << 16) | ((guint32) (rgba.green * 255) << 8) | (guint32) (rgba.blue * 255);
+      row = neo_row_new (group, NULL, NULL, source->display_name && *source->display_name ? source->display_name
+                                                                                         : _("Unnamed calendar"), NULL);
+      neo_row_set_leading (row, cal_dot_new (color, TRUE));
     }
-  gtk_widget_set_visible (caldav->found_title, TRUE);
   gtk_widget_set_visible (caldav->found, TRUE);
-  gtk_widget_set_visible (caldav->account->box, TRUE);
-  gtk_widget_set_visible (caldav->create, TRUE);
+  gtk_widget_set_visible (caldav->create_card, TRUE);
   gtk_widget_set_visible (caldav->login, FALSE);
 }
 
@@ -471,33 +331,28 @@ on_login (NeoPressable *button, Caldav *caldav)
 {
   g_autofree char *text = field_get (caldav->url);
   g_autofree char *user = field_get (caldav->user);
-  g_autofree char *password = g_strdup (gtk_editable_get_text (GTK_EDITABLE (caldav->password->text)));
+  g_autofree char *password = g_strdup (gtk_editable_get_text (GTK_EDITABLE (caldav->password)));
   g_autoptr(GUri) uri = NULL;
   ENamedParameters *credentials;
   ESourceWebdav *webdav;
-  const char *why = NULL;
 
   if (caldav->busy)
     return;
   caldav_status (caldav, NULL);
-  if (!*password)
+  /* the first that is wrong */
+  if (!*text || !(uri = parse_url (text)))
     {
-      field_set_invalid (caldav->password, TRUE);
-      why = _("Enter a password");
+      field_refuse (caldav->url, _("Enter a valid URL"));
+      return;
     }
   if (!*user)
     {
-      field_set_invalid (caldav->user, TRUE);
-      why = _("Enter a user name");
+      field_refuse (caldav->user, _("Enter a user name"));
+      return;
     }
-  if (!*text || !(uri = parse_url (text)))
+  if (!*password)
     {
-      field_set_invalid (caldav->url, TRUE);
-      why = _("Enter a valid URL");
-    }
-  if (why)
-    {
-      neo_dialog_alert (caldav->status, why, NULL);   /* the first; every wrong field is red */
+      field_refuse (caldav->password, _("Enter a password"));
       return;
     }
   /* the discovery runs on a source of its own that is never saved: nothing is written before "Create account" */
@@ -517,12 +372,12 @@ on_login (NeoPressable *button, Caldav *caldav)
                              caldav->cancellable, on_discovered, caldav);
   e_named_parameters_free (credentials);
   /* the account's name, as DAVx⁵ suggests it: the user name, with the host when it is not an address */
-  if (!*gtk_editable_get_text (GTK_EDITABLE (caldav->account->text)))
+  if (!*gtk_editable_get_text (GTK_EDITABLE (caldav->account)))
     {
       g_autofree char *name = strchr (user, '@') ? g_strdup (user)
                                                  : g_strdup_printf ("%s@%s", user, g_uri_get_host (uri));
 
-      gtk_editable_set_text (GTK_EDITABLE (caldav->account->text), name);
+      gtk_editable_set_text (GTK_EDITABLE (caldav->account), name);
     }
 }
 
@@ -625,30 +480,33 @@ on_create (NeoPressable *button, Caldav *caldav)
   caldav_busy (caldav, TRUE);
   caldav_status (caldav, NULL);
   /* the password first, under the new account's uid, so the registry finds it when it first signs in */
-  e_source_store_password (create->collection, gtk_editable_get_text (GTK_EDITABLE (caldav->password->text)), TRUE,
+  e_source_store_password (create->collection, gtk_editable_get_text (GTK_EDITABLE (caldav->password)), TRUE,
                            NULL, on_password_stored, create);
+}
+
+static void
+show_login (Caldav *caldav)
+{
+  caldav_status (caldav, NULL);
+  gtk_widget_set_visible (caldav->found, FALSE);
+  gtk_widget_set_visible (caldav->create_card, FALSE);
+  gtk_widget_set_visible (caldav->login, TRUE);
 }
 
 static void
 on_caldav_url_changed (GtkEditable *editable, Caldav *caldav)
 {
   /* a changed login is a new one: back to "Log in" */
-  caldav_status (caldav, NULL);
-  gtk_widget_set_visible (caldav->found_title, FALSE);
-  gtk_widget_set_visible (caldav->found, FALSE);
-  gtk_widget_set_visible (caldav->account->box, FALSE);
-  gtk_widget_set_visible (caldav->create, FALSE);
-  gtk_widget_set_visible (caldav->login, TRUE);
+  show_login (caldav);
 }
 
 static GtkWidget *
-filled_button (const char *label)
+main_button (Caldav *caldav, const char *label, GCallback clicked)
 {
-  GtkWidget *button = neo_pressable_new (gtk_label_new (label));
+  GtkWidget *button = neo_button_new (label, TRUE);
 
-  neo_pressable_set_ripple (NEO_PRESSABLE (button), NEO_RIPPLE_BOUNDED, 20);
-  gtk_widget_add_css_class (button, "cal-filled-button");
   gtk_widget_set_halign (button, GTK_ALIGN_END);
+  g_signal_connect (button, "clicked", clicked, caldav);
   return button;
 }
 
@@ -656,70 +514,63 @@ void
 cal_accounts_add_caldav (GtkWidget *window)
 {
   Caldav *caldav = g_new0 (Caldav, 1);
-  GtkWidget *page = cal_page_new (window), *scroll = spongy_scroll_view_new ();
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0), *intro;
+  GtkWidget *page = cal_page_new (window);
+  GtkWidget *content = cal_page_column (CAL_PAGE (page), _("Add CalDAV calendar"), NULL);
+  GtkWidget *card = gtk_box_new (GTK_ORIENTATION_VERTICAL, 10);
 
   caldav->window = window;
   caldav->page = page;
   caldav->cancellable = g_cancellable_new ();
-  gtk_box_append (GTK_BOX (page), cal_page_toolbar (CAL_PAGE (page), _("Add CalDAV calendar"), NULL));
   /* DAVx⁵'s "Login with URL and user name" */
-  intro = gtk_label_new (_("Login with URL and user name"));
-  gtk_label_set_xalign (GTK_LABEL (intro), 0);
-  gtk_label_set_wrap (GTK_LABEL (intro), TRUE);
-  gtk_widget_add_css_class (intro, "cal-caldav-intro");
-  gtk_box_append (GTK_BOX (box), intro);
+  gtk_box_append (GTK_BOX (content), neo_group_title_new (_("Login with URL and user name")));
   caldav->url = field_new (_("Base URL"), FALSE, GTK_INPUT_PURPOSE_URL);
   caldav->user = field_new (_("User name"), FALSE, GTK_INPUT_PURPOSE_EMAIL);
   caldav->password = field_new (_("Password"), TRUE, GTK_INPUT_PURPOSE_PASSWORD);
   caldav->account = field_new (_("Account name"), FALSE, GTK_INPUT_PURPOSE_EMAIL);
-  for (Field **f = (Field *[]) { caldav->url, caldav->user, caldav->password, NULL }; *f; f++)
+  gtk_widget_add_css_class (card, "neo-card");
+  gtk_widget_add_css_class (card, "neo-group");
+  gtk_widget_add_css_class (card, "cal-fields");
+  for (GtkWidget **f = (GtkWidget *[]) { caldav->url, caldav->user, caldav->password, NULL }; *f; f++)
     {
-      gtk_widget_add_css_class ((*f)->box, "cal-caldav-field");
-      g_signal_connect ((*f)->text, "changed", G_CALLBACK (on_caldav_url_changed), caldav);
-      gtk_box_append (GTK_BOX (box), (*f)->box);
+      g_signal_connect (*f, "changed", G_CALLBACK (on_caldav_url_changed), caldav);
+      gtk_box_append (GTK_BOX (card), *f);
     }
   caldav->status = gtk_label_new (NULL);
   gtk_label_set_xalign (GTK_LABEL (caldav->status), 0);
   gtk_label_set_wrap (GTK_LABEL (caldav->status), TRUE);
-  gtk_widget_add_css_class (caldav->status, "cal-caldav-status");
+  gtk_widget_add_css_class (caldav->status, "neo-row-sub");
+  gtk_widget_add_css_class (caldav->status, "cal-field-note");
   gtk_widget_set_visible (caldav->status, FALSE);
-  gtk_box_append (GTK_BOX (box), caldav->status);
-  caldav->login = filled_button (_("Log in"));
-  g_signal_connect (caldav->login, "clicked", G_CALLBACK (on_login), caldav);
-  gtk_box_append (GTK_BOX (box), caldav->login);
+  gtk_box_append (GTK_BOX (card), caldav->status);
+  caldav->login = main_button (caldav, _("Log in"), G_CALLBACK (on_login));
+  gtk_box_append (GTK_BOX (card), caldav->login);
+  gtk_box_append (GTK_BOX (content), card);
 
   /* then what was found, the account's name and "Create account" */
-  caldav->found_title = cal_pref_category (NULL, _("Calendars"));
-  gtk_widget_set_visible (caldav->found_title, FALSE);
-  gtk_box_append (GTK_BOX (box), caldav->found_title);
   caldav->found = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_set_visible (caldav->found, FALSE);
-  gtk_box_append (GTK_BOX (box), caldav->found);
-  gtk_widget_add_css_class (caldav->account->box, "cal-caldav-field");
-  gtk_widget_set_visible (caldav->account->box, FALSE);
-  gtk_box_append (GTK_BOX (box), caldav->account->box);
-  caldav->create = filled_button (_("Create account"));
-  g_signal_connect (caldav->create, "clicked", G_CALLBACK (on_create), caldav);
-  gtk_widget_set_visible (caldav->create, FALSE);
-  gtk_box_append (GTK_BOX (box), caldav->create);
+  gtk_box_append (GTK_BOX (content), caldav->found);
+  caldav->create_card = card = gtk_box_new (GTK_ORIENTATION_VERTICAL, 10);
+  gtk_widget_add_css_class (card, "neo-card");
+  gtk_widget_add_css_class (card, "neo-group");
+  gtk_widget_add_css_class (card, "cal-fields");
+  gtk_box_append (GTK_BOX (card), caldav->account);
+  caldav->create = main_button (caldav, _("Create account"), G_CALLBACK (on_create));
+  gtk_box_append (GTK_BOX (card), caldav->create);
+  gtk_box_append (GTK_BOX (content), card);
+  show_login (caldav);
 
-  gtk_widget_add_css_class (box, "cal-caldav");
-  spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (scroll), box);
-  gtk_widget_set_vexpand (scroll, TRUE);
-  gtk_box_append (GTK_BOX (page), scroll);
   g_object_set_data_full (G_OBJECT (page), "cal-caldav", caldav, caldav_free);
   cal_window_push (window, page);
-  gtk_widget_grab_focus (caldav->url->text);
+  gtk_widget_grab_focus (caldav->url);
 }
 
 /* --- a calendar's page (CalendarPreferences) */
 
 typedef struct {
-  GtkWidget *window, *page, *list, *title;
+  GtkWidget *window, *cards;
   char *uid;
   gboolean local;
-  GtkWidget *toggle, *color_row, *count;
+  GtkWidget *toggle, *dot, *count;
   gulong handler;
   CalStore *store;
   GCancellable *cancellable;
@@ -751,7 +602,7 @@ page_source (CalendarPage *page)
 static void
 on_visible (GObject *toggle, GParamSpec *pspec, CalendarPage *page)
 {
-  cal_store_set_visible (page->store, page->uid, cal_compat_switch_get_active (CAL_COMPAT_SWITCH (toggle)));
+  cal_store_set_visible (page->store, page->uid, gtk_switch_get_active (GTK_SWITCH (toggle)));
 }
 
 static void
@@ -784,7 +635,7 @@ show_color_picker (CalendarPage *page)
   const guint32 *colors = cal_color_picker_default_colors (&n);
 
   if (calendar)
-    cal_color_picker_show (page->window, _("Calendar Color"), colors, n, calendar->color, on_color_chosen, page);
+    cal_color_picker_show (page->window, _("Calendar color"), colors, n, calendar->color, on_color_chosen, page);
 }
 
 /* a calendar an account keeps in step with its server: its colour may come back from there */
@@ -801,8 +652,10 @@ synchronized (CalendarPage *page)
 }
 
 static void
-on_color (NeoPressable *row, CalendarPage *page)
+on_color (GtkWidget *row, gpointer data)
 {
+  CalendarPage *page = data;
+
   /* CalendarColorPickerDialogX.useDefaultColors: an account without colours of its own gets the default ones,
    * after a warning that a sync may undo the change (its DAVx⁵ paragraph has nothing to say here) */
   if (!page->local && synchronized (page))
@@ -826,16 +679,15 @@ on_name_done (const char *text, gpointer data)
 
   if (!text || !(source = page_source (page)))
     return;
-  /* EditTextPreference keeps what was typed; activity?.title = newValue */
   e_source_set_display_name (source, text);
   e_source_write (source, NULL, on_source_written, NULL);
-  if (page->title)
-    gtk_label_set_label (GTK_LABEL (page->title), *text ? text : _("Unnamed calendar"));
+  neo_page_set_title (page->cards, *text ? text : _("Unnamed calendar"));
 }
 
 static void
-on_name (NeoPressable *row, CalendarPage *page)
+on_name (GtkWidget *row, gpointer data)
 {
+  CalendarPage *page = data;
   const CalCalendar *calendar = cal_store_find_calendar (page->store, page->uid);
 
   cal_text_dialog (page->window, _("Change name"), calendar && calendar->name ? calendar->name : "", on_name_done,
@@ -871,42 +723,32 @@ on_delete_confirmed (int index, gpointer data)
 }
 
 static void
-on_delete (NeoPressable *row, CalendarPage *page)
+on_delete (GtkWidget *row, gpointer data)
 {
+  CalendarPage *page = data;
+
   cal_confirm_dialog (page->window, _("Do you really want to delete this calendar?"), _("Delete calendar"),
                       on_delete_confirmed, page);
 }
 
 static void
-on_configure (NeoPressable *row, GDesktopAppInfo *info)
+on_configure (GtkWidget *row, gpointer data)
 {
-  g_app_info_launch (G_APP_INFO (info), NULL, NULL, NULL);
+  g_app_info_launch (G_APP_INFO (g_object_get_data (G_OBJECT (row), "cal-app")), NULL, NULL, NULL);
 }
 
 static void
 on_calendars_changed (CalStore *store, CalendarPage *page)
 {
   const CalCalendar *calendar = cal_store_find_calendar (store, page->uid);
-  GtkWidget *icon;
 
   if (!calendar)
     return;
   g_signal_handlers_block_matched (page->toggle, G_SIGNAL_MATCH_FUNC, 0, 0, NULL, on_visible, NULL);
-  cal_compat_switch_set_active (CAL_COMPAT_SWITCH (page->toggle), calendar->visible);
+  gtk_switch_set_active (GTK_SWITCH (page->toggle), calendar->visible);
   g_signal_handlers_unblock_matched (page->toggle, G_SIGNAL_MATCH_FUNC, 0, 0, NULL, on_visible, NULL);
-  /* the colour row's circle in the calendar's colour (getColorIcon) */
-  icon = cal_pref_icon ("cal-circle-symbolic", 0xff000000 | calendar->color);
-  {
-    GtkWidget *frame = g_object_get_data (G_OBJECT (page->color_row), "cal-icon-frame");
-    GtkWidget *old = gtk_widget_get_first_child (frame);
-
-    if (old)
-      gtk_box_remove (GTK_BOX (frame), old);
-    gtk_box_append (GTK_BOX (frame), icon);
-  }
-  if (page->title)
-    gtk_label_set_label (GTK_LABEL (page->title), calendar->name && *calendar->name ? calendar->name
-                                                                                   : _("Unnamed calendar"));
+  cal_dot_set (page->dot, calendar->color, TRUE);
+  neo_page_set_title (page->cards, calendar->name && *calendar->name ? calendar->name : _("Unnamed calendar"));
 }
 
 static void
@@ -914,7 +756,7 @@ show_count (CalendarPage *page, int count)
 {
   g_autofree char *text = g_strdup_printf (_("%d events"), count);
 
-  gtk_label_set_label (GTK_LABEL (page->count), text);
+  gtk_label_set_label (GTK_LABEL (neo_row_get_title (page->count)), text);
 }
 
 static void
@@ -999,39 +841,20 @@ configure_app (CalendarPage *page)
   return goa ? g_desktop_app_info_new ("gnome-online-accounts-panel.desktop") : NULL;
 }
 
-static GtkWidget *
-info_row (const char *title, GtkWidget **label)
-{
-  CalPref pref = cal_pref_row (NULL, 0, title, NULL, NULL);
-
-  /* isSelectable = false: no ripple, no tap */
-  gtk_widget_set_can_target (pref.row, FALSE);
-  if (label)
-    *label = pref.title;
-  return pref.row;
-}
-
 GtkWidget *
 cal_calendar_page_new (GtkWidget *window, const CalCalendar *calendar)
 {
   CalendarPage *data = g_new0 (CalendarPage, 1);
   g_autoptr(ESource) source = NULL;
   g_autoptr(GDesktopAppInfo) configure = NULL;
-  GtkWidget *list, *page, *frame;
-  CalPref pref;
+  GtkWidget *page = cal_page_new (window), *content, *group, *row;
 
-  page = cal_pref_page (window, calendar->name && *calendar->name ? calendar->name : _("Unnamed calendar"), &list);
   data->window = window;
-  data->page = page;
-  data->list = list;
+  content = cal_page_column (CAL_PAGE (page), calendar->name && *calendar->name ? calendar->name : _("Unnamed calendar"),
+                             &data->cards);
   data->uid = g_strdup (calendar->uid);
   data->store = g_object_ref (cal_window_get_store (window));
   data->cancellable = g_cancellable_new ();
-  /* the toolbar's title, which "Change name" updates (activity?.title) */
-  for (GtkWidget *child = gtk_widget_get_first_child (gtk_widget_get_first_child (page)); child;
-       child = gtk_widget_get_next_sibling (child))
-    if (gtk_widget_has_css_class (child, "cal-toolbar-title"))
-      data->title = child;
   source = page_source (data);
   data->local = source && e_source_has_extension (source, E_SOURCE_EXTENSION_CALENDAR)
                 && g_strcmp0 (e_source_backend_get_backend_name (e_source_get_extension (source,
@@ -1039,64 +862,46 @@ cal_calendar_page_new (GtkWidget *window, const CalCalendar *calendar)
                               "local") == 0;
   g_object_set_data_full (G_OBJECT (page), "cal-calendar", data, calendar_page_free);
 
-  /* Display events */
-  data->toggle = cal_compat_switch_new ();
-  cal_compat_switch_set_active (CAL_COMPAT_SWITCH (data->toggle), calendar->visible);
-  gtk_accessible_update_property (GTK_ACCESSIBLE (data->toggle), GTK_ACCESSIBLE_PROPERTY_LABEL, _("Display events"),
-                                  -1);
-  g_signal_connect (data->toggle, "notify::active", G_CALLBACK (on_visible), data);
-  pref = cal_pref_row (NULL, 0, _("Display events"), NULL, data->toggle);
-  g_signal_connect (pref.row, "clicked", G_CALLBACK (cal_pref_toggle_row), data->toggle);
-  gtk_box_append (GTK_BOX (list), pref.row);
-
   /* "Manage notifications" is left out: it opens Android's settings page of the calendar's notification channel,
    * and reminders here are one notification source for the whole app, with no per-calendar settings to open */
-
-  /* Color: a circle in the calendar's colour */
-  pref = cal_pref_row ("cal-circle-symbolic", 0xff000000 | calendar->color, _("Color"), NULL, NULL);
-  frame = gtk_widget_get_first_child (gtk_widget_get_parent (gtk_widget_get_parent (pref.title)));
-  g_object_set_data (G_OBJECT (pref.row), "cal-icon-frame", frame);
-  data->color_row = pref.row;
-  g_signal_connect (pref.row, "clicked", G_CALLBACK (on_color), data);
-  gtk_box_append (GTK_BOX (list), pref.row);
+  group = neo_group_new (content, NULL);
+  data->toggle = neo_row_new_switch (group, _("Display events"), NULL, calendar->visible, NULL);
+  g_signal_connect (data->toggle, "notify::active", G_CALLBACK (on_visible), data);
+  row = neo_row_new (group, NULL, NULL, _("Color"), NULL);
+  data->dot = cal_dot_new (calendar->color, TRUE);
+  neo_row_add_suffix (row, data->dot);
+  neo_row_on_activate (row, on_color, data);
 
   /* Change name and Delete calendar: an offline calendar's only */
   if (data->local)
-    {
-      pref = cal_pref_row (NULL, 0, _("Change name"), NULL, NULL);
-      g_signal_connect (pref.row, "clicked", G_CALLBACK (on_name), data);
-      gtk_box_append (GTK_BOX (list), pref.row);
-      if (source && e_source_get_removable (source))
-        {
-          pref = cal_pref_row (NULL, 0, _("Delete calendar"), NULL, NULL);
-          g_signal_connect (pref.row, "clicked", G_CALLBACK (on_delete), data);
-          gtk_box_append (GTK_BOX (list), pref.row);
-        }
-    }
+    neo_row_on_activate (neo_row_new (group, NULL, NULL, _("Change name"), NULL), on_name, data);
   else if ((configure = configure_app (data)))
     {
       g_autofree char *title = g_strdup_printf (_("Configure calendar in %s"),
                                                 g_app_info_get_display_name (G_APP_INFO (configure)));
 
-      pref = cal_pref_row (NULL, 0, title, NULL, NULL);
-      g_signal_connect_data (pref.row, "clicked", G_CALLBACK (on_configure), g_object_ref (configure),
-                             (GClosureNotify) (void (*) (void)) g_object_unref, 0);
-      gtk_box_append (GTK_BOX (list), pref.row);
+      row = neo_row_new (group, NULL, NULL, title, NULL);
+      g_object_set_data_full (G_OBJECT (row), "cal-app", g_object_ref (configure), g_object_unref);
+      neo_row_on_activate (row, on_configure, NULL);
     }
 
   /* Calendar information: the number of events, the account */
-  gtk_box_append (GTK_BOX (list), cal_pref_category (NULL, _("Calendar information")));
-  gtk_box_append (GTK_BOX (list), info_row ("", &data->count));
+  group = neo_group_new (content, _("Calendar information"));
+  data->count = neo_row_new (group, "cal-calendar-symbolic", "blue", NULL, NULL);
   if (data->local)
-    {
-      gtk_box_append (GTK_BOX (list), info_row (_("Offline calendar"), NULL));
-    }
+    neo_row_new (group, "cal-account-symbolic", "grey", _("Offline calendar"), NULL);
   else
     {
       g_autofree char *label = account_label (data, calendar);
       g_autofree char *title = g_strdup_printf (_("%s account"), label);
 
-      gtk_box_append (GTK_BOX (list), info_row (title, NULL));
+      neo_row_new (group, "cal-account-symbolic", "grey", title, NULL);
+    }
+  if (data->local && source && e_source_get_removable (source))
+    {
+      row = neo_row_new (neo_group_new (content, NULL), "cal-delete-symbolic", "red", _("Delete calendar"), NULL);
+      gtk_widget_add_css_class (neo_row_get_title (row), "neo-danger");
+      neo_row_on_activate (row, on_delete, data);
     }
   /* the count: from the store's connection, or one of the page's own for a calendar that is not shown */
   if (cal_store_get_client (data->store, data->uid))

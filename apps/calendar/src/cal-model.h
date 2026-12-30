@@ -148,8 +148,6 @@ guint32 cal_display_color (guint32 rgb, gboolean real_colors);
  * sets once for all views (Etar reads the preference in Utils.getDisplayColorFromColor) */
 guint32 cal_event_display_color   (const CalEvent *event);
 void    cal_set_real_event_colors (gboolean real);
-/* Utils.getDeclinedColorFromColor: a declined event's colour, @rgb at 0x66 over white */
-guint32 cal_declined_color (guint32 rgb);
 /* Utils.getAdaptiveTextColor with getAdaptiveTextAlpha: with real event colours, an event's text is black at 70 %
  * on a bright colour (brightness over 130) and white at 90 % on a dark one; @argb (the views' text colour)
  * otherwise */
