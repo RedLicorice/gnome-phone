@@ -17,7 +17,6 @@ struct _NpEditor {
   GtkWidget    *snackbar;
   GtkWidget    *root, *view, *searchbar, *entry, *hits;
   GtkTextBuffer *buffer;
-  GtkWidget    *index_popover, *index_list;
   NpDoc        *doc;
   char         *mode;          /* "source" (the Markdown as written) or "rendered" (impaginated) */
   char         *loaded_hash;
@@ -26,6 +25,7 @@ struct _NpEditor {
   guint         highlight_id, draft_id, token;
   int           cursor_line;   /* the line being edited: rendered mode leaves its markers visible */
   gboolean      loading, saving, overwrite;
+  gboolean      searching;     /* the search is open: its bar is in the place of the window's */
   gboolean      editing;       /* FALSE: the text is read (no cursor, no keyboard); TRUE: after Edit */
   GtkTextTag   *t_heading, *t_jinja, *t_code, *t_strong, *t_em, *t_link, *t_comment, *t_quote, *t_hit, *t_mark;
   GtkTextTag   *t_hidden, *t_h[6], *t_chip, *t_list_indent, *t_quote_indent;
@@ -107,7 +107,7 @@ apply_mode (NpEditor *self)
 {
   gboolean rendered = np_editor_rendered (self);
 
-  gtk_text_view_set_monospace (GTK_TEXT_VIEW (self->view), !rendered);
+  np_set_mono (self->view, !rendered);
   if (rendered)
     gtk_widget_add_css_class (self->view, "np-rendered");
   else
@@ -201,15 +201,10 @@ tag_pattern (NpEditor *self, int line, const char *text, GRegex *regex, GtkTextT
 static void
 tag_colours (NpEditor *self)
 {
-  GdkRGBA primary, variant, tertiary, container, secondary, on_surface;
-
-  if (!np_lookup (self->view, "neo_on_surface", &on_surface))
-    return;
-  np_lookup (self->view, "neo_primary", &primary);
-  np_lookup (self->view, "neo_on_surface_variant", &variant);
-  np_lookup (self->view, "neo_tertiary", &tertiary);
-  np_lookup (self->view, "neo_surface_container_high", &container);
-  np_lookup (self->view, "neo_secondary", &secondary);
+  GdkRGBA primary = neo_color (NEO_PRIMARY), variant = neo_color (NEO_ON_SURFACE_VARIANT);
+  GdkRGBA tertiary = neo_color (NEO_TERTIARY), secondary = neo_color (NEO_SECONDARY);
+  GdkRGBA container = neo_color_alpha (NEO_ON_SURFACE, 0.10f), hit = neo_color_alpha (NEO_PRIMARY, 0.35f);
+  g_autofree char *mono = np_mono_family (self->hits);
 
   tag_set_colour (self->t_heading, &primary);
   for (guint i = 0; i < G_N_ELEMENTS (self->t_h); i++)
@@ -219,9 +214,9 @@ tag_colours (NpEditor *self)
   tag_set_colour (self->t_comment, &variant);
   tag_set_colour (self->t_quote, &variant);
   tag_set_colour (self->t_mark, &secondary);
-  g_object_set (self->t_code, "background-rgba", &container, NULL);
-  g_object_set (self->t_chip, "background-rgba", &container, "foreground-rgba", &tertiary, NULL);
-  g_object_set (self->t_hit, "background-rgba", &container, "foreground-rgba", &on_surface, NULL);
+  g_object_set (self->t_code, "background-rgba", &container, "family", mono, NULL);
+  g_object_set (self->t_chip, "background-rgba", &container, "foreground-rgba", &tertiary, "family", mono, NULL);
+  g_object_set (self->t_hit, "background-rgba", &hit, NULL);
 }
 
 static gboolean
@@ -521,37 +516,29 @@ paint (NpEditor *self)
 
 /* ---- the index of the headings ---- */
 
-typedef struct {
-  NpEditor *self;
-  int       line;
-} IndexHit;
-
 static void
 index_picked (GtkWidget *row, gpointer data)
 {
-  IndexHit *hit = data;
+  NpEditor *self = data;
   GtkTextIter it;
 
-  gtk_text_buffer_get_iter_at_line (hit->self->buffer, &it, hit->line);
-  gtk_text_view_scroll_to_iter (GTK_TEXT_VIEW (hit->self->view), &it, 0.2, TRUE, 0, 0);
-  gtk_popover_popdown (GTK_POPOVER (hit->self->index_popover));
+  gtk_text_buffer_get_iter_at_line (self->buffer, &it, GPOINTER_TO_INT (g_object_get_data (G_OBJECT (row), "np-line")));
+  gtk_text_view_scroll_to_iter (GTK_TEXT_VIEW (self->view), &it, 0.2, TRUE, 0, 0);
+  neo_dialog_respond (g_object_get_data (G_OBJECT (row), "np-dialog"), NEO_RESPONSE_OK);
 }
 
-static void
-index_fill (NpEditor *self)
+void
+np_editor_index (NpEditor *self)
 {
-  GtkWidget *list = gtk_list_box_new ();
+  NeoDialog *dialog = NULL;
+  GtkWidget *list = NULL;
   GtkTextIter it;
-  int found = 0;
 
-  gtk_list_box_set_selection_mode (GTK_LIST_BOX (list), GTK_SELECTION_NONE);
-  gtk_list_box_set_show_separators (GTK_LIST_BOX (list), FALSE);
-  gtk_widget_add_css_class (list, "np-index");
-
+  if (!self->doc)
+    return;
   gtk_text_buffer_get_start_iter (self->buffer, &it);
   while (!gtk_text_iter_is_end (&it))
     {
-      int line = gtk_text_iter_get_line (&it);
       GtkTextIter le = it;
       g_autofree char *text = NULL;
 
@@ -560,53 +547,32 @@ index_fill (NpEditor *self)
       text = gtk_text_buffer_get_text (self->buffer, &it, &le, TRUE);
       if (g_str_has_prefix (text, "#"))
         {
-          int level = 0;
-          const char *title = text;
+          int level = (int) strspn (text, "#");
+          const char *title = text + level;
           GtkWidget *row = NULL;
 
-          while (*title == '#')
+          title += strspn (title, " ");
+          if (!dialog)
             {
-              level++;
-              title++;
+              dialog = neo_dialog_new (_ ("Headings"));
+              list = neo_dialog_add_list (dialog);
             }
-          while (*title == ' ')
-            title++;
-          row = np_row (*title ? title : _ ("(untitled)"), NULL, "np-index-row");
-          gtk_widget_set_margin_start (row, 12 + (level - 1) * 16);
-          IndexHit *hit = g_new0 (IndexHit, 1);
-
-          hit->self = self;
-          hit->line = line;
-          g_object_set_data_full (G_OBJECT (row), "np-index-hit", hit, g_free);
-          g_signal_connect (row, "clicked", G_CALLBACK (index_picked), hit);
-          gtk_list_box_append (GTK_LIST_BOX (list), row);
-          found++;
+          row = neo_row_new (list, NULL, NULL, *title ? title : _ ("(untitled)"), NULL);
+          gtk_widget_set_margin_start (neo_row_get_box (row), (level - 1) * 16);
+          g_object_set_data (G_OBJECT (row), "np-line", GINT_TO_POINTER (gtk_text_iter_get_line (&it)));
+          g_object_set_data (G_OBJECT (row), "np-dialog", dialog);
+          neo_row_on_activate (row, index_picked, self);
         }
       if (!gtk_text_iter_forward_line (&it))
         break;
     }
-  if (!found)
+  if (!dialog)
     {
-      GtkWidget *row = np_row (np_ui (self->store, "editor.no_headings"), NULL, "np-index-row");
-
-      gtk_list_box_append (GTK_LIST_BOX (list), row);
+      snack (self, np_ui (self->store, "editor.no_headings"));
+      return;
     }
-  gtk_popover_set_child (GTK_POPOVER (self->index_popover), np_scroller (list));
-}
-
-void
-np_editor_index (NpEditor *self, GtkWidget *anchor)
-{
-  if (!self->doc)
-    return;
-  index_fill (self);
-  if (anchor && gtk_widget_get_parent (self->index_popover) != anchor)
-    {
-      if (gtk_widget_get_parent (self->index_popover))
-        gtk_widget_unparent (self->index_popover);
-      gtk_widget_set_parent (self->index_popover, anchor);
-    }
-  gtk_popover_popup (GTK_POPOVER (self->index_popover));
+  neo_dialog_add_button (dialog, np_ui (self->store, "save.cancel"), NEO_RESPONSE_CANCEL);
+  neo_dialog_present (dialog, GTK_WIDGET (self->window));
 }
 
 /* ---- the search ---- */
@@ -702,32 +668,30 @@ search_hits (NpEditor *self)
 }
 
 static void
-on_search_changed (GtkSearchEntry *entry, gpointer data)
+on_search_changed (GtkEditable *entry, gpointer data)
 {
   search_hits (data);
 }
 
-static void
-on_search_stop (GtkSearchEntry *entry, gpointer data)
+GtkWidget *
+np_editor_search_bar (NpEditor *self)
 {
-  NpEditor *self = data;
-
-  gtk_search_bar_set_search_mode (GTK_SEARCH_BAR (self->searchbar), FALSE);
+  return self->searchbar;
 }
 
 gboolean
 np_editor_search_open (NpEditor *self)
 {
-  return gtk_search_bar_get_search_mode (GTK_SEARCH_BAR (self->searchbar));
+  return self->searching;
 }
 
 void
 np_editor_search (NpEditor *self)
 {
-  gboolean on = !gtk_search_bar_get_search_mode (GTK_SEARCH_BAR (self->searchbar));
-
-  gtk_search_bar_set_search_mode (GTK_SEARCH_BAR (self->searchbar), on);
-  if (on)
+  self->searching = !self->searching;
+  if (self->changed_cb)   /* the window puts the search in its bar's place, or its bar back */
+    self->changed_cb (self->changed_data);
+  if (self->searching)
     gtk_widget_grab_focus (self->entry);
   else
     {
@@ -736,6 +700,23 @@ np_editor_search (NpEditor *self)
       gtk_text_buffer_get_bounds (self->buffer, &start, &end);
       gtk_text_buffer_remove_tag_by_name (self->buffer, "np-hit", &start, &end);
     }
+}
+
+static void
+on_search_back (GtkWidget *button, gpointer data)
+{
+  np_editor_search (data);
+}
+
+static GtkWidget *
+hit_button (NpEditor *self, const char *icon, const char *name, int step)
+{
+  GtkWidget *button = neo_icon_button_new (np_ui (self->store, icon));
+
+  np_set_name (button, name);
+  g_object_set_data (G_OBJECT (button), "np-step", GINT_TO_POINTER (step));
+  g_signal_connect (button, "clicked", G_CALLBACK (hit_move), self);
+  return button;
 }
 
 /* ---- the draft ---- */
@@ -1203,7 +1184,6 @@ NpEditor *
 np_editor_new (NpStore *store, GtkWindow *window, GtkWidget *snackbar)
 {
   NpEditor *self = g_new0 (NpEditor, 1);
-  GtkWidget *box, *scroll, *search_box, *prev, *next;
 
   self->store = store;
   self->window = window;
@@ -1211,46 +1191,30 @@ np_editor_new (NpStore *store, GtkWindow *window, GtkWidget *snackbar)
   self->root = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
   self->view = gtk_text_view_new ();
   self->buffer = gtk_text_view_get_buffer (GTK_TEXT_VIEW (self->view));
-  gtk_text_view_set_monospace (GTK_TEXT_VIEW (self->view), TRUE);
   gtk_text_view_set_editable (GTK_TEXT_VIEW (self->view), FALSE);   /* reading until Edit */
   gtk_text_view_set_cursor_visible (GTK_TEXT_VIEW (self->view), FALSE);
   gtk_text_view_set_wrap_mode (GTK_TEXT_VIEW (self->view), GTK_WRAP_WORD_CHAR);
-  gtk_text_view_set_left_margin (GTK_TEXT_VIEW (self->view), 16);
-  gtk_text_view_set_right_margin (GTK_TEXT_VIEW (self->view), 16);
+  gtk_text_view_set_left_margin (GTK_TEXT_VIEW (self->view), NP_TEXT_MARGIN);
+  gtk_text_view_set_right_margin (GTK_TEXT_VIEW (self->view), NP_TEXT_MARGIN);
   gtk_text_view_set_top_margin (GTK_TEXT_VIEW (self->view), 12);
   gtk_text_view_set_bottom_margin (GTK_TEXT_VIEW (self->view), 32);
   gtk_widget_add_css_class (self->view, "np-editor");
-  scroll = np_scroller (self->view);
+  gtk_box_append (GTK_BOX (self->root), np_text_scroller (self->view));
 
-  self->searchbar = gtk_search_bar_new ();
-  self->entry = gtk_search_entry_new ();
-  gtk_widget_set_hexpand (self->entry, TRUE);
-  gtk_search_bar_connect_entry (GTK_SEARCH_BAR (self->searchbar), GTK_EDITABLE (self->entry));
-  gtk_search_bar_set_show_close_button (GTK_SEARCH_BAR (self->searchbar), TRUE);
-  search_box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 4);
-  self->hits = np_label ("", "np-hits");
-  prev = neo_icon_button_new (np_ui (store, "icons.hit_prev"));
-  next = neo_icon_button_new (np_ui (store, "icons.hit_next"));
-  g_object_set_data (G_OBJECT (prev), "np-step", GINT_TO_POINTER (-1));
-  g_object_set_data (G_OBJECT (next), "np-step", GINT_TO_POINTER (1));
-  g_signal_connect (prev, "clicked", G_CALLBACK (hit_move), self);
-  g_signal_connect (next, "clicked", G_CALLBACK (hit_move), self);
-  gtk_box_append (GTK_BOX (search_box), self->entry);
-  gtk_box_append (GTK_BOX (search_box), self->hits);
-  gtk_box_append (GTK_BOX (search_box), prev);
-  gtk_box_append (GTK_BOX (search_box), next);
-  gtk_search_bar_set_child (GTK_SEARCH_BAR (self->searchbar), search_box);
-  g_signal_connect (self->entry, "search-changed", G_CALLBACK (on_search_changed), self);
-  g_signal_connect (self->entry, "stop-search", G_CALLBACK (on_search_stop), self);
-
-  box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_box_append (GTK_BOX (box), self->searchbar);
-  gtk_box_append (GTK_BOX (box), scroll);
-  gtk_box_append (GTK_BOX (self->root), box);
+  self->searchbar = neo_search_new (_ ("Search"), G_CALLBACK (on_search_back), self, &self->entry);
+  g_object_ref_sink (self->searchbar);
+  self->hits = gtk_label_new (NULL);
+  gtk_widget_add_css_class (self->hits, "neo-row-sub");
+  gtk_widget_add_css_class (self->hits, "neo-tabular");
+  gtk_widget_add_css_class (self->hits, "np-hits");
+  gtk_box_append (GTK_BOX (self->searchbar), self->hits);
+  gtk_box_append (GTK_BOX (self->searchbar), hit_button (self, "icons.hit_prev", _ ("Previous"), -1));
+  gtk_box_append (GTK_BOX (self->searchbar), hit_button (self, "icons.hit_next", _ ("Next"), 1));
+  g_signal_connect (self->entry, "changed", G_CALLBACK (on_search_changed), self);
 
   self->t_heading = gtk_text_buffer_create_tag (self->buffer, "np-heading", "weight", PANGO_WEIGHT_BOLD, NULL);
   self->t_jinja = gtk_text_buffer_create_tag (self->buffer, "np-jinja", "weight", PANGO_WEIGHT_BOLD, NULL);
-  self->t_code = gtk_text_buffer_create_tag (self->buffer, "np-code", "family", "monospace", NULL);
+  self->t_code = gtk_text_buffer_create_tag (self->buffer, "np-code", NULL);
   self->t_strong = gtk_text_buffer_create_tag (self->buffer, "np-strong", "weight", PANGO_WEIGHT_BOLD, NULL);
   self->t_em = gtk_text_buffer_create_tag (self->buffer, "np-em", "style", PANGO_STYLE_ITALIC, NULL);
   self->t_link = gtk_text_buffer_create_tag (self->buffer, "np-link", "underline", PANGO_UNDERLINE_SINGLE, NULL);
@@ -1261,7 +1225,7 @@ np_editor_new (NpStore *store, GtkWindow *window, GtkWidget *snackbar)
 
   /* the rendered mode's tags: what it hides, and how it draws what it keeps */
   self->t_hidden = gtk_text_buffer_create_tag (self->buffer, "np-hidden", "invisible", TRUE, NULL);
-  self->t_chip = gtk_text_buffer_create_tag (self->buffer, "np-chip", "family", "monospace",
+  self->t_chip = gtk_text_buffer_create_tag (self->buffer, "np-chip",
                                              "weight", PANGO_WEIGHT_BOLD,
                                              "scale", self->store->conf.render.chip_scale, NULL);
   for (guint i = 0; i < G_N_ELEMENTS (self->t_h); i++)
@@ -1276,17 +1240,13 @@ np_editor_new (NpStore *store, GtkWindow *window, GtkWidget *snackbar)
                                                  NULL);
     }
   self->t_list_indent = gtk_text_buffer_create_tag (self->buffer, "np-list-indent",
-                                                    "left-margin", self->store->conf.render.list_indent, NULL);
+                                                    "left-margin", NP_TEXT_MARGIN + self->store->conf.render.list_indent, NULL);
   self->t_quote_indent = gtk_text_buffer_create_tag (self->buffer, "np-quote-indent",
-                                                     "left-margin", self->store->conf.render.quote_indent, NULL);
+                                                     "left-margin", NP_TEXT_MARGIN + self->store->conf.render.quote_indent, NULL);
 
   self->mode = g_strdup ("source");
   self->cursor_line = -1;
   neo_on_look_changed (on_look_changed, self);
-
-  self->index_popover = gtk_popover_new ();
-  gtk_popover_set_has_arrow (GTK_POPOVER (self->index_popover), FALSE);
-  gtk_widget_add_css_class (self->index_popover, "np-index-popover");
 
   g_signal_connect (self->buffer, "changed", G_CALLBACK (on_changed), self);
   g_signal_connect (self->buffer, "modified-changed", G_CALLBACK (on_modified_changed), self);

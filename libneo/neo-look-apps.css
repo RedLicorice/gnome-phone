@@ -489,19 +489,4 @@ fm-drawer > .fm-drawer-scrim { background-color: alpha(@neo_scrim, 0.6); }
 .fm-toast-text { font-weight: 400; color: @neo_ink; }
 /* remote/src/neo-remote.css */
 /* neo-prompt/src/neo-prompt.css */
-.np-title { font-weight: 500; color: @neo_ink; }
-.np-group { font-weight: 500; color: @neo_ink; }
-.np-row-title { font-weight: 500; color: @neo_ink; }
-.np-sub { font-weight: 400; color: @neo_ink; }
-.np-badge { font-weight: 500; }
-.np-editor { color: @neo_ink; background-color: transparent; }
-.np-hits { font-weight: 500; color: @neo_ink; }
-.np-index-popover { background-color: @neo_t_pane; }
-.np-reconstructed { font-weight: 400; color: @neo_ink; }
-.np-block-note { font-weight: 400; color: @neo_ink; }
-.np-cache-warning { font-weight: 500; color: @neo_ink; }
-.np-total { font-weight: 400; color: @neo_ink; }
-.np-diff-title { font-weight: 500; color: @neo_ink; }
-.np-side { background-color: transparent; }
-levelbar.np-budget block.empty { background-color: @neo_t_pane; }
 /* neo-voice/src/neo-voice.css */

@@ -3,3 +3,4 @@ src/np-context.c
 src/np-editor.c
 src/np-history.c
 src/np-store.c
+src/np-window.c

@@ -94,3 +94,49 @@ msgstr "Cartella della cronologia non creata"
 #: src/np-store.c:974
 msgid "Snapshot not written"
 msgstr "Snapshot non scritto"
+
+#: src/np-editor.c src/np-window.c
+msgid "Search"
+msgstr "Cerca"
+
+#: src/np-editor.c src/np-window.c
+msgid "Headings"
+msgstr "Titoli"
+
+#: src/np-editor.c
+msgid "Previous"
+msgstr "Precedente"
+
+#: src/np-editor.c
+msgid "Next"
+msgstr "Successivo"
+
+#: src/np-window.c
+msgid "More"
+msgstr "Altro"
+
+#: src/np-window.c
+msgid "Refresh"
+msgstr "Aggiorna"
+
+#: src/np-history.c
+msgid "Too different to compare."
+msgstr "Troppo diversi per un confronto."
+
+#: src/np-context.c
+#, c-format
+msgid "At least %d token"
+msgid_plural "At least %d tokens"
+msgstr[0] "Almeno %d token"
+msgstr[1] "Almeno %d token"
+
+#: src/np-context.c
+msgid "The cache misses at every message"
+msgstr "La cache si perde a ogni messaggio"
+
+#: src/np-context.c
+#, c-format
+msgid "%d stable token comes after a changing block"
+msgid_plural "%d stable tokens come after a changing block"
+msgstr[0] "%d token stabile dopo un blocco che cambia"
+msgstr[1] "%d token stabili dopo un blocco che cambia"
