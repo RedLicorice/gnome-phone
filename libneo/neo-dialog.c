@@ -223,6 +223,7 @@ neo_dialog_init (NeoDialog *self)
   self->title = gtk_label_new (NULL);
   gtk_label_set_xalign (GTK_LABEL (self->title), 0);
   gtk_label_set_wrap (GTK_LABEL (self->title), TRUE);
+  gtk_label_set_wrap_mode (GTK_LABEL (self->title), PANGO_WRAP_WORD_CHAR);
   gtk_widget_add_css_class (self->title, "neo-dialog-title");
   gtk_widget_set_visible (self->title, FALSE);
   gtk_box_append (GTK_BOX (self->card), self->title);
@@ -230,6 +231,7 @@ neo_dialog_init (NeoDialog *self)
   self->message = gtk_label_new (NULL);
   gtk_label_set_xalign (GTK_LABEL (self->message), 0);
   gtk_label_set_wrap (GTK_LABEL (self->message), TRUE);
+  gtk_label_set_wrap_mode (GTK_LABEL (self->message), PANGO_WRAP_WORD_CHAR);   /* a D-Bus error's name is one long word */
   gtk_widget_add_css_class (self->message, "neo-dialog-message");
   gtk_widget_set_visible (self->message, FALSE);
   gtk_box_append (GTK_BOX (self->card), self->message);
