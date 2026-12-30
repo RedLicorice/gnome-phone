@@ -116,6 +116,8 @@ on_released (GtkGestureClick *click, int n_press, double x, double y, NeoPressab
   }
   g_clear_handle_id (&self->long_press_timeout, g_source_remove);
   neo_ripple_release (&self->ripple);
+  /* the tap was ours: a list row this button is in (GtkListBox's own gesture) must not be activated by it too */
+  gtk_gesture_set_state (GTK_GESTURE (click), GTK_EVENT_SEQUENCE_CLAIMED);
   if (!self->long_pressed)
     g_signal_emit (self, signals[CLICKED], 0);
 }
