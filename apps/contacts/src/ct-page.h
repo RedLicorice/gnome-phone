@@ -30,10 +30,11 @@ void       ct_page_back              (CtPage *self);
 void       ct_page_set_translucent   (CtPage *self, gboolean translucent);
 gboolean   ct_page_get_translucent   (CtPage *self);
 
-/* The toolbar of a page that has one (Settings, "Contacts to display", the picker): 56 dp in the CSS class's
- * colour, the navigation button (a 56 dp target with a borderless ripple; @nav_name "Back" for the Up arrow), the
- * title 72 dp in (20 dp medium white), and a box at the end for the actions, which it returns in @actions. */
-GtkWidget *ct_page_toolbar           (CtPage *self, const char *css_class, const char *nav_icon, const char *nav_name,
-                                      const char *title, GtkWidget **actions, GtkWidget **title_label);
+/* Fills @self with a page of cards (neo_page_new): Back, the title big over the first card. Returns the column for the
+ * groups; @header gets its bar, for more buttons (or NULL) */
+GtkWidget *ct_page_column            (CtPage *self, const char *title, GtkWidget **header);
+/* The bar of a page (neo_header_new) with Back, or ✕ (@close) for one that is saved or given up; buttons are appended to
+ * it, its title is neo_header_get_title's */
+GtkWidget *ct_page_toolbar           (CtPage *self, const char *title, gboolean close);
 
 G_END_DECLS

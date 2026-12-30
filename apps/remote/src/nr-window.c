@@ -7,17 +7,19 @@
 #include "nr-ir.h"
 
 #include <neo.h>
+#include <spongy-gtk.h>
 #include <string.h>
 
 typedef struct {
   GtkWindow  *win;
   JsonObject *ui;
-  GtkWidget  *stack, *title, *back_btn, *add_btn, *record_btn, *wait_btn, *delete_btn, *snackbar;
-  GtkWidget  *home_box, *grid, *remote_empty;
-  GtkWidget  *brand_entry, *brand_list;
+  GtkWidget  *stack, *snackbar;
+  GtkWidget  *record_btns[2], *wait_btns[2];   /* in the bars of home and of a remote: a macro may span remotes */
+  GtkWidget  *home_box, *remote_page, *grid, *remote_empty;
+  GtkWidget  *brand_entry, *brand_list, *brand_group, *brand_none;
   GtkWidget  *search_entry, *search_list;
-  GtkWidget  *scan_count, *scan_question, *yes_btn, *next_btn, *resend_btn;
-  GStrv       brands;
+  GtkWidget  *scan_page, *scan_row, *yes_btn, *next_btn, *resend_btn;
+  guint       brands_shown;
   char       *page, *remote, *scan_id, *scan_brand;
   guint       settle_id, resend_id;
   gboolean    recording;
@@ -57,42 +59,11 @@ conf_double (Win *self, const char *key)
 
 /* --- small widgets */
 
-static GtkWidget *
-label (const char *text, const char *css)
+/* `name` is what a row or a key stands for ("nr-name") */
+static void
+set_name_of (GtkWidget *widget, const char *name)
 {
-  GtkWidget *l = gtk_label_new (text);
-
-  gtk_label_set_xalign (GTK_LABEL (l), 0);
-  gtk_label_set_wrap (GTK_LABEL (l), TRUE);
-  if (css)
-    gtk_widget_add_css_class (l, css);
-  return l;
-}
-
-static GtkWidget *
-card (void)
-{
-  GtkWidget *c = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-
-  gtk_widget_add_css_class (c, "neo-card");
-  gtk_widget_add_css_class (c, "nr-card");
-  return c;
-}
-
-/* a tappable row; `name` is kept on it ("nr-name") */
-static GtkWidget *
-row (const char *title, const char *sub, const char *name)
-{
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 2);
-  GtkWidget *pressable = neo_pressable_new (box);
-
-  gtk_box_append (GTK_BOX (box), label (title, "nr-row-title"));
-  if (sub && *sub)
-    gtk_box_append (GTK_BOX (box), label (sub, "nr-sub"));
-  gtk_widget_add_css_class (pressable, "nr-row");
-  neo_pressable_set_ripple (NEO_PRESSABLE (pressable), NEO_RIPPLE_BOUNDED, 0);
-  g_object_set_data_full (G_OBJECT (pressable), "nr-name", g_strdup (name), g_free);
-  return pressable;
+  g_object_set_data_full (G_OBJECT (widget), "nr-name", g_strdup (name), g_free);
 }
 
 static const char *
@@ -102,12 +73,22 @@ name_of (GtkWidget *widget)
 }
 
 static GtkWidget *
+row (GtkWidget *group, const char *icon, const char *color, const char *title, const char *sub, const char *name,
+     NeoRowActivate activate, Win *self)
+{
+  GtkWidget *r = neo_row_new (group, icon ? T (self, icon) : NULL, color, title, sub);
+
+  set_name_of (r, name);
+  neo_row_on_activate (r, activate, self);
+  return r;
+}
+
+static GtkWidget *
 scroller (GtkWidget *child)
 {
-  GtkWidget *s = gtk_scrolled_window_new ();
+  GtkWidget *s = spongy_scroll_view_new ();
 
-  gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (s), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
-  gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (s), child);
+  spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (s), child);
   gtk_widget_set_vexpand (s, TRUE);
   return s;
 }
@@ -192,6 +173,7 @@ ask_name (Win *self, const char *title, const char *hint, const char *initial, N
   ask->data = data;
   ask->free = free_data;
   ask->entry = gtk_entry_new ();
+  gtk_widget_add_css_class (ask->entry, "neo-field");
   gtk_entry_set_placeholder_text (GTK_ENTRY (ask->entry), hint);
   if (initial)
     gtk_editable_set_text (GTK_EDITABLE (ask->entry), initial);
@@ -199,6 +181,20 @@ ask_name (Win *self, const char *title, const char *hint, const char *initial, N
   neo_dialog_add_button (dialog, T (self, "name.cancel"), NEO_RESPONSE_CANCEL);
   neo_dialog_add_button (dialog, T (self, "name.ok"), NEO_RESPONSE_OK);
   g_signal_connect (dialog, "response", G_CALLBACK (name_answered), ask);
+  neo_dialog_present (dialog, GTK_WIDGET (self->win));
+}
+
+/* "Delete …?": the question, Cancel and Delete */
+static void
+ask_delete (Win *self, const char *question, const char *name, GCallback answered, gpointer data)
+{
+  g_autofree char *title = g_strdup_printf (T (self, question), name);
+  NeoDialog *dialog = neo_dialog_new (title);
+
+  g_object_set_data (G_OBJECT (dialog), "nr-win", self);
+  neo_dialog_add_button (dialog, T (self, "remote.cancel"), NEO_RESPONSE_CANCEL);
+  neo_dialog_add_button (dialog, T (self, "remote.delete"), NEO_RESPONSE_OK);
+  g_signal_connect (dialog, "response", answered, data);
   neo_dialog_present (dialog, GTK_WIDGET (self->win));
 }
 
@@ -222,8 +218,6 @@ macro_ran (JsonNode *result, const GError *error, gpointer data)
 static void
 on_macro_row (GtkWidget *row_widget, gpointer data)
 {
-  if (g_object_steal_data (G_OBJECT (row_widget), "nr-long"))
-    return;
   nr_ir_call ("RunMacro", g_variant_new ("(s)", name_of (row_widget)), macro_ran, data);
 }
 
@@ -251,16 +245,12 @@ macro_delete_answered (NeoDialog *dialog, int response, gpointer data)
 static void
 on_macro_long (GtkGestureLongPress *gesture, double x, double y, gpointer data)
 {
-  Win *self = data;
   GtkWidget *row_widget = gtk_event_controller_get_widget (GTK_EVENT_CONTROLLER (gesture));
-  NeoDialog *dialog = neo_dialog_new (name_of (row_widget));
 
-  g_object_set_data (G_OBJECT (row_widget), "nr-long", GINT_TO_POINTER (1));
-  g_object_set_data (G_OBJECT (dialog), "nr-win", self);
-  neo_dialog_add_button (dialog, T (self, "remote.cancel"), NEO_RESPONSE_CANCEL);
-  neo_dialog_add_button (dialog, T (self, "remote.delete"), NEO_RESPONSE_OK);
-  g_signal_connect (dialog, "response", G_CALLBACK (macro_delete_answered), g_strdup (name_of (row_widget)));
-  neo_dialog_present (dialog, GTK_WIDGET (self->win));
+  /* the list's own click is off: the macro does not run */
+  gtk_gesture_set_state (GTK_GESTURE (gesture), GTK_EVENT_SEQUENCE_CLAIMED);
+  ask_delete (data, "home.delete_macro", name_of (row_widget), G_CALLBACK (macro_delete_answered),
+              g_strdup (name_of (row_widget)));
 }
 
 static void
@@ -269,7 +259,7 @@ macros_got (JsonNode *result, const GError *error, gpointer data)
   Win *self = data;
   JsonObject *macros;
   g_autoptr(GList) names = NULL;
-  GtkWidget *c;
+  GtkWidget *group;
 
   if (failed (self, error))
     return;
@@ -277,21 +267,17 @@ macros_got (JsonNode *result, const GError *error, gpointer data)
   names = json_object_get_members (macros);
   if (!names)
     return;
-  gtk_box_append (GTK_BOX (self->home_box), label (T (self, "home.macros"), "nr-group"));
-  c = card ();
+  group = neo_group_new (self->home_box, T (self, "home.macros"));
   for (GList *l = names; l; l = l->next)
     {
       g_autofree char *sub = g_strdup_printf (T (self, "home.steps"),
                                               json_array_get_length (json_object_get_array_member (macros, l->data)));
-      GtkWidget *r = row (l->data, sub, l->data);
+      GtkWidget *r = row (group, "icons.macro", "green", l->data, sub, l->data, on_macro_row, self);
       GtkGesture *lp = gtk_gesture_long_press_new ();
 
-      g_signal_connect (r, "clicked", G_CALLBACK (on_macro_row), self);
       g_signal_connect (lp, "pressed", G_CALLBACK (on_macro_long), self);
       gtk_widget_add_controller (r, GTK_EVENT_CONTROLLER (lp));
-      gtk_box_append (GTK_BOX (c), r);
     }
-  gtk_box_append (GTK_BOX (self->home_box), c);
 }
 
 static void
@@ -299,38 +285,29 @@ remotes_got (JsonNode *result, const GError *error, gpointer data)
 {
   Win *self = data;
   JsonArray *remotes;
-  GtkWidget *c;
+  GtkWidget *group;
 
   clear (self->home_box);
   if (failed (self, error))
     return;
   remotes = json_node_get_array (result);
-  gtk_box_append (GTK_BOX (self->home_box), label (T (self, "home.remotes"), "nr-group"));
   if (json_array_get_length (remotes) == 0)
-    {
-      GtkWidget *empty = label (T (self, "home.no_remotes"), "nr-sub");
-
-      gtk_widget_add_css_class (empty, "nr-empty");
-      gtk_box_append (GTK_BOX (self->home_box), empty);
-    }
+    gtk_box_append (GTK_BOX (self->home_box),
+                    neo_empty_new (T (self, "icons.remote"), T (self, "home.no_remotes"), NULL, NULL, NULL));
   else
     {
-      c = card ();
+      group = neo_group_new (self->home_box, T (self, "home.remotes"));
       for (guint i = 0; i < json_array_get_length (remotes); i++)
         {
           JsonObject *r = json_array_get_object_element (remotes, i);
           const char *name = json_object_get_string_member (r, "remote");
           g_autofree char *sub = NULL;
-          GtkWidget *w;
 
           if (json_object_has_member (r, "buttons"))
             sub = g_strdup_printf (T (self, "home.buttons"),
                                    json_array_get_length (json_object_get_array_member (r, "buttons")));
-          w = row (name, sub, name);
-          g_signal_connect (w, "clicked", G_CALLBACK (on_remote_row), self);
-          gtk_box_append (GTK_BOX (c), w);
+          row (group, "icons.remote", "blue", name, sub, name, on_remote_row, self);
         }
-      gtk_box_append (GTK_BOX (self->home_box), c);
     }
   nr_ir_call ("Macros", NULL, macros_got, self);
 }
@@ -374,8 +351,6 @@ on_key (GtkWidget *key, gpointer data)
   Win *self = data;
   const char *button = name_of (key);
 
-  if (g_object_steal_data (G_OBJECT (key), "nr-long"))
-    return;
   nr_ir_call ("Press", g_variant_new ("(ssi)", self->remote, button, 1), pressed_done, self);
   if (self->recording)
     {
@@ -408,19 +383,32 @@ key_answered (NeoDialog *dialog, int response, gpointer data)
 }
 
 static void
-on_key_long (GtkGestureLongPress *gesture, double x, double y, gpointer data)
+on_key_long (GtkWidget *key, gpointer data)
 {
-  Win *self = data;
-  GtkWidget *key = gtk_event_controller_get_widget (GTK_EVENT_CONTROLLER (gesture));
-  g_autofree char *title = g_strdup_printf (T (self, "remote.edit_title"), name_of (key));
-  NeoDialog *dialog = neo_dialog_new (title);
+  ask_delete (data, "remote.delete_button", name_of (key), G_CALLBACK (key_answered), g_strdup (name_of (key)));
+}
 
-  g_object_set_data (G_OBJECT (key), "nr-long", GINT_TO_POINTER (1));
-  g_object_set_data (G_OBJECT (dialog), "nr-win", self);
-  neo_dialog_add_button (dialog, T (self, "remote.cancel"), NEO_RESPONSE_CANCEL);
-  neo_dialog_add_button (dialog, T (self, "remote.delete_button"), NEO_RESPONSE_OK);
-  g_signal_connect (dialog, "response", G_CALLBACK (key_answered), g_strdup (name_of (key)));
-  neo_dialog_present (dialog, GTK_WIDGET (self->win));
+static GtkWidget *
+key_new (Win *self, const char *name)
+{
+  GtkWidget *text = gtk_label_new (name);
+  GtkWidget *key = neo_pressable_new (text);
+
+  gtk_label_set_wrap (GTK_LABEL (text), TRUE);
+  gtk_label_set_wrap_mode (GTK_LABEL (text), PANGO_WRAP_WORD_CHAR);
+  gtk_label_set_lines (GTK_LABEL (text), 2);
+  gtk_label_set_ellipsize (GTK_LABEL (text), PANGO_ELLIPSIZE_END);
+  gtk_label_set_justify (GTK_LABEL (text), GTK_JUSTIFY_CENTER);
+  gtk_widget_add_css_class (text, "neo-row-title");
+  if (is_power (name))
+    gtk_widget_add_css_class (text, "neo-danger");
+  gtk_widget_add_css_class (key, "neo-card");
+  gtk_widget_add_css_class (key, "nr-key");
+  neo_pressable_set_ripple (NEO_PRESSABLE (key), NEO_RIPPLE_BOUNDED, 18);
+  set_name_of (key, name);
+  g_signal_connect (key, "clicked", G_CALLBACK (on_key), self);
+  g_signal_connect (key, "long-pressed", G_CALLBACK (on_key_long), self);
+  return key;
 }
 
 static void
@@ -444,24 +432,7 @@ remote_got (JsonNode *result, const GError *error, gpointer data)
     }
   gtk_widget_set_visible (self->remote_empty, !buttons || json_array_get_length (buttons) == 0);
   for (guint i = 0; buttons && i < json_array_get_length (buttons); i++)
-    {
-      const char *name = json_array_get_string_element (buttons, i);
-      GtkWidget *text = gtk_label_new (name);
-      GtkWidget *key = neo_pressable_new (text);
-      GtkGesture *lp = gtk_gesture_long_press_new ();
-
-      gtk_label_set_wrap (GTK_LABEL (text), TRUE);
-      gtk_label_set_justify (GTK_LABEL (text), GTK_JUSTIFY_CENTER);
-      gtk_widget_add_css_class (key, "nr-key");
-      if (is_power (name))
-        gtk_widget_add_css_class (key, "nr-power");
-      neo_pressable_set_ripple (NEO_PRESSABLE (key), NEO_RIPPLE_BOUNDED, 0);
-      g_object_set_data_full (G_OBJECT (key), "nr-name", g_strdup (name), g_free);
-      g_signal_connect (key, "clicked", G_CALLBACK (on_key), self);
-      g_signal_connect (lp, "pressed", G_CALLBACK (on_key_long), self);
-      gtk_widget_add_controller (key, GTK_EVENT_CONTROLLER (lp));
-      gtk_flow_box_append (GTK_FLOW_BOX (self->grid), key);
-    }
+    gtk_flow_box_append (GTK_FLOW_BOX (self->grid), key_new (self, json_array_get_string_element (buttons, i)));
 }
 
 static void
@@ -482,6 +453,7 @@ form_entry (GtkWidget *form, const char *hint)
 {
   GtkWidget *entry = gtk_entry_new ();
 
+  gtk_widget_add_css_class (entry, "neo-field");
   gtk_entry_set_placeholder_text (GTK_ENTRY (entry), hint);
   gtk_box_append (GTK_BOX (form), entry);
   return entry;
@@ -543,20 +515,35 @@ button_answered (NeoDialog *dialog, int response, gpointer data)
 }
 
 static void
-ask_button (Win *self)
+on_add_button (GtkWidget *button, gpointer data)
 {
+  Win *self = data;
   NeoDialog *dialog = neo_dialog_new (T (self, "button.title"));
-  GtkWidget *form = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  GtkWidget *form = gtk_box_new (GTK_ORIENTATION_VERTICAL, 8), *scroll = gtk_scrolled_window_new ();
   const char *keys[] = { "name", "protocol", "address", "command", "frequency", "raw" };
 
-  gtk_widget_add_css_class (form, "nr-form");
   for (guint i = 0; i < G_N_ELEMENTS (keys); i++)
     {
       g_autofree char *hint_key = g_strconcat ("button.", keys[i], NULL);
 
+      if (g_str_equal (keys[i], "frequency"))
+        {
+          GtkWidget *or_raw = gtk_label_new (T (self, "button.or_raw"));
+
+          gtk_label_set_xalign (GTK_LABEL (or_raw), 0);
+          gtk_label_set_wrap (GTK_LABEL (or_raw), TRUE);
+          gtk_widget_add_css_class (or_raw, "neo-row-sub");
+          gtk_widget_set_margin_top (or_raw, 8);
+          gtk_box_append (GTK_BOX (form), or_raw);
+        }
       g_object_set_data (G_OBJECT (form), keys[i], form_entry (form, T (self, hint_key)));
     }
-  neo_dialog_set_content (dialog, form);
+  /* over the keyboard the form scrolls */
+  gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+  gtk_scrolled_window_set_propagate_natural_height (GTK_SCROLLED_WINDOW (scroll), TRUE);
+  gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (scroll), form);
+  gtk_widget_set_vexpand (scroll, TRUE);
+  neo_dialog_set_content (dialog, scroll);
   g_object_set_data (G_OBJECT (dialog), "nr-win", self);
   neo_dialog_add_button (dialog, T (self, "button.cancel"), NEO_RESPONSE_CANCEL);
   neo_dialog_add_button (dialog, T (self, "button.ok"), NEO_RESPONSE_OK);
@@ -589,12 +576,20 @@ static void
 set_recording (Win *self, gboolean on)
 {
   self->recording = on;
-  neo_fab_set_icon (NEO_PRESSABLE (self->record_btn), T (self, on ? "icons.stop" : "icons.record"));
-  if (on)
-    gtk_widget_add_css_class (self->record_btn, "nr-recording");
-  else
-    gtk_widget_remove_css_class (self->record_btn, "nr-recording");
-  gtk_widget_set_visible (self->wait_btn, on);
+  for (guint i = 0; i < G_N_ELEMENTS (self->record_btns); i++)
+    {
+      GtkWidget *button = self->record_btns[i];
+
+      neo_fab_set_icon (NEO_PRESSABLE (button), T (self, on ? "icons.stop" : "icons.record"));
+      gtk_accessible_update_property (GTK_ACCESSIBLE (button), GTK_ACCESSIBLE_PROPERTY_LABEL,
+                                      T (self, on ? "remote.record_stop" : "remote.record"), -1);
+      if (on)
+        gtk_widget_add_css_class (button, "neo-danger");
+      else
+        gtk_widget_remove_css_class (button, "neo-danger");
+      gtk_widget_set_visible (self->wait_btns[i], on);
+    }
+  gtk_widget_set_visible (self->record_btns[0], on);   /* home's: only to stop */
 }
 
 static void
@@ -655,13 +650,8 @@ static void
 on_delete (GtkWidget *button, gpointer data)
 {
   Win *self = data;
-  g_autofree char *title = g_strdup_printf (T (self, "remote.delete_remote"), self->remote);
-  NeoDialog *dialog = neo_dialog_new (title);
 
-  neo_dialog_add_button (dialog, T (self, "remote.cancel"), NEO_RESPONSE_CANCEL);
-  neo_dialog_add_button (dialog, T (self, "remote.delete"), NEO_RESPONSE_OK);
-  g_signal_connect (dialog, "response", G_CALLBACK (remote_delete_answered), self);
-  neo_dialog_present (dialog, GTK_WIDGET (self->win));
+  ask_delete (self, "remote.delete_remote", self->remote, G_CALLBACK (remote_delete_answered), self);
 }
 
 /* --- the scan by brand */
@@ -674,6 +664,12 @@ answers_sensitive (Win *self, gboolean on)
   gtk_widget_set_sensitive (self->yes_btn, on);
   gtk_widget_set_sensitive (self->next_btn, on);
   gtk_widget_set_sensitive (self->resend_btn, on);
+}
+
+static void
+scan_tell (Win *self, const char *key)
+{
+  gtk_label_set_text (GTK_LABEL (neo_row_get_title (self->scan_row)), T (self, key));
 }
 
 static void
@@ -690,7 +686,7 @@ on_settled (gpointer data)
 
   self->settle_id = 0;
   answers_sensitive (self, TRUE);
-  gtk_label_set_text (GTK_LABEL (self->scan_question), T (self, "scan.question"));
+  scan_tell (self, "scan.question");
   return G_SOURCE_REMOVE;
 }
 
@@ -747,7 +743,7 @@ scan_send (Win *self, const char *method)
 {
   scan_timers_stop (self);
   answers_sensitive (self, FALSE);
-  gtk_label_set_text (GTK_LABEL (self->scan_question), T (self, "scan.wait"));
+  scan_tell (self, "scan.wait");
   nr_ir_call (method, g_variant_new ("(s)", self->scan_id), scan_state, self);
 }
 
@@ -779,14 +775,14 @@ scan_state (JsonNode *result, const GError *error, gpointer data)
   s = json_node_get_object (result);
   if (json_object_get_boolean_member (s, "done"))
     {
-      gtk_label_set_text (GTK_LABEL (self->scan_count), "");
-      gtk_label_set_text (GTK_LABEL (self->scan_question), T (self, "scan.none"));
+      neo_row_set_sub (self->scan_row, NULL);
+      scan_tell (self, "scan.none");
       answers_sensitive (self, FALSE);
       return;
     }
   count = g_strdup_printf (T (self, "scan.count"), (int) json_object_get_int_member (s, "index"),
                            (int) json_object_get_int_member (s, "total"));
-  gtk_label_set_text (GTK_LABEL (self->scan_count), count);
+  neo_row_set_sub (self->scan_row, count);
   /* the timing is minerva-ir's ([scan] settle_s, resend_s), handed over with every step */
   self->settle_id = g_timeout_add ((guint) (json_object_get_double_member (s, "settle_s") * 1000), on_settled, self);
   resend_s = json_object_get_double_member (s, "resend_s");
@@ -817,37 +813,35 @@ on_brand (GtkWidget *row_widget, gpointer data)
   nr_ir_call ("ScanStart", g_variant_new ("(ss)", self->scan_brand, ""), scan_started, self);
 }
 
+/* the brands are rows once; typing only shows and hides them */
+static gboolean
+brand_shown (GtkListBoxRow *row_widget, gpointer data)
+{
+  Win *self = data;
+  g_autofree char *needle = g_utf8_casefold (gtk_editable_get_text (GTK_EDITABLE (self->brand_entry)), -1);
+  gboolean shown = strstr (g_object_get_data (G_OBJECT (row_widget), "nr-folded"), needle) != NULL;
+
+  if (shown)
+    self->brands_shown++;
+  return shown;
+}
+
 static void
 brands_filter (Win *self)
 {
-  g_autofree char *needle = g_utf8_casefold (gtk_editable_get_text (GTK_EDITABLE (self->brand_entry)), -1);
-  GtkWidget *c = card ();
-  guint shown = 0;
-
-  clear (self->brand_list);
-  for (guint i = 0; self->brands && self->brands[i]; i++)
-    {
-      g_autofree char *hay = g_utf8_casefold (self->brands[i], -1);
-      g_autofree char *title = g_strdelimit (g_strdup (self->brands[i]), "_", ' ');
-      GtkWidget *r;
-
-      if (*needle && !strstr (hay, needle))
-        continue;
-      r = row (title, NULL, self->brands[i]);
-      g_signal_connect (r, "clicked", G_CALLBACK (on_brand), self);
-      gtk_box_append (GTK_BOX (c), r);
-      shown++;
-    }
-  if (shown)
-    gtk_box_append (GTK_BOX (self->brand_list), c);
-  else
-    gtk_box_append (GTK_BOX (self->brand_list), label (T (self, "brands.none"), "nr-sub"));
+  self->brands_shown = 0;
+  gtk_list_box_invalidate_filter (GTK_LIST_BOX (self->brand_group));
+  gtk_widget_set_visible (self->brand_group, self->brands_shown > 0);
+  gtk_widget_set_visible (self->brand_none, self->brands_shown == 0);
 }
 
 static void
 on_brand_filter (GtkEditable *entry, gpointer data)
 {
-  brands_filter (data);
+  Win *self = data;
+
+  if (self->brand_group)
+    brands_filter (self);
 }
 
 static void
@@ -859,10 +853,19 @@ brands_got (JsonNode *result, const GError *error, gpointer data)
   if (failed (self, error))
     return;
   list = json_node_get_array (result);
-  g_strfreev (self->brands);
-  self->brands = g_new0 (char *, json_array_get_length (list) + 1);
+  clear (self->brand_list);
+  self->brand_group = neo_group_new (self->brand_list, NULL);
+  self->brand_none = neo_empty_new (T (self, "icons.search"), T (self, "brands.none"), NULL, NULL, NULL);
+  gtk_box_append (GTK_BOX (self->brand_list), self->brand_none);
   for (guint i = 0; i < json_array_get_length (list); i++)
-    self->brands[i] = g_strdup (json_array_get_string_element (list, i));
+    {
+      const char *brand = json_array_get_string_element (list, i);
+      g_autofree char *title = g_strdelimit (g_strdup (brand), "_", ' ');
+      GtkWidget *r = row (self->brand_group, NULL, NULL, title, NULL, brand, on_brand, self);
+
+      g_object_set_data_full (G_OBJECT (r), "nr-folded", g_utf8_casefold (brand, -1), g_free);
+    }
+  gtk_list_box_set_filter_func (GTK_LIST_BOX (self->brand_group), brand_shown, self, NULL);
   brands_filter (self);
 }
 
@@ -905,7 +908,7 @@ search_got (JsonNode *result, const GError *error, gpointer data)
 {
   Win *self = data;
   JsonArray *list;
-  GtkWidget *c;
+  GtkWidget *group;
 
   clear (self->search_list);
   if (failed (self, error))
@@ -913,25 +916,23 @@ search_got (JsonNode *result, const GError *error, gpointer data)
   list = json_node_get_array (result);
   if (json_array_get_length (list) == 0)
     {
-      gtk_box_append (GTK_BOX (self->search_list), label (T (self, "search.none"), "nr-sub"));
+      gtk_box_append (GTK_BOX (self->search_list),
+                      neo_empty_new (T (self, "icons.search"), T (self, "search.none"), NULL, NULL, NULL));
       return;
     }
-  c = card ();
+  group = neo_group_new (self->search_list, NULL);
   for (guint i = 0; i < json_array_get_length (list); i++)
     {
       const char *path = json_array_get_string_element (list, i);
       g_autofree char *base = g_path_get_basename (path);
       g_autofree char *dir = g_path_get_dirname (path);
-      GtkWidget *r = row (base, dir, path);
 
-      g_signal_connect (r, "clicked", G_CALLBACK (on_result), self);
-      gtk_box_append (GTK_BOX (c), r);
+      row (group, NULL, NULL, base, dir, path, on_result, self);
     }
-  gtk_box_append (GTK_BOX (self->search_list), c);
 }
 
 static void
-on_search (GtkEntry *entry, gpointer data)
+on_search (GtkText *entry, gpointer data)
 {
   const char *query = gtk_editable_get_text (GTK_EDITABLE (entry));
 
@@ -972,65 +973,59 @@ add_answered (NeoDialog *dialog, int response, gpointer data)
 }
 
 static void
+on_way (GtkWidget *row_widget, gpointer dialog)
+{
+  neo_dialog_respond (dialog, GPOINTER_TO_INT (g_object_get_data (G_OBJECT (row_widget), "nr-way")));
+}
+
+static void
 on_add (GtkWidget *button, gpointer data)
 {
+  static const struct { const char *title, *icon, *color; int way; } ways[] = {
+    { "add.scan", "icons.scan", "blue", ADD_SCAN },
+    { "add.db", "icons.search", "green", ADD_DB },
+    { "add.empty", "icons.empty", "orange", ADD_EMPTY },
+  };
   Win *self = data;
-  NeoDialog *dialog;
+  NeoDialog *dialog = neo_dialog_new (T (self, "add.title"));
+  GtkWidget *list = neo_dialog_add_list (dialog);
 
-  if (g_strcmp0 (self->page, "remote") == 0)
+  for (guint i = 0; i < G_N_ELEMENTS (ways); i++)
     {
-      ask_button (self);
-      return;
+      GtkWidget *r = neo_row_new (list, T (self, ways[i].icon), ways[i].color, T (self, ways[i].title), NULL);
+
+      g_object_set_data (G_OBJECT (r), "nr-way", GINT_TO_POINTER (ways[i].way));
+      neo_row_on_activate (r, on_way, dialog);
     }
-  dialog = neo_dialog_new (T (self, "add.title"));
-  neo_dialog_add_button (dialog, T (self, "add.scan"), ADD_SCAN);
-  neo_dialog_add_button (dialog, T (self, "add.db"), ADD_DB);
-  neo_dialog_add_button (dialog, T (self, "add.empty"), ADD_EMPTY);
   neo_dialog_add_button (dialog, T (self, "add.cancel"), NEO_RESPONSE_CANCEL);
   g_signal_connect (dialog, "response", G_CALLBACK (add_answered), self);
   neo_dialog_present (dialog, GTK_WIDGET (self->win));
 }
 
-/* --- pages and the bar */
+/* --- the pages */
 
 static void
 show_page (Win *self, const char *page)
 {
-  gboolean home = g_str_equal (page, "home"), remote = g_str_equal (page, "remote");
-
   if (!g_str_equal (page, "scan"))
     scan_timers_stop (self);
   g_free (self->page);
   self->page = g_strdup (page);
   gtk_stack_set_visible_child_name (GTK_STACK (self->stack), page);
-  gtk_widget_set_visible (self->back_btn, !home);
-  gtk_widget_set_visible (self->add_btn, home || remote);
-  gtk_widget_set_visible (self->record_btn, remote || self->recording);
-  gtk_widget_set_visible (self->wait_btn, self->recording);
-  gtk_widget_set_visible (self->delete_btn, remote);
-  if (home)
-    {
-      gtk_label_set_text (GTK_LABEL (self->title), T (self, "app.name"));
-      home_fill (self);
-    }
-  else if (remote)
-    gtk_label_set_text (GTK_LABEL (self->title), self->remote);
+  if (g_str_equal (page, "home"))
+    home_fill (self);
+  else if (g_str_equal (page, "remote"))
+    neo_page_set_title (self->remote_page, self->remote);
   else if (g_str_equal (page, "brands"))
-    {
-      gtk_label_set_text (GTK_LABEL (self->title), T (self, "brands.title"));
-      nr_ir_call ("Brands", g_variant_new ("(s)", ""), brands_got, self);
-    }
+    nr_ir_call ("Brands", g_variant_new ("(s)", ""), brands_got, self);
   else if (g_str_equal (page, "scan"))
     {
-      gtk_label_set_text (GTK_LABEL (self->title), self->scan_brand);
-      gtk_label_set_text (GTK_LABEL (self->scan_count), "");
+      neo_page_set_title (self->scan_page, self->scan_brand);
+      neo_row_set_sub (self->scan_row, NULL);
       answers_sensitive (self, FALSE);
     }
   else if (g_str_equal (page, "search"))
-    {
-      gtk_label_set_text (GTK_LABEL (self->title), T (self, "search.title"));
-      gtk_widget_grab_focus (self->search_entry);
-    }
+    gtk_widget_grab_focus (self->search_entry);
 }
 
 static void
@@ -1047,16 +1042,83 @@ on_back (GtkWidget *button, gpointer data)
     show_page (self, "home");
 }
 
-static GtkWidget *
-answer_button (const char *text, const char *css, GCallback cb, Win *self)
+static void
+bar_button (Win *self, GtkWidget *header, const char *icon, const char *name, GCallback cb)
 {
-  GtkWidget *l = gtk_label_new (text);
-  GtkWidget *b = neo_pressable_new (l);
+  GtkWidget *b = neo_icon_button_new (T (self, icon));
 
-  gtk_widget_add_css_class (b, "nr-answer");
-  if (css)
-    gtk_widget_add_css_class (b, css);
-  neo_pressable_set_ripple (NEO_PRESSABLE (b), NEO_RIPPLE_BOUNDED, 0);
+  gtk_accessible_update_property (GTK_ACCESSIBLE (b), GTK_ACCESSIBLE_PROPERTY_LABEL, T (self, name), -1);
+  g_signal_connect (b, "clicked", cb, self);
+  gtk_box_append (GTK_BOX (header), b);
+}
+
+/* the macro's buttons in a bar: a pause and record, or stop */
+static void
+add_recorder (Win *self, GtkWidget *header, guint i)
+{
+  self->wait_btns[i] = neo_text_button_new (T (self, "remote.record_wait"));
+  g_signal_connect (self->wait_btns[i], "clicked", G_CALLBACK (on_wait), self);
+  gtk_box_append (GTK_BOX (header), self->wait_btns[i]);
+  self->record_btns[i] = neo_icon_button_new (T (self, "icons.record"));
+  g_signal_connect (self->record_btns[i], "clicked", G_CALLBACK (on_record), self);
+  gtk_box_append (GTK_BOX (header), self->record_btns[i]);
+}
+
+static GtkWidget *
+column_new (void)
+{
+  GtkWidget *column = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+
+  gtk_widget_add_css_class (column, "neo-column");
+  return column;
+}
+
+static GtkWidget *
+home_page (Win *self)
+{
+  GtkWidget *overlay = gtk_overlay_new (), *page = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  GtkWidget *header = neo_header_new (T (self, "app.name"), TRUE);
+  GtkWidget *add = neo_main_button_new (T (self, "icons.add"), T (self, "add.title"));
+
+  add_recorder (self, header, 0);
+  self->home_box = column_new ();
+  gtk_widget_set_margin_bottom (self->home_box, NEO_MAIN_BUTTON_SPACE);
+  gtk_box_append (GTK_BOX (page), header);
+  gtk_box_append (GTK_BOX (page), scroller (self->home_box));
+  g_signal_connect (add, "clicked", G_CALLBACK (on_add), self);
+  gtk_overlay_set_child (GTK_OVERLAY (overlay), page);
+  gtk_overlay_add_overlay (GTK_OVERLAY (overlay), add);
+  return overlay;
+}
+
+static GtkWidget *
+remote_page (Win *self)
+{
+  GtkWidget *content, *header;
+  guint columns = (guint) conf_double (self, "grid_columns");
+
+  self->remote_page = neo_page_new ("", G_CALLBACK (on_back), self, &content);
+  header = neo_page_get_header (self->remote_page);
+  add_recorder (self, header, 1);
+  bar_button (self, header, "icons.delete", "remote.delete", G_CALLBACK (on_delete));
+  bar_button (self, header, "icons.add", "button.title", G_CALLBACK (on_add_button));
+  self->remote_empty = neo_empty_new (T (self, "icons.keys"), T (self, "remote.empty"), NULL, NULL, NULL);
+  self->grid = gtk_flow_box_new ();
+  gtk_flow_box_set_selection_mode (GTK_FLOW_BOX (self->grid), GTK_SELECTION_NONE);
+  gtk_flow_box_set_homogeneous (GTK_FLOW_BOX (self->grid), TRUE);
+  gtk_flow_box_set_min_children_per_line (GTK_FLOW_BOX (self->grid), columns);
+  gtk_flow_box_set_max_children_per_line (GTK_FLOW_BOX (self->grid), columns);
+  gtk_widget_add_css_class (self->grid, "nr-grid");
+  gtk_box_append (GTK_BOX (content), self->remote_empty);
+  gtk_box_append (GTK_BOX (content), self->grid);
+  return self->remote_page;
+}
+
+static GtkWidget *
+answer_button (const char *text, gboolean main_action, GCallback cb, Win *self)
+{
+  GtkWidget *b = neo_button_new (text, main_action);
+
   g_signal_connect (b, "clicked", cb, self);
   return b;
 }
@@ -1064,51 +1126,42 @@ answer_button (const char *text, const char *css, GCallback cb, Win *self)
 static GtkWidget *
 scan_page (Win *self)
 {
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 16);
+  GtkWidget *content, *answers = gtk_box_new (GTK_ORIENTATION_VERTICAL, 12), *note;
 
-  gtk_widget_add_css_class (box, "nr-scan");
-  gtk_box_append (GTK_BOX (box), label (T (self, "scan.point"), "nr-sub"));
-  self->scan_count = label ("", "nr-scan-count");
-  self->scan_question = label ("", "nr-scan-question");
-  gtk_box_append (GTK_BOX (box), self->scan_count);
-  gtk_box_append (GTK_BOX (box), self->scan_question);
-  self->yes_btn = answer_button (T (self, "scan.yes"), "nr-yes", G_CALLBACK (on_yes), self);
-  self->next_btn = answer_button (T (self, "scan.next"), NULL, G_CALLBACK (on_next), self);
-  self->resend_btn = answer_button (T (self, "scan.resend"), NULL, G_CALLBACK (on_resend), self);
-  gtk_box_append (GTK_BOX (box), self->yes_btn);
-  gtk_box_append (GTK_BOX (box), self->next_btn);
-  gtk_box_append (GTK_BOX (box), self->resend_btn);
-  return scroller (box);
+  self->scan_page = neo_page_new ("", G_CALLBACK (on_back), self, &content);
+  self->scan_row = neo_row_new (neo_group_new (content, NULL), T (self, "icons.remote"), "blue", "", NULL);
+  note = gtk_label_new (T (self, "scan.point"));
+  gtk_label_set_xalign (GTK_LABEL (note), 0);
+  gtk_label_set_wrap (GTK_LABEL (note), TRUE);
+  gtk_widget_add_css_class (note, "neo-note");
+  gtk_box_append (GTK_BOX (content), note);
+  gtk_widget_add_css_class (answers, "nr-answers");
+  self->yes_btn = answer_button (T (self, "scan.yes"), TRUE, G_CALLBACK (on_yes), self);
+  self->next_btn = answer_button (T (self, "scan.next"), FALSE, G_CALLBACK (on_next), self);
+  self->resend_btn = answer_button (T (self, "scan.resend"), FALSE, G_CALLBACK (on_resend), self);
+  gtk_box_append (GTK_BOX (answers), self->yes_btn);
+  gtk_box_append (GTK_BOX (answers), self->next_btn);
+  gtk_box_append (GTK_BOX (answers), self->resend_btn);
+  gtk_box_append (GTK_BOX (content), answers);
+  return self->scan_page;
 }
 
+/* a page that is a search: its field in the bar's place, what it finds under it */
 static GtkWidget *
-entry_page (Win *self, const char *hint, GtkWidget **entry, GtkWidget **list)
+search_page (Win *self, const char *hint, GtkWidget **entry, GtkWidget **list)
 {
   GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
 
-  *entry = gtk_search_entry_new ();
-  gtk_search_entry_set_placeholder_text (GTK_SEARCH_ENTRY (*entry), hint);
-  gtk_widget_add_css_class (*entry, "nr-entry");
-  *list = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_box_append (GTK_BOX (box), *entry);
+  *list = column_new ();
+  gtk_box_append (GTK_BOX (box), neo_search_new (T (self, hint), G_CALLBACK (on_back), self, entry));
   gtk_box_append (GTK_BOX (box), scroller (*list));
   return box;
-}
-
-static GtkWidget *
-bar_button (Win *self, const char *icon, GCallback cb)
-{
-  GtkWidget *b = neo_icon_button_new (T (self, icon));
-
-  g_signal_connect (b, "clicked", cb, self);
-  return b;
 }
 
 static void
 win_free (Win *self)
 {
   scan_timers_stop (self);
-  g_strfreev (self->brands);
   g_free (self->page);
   g_free (self->remote);
   g_free (self->scan_id);
@@ -1122,68 +1175,30 @@ nr_window_new (GtkApplication *app, JsonObject *ui)
 {
   Win *self = g_new0 (Win, 1);
   GtkWidget *window = neo_window_new (app);
-  GtkWidget *bar = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 2);
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *remote_box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *overlay;
+  GtkStack *stack;
+  GtkOverlay *overlay;
 
   self->ui = ui;
   self->win = GTK_WINDOW (window);
-  gtk_widget_add_css_class (window, "nr");
   g_object_set_data_full (G_OBJECT (window), "nr-win", self, (GDestroyNotify) win_free);
 
-  gtk_widget_add_css_class (bar, "neo-app-bar");
-  /* Back carries the desktop's own word for "Back": the shell's Back gesture looks for it, in any locale */
-  self->back_btn = bar_button (self, "icons.back", G_CALLBACK (on_back));
-  gtk_accessible_update_property (GTK_ACCESSIBLE (self->back_btn), GTK_ACCESSIBLE_PROPERTY_LABEL,
-                                  g_dgettext ("gtk40", "Back"), -1);
-  gtk_box_append (GTK_BOX (bar), self->back_btn);
-  self->title = label (T (self, "app.name"), "neo-app-bar-title");
-  gtk_widget_set_hexpand (self->title, TRUE);
-  gtk_label_set_ellipsize (GTK_LABEL (self->title), PANGO_ELLIPSIZE_END);
-  gtk_box_append (GTK_BOX (bar), self->title);
-  self->wait_btn = neo_text_button_new (T (self, "remote.record_wait"));
-  g_signal_connect (self->wait_btn, "clicked", G_CALLBACK (on_wait), self);
-  self->record_btn = bar_button (self, "icons.record", G_CALLBACK (on_record));
-  self->delete_btn = bar_button (self, "icons.delete", G_CALLBACK (on_delete));
-  self->add_btn = bar_button (self, "icons.add", G_CALLBACK (on_add));
-  gtk_box_append (GTK_BOX (bar), self->wait_btn);
-  gtk_box_append (GTK_BOX (bar), self->record_btn);
-  gtk_box_append (GTK_BOX (bar), self->delete_btn);
-  gtk_box_append (GTK_BOX (bar), self->add_btn);
-
   self->stack = gtk_stack_new ();
-  gtk_widget_set_vexpand (self->stack, TRUE);
-  self->home_box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_stack_add_named (GTK_STACK (self->stack), scroller (self->home_box), "home");
-
-  self->grid = gtk_flow_box_new ();
-  gtk_flow_box_set_selection_mode (GTK_FLOW_BOX (self->grid), GTK_SELECTION_NONE);
-  gtk_flow_box_set_homogeneous (GTK_FLOW_BOX (self->grid), TRUE);
-  gtk_flow_box_set_min_children_per_line (GTK_FLOW_BOX (self->grid), (guint) conf_double (self, "grid_columns"));
-  gtk_flow_box_set_max_children_per_line (GTK_FLOW_BOX (self->grid), (guint) conf_double (self, "grid_columns"));
-  gtk_widget_add_css_class (self->grid, "nr-grid");
-  self->remote_empty = label (T (self, "remote.empty"), "nr-sub");
-  gtk_widget_add_css_class (self->remote_empty, "nr-empty");
-  gtk_box_append (GTK_BOX (remote_box), self->remote_empty);
-  gtk_box_append (GTK_BOX (remote_box), self->grid);
-  gtk_stack_add_named (GTK_STACK (self->stack), scroller (remote_box), "remote");
-
-  gtk_stack_add_named (GTK_STACK (self->stack),
-                       entry_page (self, T (self, "brands.filter"), &self->brand_entry, &self->brand_list), "brands");
-  g_signal_connect (self->brand_entry, "search-changed", G_CALLBACK (on_brand_filter), self);
-  gtk_stack_add_named (GTK_STACK (self->stack), scan_page (self), "scan");
-  gtk_stack_add_named (GTK_STACK (self->stack),
-                       entry_page (self, T (self, "search.hint"), &self->search_entry, &self->search_list), "search");
+  stack = GTK_STACK (self->stack);
+  gtk_stack_add_named (stack, home_page (self), "home");
+  gtk_stack_add_named (stack, remote_page (self), "remote");
+  gtk_stack_add_named (stack, search_page (self, "brands.filter", &self->brand_entry, &self->brand_list), "brands");
+  g_signal_connect (self->brand_entry, "changed", G_CALLBACK (on_brand_filter), self);
+  gtk_stack_add_named (stack, scan_page (self), "scan");
+  gtk_stack_add_named (stack, search_page (self, "search.title", &self->search_entry, &self->search_list), "search");
   g_signal_connect (self->search_entry, "activate", G_CALLBACK (on_search), self);
+  gtk_box_append (GTK_BOX (self->search_list),
+                  neo_empty_new (T (self, "icons.search"), T (self, "search.hint"), NULL, NULL, NULL));
 
   self->snackbar = neo_snackbar_new ();
-  gtk_box_append (GTK_BOX (box), bar);
-  gtk_box_append (GTK_BOX (box), self->stack);
-  neo_window_set_content (self->win, box);
-  overlay = GTK_WIDGET (neo_window_get_overlay (box));
+  neo_window_set_content (self->win, self->stack);
+  overlay = neo_window_get_overlay (self->stack);
   if (overlay)
-    gtk_overlay_add_overlay (GTK_OVERLAY (overlay), self->snackbar);
+    gtk_overlay_add_overlay (overlay, self->snackbar);
   set_recording (self, FALSE);
   show_page (self, "home");
   return window;

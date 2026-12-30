@@ -25,7 +25,7 @@ typedef struct {
   CtPicked picked;
   gpointer data;
 
-  GtkWidget *bar, *search_bar, *search_entry, *search_clear, *selection_bar, *selection_count, *add;
+  GtkWidget *bar, *search_bar, *search_entry, *selection_bar, *selection_count, *add;
   GtkWidget *search_action, *overflow, *list, *empty, *create_row;
   CtPickerCreate create;
   gpointer create_data;
@@ -104,6 +104,7 @@ show_bars (Picker *picker)
 {
   gtk_widget_set_visible (picker->search_bar, picker->searching && !picker->selecting);
   gtk_widget_set_visible (picker->selection_bar, picker->selecting);
+  gtk_widget_set_opacity (picker->bar, !picker->searching && !picker->selecting);    /* they are laid over it */
 }
 
 static void
@@ -208,7 +209,7 @@ on_overflow (NeoPressable *button, Picker *picker)
 {
   const char *labels[] = { _("Select contacts") };
 
-  ct_popup_show (GTK_WIDGET (button), labels, 1, CT_POPUP_OVER_END, 0, 0, 0, on_menu_chosen, picker);
+  ct_popup_show (GTK_WIDGET (button), labels, 1, CT_POPUP_OVER_END, on_menu_chosen, picker);
 }
 
 static void
@@ -226,14 +227,7 @@ on_search_back (NeoPressable *button, Picker *picker)
 static void
 on_search_changed (GtkEditable *entry, Picker *picker)
 {
-  gtk_widget_set_visible (picker->search_clear, *gtk_editable_get_text (entry) != '\0');
   refresh (picker, TRUE);
-}
-
-static void
-on_search_clear (NeoPressable *button, Picker *picker)
-{
-  gtk_editable_set_text (GTK_EDITABLE (picker->search_entry), "");
 }
 
 static void
@@ -260,73 +254,41 @@ static GtkWidget *
 make_toolbar (Picker *picker, const char *title)
 {
   GtkWidget *frame = gtk_overlay_new ();
-  GtkWidget *actions, *back, *end;
+  GtkWidget *close;
 
-  gtk_widget_add_css_class (frame, "ct-people-toolbar");
-  picker->bar = ct_page_toolbar (CT_PAGE (picker->page), NULL, "ct-arrow-back-symbolic", _("Back"), title, &actions,
-                                 NULL);
-  picker->search_action = ct_icon_button ("ct-search-symbolic", _("Search contacts"), 56, 48, CT_RIPPLE_APPCOMPAT);
-  picker->overflow = ct_icon_button ("ct-more-vert-symbolic", _("More options"), 40, 48, CT_RIPPLE_APPCOMPAT);
+  picker->bar = ct_page_toolbar (CT_PAGE (picker->page), title, FALSE);
+  picker->search_action = ct_icon_button ("ct-search-symbolic", _("Search contacts"));
+  picker->overflow = ct_icon_button ("ct-more-vert-symbolic", _("More options"));
   g_signal_connect (picker->search_action, "clicked", G_CALLBACK (on_search_action), picker);
   g_signal_connect (picker->overflow, "clicked", G_CALLBACK (on_overflow), picker);
-  for (GtkWidget *w = picker->search_action; w; w = w == picker->search_action ? picker->overflow : NULL)
-    {
-      gtk_widget_set_valign (w, GTK_ALIGN_CENTER);
-      gtk_widget_add_css_class (w, "ct-toolbar-action");
-      gtk_box_append (GTK_BOX (actions), w);
-    }
+  gtk_box_append (GTK_BOX (picker->bar), picker->search_action);
+  gtk_box_append (GTK_BOX (picker->bar), picker->overflow);
   gtk_overlay_set_child (GTK_OVERLAY (frame), picker->bar);
 
-  /* the search box, as the list's */
-  picker->search_bar = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  gtk_widget_add_css_class (picker->search_bar, "ct-search-bar");
-  back = ct_icon_button ("ct-arrow-back-symbolic", _("stop searching"), CT_SEARCH_ICON_DP, CT_TOOLBAR_H_DP,
-                         CT_RIPPLE_APPCOMPAT);
-  gtk_widget_add_css_class (back, "ct-search-back");
-  g_signal_connect (back, "clicked", G_CALLBACK (on_search_back), picker);
-  gtk_box_append (GTK_BOX (picker->search_bar), back);
-  picker->search_entry = gtk_text_new ();
-  gtk_text_set_placeholder_text (GTK_TEXT (picker->search_entry), _("Search contacts"));
-  gtk_widget_add_css_class (picker->search_entry, "ct-search-entry");
-  gtk_widget_set_hexpand (picker->search_entry, TRUE);
-  gtk_widget_set_valign (picker->search_entry, GTK_ALIGN_CENTER);
+  /* the search, as the list's */
+  picker->search_bar = neo_search_new (_("Search contacts"), G_CALLBACK (on_search_back), picker, &picker->search_entry);
   g_signal_connect (picker->search_entry, "changed", G_CALLBACK (on_search_changed), picker);
-  gtk_box_append (GTK_BOX (picker->search_bar), picker->search_entry);
-  picker->search_clear = ct_icon_button ("ct-close-symbolic", _("Clear search"), CT_SEARCH_ICON_DP, CT_TOOLBAR_H_DP,
-                                         CT_RIPPLE_APPCOMPAT);
-  gtk_widget_add_css_class (picker->search_clear, "ct-search-clear");
-  gtk_widget_set_visible (picker->search_clear, FALSE);
-  g_signal_connect (picker->search_clear, "clicked", G_CALLBACK (on_search_clear), picker);
-  gtk_box_append (GTK_BOX (picker->search_bar), picker->search_clear);
-  gtk_widget_set_visible (picker->search_bar, FALSE);
   gtk_overlay_add_overlay (GTK_OVERLAY (frame), picker->search_bar);
 
-  /* the selection bar: ✕, the count ("Select contacts" at 0), ADD (selection_bar.xml's add_contacts) */
-  picker->selection_bar = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  gtk_widget_add_css_class (picker->selection_bar, "ct-selection-bar");
-  back = ct_icon_button ("ct-close-symbolic", _("close"), CT_SELECTION_CLOSE_DP, CT_TOOLBAR_H_DP,
-                         CT_RIPPLE_APPCOMPAT);
-  gtk_widget_add_css_class (back, "ct-selection-close");
-  g_signal_connect (back, "clicked", G_CALLBACK (on_selection_close), picker);
-  gtk_box_append (GTK_BOX (picker->selection_bar), back);
-  picker->selection_count = ct_label ("", "ct-selection-count", CT_TOOLBAR_TITLE_SP);
-  gtk_widget_set_valign (picker->selection_count, GTK_ALIGN_CENTER);
-  gtk_widget_set_hexpand (picker->selection_count, TRUE);
-  gtk_box_append (GTK_BOX (picker->selection_bar), picker->selection_count);
-  end = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  picker->add = ct_text_button (_("Add"), "ct-selection-add");
+  /* the selection's: ✕, the count ("Select contacts" at 0), Add */
+  picker->selection_bar = neo_header_new ("", FALSE);
+  close = ct_icon_button ("window-close-symbolic", _("close"));
+  g_signal_connect (close, "clicked", G_CALLBACK (on_selection_close), picker);
+  gtk_box_prepend (GTK_BOX (picker->selection_bar), close);
+  picker->selection_count = neo_header_get_title (picker->selection_bar);
+  picker->add = neo_text_button_new (_("Add"));
   gtk_widget_set_valign (picker->add, GTK_ALIGN_CENTER);
   g_signal_connect (picker->add, "clicked", G_CALLBACK (on_add), picker);
-  gtk_box_append (GTK_BOX (end), picker->add);
-  gtk_box_append (GTK_BOX (picker->selection_bar), end);
-  gtk_widget_set_visible (picker->selection_bar, FALSE);
+  gtk_box_append (GTK_BOX (picker->selection_bar), picker->add);
   gtk_overlay_add_overlay (GTK_OVERLAY (frame), picker->selection_bar);
+  show_bars (picker);
   return frame;
 }
 
 static void
-on_create (NeoPressable *row, Picker *picker)
+on_create (GtkWidget *row, gpointer user_data)
 {
+  Picker *picker = user_data;
   GtkWidget *window = picker->window;
   CtPickerCreate create = picker->create;
   gpointer data = picker->create_data;
@@ -341,23 +303,12 @@ void
 ct_picker_offer_new (GtkWidget *page, CtPickerCreate create, gpointer data)
 {
   Picker *picker = g_object_get_data (G_OBJECT (page), "ct-picker");
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *icon = ct_tinted_icon_new ("ct-person-add-symbolic", 24, CT_C_ACCENT_TEXT);
-  GtkWidget *label = ct_label (_("Create new contact"), "ct-picker-create-text", 16);
-  GdkRGBA ripple = ct_rgba (CT_RIPPLE_APPCOMPAT);
 
   picker->create = create;
   picker->create_data = data;
-  gtk_widget_set_valign (icon, GTK_ALIGN_CENTER);
-  gtk_widget_add_css_class (icon, "ct-picker-create-icon");
-  gtk_box_append (GTK_BOX (box), icon);
-  gtk_widget_set_valign (label, GTK_ALIGN_CENTER);
-  gtk_box_append (GTK_BOX (box), label);
-  picker->create_row = neo_pressable_new (box);
-  gtk_widget_add_css_class (picker->create_row, "ct-picker-create");
-  neo_pressable_set_ripple (NEO_PRESSABLE (picker->create_row), NEO_RIPPLE_BOUNDED, 0);
-  neo_pressable_set_ripple_color (NEO_PRESSABLE (picker->create_row), &ripple);
-  g_signal_connect (picker->create_row, "clicked", G_CALLBACK (on_create), picker);
+  picker->create_row = neo_group_new (NULL, NULL);
+  neo_row_on_activate (neo_row_new (picker->create_row, "ct-person-add-symbolic", "green", _("Create new contact"), NULL),
+                       on_create, picker);
   /* under the toolbar, over the list */
   gtk_box_insert_child_after (GTK_BOX (page), picker->create_row, gtk_widget_get_first_child (page));
   refresh (picker, FALSE);
@@ -380,7 +331,6 @@ ct_picker_new (GtkWidget *window, const char *title, GPtrArray *exclude, gboolea
   Picker *picker = g_new0 (Picker, 1);
   GtkWidget *page = ct_page_new (window);
   GtkWidget *overlay = gtk_overlay_new ();
-  GtkWidget *shadow = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
 
   picker->page = page;
   picker->window = window;
@@ -394,7 +344,6 @@ ct_picker_new (GtkWidget *window, const char *title, GPtrArray *exclude, gboolea
     g_hash_table_add (picker->exclude, g_strdup (exclude->pdata[i]));
   picker->selected = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, NULL);
   g_object_set_data_full (G_OBJECT (page), "ct-picker", picker, picker_free);
-  gtk_widget_add_css_class (page, "ct-picker");
   ct_page_set_back_handler (CT_PAGE (page), on_back, picker);
 
   gtk_box_append (GTK_BOX (page), make_toolbar (picker, title));
@@ -402,16 +351,9 @@ ct_picker_new (GtkWidget *window, const char *title, GPtrArray *exclude, gboolea
   gtk_widget_set_vexpand (picker->list, TRUE);
   g_signal_connect (picker->list, "row-activated", G_CALLBACK (on_row_activated), picker);
   gtk_overlay_set_child (GTK_OVERLAY (overlay), picker->list);
-  /* nobody left to offer: the list's own "No contacts" (contact_list_empty) */
-  picker->empty = ct_label (_("No contacts"), "ct-picker-empty", 18);
-  gtk_widget_set_halign (picker->empty, GTK_ALIGN_CENTER);
-  gtk_widget_set_valign (picker->empty, GTK_ALIGN_START);
-  gtk_widget_set_can_target (picker->empty, FALSE);
+  /* nobody left to offer */
+  picker->empty = neo_empty_new ("ct-person-symbolic", _("No contacts"), NULL, NULL, NULL);
   gtk_overlay_add_overlay (GTK_OVERLAY (overlay), picker->empty);
-  gtk_widget_add_css_class (shadow, "ct-toolbar-shadow");
-  gtk_widget_set_valign (shadow, GTK_ALIGN_START);
-  gtk_widget_set_can_target (shadow, FALSE);
-  gtk_overlay_add_overlay (GTK_OVERLAY (overlay), shadow);
   gtk_widget_set_vexpand (overlay, TRUE);
   gtk_box_append (GTK_BOX (page), overlay);
 

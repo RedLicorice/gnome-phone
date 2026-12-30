@@ -358,7 +358,7 @@ main_page (void)
   gtk_box_append (GTK_BOX (outer), head);
 
   GtkWidget *col = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_add_css_class (col, "ns-column");
+  gtk_widget_add_css_class (col, "neo-column");
   GtkWidget *sc = ns_scroller_new (col);
   gtk_widget_set_vexpand (sc, TRUE);
   gtk_box_append (GTK_BOX (outer), sc);

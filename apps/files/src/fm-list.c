@@ -9,7 +9,9 @@
 #include <neo.h>
 #include <spongy-gtk.h>
 
-#define THUMB_PX       132      /* a list row's 44 dp at the phone's 3 px per dp (decoded at twice that: a tile's 64) */
+#define ROW_ICON       40       /* a row's badge, as neo_badge_new's */
+#define TILE_ICON      64
+#define THUMB_PX       (TILE_ICON * 3)  /* at the phone's 3 px per dp */
 #define THUMB_MAX_SIZE (40 * 1000 * 1000)
 
 struct _FmList {
@@ -24,6 +26,7 @@ struct _FmList {
   GtkCustomFilter *filter;
   char *needle;                 /* the filter, case-folded */
   gboolean selecting, thumbnails;
+  GPtrArray *bound;             /* the rows on screen (Row, not held) */
   /* thumbnails: one decoded at a time, the last asked first (the rows on screen) */
   GQueue *thumb_queue;
   gboolean thumb_busy;
@@ -40,26 +43,64 @@ static void thumb_request (FmList *self, FmItem *item);
 /* ---- a row ------------------------------------------------------------------------------------------------------ */
 
 typedef struct {
+  GtkListItem *list_item;
+  GtkWidget *slice;             /* a list row's slice of the card, or a tile */
+  GtkWidget *line;              /* the inset line over a row, or NULL (a tile) */
   GtkWidget *pressable, *icon, *name, *count, *date, *where, *check;
   FmItem *item;
   gulong changed;
   FmList *list;
 } Row;
 
-/* a file's icon: its content type's in the theme, unless the type says nothing (then the name's glyph) */
-static GIcon *
-content_icon (const char *content_type)
-{
-  static GHashTable *icons;
-  GIcon *icon;
+/* the mark of selection (neo_check_append) */
+#define FM_TYPE_MARK (fm_mark_get_type ())
+G_DECLARE_FINAL_TYPE (FmMark, fm_mark, FM, MARK, GtkWidget)
 
-  if (!content_type || g_content_type_is_unknown (content_type))
-    return NULL;
-  if (!icons)
-    icons = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, g_object_unref);
-  if (!(icon = g_hash_table_lookup (icons, content_type)))
-    g_hash_table_insert (icons, g_strdup (content_type), icon = g_content_type_get_icon (content_type));
-  return icon;
+struct _FmMark {
+  GtkWidget parent;
+  gboolean checked;
+};
+
+G_DEFINE_FINAL_TYPE (FmMark, fm_mark, GTK_TYPE_WIDGET)
+
+static void
+fm_mark_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
+{
+  neo_check_append (snapshot, widget, gtk_widget_get_width (widget) / 2.0, gtk_widget_get_height (widget) / 2.0,
+                    FM_MARK (widget)->checked);
+}
+
+static void
+fm_mark_class_init (FmMarkClass *klass)
+{
+  GTK_WIDGET_CLASS (klass)->snapshot = fm_mark_snapshot;
+}
+
+static void
+fm_mark_init (FmMark *self)
+{
+  gtk_widget_set_size_request (GTK_WIDGET (self), 24, 24);
+  gtk_widget_set_can_target (GTK_WIDGET (self), FALSE);
+}
+
+/* the ends of the card: its first and its last slice */
+static void
+row_mark_ends (Row *row)
+{
+  guint position = gtk_list_item_get_position (row->list_item);
+  guint n = g_list_model_get_n_items (G_LIST_MODEL (row->list->selection));
+
+  if (!row->line || position == GTK_INVALID_LIST_POSITION)
+    return;
+  gtk_widget_set_visible (row->line, position > 0);
+  if (position == 0)
+    gtk_widget_add_css_class (row->slice, "neo-li-first");
+  else
+    gtk_widget_remove_css_class (row->slice, "neo-li-first");
+  if (position + 1 == n)
+    gtk_widget_add_css_class (row->slice, "neo-li-last");
+  else
+    gtk_widget_remove_css_class (row->slice, "neo-li-last");
 }
 
 static void
@@ -98,8 +139,6 @@ row_fill (Row *row)
       count = fm_format_size (item->size);
     }
   fm_icon_set_glyph (FM_ICON (row->icon), glyph);
-  if (!folder)
-    fm_icon_set_gicon (FM_ICON (row->icon), content_icon (item->content_type));
   fm_icon_set_texture (FM_ICON (row->icon), row->list->thumbnails ? thumb : NULL);
   fm_icon_set_dimmed (FM_ICON (row->icon), item->hidden);
   if (row->list->thumbnails && glyph == FM_GLYPH_IMAGE && !thumb)
@@ -114,11 +153,11 @@ row_fill (Row *row)
   if (row->where)
     gtk_widget_set_visible (row->where, item->where != NULL);
   gtk_widget_set_visible (row->check, row->list->selecting);
-  fm_check_set_active (row->check, item->selected);
-  if (item->selected && row->list->selecting)
-    gtk_widget_add_css_class (row->pressable, "selected");
-  else
-    gtk_widget_remove_css_class (row->pressable, "selected");
+  if (FM_MARK (row->check)->checked != item->selected)
+    {
+      FM_MARK (row->check)->checked = item->selected;
+      gtk_widget_queue_draw (row->check);
+    }
 }
 
 static void
@@ -172,92 +211,95 @@ row_free (gpointer data)
   g_free (row);
 }
 
+/* what a row and a tile have in common: the pressable with @box in it, inside @slice */
+static void
+row_finish (Row *row, GtkListItem *list_item, GtkWidget *box, FmList *self)
+{
+  row->list = self;
+  row->list_item = list_item;
+  row->pressable = neo_pressable_new (box);
+  neo_pressable_set_ripple (NEO_PRESSABLE (row->pressable), NEO_RIPPLE_BOUNDED, 0);
+  g_signal_connect (row->pressable, "clicked", G_CALLBACK (on_row_clicked), row);
+  g_signal_connect (row->pressable, "long-pressed", G_CALLBACK (on_row_long_pressed), row);
+  gtk_box_append (GTK_BOX (row->slice), row->pressable);
+  /* the ripple is cut to the card's corners */
+  gtk_widget_set_overflow (row->slice, GTK_OVERFLOW_HIDDEN);
+  g_object_set_data_full (G_OBJECT (row->slice), "fm-row", row, row_free);
+  gtk_list_item_set_child (list_item, row->slice);
+  gtk_list_item_set_activatable (list_item, FALSE);
+  gtk_list_item_set_selectable (list_item, FALSE);
+  gtk_list_item_set_focusable (list_item, FALSE);
+}
+
 static void
 on_setup (GtkSignalListItemFactory *factory, GtkListItem *list_item, FmList *self)
 {
   Row *row = g_new0 (Row, 1);
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *text = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *sub = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GdkRGBA ripple = fm_rgba (FM_C_RIPPLE);
+  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 18);
+  GtkWidget *text = gtk_box_new (GTK_ORIENTATION_VERTICAL, 2);
+  GtkWidget *sub = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 14);
 
-  row->list = self;
-  row->icon = fm_icon_new (FM_GLYPH_FOLDER, 44);
-  gtk_widget_add_css_class (row->icon, "fm-row-icon");
+  row->icon = fm_icon_new (FM_GLYPH_FOLDER, ROW_ICON);
   gtk_widget_set_valign (row->icon, GTK_ALIGN_CENTER);
-  row->name = fm_label (NULL, "fm-row-name", 18, TRUE);
-  row->count = fm_label (NULL, "fm-row-sub", 14, FALSE);
-  row->date = fm_label (NULL, "fm-row-sub", 14, FALSE);
-  row->where = fm_label (NULL, "fm-row-where", 14, FALSE);
+  row->name = fm_label (NULL, "neo-row-title", TRUE);
+  row->count = fm_label (NULL, "neo-row-sub", FALSE);
+  row->date = fm_label (NULL, "neo-row-sub", FALSE);
+  row->where = fm_label (NULL, "neo-row-sub", FALSE);
   gtk_label_set_ellipsize (GTK_LABEL (row->where), PANGO_ELLIPSIZE_MIDDLE);
-  gtk_label_set_xalign (GTK_LABEL (row->date), 1);
   gtk_widget_set_hexpand (row->count, TRUE);
   gtk_box_append (GTK_BOX (sub), row->count);
   gtk_box_append (GTK_BOX (sub), row->date);
   gtk_box_append (GTK_BOX (text), row->name);
   gtk_box_append (GTK_BOX (text), sub);
   gtk_box_append (GTK_BOX (text), row->where);
-  gtk_widget_add_css_class (text, "fm-row-text");
   gtk_widget_set_hexpand (text, TRUE);
   gtk_widget_set_valign (text, GTK_ALIGN_CENTER);
-  row->check = fm_check_new (FALSE);
-  gtk_widget_add_css_class (row->check, "fm-row-check");
-  gtk_widget_set_valign (row->check, GTK_ALIGN_CENTER);
+  row->check = g_object_new (FM_TYPE_MARK, "valign", GTK_ALIGN_CENTER, NULL);
   gtk_box_append (GTK_BOX (box), row->icon);
   gtk_box_append (GTK_BOX (box), text);
   gtk_box_append (GTK_BOX (box), row->check);
-  row->pressable = neo_pressable_new (box);
-  gtk_widget_add_css_class (row->pressable, "fm-row");
-  neo_pressable_set_ripple (NEO_PRESSABLE (row->pressable), NEO_RIPPLE_BOUNDED, 0);
-  neo_pressable_set_ripple_color (NEO_PRESSABLE (row->pressable), &ripple);
-  g_signal_connect (row->pressable, "clicked", G_CALLBACK (on_row_clicked), row);
-  g_signal_connect (row->pressable, "long-pressed", G_CALLBACK (on_row_long_pressed), row);
-  g_object_set_data_full (G_OBJECT (row->pressable), "fm-row", row, row_free);
-  gtk_list_item_set_child (list_item, row->pressable);
-  gtk_list_item_set_activatable (list_item, FALSE);
-  gtk_list_item_set_selectable (list_item, FALSE);
-  gtk_list_item_set_focusable (list_item, FALSE);
+  row->slice = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  gtk_widget_add_css_class (row->slice, "neo-li");
+  row->line = gtk_separator_new (GTK_ORIENTATION_HORIZONTAL);
+  gtk_box_append (GTK_BOX (row->slice), row->line);
+  row_finish (row, list_item, box, self);
+  gtk_widget_add_css_class (box, "fm-file");
+  /* rows above it came or went */
+  g_signal_connect_swapped (list_item, "notify::position", G_CALLBACK (row_mark_ends), row);
 }
 
-/* a grid tile (filegrid_item): the 64 dp icon centred 2 dp down, the name under it in 14 sp, centred, at most two
- * lines; the check box over the icon's top end while selecting */
+/* a grid tile: the icon, the name under it; the mark of selection over its top end corner */
 static void
 on_setup_tile (GtkSignalListItemFactory *factory, GtkListItem *list_item, FmList *self)
 {
   Row *row = g_new0 (Row, 1);
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 8);
   GtkWidget *frame = gtk_overlay_new ();
-  GdkRGBA ripple = fm_rgba (FM_C_RIPPLE);
+  g_autoptr(PangoAttrList) no_hyphens = pango_attr_list_new ();
 
-  row->list = self;
-  row->icon = fm_icon_new (FM_GLYPH_FOLDER, 64);
-  gtk_widget_add_css_class (row->icon, "fm-grid-tile-icon");
+  row->icon = fm_icon_new (FM_GLYPH_FOLDER, TILE_ICON);
   gtk_widget_set_halign (row->icon, GTK_ALIGN_CENTER);
   gtk_overlay_set_child (GTK_OVERLAY (frame), row->icon);
-  row->check = fm_check_new (FALSE);
-  gtk_widget_add_css_class (row->check, "fm-grid-tile-check");
-  gtk_widget_set_halign (row->check, GTK_ALIGN_END);
-  gtk_widget_set_valign (row->check, GTK_ALIGN_START);
+  row->check = g_object_new (FM_TYPE_MARK, "halign", GTK_ALIGN_END, "valign", GTK_ALIGN_START, NULL);
+  /* readable over a thumbnail too */
+  gtk_widget_add_css_class (row->check, "neo-ground");
+  gtk_widget_add_css_class (row->check, "fm-tile-mark");
   gtk_overlay_add_overlay (GTK_OVERLAY (frame), row->check);
-  row->name = fm_label (NULL, "fm-grid-tile-name", 14, TRUE);
+  row->name = fm_label (NULL, "neo-row-sub", TRUE);
   gtk_label_set_lines (GTK_LABEL (row->name), 2);
-  gtk_label_set_ellipsize (GTK_LABEL (row->name), PANGO_ELLIPSIZE_END);
+  /* a broken name has no hyphen that is not in it */
+  pango_attr_list_insert (no_hyphens, pango_attr_insert_hyphens_new (FALSE));
+  gtk_label_set_attributes (GTK_LABEL (row->name), no_hyphens);
   gtk_label_set_xalign (GTK_LABEL (row->name), 0.5f);
   gtk_label_set_justify (GTK_LABEL (row->name), GTK_JUSTIFY_CENTER);
   gtk_widget_set_valign (row->name, GTK_ALIGN_START);
   gtk_box_append (GTK_BOX (box), frame);
   gtk_box_append (GTK_BOX (box), row->name);
-  row->pressable = neo_pressable_new (box);
-  gtk_widget_add_css_class (row->pressable, "fm-grid-tile");
-  neo_pressable_set_ripple (NEO_PRESSABLE (row->pressable), NEO_RIPPLE_BOUNDED, 0);
-  neo_pressable_set_ripple_color (NEO_PRESSABLE (row->pressable), &ripple);
-  g_signal_connect (row->pressable, "clicked", G_CALLBACK (on_row_clicked), row);
-  g_signal_connect (row->pressable, "long-pressed", G_CALLBACK (on_row_long_pressed), row);
-  g_object_set_data_full (G_OBJECT (row->pressable), "fm-row", row, row_free);
-  gtk_list_item_set_child (list_item, row->pressable);
-  gtk_list_item_set_activatable (list_item, FALSE);
-  gtk_list_item_set_selectable (list_item, FALSE);
-  gtk_list_item_set_focusable (list_item, FALSE);
+  row->slice = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  gtk_widget_add_css_class (row->slice, "neo-card");
+  row_finish (row, list_item, box, self);
+  gtk_widget_set_vexpand (row->pressable, TRUE);
+  gtk_widget_add_css_class (box, "fm-tile");
 }
 
 static void
@@ -269,7 +311,9 @@ on_bind (GtkSignalListItemFactory *factory, GtkListItem *list_item, FmList *self
   row->item = item;
   row->changed = g_signal_connect (item, "changed", G_CALLBACK (on_item_changed), row);
   gtk_accessible_update_property (GTK_ACCESSIBLE (row->pressable), GTK_ACCESSIBLE_PROPERTY_LABEL, item->name, -1);
+  row_mark_ends (row);
   row_fill (row);
+  g_ptr_array_add (self->bound, row);
 }
 
 static void
@@ -281,6 +325,7 @@ on_unbind (GtkSignalListItemFactory *factory, GtkListItem *list_item, FmList *se
     g_signal_handler_disconnect (row->item, row->changed);
   row->changed = 0;
   row->item = NULL;
+  g_ptr_array_remove_fast (self->bound, row);
 }
 
 /* ---- thumbnails ------------------------------------------------------------------------------------------------- */
@@ -301,7 +346,7 @@ thumb_thread (GTask *task, gpointer source, gpointer data, GCancellable *cancell
       return;
     }
   /* the loaders decode JPEGs at the reduced scale straight away */
-  pixbuf = gdk_pixbuf_new_from_file_at_scale (path, THUMB_PX * 2, THUMB_PX * 2, TRUE, &error);
+  pixbuf = gdk_pixbuf_new_from_file_at_scale (path, THUMB_PX, THUMB_PX, TRUE, &error);
   if (!pixbuf)
     {
       g_task_return_pointer (task, NULL, NULL);
@@ -395,6 +440,14 @@ filter_func (gpointer object, gpointer data)
   return fm_name_matches (FM_ITEM (object)->name, self->needle);
 }
 
+/* after the views' own handlers: a row at the end may be the last one now, or no more */
+static void
+on_rows_changed (GListModel *model, guint position, guint removed, guint added, FmList *self)
+{
+  for (guint i = 0; i < self->bound->len; i++)
+    row_mark_ends (self->bound->pdata[i]);
+}
+
 static void
 fm_list_measure (GtkWidget *widget, GtkOrientation orientation, int for_size, int *minimum, int *natural,
                  int *minimum_baseline, int *natural_baseline)
@@ -429,6 +482,7 @@ fm_list_dispose (GObject *object)
   g_clear_object (&self->store);
   g_clear_object (&self->filtered);
   g_clear_pointer (&self->needle, g_free);
+  g_clear_pointer (&self->bound, g_ptr_array_unref);
   G_OBJECT_CLASS (fm_list_parent_class)->dispose (object);
 }
 
@@ -462,6 +516,7 @@ factory_new (GCallback setup, FmList *self)
 static void
 fm_list_init (FmList *self)
 {
+  self->bound = g_ptr_array_new ();
   self->thumb_queue = g_queue_new ();
   self->thumb_cancel = g_cancellable_new ();
   self->thumbnails = TRUE;
@@ -469,28 +524,22 @@ fm_list_init (FmList *self)
   self->filter = gtk_custom_filter_new (filter_func, self, NULL);
   self->filtered = gtk_filter_list_model_new (G_LIST_MODEL (g_object_ref (self->store)), GTK_FILTER (self->filter));
   self->selection = GTK_SELECTION_MODEL (gtk_no_selection_new (G_LIST_MODEL (g_object_ref (self->filtered))));
+  g_signal_connect_object (self->selection, "items-changed", G_CALLBACK (on_rows_changed), self, G_CONNECT_AFTER);
   /* both views are kept (the scroll view drops the one it stops showing); the one not shown has no model, so no
    * rows bound */
   self->list_view = g_object_ref_sink (gtk_list_view_new (g_object_ref (self->selection),
                                                           factory_new (G_CALLBACK (on_setup), self)));
   gtk_widget_add_css_class (self->list_view, "fm-list-view");
   self->grid_view = g_object_ref_sink (gtk_grid_view_new (NULL, factory_new (G_CALLBACK (on_setup_tile), self)));
-  gtk_grid_view_set_max_columns (GTK_GRID_VIEW (self->grid_view), 16);
+  gtk_grid_view_set_max_columns (GTK_GRID_VIEW (self->grid_view), 12);
   /* the columns counted by the tiles' minimum width (the icon's), not their natural one (a long name's) */
   gtk_scrollable_set_hscroll_policy (GTK_SCROLLABLE (self->grid_view), GTK_SCROLL_MINIMUM);
   gtk_widget_add_css_class (self->grid_view, "fm-grid-view");
   self->view = self->list_view;
   self->scroll = spongy_scroll_view_new ();
   spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (self->scroll), self->view);
-  self->message = fm_label (NULL, "fm-list-message", 18, TRUE);
-  gtk_label_set_xalign (GTK_LABEL (self->message), 0.5f);
-  gtk_label_set_justify (GTK_LABEL (self->message), GTK_JUSTIFY_CENTER);
-  gtk_widget_set_halign (self->message, GTK_ALIGN_CENTER);
-  gtk_widget_set_valign (self->message, GTK_ALIGN_CENTER);
-  gtk_widget_set_visible (self->message, FALSE);
   self->overlay = gtk_overlay_new ();
   gtk_overlay_set_child (GTK_OVERLAY (self->overlay), self->scroll);
-  gtk_overlay_add_overlay (GTK_OVERLAY (self->overlay), self->message);
   gtk_widget_set_parent (self->overlay, GTK_WIDGET (self));
 }
 
@@ -565,10 +614,15 @@ fm_list_set_filter (FmList *self, const char *text)
 }
 
 void
-fm_list_set_message (FmList *self, const char *message)
+fm_list_set_message (FmList *self, const char *icon, const char *message)
 {
-  gtk_label_set_text (GTK_LABEL (self->message), message ? message : "");
-  gtk_widget_set_visible (self->message, message != NULL);
+  if (self->message)
+    gtk_overlay_remove_overlay (GTK_OVERLAY (self->overlay), self->message);
+  self->message = message ? neo_empty_new (icon, message, NULL, NULL, NULL) : NULL;
+  if (!message)
+    return;
+  gtk_widget_set_can_target (self->message, FALSE);
+  gtk_overlay_add_overlay (GTK_OVERLAY (self->overlay), self->message);
 }
 
 static void

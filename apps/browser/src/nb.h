@@ -6,10 +6,10 @@
  *   nb-switcher.c   the window (the tabs, one shown at a time) and the tab switcher the URL bar's tab count opens:
  *                   Jelly's tabs were Android tasks, one window each; here they live in the browser, as Chrome's do
  *   nb-urlbar.c     the URL bar, its tab count, its suggestions, find in page
- *   nb-menu.c       the popup menu, the link sheet, Send to, the shortcut sheet
+ *   nb-menu.c       the menu, a link's menu, Send to, the shortcut dialog
  *   nb-pages.c      History, Favorites, Downloads, Desktop shortcuts
  *   nb-settings.c   Settings
- *   nb-widgets.c    dialogs, sheets, switches … in Jelly's AppCompat look
+ *   nb-widgets.c    the few parts that are not libneo's: a site's face, a field
  *   nb-navigator.c  the activity transitions between a tab's pages
  *   nb-refresh.c    pull to refresh
  *   store.c         history, favourites, prefs (JSON, the old browser's files) */
@@ -85,9 +85,9 @@ struct _NbTab {
   char          *shortcut_id;
   gboolean       closing;
   /* the URL bar (nb-urlbar.c) */
-  GtkWidget     *bar, *bar_stack, *incog_icon, *lock, *entry, *count, *count_label, *more, *progress;
-  GtkWidget     *find_entry, *find_count, *find_clear, *find_prev, *find_next;
-  GtkWidget     *dropdown, *dropdown_rows;
+  GtkWidget     *bar, *bar_stack, *incog_icon, *lock, *entry, *url_label, *count, *count_label, *more, *progress;
+  GtkWidget     *find_entry, *find_count, *find_prev, *find_next;
+  GtkWidget     *dropdown;
   GCancellable  *suggest_cancel;
   gboolean       editing, finding, setting_text;
   guint          find_n;
@@ -178,9 +178,10 @@ void        nb_urlbar_find_counted (NbTab *t, guint n, gboolean failed);
 /* nb-menu.c */
 void        nb_menu_open          (NbTab *t);
 void        nb_menu_close         (NbTab *t);
-void        nb_link_sheet         (NbTab *t, const char *url, gboolean image);
+/* a long press on a link or an image, at (x, y) of the view */
+void        nb_link_menu          (NbTab *t, const char *url, gboolean image, double x, double y);
 void        nb_send_to            (NbTab *t, const char *url);
-void        nb_shortcut_sheet     (NbTab *t);
+void        nb_shortcut_dialog    (NbTab *t);
 
 /* nb-refresh.c */
 void        nb_refresh_setup      (void);          /* the page script and its message handler, on nb->ucm */

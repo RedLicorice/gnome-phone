@@ -5,6 +5,7 @@
 #include "np-history.h"
 #include "np-ui.h"
 
+#include <glib/gi18n.h>
 #include <neo.h>
 #include <string.h>
 
@@ -12,15 +13,14 @@ typedef struct {
   GtkApplication *app;
   NpStore        *store;
   GtkWindow      *win;
-  GtkWidget      *stack, *nav, *title, *actions, *snackbar;
+  GtkWidget      *header, *stack, *nav, *title, *snackbar;
   GtkWidget      *files_list, *files_search;
-  GtkWidget      *back_btn, *save_btn, *search_btn, *index_btn, *refresh_btn;
-  GtkWidget      *mode_source_btn, *mode_rendered_btn;
+  GtkWidget      *back_btn, *save_btn, *search_btn, *index_btn, *more_btn, *refresh_btn;
   GtkWidget      *edit_btn, *cancel_btn, *sidebar_btn;
   /* the layout: portrait is the bar, the pages and the bottom bar; landscape is the bar over the rail, the file list
    * (collapsible, the choice remembered) and the page of the text beside it */
-  GtkWidget      *box, *body, *side, *files_root, *empty_page;
-  GtkWidget      *budget_label, *budget_bar;
+  GtkWidget      *box, *body, *side, *files_root;
+  GtkWidget      *budget_row, *budget_bar;
   gboolean        landscape, laid_out;
   GHashTable     *tokens;        /* doc id -> its estimated tokens (GINT_TO_POINTER (n + 1)) */
   GHashTable     *rows;          /* doc id -> its row in the file list */
@@ -34,7 +34,7 @@ typedef struct {
 
 static void select_tab (Win *self, guint tab);
 static void back (Win *self);
-static void update_buttons (Win *self);
+static void update_bar (Win *self);
 static void files_fill (Win *self);
 static void tokens_restart (Win *self);
 
@@ -68,15 +68,7 @@ on_saved (gpointer data)
 static void
 on_editor_changed (gpointer data)
 {
-  Win *self = data;
-  NpDoc *doc = np_editor_doc (self->editor);
-  g_autofree char *text = NULL;
-
-  text = g_strdup_printf ("%s%s", doc ? doc->title : np_ui (self->store, "editor.title"),
-                          np_editor_modified (self->editor) ? " •" : "");
-  if (in_editor (self))
-    gtk_label_set_text (GTK_LABEL (self->title), text);
-  update_buttons (self);
+  update_bar (data);
 }
 
 static void
@@ -186,13 +178,15 @@ open_dialog (Win *self)
   return NULL;
 }
 
-/* Back: the dialog that is up first (Annulla), then the diff, then the search, then the page before, and out from the
+/* Back: the menu or the dialog that is up first (Cancel), then the diff, then the search, then the page before, and out from the
  * file list. From the editor it asks first when the text has changed, and leaves only once the text is safe. */
 static void
 back (Win *self)
 {
   NeoDialog *dialog = open_dialog (self);
 
+  if (neo_menu_dismiss (self->box))
+    return;
   if (dialog)
     {
       neo_dialog_respond (dialog, NEO_RESPONSE_CANCEL);
@@ -200,7 +194,7 @@ back (Win *self)
     }
   if (self->tab == 3 && np_history_back (self->history))
     return;
-  if (self->tab == 1 && np_editor_search_open (self->editor))
+  if (in_editor (self) && np_editor_search_open (self->editor))
     {
       np_editor_search (self->editor);
       return;
@@ -282,7 +276,7 @@ np_window_open_doc (GtkWidget *window, const char *id, const char *person)
 /* ---- the File tab ---- */
 
 static void
-file_row_clicked (GtkWidget *row, gpointer data)
+file_row_activated (GtkWidget *row, gpointer data)
 {
   Win *self = data;
 
@@ -326,7 +320,7 @@ budget_update (Win *self)
   gboolean pending = FALSE;
   g_autofree char *text = NULL;
 
-  if (!self->budget_label || budget <= 0)
+  if (!self->budget_row || budget <= 0)
     return;
   for (guint i = 0; i < self->store->docs->len; i++)
     {
@@ -342,7 +336,7 @@ budget_update (Win *self)
     }
   text = pending ? g_strdup (np_ui (self->store, "files.budget_pending"))
                  : g_strdup_printf (np_ui (self->store, "files.budget"), total, budget);
-  gtk_label_set_text (GTK_LABEL (self->budget_label), text);
+  gtk_label_set_text (GTK_LABEL (neo_row_get_title (self->budget_row)), text);
   gtk_level_bar_set_value (GTK_LEVEL_BAR (self->budget_bar), MIN (total, budget));
   if (!pending && total > budget)
     gtk_widget_add_css_class (self->budget_bar, "np-over");
@@ -378,7 +372,7 @@ tokens_loaded (NpAns *ans, gpointer data)
             {
               g_autofree char *sub = row_sub (self, doc);
 
-              np_row_set_sub (row, sub);
+              neo_row_set_sub (row, sub);
             }
           np_doc_free (doc);
         }
@@ -419,13 +413,26 @@ tokens_restart (Win *self)
   tokens_next (self);
 }
 
+/* a text's badge: its kind */
+static void
+kind_badge (NpDoc *doc, const char **icon, const char **tint)
+{
+  const char *kind = np_doc_kind (doc);
+
+  *icon = "text-x-generic-symbolic";
+  *tint = "blue";
+  if (!g_strcmp0 (kind, "jinja"))
+    *icon = "document-properties-symbolic", *tint = "purple";
+  else if (!g_strcmp0 (kind, "json"))
+    *icon = "view-list-symbolic", *tint = "orange";
+}
+
 static void
 files_fill (Win *self)
 {
   const char *needle = gtk_editable_get_text (GTK_EDITABLE (self->files_search));
   g_autofree char *folded = needle && *needle ? g_utf8_casefold (needle, -1) : NULL;
   GHashTable *groups = g_hash_table_new (g_str_hash, g_str_equal);
-  GPtrArray *order = g_ptr_array_new ();
   GtkWidget *card = NULL;
   const char *group = NULL;
 
@@ -452,39 +459,29 @@ files_fill (Win *self)
       card = g_hash_table_lookup (groups, group);
       if (!card)
         {
-          GtkWidget *label = np_label (group, "np-group");
-          GtkWidget *box = np_card ();
-
-          gtk_widget_set_margin_start (label, 16);
-          gtk_widget_set_margin_end (label, 16);
-          gtk_box_append (GTK_BOX (self->files_list), label);
-          gtk_box_append (GTK_BOX (self->files_list), box);
-          card = box;
+          card = neo_group_new (self->files_list, group);
           g_hash_table_insert (groups, (gpointer) group, card);
-          g_ptr_array_add (order, card);
         }
       {
         g_autofree char *sub = row_sub (self, doc);
-        GtkWidget *row = np_row (doc->title, sub, "np-file-row");
+        const char *icon = NULL, *tint = NULL;
+        GtkWidget *row = NULL;
 
+        kind_badge (doc, &icon, &tint);
+        row = neo_row_new (card, icon, tint, doc->title, sub);
         g_hash_table_insert (self->rows, g_strdup (doc->id), row);
         g_object_set_data_full (G_OBJECT (row), "np-id", g_strdup (doc->id), g_free);
-        g_signal_connect (row, "clicked", G_CALLBACK (file_row_clicked), self);
-        gtk_box_append (GTK_BOX (card), row);
+        neo_row_on_activate (row, file_row_activated, self);
       }
     }
-  if (!order->len)
-    {
-      card = np_card ();
-      gtk_box_append (GTK_BOX (card), np_row (np_ui (self->store, "files.empty"), NULL, "np-block-flat"));
-      gtk_box_append (GTK_BOX (self->files_list), card);
-    }
-  g_ptr_array_unref (order);
+  if (!g_hash_table_size (groups))
+    gtk_box_append (GTK_BOX (self->files_list), neo_empty_new (np_ui (self->store, "icons.files"),
+                                                               np_ui (self->store, "files.empty"), NULL, NULL, NULL));
   g_hash_table_unref (groups);
 }
 
 static void
-on_files_search (GtkSearchEntry *entry, gpointer data)
+on_files_search (GtkEditable *entry, gpointer data)
 {
   files_fill (data);
 }
@@ -492,57 +489,33 @@ on_files_search (GtkSearchEntry *entry, gpointer data)
 static GtkWidget *
 files_page (Win *self)
 {
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *scroll = NULL;
+  GtkWidget *column = NULL, *page = np_column (&column);
 
-  self->files_search = gtk_search_entry_new ();
-  gtk_search_entry_set_placeholder_text (GTK_SEARCH_ENTRY (self->files_search),
-                                         np_ui (self->store, "files.search"));
-  gtk_widget_set_margin_start (self->files_search, 16);
-  gtk_widget_set_margin_end (self->files_search, 16);
-  gtk_widget_set_margin_top (self->files_search, 8);
-  g_signal_connect (self->files_search, "search-changed", G_CALLBACK (on_files_search), self);
-  self->files_list = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_set_margin_top (self->files_list, 8);
-  gtk_widget_set_margin_bottom (self->files_list, 24);
-  scroll = np_scroller (self->files_list);
-  gtk_box_append (GTK_BOX (box), self->files_search);
+  self->files_search = gtk_text_new ();
+  gtk_text_set_placeholder_text (GTK_TEXT (self->files_search), np_ui (self->store, "files.search"));
+  np_set_name (self->files_search, np_ui (self->store, "files.search"));
+  gtk_widget_add_css_class (self->files_search, "neo-field");
+  gtk_widget_add_css_class (self->files_search, "np-files-search");
+  g_signal_connect (self->files_search, "changed", G_CALLBACK (on_files_search), self);
+  gtk_box_append (GTK_BOX (column), self->files_search);
   if (self->store->conf.prompt_budget_tokens > 0)
     {
-      self->budget_label = np_label ("", "np-sub");
+      self->budget_row = neo_row_new (neo_group_new (column, NULL), NULL, NULL, "", NULL);
       self->budget_bar = gtk_level_bar_new_for_interval (0, self->store->conf.prompt_budget_tokens);
       gtk_level_bar_set_mode (GTK_LEVEL_BAR (self->budget_bar), GTK_LEVEL_BAR_MODE_CONTINUOUS);
       gtk_widget_add_css_class (self->budget_bar, "np-budget");
-      for (GtkWidget **w = (GtkWidget *[]) { self->budget_label, self->budget_bar, NULL }; *w; w++)
-        {
-          gtk_widget_set_margin_start (*w, 16);
-          gtk_widget_set_margin_end (*w, 16);
-          gtk_widget_set_margin_top (*w, 8);
-          gtk_box_append (GTK_BOX (box), *w);
-        }
+      gtk_box_append (GTK_BOX (gtk_widget_get_parent (neo_row_get_title (self->budget_row))), self->budget_bar);
     }
-  gtk_box_append (GTK_BOX (box), scroll);
-  return box;
+  self->files_list = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  gtk_widget_set_vexpand (self->files_list, TRUE);
+  gtk_box_append (GTK_BOX (column), self->files_list);
+  return page;
 }
 
 /* ---- the bar ---- */
 
-static void
-update_mode_buttons (Win *self)
-{
-  const char *kind = np_doc_kind (np_editor_doc (self->editor));
-  gboolean rendered = np_editor_rendered (self->editor);
-  /* a rendered mode is for the texts whose Markdown means something: not JSON, not plain text */
-  gboolean can = g_strcmp0 (kind, "markdown") == 0 || g_strcmp0 (kind, "jinja") == 0;
-
-  /* the choice of mode is an editing one: reading shows each kind its own way (editor.read.modes) */
-  gboolean editing = in_editor (self) && np_editor_editing (self->editor);
-
-  gtk_widget_set_visible (self->mode_source_btn, editing && can && rendered);
-  gtk_widget_set_visible (self->mode_rendered_btn, editing && can && !rendered);
-}
-
-/* the text's buttons: Edit while it is read, Cancel and Save while it is edited */
+/* the text's buttons: Edit, the search and the headings while it is read; Cancel, Save and the rest in a menu while it is
+ * edited */
 static void
 update_buttons (Win *self)
 {
@@ -552,28 +525,31 @@ update_buttons (Win *self)
   gtk_widget_set_visible (self->edit_btn, shown && !editing && doc->editable);
   gtk_widget_set_visible (self->cancel_btn, editing);
   gtk_widget_set_visible (self->save_btn, editing);
-  gtk_widget_set_visible (self->search_btn, shown);
-  gtk_widget_set_visible (self->index_btn, shown);
+  gtk_widget_set_visible (self->search_btn, shown && !editing);
+  gtk_widget_set_visible (self->index_btn, shown && !editing);
+  gtk_widget_set_visible (self->more_btn, editing);
   gtk_widget_set_visible (self->sidebar_btn, self->landscape && self->tab <= 1);
-  update_mode_buttons (self);
 }
 
 static void
-update_bar (Win *self, guint tab)
+update_bar (Win *self)
 {
-  gtk_widget_set_visible (self->back_btn, tab != 0);
-  gtk_widget_set_visible (self->refresh_btn, tab == 2);
+  static const char *const titles[] = { "app.name", "editor.title", "context.title", "history.title" };
+  NpDoc *doc = np_editor_doc (self->editor);
+  gboolean text = in_editor (self) && doc, searching = text && np_editor_search_open (self->editor);
+  g_autofree char *name = text ? g_strdup_printf ("%s%s", doc->title, np_editor_modified (self->editor) ? " •" : "")
+                               : g_strdup (np_ui (self->store, titles[self->tab]));
+
+  /* one bar at a time: the search's or the diff's in the place of the window's */
+  gtk_widget_set_visible (np_editor_search_bar (self->editor), searching);
+  gtk_widget_set_visible (self->header, !searching && !(self->tab == 3 && np_history_diff_open (self->history)));
+  gtk_widget_set_visible (self->back_btn, self->tab != 0);
+  gtk_widget_set_visible (self->refresh_btn, self->tab == 2);
+  gtk_label_set_text (GTK_LABEL (self->title), name);
+  /* a text's name is a page's title, a tab's the app's big one */
+  gtk_widget_remove_css_class (self->title, text ? "neo-large-title" : "neo-head");
+  gtk_widget_add_css_class (self->title, text ? "neo-head" : "neo-large-title");
   update_buttons (self);
-  if (in_editor (self) && np_editor_doc (self->editor))
-    on_editor_changed (self);
-  else if (tab == 0)
-    gtk_label_set_text (GTK_LABEL (self->title), np_ui (self->store, "app.name"));
-  else if (tab == 2)
-    gtk_label_set_text (GTK_LABEL (self->title), np_ui (self->store, "context.title"));
-  else if (tab == 3)
-    gtk_label_set_text (GTK_LABEL (self->title), np_ui (self->store, "history.title"));
-  else
-    on_editor_changed (self);
 }
 
 static void
@@ -594,7 +570,7 @@ select_tab (Win *self, guint tab)
   gtk_stack_set_visible_child_name (GTK_STACK (self->stack), child);
   gtk_revealer_set_reveal_child (GTK_REVEALER (self->side), self->landscape && tab <= 1 && !collapsed);
   neo_nav_bar_set_selected (NEO_NAV_BAR (self->nav), (int) tab);
-  update_bar (self, tab);
+  update_bar (self);
   if (tab == 2)
     np_context_refresh (self->context);
   if (tab == 3)
@@ -638,7 +614,7 @@ on_index (GtkWidget *button, gpointer data)
 {
   Win *self = data;
 
-  np_editor_index (self->editor, button);
+  np_editor_index (self->editor);
 }
 
 static void
@@ -757,12 +733,42 @@ on_refresh (GtkWidget *button, gpointer data)
 }
 
 static void
-on_mode (GtkWidget *button, gpointer data)
+menu_search (gpointer data)
+{
+  on_search (NULL, data);
+}
+
+static void
+menu_index (gpointer data)
+{
+  on_index (NULL, data);
+}
+
+static void
+menu_mode (gpointer data)
 {
   Win *self = data;
 
   np_editor_set_rendered (self->editor, !np_editor_rendered (self->editor));
-  update_mode_buttons (self);
+}
+
+/* while a text is edited: the search, the headings and how it is shown */
+static void
+on_more (GtkWidget *button, gpointer data)
+{
+  Win *self = data;
+  const char *kind = np_doc_kind (np_editor_doc (self->editor));
+  NeoMenu *menu = neo_menu_new ();
+
+  neo_menu_append (menu, _ ("Search"), menu_search, self);
+  neo_menu_append (menu, _ ("Headings"), menu_index, self);
+  /* a rendered mode is for the texts whose Markdown means something: not JSON, not plain text. The choice is an editing
+   * one: reading shows each kind its own way (editor.read.modes) */
+  if (g_strcmp0 (kind, "markdown") == 0 || g_strcmp0 (kind, "jinja") == 0)
+    neo_menu_append (menu, np_ui (self->store, np_editor_rendered (self->editor) ? "editor.mode_source_hint"
+                                                                                 : "editor.mode_rendered_hint"),
+                     menu_mode, self);
+  neo_menu_present (menu, button, NEO_MENU_END);
 }
 
 static void
@@ -795,29 +801,31 @@ on_restore (gpointer data, const char *text)
 static GtkWidget *
 missing_config (Win *self)
 {
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 8);
-  GtkWidget *label = NULL;
   g_autofree char *text = g_strdup_printf (np_ui (self->store, "app.missing_conf"), self->store->conf.conf_path);
 
-  gtk_widget_set_margin_start (box, 24);
-  gtk_widget_set_margin_end (box, 24);
-  gtk_widget_set_margin_top (box, 64);
-  label = np_label (text, "np-sub");
-  gtk_box_append (GTK_BOX (box), np_label (np_ui (self->store, "app.name"), "np-title"));
-  gtk_box_append (GTK_BOX (box), label);
-  return box;
+  return neo_empty_new ("dialog-warning-symbolic", text, NULL, NULL, NULL);
+}
+
+/* a button of the bar, in words or an icon with its name */
+static GtkWidget *
+bar_button (Win *self, GtkWidget *button, const char *name, GCallback clicked)
+{
+  if (name)
+    np_set_name (button, name);
+  g_signal_connect (button, "clicked", clicked, self);
+  gtk_box_append (GTK_BOX (self->header), button);
+  return button;
 }
 
 GtkWidget *
 np_window_new (GtkApplication *app, NpStore *store)
 {
   Win *self = g_new0 (Win, 1);
-  GtkWidget *window = NULL, *bar = NULL, *box = NULL, *overlay = NULL;
+  GtkWidget *window = NULL, *box = NULL, *overlay = NULL;
 
   self->app = app;
   self->store = store;
   window = neo_window_new (app);
-  gtk_widget_add_css_class (window, "np");
   self->win = GTK_WINDOW (window);
   g_object_set_data_full (G_OBJECT (window), "np-win", self, (GDestroyNotify) win_free);
   self->tokens = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, NULL);
@@ -825,54 +833,21 @@ np_window_new (GtkApplication *app, NpStore *store)
   g_signal_connect (window, "realize", G_CALLBACK (on_realize), self);
   add_back_shortcut (self);
 
-  bar = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 2);
-  gtk_widget_add_css_class (bar, "neo-app-bar");
-  /* Back is named as the shell's Back gesture looks for it: the desktop's own translation of "Back", which is the
-   * name libadwaita and GTK give their back buttons, so the gesture finds this one in any locale */
-  self->back_btn = neo_icon_button_new (np_ui (store, "icons.back"));
-  gtk_accessible_update_property (GTK_ACCESSIBLE (self->back_btn), GTK_ACCESSIBLE_PROPERTY_LABEL,
-                                  g_dgettext ("gtk40", "Back"), -1);
-  g_signal_connect (self->back_btn, "clicked", G_CALLBACK (on_back), self);
-  gtk_box_append (GTK_BOX (bar), self->back_btn);
-  self->sidebar_btn = neo_icon_button_new (np_ui (store, "icons.sidebar"));
-  gtk_accessible_update_property (GTK_ACCESSIBLE (self->sidebar_btn), GTK_ACCESSIBLE_PROPERTY_LABEL,
-                                  np_ui (store, "files.sidebar_hint"), -1);
-  g_signal_connect (self->sidebar_btn, "clicked", G_CALLBACK (on_sidebar), self);
-  gtk_box_append (GTK_BOX (bar), self->sidebar_btn);
-  self->title = np_label (np_ui (store, "app.name"), "neo-app-bar-title");
-  gtk_widget_set_hexpand (self->title, TRUE);
-  gtk_label_set_ellipsize (GTK_LABEL (self->title), PANGO_ELLIPSIZE_END);
-  gtk_box_append (GTK_BOX (bar), self->title);
-  self->actions = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  self->save_btn = neo_text_button_new (np_ui (store, "editor.save"));
-  self->edit_btn = neo_text_button_new (np_ui (store, "editor.edit"));
-  self->cancel_btn = neo_text_button_new (np_ui (store, "editor.cancel"));
-  g_signal_connect (self->edit_btn, "clicked", G_CALLBACK (on_edit), self);
-  g_signal_connect (self->cancel_btn, "clicked", G_CALLBACK (on_cancel), self);
-  self->mode_source_btn = neo_icon_button_new (np_ui (store, "icons.mode_source"));
-  self->mode_rendered_btn = neo_icon_button_new (np_ui (store, "icons.mode_rendered"));
-  self->search_btn = neo_icon_button_new (np_ui (store, "icons.search"));
-  self->index_btn = neo_icon_button_new (np_ui (store, "icons.outline"));
-  self->refresh_btn = neo_icon_button_new (np_ui (store, "icons.refresh"));
-  gtk_accessible_update_property (GTK_ACCESSIBLE (self->mode_source_btn), GTK_ACCESSIBLE_PROPERTY_LABEL,
-                                  np_ui (store, "editor.mode_source_hint"), -1);
-  gtk_accessible_update_property (GTK_ACCESSIBLE (self->mode_rendered_btn), GTK_ACCESSIBLE_PROPERTY_LABEL,
-                                  np_ui (store, "editor.mode_rendered_hint"), -1);
-  g_signal_connect (self->save_btn, "clicked", G_CALLBACK (on_save), self);
-  g_signal_connect (self->mode_source_btn, "clicked", G_CALLBACK (on_mode), self);
-  g_signal_connect (self->mode_rendered_btn, "clicked", G_CALLBACK (on_mode), self);
-  g_signal_connect (self->search_btn, "clicked", G_CALLBACK (on_search), self);
-  g_signal_connect (self->index_btn, "clicked", G_CALLBACK (on_index), self);
-  g_signal_connect (self->refresh_btn, "clicked", G_CALLBACK (on_refresh), self);
-  gtk_box_append (GTK_BOX (self->actions), self->edit_btn);
-  gtk_box_append (GTK_BOX (self->actions), self->cancel_btn);
-  gtk_box_append (GTK_BOX (self->actions), self->save_btn);
-  gtk_box_append (GTK_BOX (self->actions), self->mode_source_btn);
-  gtk_box_append (GTK_BOX (self->actions), self->mode_rendered_btn);
-  gtk_box_append (GTK_BOX (self->actions), self->search_btn);
-  gtk_box_append (GTK_BOX (self->actions), self->index_btn);
-  gtk_box_append (GTK_BOX (self->actions), self->refresh_btn);
-  gtk_box_append (GTK_BOX (bar), self->actions);
+  self->header = neo_header_new (np_ui (store, "app.name"), TRUE);
+  self->title = neo_header_get_title (self->header);
+  self->back_btn = neo_header_add_back (self->header, G_CALLBACK (on_back), self);
+  self->sidebar_btn = bar_button (self, neo_icon_button_new (np_ui (store, "icons.sidebar")),
+                                  np_ui (store, "files.sidebar_hint"), G_CALLBACK (on_sidebar));
+  self->edit_btn = bar_button (self, neo_text_button_new (np_ui (store, "editor.edit")), NULL, G_CALLBACK (on_edit));
+  self->cancel_btn = bar_button (self, neo_text_button_new (np_ui (store, "editor.cancel")), NULL, G_CALLBACK (on_cancel));
+  self->save_btn = bar_button (self, neo_text_button_new (np_ui (store, "editor.save")), NULL, G_CALLBACK (on_save));
+  self->search_btn = bar_button (self, neo_icon_button_new (np_ui (store, "icons.search")), _ ("Search"),
+                                 G_CALLBACK (on_search));
+  self->index_btn = bar_button (self, neo_icon_button_new (np_ui (store, "icons.outline")), _ ("Headings"),
+                                G_CALLBACK (on_index));
+  self->more_btn = bar_button (self, neo_icon_button_new ("view-more-symbolic"), _ ("More"), G_CALLBACK (on_more));
+  self->refresh_btn = bar_button (self, neo_icon_button_new (np_ui (store, "icons.refresh")), _ ("Refresh"),
+                                  G_CALLBACK (on_refresh));
 
   self->stack = gtk_stack_new ();
   gtk_widget_set_vexpand (self->stack, TRUE);
@@ -883,6 +858,7 @@ np_window_new (GtkApplication *app, NpStore *store)
   np_context_set_open_cb (self->context, on_context_open, self);
   np_history_set_current_cb (self->history, editor_text, self);
   np_history_set_restore_cb (self->history, on_restore, self);
+  np_history_set_changed_cb (self->history, on_editor_changed, self);
   np_editor_set_saved_cb (self->editor, on_saved, self);
   np_editor_set_changed_cb (self->editor, on_editor_changed, self);
 
@@ -891,9 +867,9 @@ np_window_new (GtkApplication *app, NpStore *store)
       self->files_root = files_page (self);
       gtk_stack_add_named (GTK_STACK (self->stack), self->files_root, "files");
       gtk_stack_add_named (GTK_STACK (self->stack), np_editor_root (self->editor), "edit");
-      self->empty_page = np_label (np_ui (store, "files.choose"), "np-sub");
-      gtk_widget_set_valign (self->empty_page, GTK_ALIGN_CENTER);
-      gtk_stack_add_named (GTK_STACK (self->stack), self->empty_page, "empty");
+      gtk_stack_add_named (GTK_STACK (self->stack), neo_empty_new (np_ui (store, "icons.edit"),
+                                                                   np_ui (store, "files.choose"), NULL, NULL, NULL),
+                           "empty");
       gtk_stack_add_named (GTK_STACK (self->stack), np_context_root (self->context), "context");
       gtk_stack_add_named (GTK_STACK (self->stack), np_history_root (self->history), "history");
       files_fill (self);
@@ -915,12 +891,12 @@ np_window_new (GtkApplication *app, NpStore *store)
   self->side = gtk_revealer_new ();
   gtk_revealer_set_transition_type (GTK_REVEALER (self->side), GTK_REVEALER_TRANSITION_TYPE_SLIDE_RIGHT);
   gtk_widget_set_size_request (self->side, store->conf.sidebar_width, -1);
-  gtk_widget_add_css_class (self->side, "np-side");
   gtk_widget_set_visible (self->side, FALSE);
   gtk_widget_set_hexpand (self->stack, TRUE);
   gtk_box_append (GTK_BOX (self->body), self->side);
   gtk_box_append (GTK_BOX (self->body), self->stack);
-  gtk_box_append (GTK_BOX (box), bar);
+  gtk_box_append (GTK_BOX (box), self->header);
+  gtk_box_append (GTK_BOX (box), np_editor_search_bar (self->editor));
   gtk_box_append (GTK_BOX (box), self->body);
   gtk_box_append (GTK_BOX (box), self->nav);
   neo_window_set_content (self->win, box);

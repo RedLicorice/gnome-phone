@@ -5,43 +5,29 @@
 #include "sms-provider.h"
 #include "msg-add-contact.h"
 #include "msg-assistant.h"
-#include "msg-action-bar.h"
 #include "msg-avatar.h"
 #include "msg-dates.h"
-#include "msg-dialog.h"
-#include "msg-image.h"
 #include "msg-markdown.h"
 #include "msg-people.h"
 #include "msg-directory.h"
 #include "msg-swipe.h"
-#include "popup-menu.h"
+#include "msg-ui.h"
 
 #include <glib/gi18n.h>
 #include <math.h>
 #include <neo.h>
 #include <spongy-gtk.h>
 
-#define LIST_TOP_PADDING 8
-#define ROW_PADDING 16          /* conversation_list_item_view_padding */
-#define AVATAR 56               /* conversation_list_contact_icon_size */
-#define AVATAR_THEMED 40        /* a theme look: Neo Settings' row icon (.neo-badge, 40 px) */
-#define TEXT_PADDING 16         /* ConversationListItemViewPaddingStyle */
-#define FAILED_BADGE 24
 #define SNIPPET_LINES_UNREAD 3
-#define FAB_MARGIN 16
-#define EMPTY_TEXT_TOP 20
-#define EMPTY_TEXT_SIDE 60
-#define EMPTY_TEXT_PAD 4         /* the TextView's 7.9 dp more than its lines, over and under them (still:sms-archived:
-                                 * 73 px for one 14 sp line) */
+#define FAB_MARGIN 16           /* neo_main_button_new's, over the snackbar */
 #define REFRESH_MS (60 * 1000)  /* "Just now" becomes "1 min" */
-/* ConversationListSwipeHelper */
 
 typedef struct {
   gint64 id;
   gboolean archived;
   char *destination;            /* the one other participant as stored, for Block; NULL in a group */
   MsgPerson *person;            /* that participant, for Add contact and their avatar; NULL in a group */
-  GtkWidget *row, *swipe, *content, *avatar;
+  GtkWidget *swipe, *avatar;
 } Row;
 
 struct _ConversationList {
@@ -50,15 +36,14 @@ struct _ConversationList {
   Contacts *contacts;
   GSettings *settings;          /* de.yesman.Messaging: Swipe to delete */
   gboolean archived;
-  gboolean forward;             /* ForwardMessageActivity's list: no bars, no FAB, no swipe, no select */
 
-  GtkWidget *box;               /* the page: bar over the content */
+  GtkWidget *box;               /* the page, under its snackbar */
   GtkWidget *bar, *select_bar;
   GtkWidget *archive_action, *unarchive_action, *add_contact_action, *block_action;
   GtkWidget *scroll, *list, *empty, *fab;
   GtkWidget *strip, *chips;     /* the groups (SMS, and each provider of messaging.conf), main list only */
   char *chips_key;              /* the groups the chips were made for: they are made again when the file changes */
-  char *group;                  /* the group shown ("" is SMS); NULL: all of them (archived, forward) */
+  char *group;                  /* the group shown ("" is SMS); NULL: all of them (archived) */
   NeoSnackbar *snackbar;
   GHashTable *rows;             /* id -> Row */
   GHashTable *selected;         /* ids */
@@ -137,8 +122,8 @@ sync_select (ConversationList *self)
       gboolean on = g_hash_table_contains (self->selected, key);
 
       msg_avatar_set_checked (MSG_AVATAR (row->avatar), on);
-      /* no swiping while selecting, nor in the archived list or the forward one */
-      msg_swipe_set_enabled (MSG_SWIPE (row->swipe), !self->archived && !self->forward && !selecting (self));
+      /* no swiping while selecting, nor in the archived list */
+      msg_swipe_set_enabled (MSG_SWIPE (row->swipe), !self->archived && !selecting (self));
       if (on)
         {
           any_archived |= row->archived;
@@ -146,13 +131,12 @@ sync_select (ConversationList *self)
         }
     }
   gtk_widget_set_visible (self->select_bar, selecting (self));
-  gtk_widget_set_visible (self->bar, !self->forward && !selecting (self));
+  gtk_widget_set_visible (self->bar, !selecting (self));
   gtk_widget_set_visible (self->archive_action, any_unarchived);
   gtk_widget_set_visible (self->unarchive_action, any_archived);
   gtk_widget_set_visible (self->add_contact_action, addable (self) != NULL);
   gtk_widget_set_visible (self->block_action, blockable (self) != NULL);
   if (self->fab)
-    /* the FAB slides away to the right while selecting (300 ms) */
     gtk_widget_set_visible (self->fab, !selecting (self));
   g_signal_emit (self, signals[AT_TOP_CHANGED], 0);
 }
@@ -232,7 +216,7 @@ set_archived (ConversationList *self, GArray *ids, gboolean archived)
   undo->archived = archived;
   /* the undo lives as long as the snackbar might call it */
   g_object_set_data_full (G_OBJECT (self->snackbar), "msg-undo", undo, undo_free);
-  msg_snackbar_show (self->snackbar, text, _("Undo"), on_undo, undo);
+  neo_snackbar_show (self->snackbar, text, _("Undo"), on_undo, undo, NEO_SNACKBAR_LONG);
 }
 
 static void
@@ -270,8 +254,8 @@ on_delete (ConversationList *self)
                                                 ids->len));
 
   g_object_set_data_full (G_OBJECT (dialog), "ids", ids, (GDestroyNotify) g_array_unref);
-  msg_dialog_add_button (dialog, _("Cancel"), NEO_RESPONSE_CANCEL);
-  msg_dialog_add_button (dialog, _("Delete"), NEO_RESPONSE_OK);
+  neo_dialog_add_button (dialog, _("Cancel"), NEO_RESPONSE_CANCEL);
+  neo_dialog_add_button (dialog, _("Delete"), NEO_RESPONSE_OK);
   g_signal_connect (dialog, "response", G_CALLBACK (on_delete_response), self);
   neo_dialog_present (dialog, GTK_WIDGET (self));
 }
@@ -307,7 +291,8 @@ on_block_undo (gpointer data)
       return;
     }
   sms_client_set_archived (block->self->client, block->id, FALSE);
-  msg_snackbar_show (block->self->snackbar, _("Contact unblocked & unarchived"), NULL, NULL, NULL);
+  neo_snackbar_show (block->self->snackbar, _("Contact unblocked & unarchived"), NULL, NULL, NULL,
+                     NEO_SNACKBAR_LONG);
 }
 
 static void
@@ -331,7 +316,8 @@ on_block_response (NeoDialog *dialog, int response, gpointer data)
   sms_client_set_archived (self->client, block->id, TRUE);
   /* the undo lives as long as the snackbar might call it */
   g_object_set_data_full (G_OBJECT (self->snackbar), "msg-undo", block, block_free);
-  msg_snackbar_show (self->snackbar, _("Contact blocked & archived"), _("Undo"), on_block_undo, block);
+  neo_snackbar_show (self->snackbar, _("Contact blocked & archived"), _("Undo"), on_block_undo, block,
+                     NEO_SNACKBAR_LONG);
 }
 
 static void
@@ -352,8 +338,8 @@ on_block (ConversationList *self)
   /* Bugle names the number as stored, not the contact */
   title = g_strdup_printf (_("Block %s?"), block->destination);
   dialog = neo_dialog_new (title);
-  msg_dialog_add_button (dialog, _("Cancel"), NEO_RESPONSE_CANCEL);
-  msg_dialog_add_button (dialog, _("OK"), NEO_RESPONSE_OK);
+  neo_dialog_add_button (dialog, _("Cancel"), NEO_RESPONSE_CANCEL);
+  neo_dialog_add_button (dialog, _("OK"), NEO_RESPONSE_OK);
   g_object_set_data (G_OBJECT (dialog), "block", block);
   g_signal_connect (dialog, "response", G_CALLBACK (on_block_response), self);
   neo_dialog_present (dialog, GTK_WIDGET (self));
@@ -392,11 +378,7 @@ on_row_long_pressed (GtkWidget *pressable, gpointer data)
   ConversationList *self = g_object_get_data (G_OBJECT (pressable), "list");
   gint64 id = *(gint64 *) g_object_get_data (G_OBJECT (pressable), "id");
 
-  /* ForwardMessageActivity.onConversationClick takes a long click as a tap */
-  if (self->forward)
-    g_signal_emit (self, signals[OPEN_CONVERSATION], 0, id);
-  else
-    toggle_selected (self, id);
+  toggle_selected (self, id);
 }
 
 /* the avatar (ContactIconView): while selecting, a tap on it is the row's; else the person's card, or "Add to
@@ -411,7 +393,7 @@ on_avatar_clicked (GtkWidget *pressable, gpointer data)
   if (selecting (self))
     toggle_selected (self, id);
   else if (row && row->person)
-    msg_contact_show_or_add (pressable, row->person, self->snackbar);
+    msg_contact_show_or_add (pressable, row->person);
 }
 
 static GtkWidget *
@@ -461,14 +443,12 @@ on_swiped (GtkWidget *swipe, gboolean right, gpointer data)
   if (right && g_settings_get_boolean (self->settings, "swipe-right-deletes"))
     {
       sms_client_delete_conversation (self->client, id);
-      msg_snackbar_show (self->snackbar, _("Conversation deleted"), NULL, NULL, NULL);
+      neo_snackbar_show (self->snackbar, _("Conversation deleted"), NULL, NULL, NULL, NEO_SNACKBAR_LONG);
       return;
     }
   g_array_append_val (ids, id);
   set_archived (self, ids, TRUE);
 }
-
-static void row_free (gpointer data);
 
 static GtkWidget *
 make_row (ConversationList *self, const SmsConversation *conversation, gint64 now)
@@ -478,68 +458,32 @@ make_row (ConversationList *self, const SmsConversation *conversation, gint64 no
   g_autofree char *name = msg_people_name (people);
   g_autofree char *time = NULL;
   gboolean failed, unread = !conversation->read;
-  GtkWidget *content = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *avatar_box = gtk_overlay_new ();
-  GtkWidget *avatar = msg_avatar_new (neo_theme_look () ? AVATAR_THEMED : AVATAR);
-  GtkWidget *column = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  GtkWidget *content = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 18);
+  GtkWidget *avatar = msg_avatar_new (MSG_AVATAR_ROW);
+  GtkWidget *column = gtk_box_new (GTK_ORIENTATION_VERTICAL, 2);
+  GtkWidget *head = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
   GtkWidget *name_label, *snippet, *time_label, *pressable, *avatar_pressable;
   g_autofree char *preview = NULL;
   Row *row = g_new0 (Row, 1);
 
   /* the avatar: the person's, or the group's (up to four) */
-  if (people->len == 1)
-    {
-      MsgPerson *person = people->pdata[0];
-
-      msg_avatar_set_person (MSG_AVATAR (avatar), person->name, person->identifier, person->photo);
-    }
-  else
-    {
-      g_autoptr(GPtrArray) names = g_ptr_array_new (), ids = g_ptr_array_new (), photos = g_ptr_array_new ();
-
-      for (guint i = 0; i < people->len; i++)
-        {
-          MsgPerson *person = people->pdata[i];
-
-          g_ptr_array_add (names, person->name);
-          g_ptr_array_add (ids, person->identifier);
-          g_ptr_array_add (photos, person->photo);
-        }
-      g_ptr_array_add (names, NULL);
-      msg_avatar_set_group (MSG_AVATAR (avatar), (const char * const *) names->pdata,
-                            (const char * const *) ids->pdata, (GBytes * const *) photos->pdata);
-    }
-  gtk_overlay_set_child (GTK_OVERLAY (avatar_box), avatar);
-  time = row_time (conversation, &failed, now);
-  if (failed && people->len == 1)
-    {
-      /* ic_failed_status_red at the avatar's bottom end, 1:1 only */
-      GtkWidget *badge = msg_image_new ("/de/yesman/Messaging/images/ic_failed_status_red.png", FAILED_BADGE,
-                                        FAILED_BADGE);
-
-      gtk_widget_set_halign (badge, GTK_ALIGN_END);
-      gtk_widget_set_valign (badge, GTK_ALIGN_END);
-      gtk_overlay_add_overlay (GTK_OVERLAY (avatar_box), badge);
-    }
-  avatar_pressable = neo_pressable_new (avatar_box);
+  msg_avatar_set_people (MSG_AVATAR (avatar), people);
+  avatar_pressable = neo_pressable_new (avatar);
   neo_pressable_set_ripple (NEO_PRESSABLE (avatar_pressable), NEO_RIPPLE_NONE, 0);
   gtk_widget_set_valign (avatar_pressable, GTK_ALIGN_START);
   gtk_box_append (GTK_BOX (content), avatar_pressable);
 
-  name_label = text_label (name, "msg-row-name");
-  gtk_widget_add_css_class (name_label, "neo-row-title");   /* the shared look language: a row as Settings draws it */
+  name_label = text_label (name, "neo-row-title");
   /* the text as one line of plain words: GtkLabel's line limit counts per paragraph, and an agent's reply has dozens */
   preview = msg_markdown_preview (conversation->show_draft ? conversation->draft : conversation->snippet, 0);
-  snippet = text_label (preview, "msg-row-snippet");
-  time_label = text_label (time, "msg-row-time");
-  gtk_widget_add_css_class (snippet, "neo-row-sub");
-  gtk_widget_add_css_class (time_label, "neo-row-sub");
-  /* unread: bold and light, the snippet up to 3 lines; read: 1 line */
+  snippet = text_label (preview, "neo-row-sub");
+  time = row_time (conversation, &failed, now);
+  time_label = text_label (time, "neo-row-sub");
+  /* unread: strong, the snippet up to 3 lines; read: 1 line */
   if (unread)
     {
-      gtk_widget_add_css_class (name_label, "unread");
-      gtk_widget_add_css_class (snippet, "unread");
       gtk_widget_add_css_class (snippet, "neo-strong");
+      gtk_widget_add_css_class (time_label, "neo-strong");
       gtk_label_set_wrap (GTK_LABEL (snippet), TRUE);
       gtk_label_set_wrap_mode (GTK_LABEL (snippet), PANGO_WRAP_WORD_CHAR);
       gtk_label_set_lines (GTK_LABEL (snippet), SNIPPET_LINES_UNREAD);
@@ -547,35 +491,39 @@ make_row (ConversationList *self, const SmsConversation *conversation, gint64 no
   else
     gtk_label_set_single_line_mode (GTK_LABEL (snippet), TRUE);
   if (conversation->show_draft)
-    {
-      gtk_widget_add_css_class (snippet, "draft");
-      gtk_widget_add_css_class (time_label, "draft");
-    }
-  if (failed)
-    gtk_widget_add_css_class (time_label, "failed");
-  gtk_box_append (GTK_BOX (column), name_label);
+    gtk_widget_add_css_class (snippet, "msg-draft");
+  /* the time at the name's end; what went wrong is a sentence, on a line of its own */
+  gtk_widget_set_hexpand (name_label, TRUE);
+  gtk_box_append (GTK_BOX (head), name_label);
+  gtk_box_append (GTK_BOX (column), head);
   gtk_box_append (GTK_BOX (column), snippet);
-  gtk_box_append (GTK_BOX (column), time_label);
+  if (failed)
+    {
+      gtk_widget_remove_css_class (time_label, "neo-row-sub");
+      gtk_widget_add_css_class (time_label, "neo-danger");
+      gtk_widget_add_css_class (time_label, "msg-failed");
+      gtk_label_set_ellipsize (GTK_LABEL (time_label), PANGO_ELLIPSIZE_NONE);
+      gtk_label_set_wrap (GTK_LABEL (time_label), TRUE);
+      gtk_box_append (GTK_BOX (column), time_label);
+    }
+  else
+    {
+      gtk_label_set_ellipsize (GTK_LABEL (time_label), PANGO_ELLIPSIZE_NONE);
+      gtk_widget_set_valign (time_label, GTK_ALIGN_BASELINE_CENTER);
+      gtk_box_append (GTK_BOX (head), time_label);
+    }
   gtk_widget_set_hexpand (column, TRUE);
-  gtk_widget_set_margin_start (column, TEXT_PADDING);
-  gtk_widget_set_margin_end (column, TEXT_PADDING);
+  gtk_widget_set_valign (column, GTK_ALIGN_CENTER);
   gtk_box_append (GTK_BOX (content), column);
-  gtk_widget_add_css_class (content, "msg-row-content");
-  gtk_widget_set_margin_start (content, ROW_PADDING);
-  gtk_widget_set_margin_end (content, ROW_PADDING);
-  gtk_widget_set_margin_top (content, ROW_PADDING);
-  gtk_widget_set_margin_bottom (content, ROW_PADDING);
+  gtk_widget_add_css_class (content, "neo-row");
 
   pressable = neo_pressable_new (content);
-  gtk_widget_add_css_class (pressable, "msg-row");
   row->id = conversation->id;
   row->archived = conversation->archived;
   if (g_strv_length (conversation->destinations) == 1)
     row->destination = g_strdup (conversation->destinations[0]);
   if (people->len == 1)
     row->person = msg_person_copy (people->pdata[0]);
-  row->row = pressable;
-  row->content = content;
   row->avatar = avatar;
   g_object_set_data (G_OBJECT (pressable), "list", self);
   g_object_set_data_full (G_OBJECT (pressable), "id", g_memdup2 (&row->id, sizeof row->id), g_free);
@@ -630,27 +578,6 @@ on_chip_toggled (GtkToggleButton *chip, gpointer data)
   reload (self);
 }
 
-static GtkWidget *
-make_chip (ConversationList *self, const char *group, const char *label, GtkWidget *first)
-{
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 6);
-  GtkWidget *dot = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *chip = gtk_toggle_button_new ();
-
-  gtk_widget_add_css_class (dot, "msg-chip-dot");
-  gtk_widget_set_valign (dot, GTK_ALIGN_CENTER);
-  gtk_widget_set_visible (dot, FALSE);
-  gtk_box_append (GTK_BOX (box), gtk_label_new (label));
-  gtk_box_append (GTK_BOX (box), dot);
-  gtk_button_set_child (GTK_BUTTON (chip), box);
-  gtk_widget_add_css_class (chip, "msg-chip");
-  gtk_widget_add_css_class (chip, "neo-chip");
-  gtk_toggle_button_set_group (GTK_TOGGLE_BUTTON (chip), first ? GTK_TOGGLE_BUTTON (first) : NULL);
-  g_object_set_data_full (G_OBJECT (chip), "group", g_strdup (group), g_free);
-  g_object_set_data (G_OBJECT (chip), "dot", dot);
-  return chip;
-}
-
 /* the chips of the groups, made again only when the file's providers are not the ones they were made for; the group
  * shown is the last one used, or the first when it is gone */
 static void
@@ -673,9 +600,15 @@ sync_chips (ConversationList *self)
       /* SMS first, then the providers in the file's order */
       const char *group = i ? ids[i - 1] : "";
       g_autofree char *provider_label = i ? sms_provider_label (group) : NULL;
-      GtkWidget *chip = make_chip (self, group, i ? (provider_label ? provider_label : group) : _("SMS"), first);
+      GtkWidget *chip = msg_chip_new (self->chips, i ? (provider_label ? provider_label : group) : _("SMS"));
+      GtkWidget *dot = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
 
-      gtk_box_append (GTK_BOX (self->chips), chip);
+      gtk_widget_add_css_class (dot, "msg-dot");
+      gtk_widget_set_valign (dot, GTK_ALIGN_CENTER);
+      gtk_widget_set_visible (dot, FALSE);
+      gtk_box_append (GTK_BOX (gtk_button_get_child (GTK_BUTTON (chip))), dot);
+      g_object_set_data_full (G_OBJECT (chip), "group", g_strdup (group), g_free);
+      g_object_set_data (G_OBJECT (chip), "dot", dot);
       first = first ? first : chip;
       if (!g_strcmp0 (group, self->group))
         active = chip;
@@ -753,8 +686,6 @@ sort_agents (ConversationList *self, GPtrArray *shown)
   g_ptr_array_sort_with_data (shown, by_agents_order, order);
 }
 
-static void on_look_changed (gpointer data);
-
 static void
 reload (ConversationList *self)
 {
@@ -799,7 +730,8 @@ reload (ConversationList *self)
     if (!g_hash_table_contains (self->rows, key))
       g_hash_table_iter_remove (&iter);
   gtk_widget_set_visible (self->empty, g_hash_table_size (self->rows) == 0);
-  gtk_widget_set_visible (self->scroll, g_hash_table_size (self->rows) > 0);
+  /* the archive's page scrolls all it holds, the main list is what scrolls */
+  gtk_widget_set_visible (self->scroll ? self->scroll : self->list, g_hash_table_size (self->rows) > 0);
   sync_select (self);
 }
 
@@ -859,19 +791,18 @@ static void
 on_overflow (GtkWidget *button, gpointer data)
 {
   ConversationList *self = data;
-  DialerPopupMenu *menu = dialer_popup_menu_new ();
+  NeoMenu *menu = neo_menu_new ();
   g_auto(GStrv) blocked = blocked_numbers_list (blocked_numbers_get_default ());
 
-  dialer_popup_menu_append (menu, _("Archived"), show_archived, self);
+  neo_menu_append (menu, _("Archived"), show_archived, self);
   /* only with a blocked contact */
   if (blocked[0])
-    dialer_popup_menu_append (menu, _("Blocked contacts"), show_blocked, self);
-  dialer_popup_menu_append (menu, _("Settings"), show_settings, self);
-  dialer_popup_menu_set_corner (menu, 4);
-  dialer_popup_menu_present (menu, button, POPUP_MENU_OVERFLOW);
+    neo_menu_append (menu, _("Blocked contacts"), show_blocked, self);
+  neo_menu_append (menu, _("Settings"), show_settings, self);
+  neo_menu_present (menu, button, NEO_MENU_END);
 }
 
-/* the FAB rides up over the snackbar while it shows */
+/* the main button rides up over the snackbar while it shows */
 static void
 on_snackbar_lift (GObject *snackbar, GParamSpec *pspec, gpointer data)
 {
@@ -881,79 +812,15 @@ on_snackbar_lift (GObject *snackbar, GParamSpec *pspec, gpointer data)
 }
 
 static void
-on_fab (ConversationList *self)
+on_fab (GtkWidget *button, gpointer data)
 {
-  g_signal_emit (self, signals[START_CHAT], 0);
+  g_signal_emit (data, signals[START_CHAT], 0);
 }
 
 static void
-on_up (ConversationList *self)
+on_back (GtkWidget *button, gpointer data)
 {
-  g_signal_emit (self, signals[CLOSED], 0);
-}
-
-static GtkWidget *
-make_fab (void)
-{
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 12);
-  GtkWidget *icon = gtk_image_new_from_icon_name ("messaging-message-symbolic");
-  g_autofree char *caps = g_utf8_strup (_("Start chat"), -1);
-  GtkWidget *label = gtk_label_new (caps);
-  GtkWidget *fab;
-  GdkRGBA fill;
-
-  /* ExtendedFloatingActionButton: ic_message and "START CHAT" (textAllCaps) in black on #b8ebf3, corners 16 dp;
-   * padding 12 dp, 20 at the end, 12 between the icon and the text; at least 120 × 48 */
-  gtk_image_set_pixel_size (GTK_IMAGE (icon), 24);
-  gtk_widget_set_margin_start (box, 12);
-  gtk_widget_set_margin_end (box, 20);
-  gtk_widget_set_margin_top (box, 12);
-  gtk_widget_set_margin_bottom (box, 12);
-  gtk_box_append (GTK_BOX (box), icon);
-  gtk_box_append (GTK_BOX (box), label);
-  gtk_widget_add_css_class (label, "msg-fab-label");
-  gtk_widget_add_css_class (box, "msg-fab-content");
-  fab = neo_pressable_new (box);
-  gdk_rgba_parse (&fill, "#b8ebf3");
-  neo_pressable_set_fill (NEO_PRESSABLE (fab), &fill, TRUE);
-  neo_pressable_set_ripple (NEO_PRESSABLE (fab), NEO_RIPPLE_BOUNDED, 16);
-  neo_pressable_set_ripple_color (NEO_PRESSABLE (fab), &(GdkRGBA) { 0, 0, 0, 0.24f });
-  gtk_widget_add_css_class (fab, "msg-fab");
-  gtk_widget_set_size_request (fab, 120, 48);
-  gtk_widget_set_halign (fab, GTK_ALIGN_END);
-  gtk_widget_set_valign (fab, GTK_ALIGN_END);
-  gtk_widget_set_margin_end (fab, FAB_MARGIN);
-  gtk_widget_set_margin_bottom (fab, FAB_MARGIN);
-  gtk_accessible_update_property (GTK_ACCESSIBLE (fab), GTK_ACCESSIBLE_PROPERTY_LABEL, _("Start new conversation"),
-                                  -1);
-  return fab;
-}
-
-static GtkWidget *
-make_empty (gboolean archived)
-{
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *image = msg_image_new ("/de/yesman/Messaging/images/ic_oobe_conv_list.png", 198, 103);
-
-  /* ic_oobe_conv_list, 198 × 103 dp, with the text 20 dp under it (the archive's only: the inbox shows the picture) */
-  gtk_widget_set_halign (image, GTK_ALIGN_CENTER);
-  gtk_box_append (GTK_BOX (box), image);
-  if (archived)
-    {
-      GtkWidget *text = gtk_label_new (_("Archived conversations appear here"));
-
-      gtk_label_set_wrap (GTK_LABEL (text), TRUE);
-      gtk_label_set_justify (GTK_LABEL (text), GTK_JUSTIFY_CENTER);
-      gtk_widget_set_margin_top (text, EMPTY_TEXT_TOP + EMPTY_TEXT_PAD);
-      gtk_widget_set_margin_bottom (text, EMPTY_TEXT_PAD);
-      gtk_widget_set_margin_start (text, EMPTY_TEXT_SIDE);
-      gtk_widget_set_margin_end (text, EMPTY_TEXT_SIDE);
-      gtk_widget_add_css_class (text, "msg-empty-text");
-      gtk_box_append (GTK_BOX (box), text);
-    }
-  gtk_widget_set_valign (box, GTK_ALIGN_CENTER);
-  gtk_widget_set_vexpand (box, TRUE);
-  return box;
+  g_signal_emit (data, signals[CLOSED], 0);
 }
 
 static void
@@ -1015,126 +882,107 @@ conversation_list_init (ConversationList *self)
   gtk_widget_set_focusable (GTK_WIDGET (self), TRUE);
 }
 
+/* select mode's bar: the X, no title, Archive or Unarchive, Delete, and Add contact and Block for one person */
 static GtkWidget *
-build (SmsClient *client, Contacts *contacts, gboolean archived, gboolean forward)
+make_select_bar (ConversationList *self)
+{
+  GtkWidget *bar = neo_header_new ("", FALSE);
+
+  g_signal_connect_swapped (msg_header_add_close (bar, _("Done")), "clicked", G_CALLBACK (conversation_list_back), self);
+  self->archive_action = msg_header_add_button (bar, "messaging-archive-symbolic", _("Archive"));
+  self->unarchive_action = msg_header_add_button (bar, "messaging-unarchive-symbolic", _("Unarchive"));
+  g_signal_connect_swapped (msg_header_add_button (bar, "messaging-delete-symbolic", _("Delete")), "clicked",
+                            G_CALLBACK (on_delete), self);
+  self->add_contact_action = msg_header_add_button (bar, "messaging-people-add-symbolic", _("Add contact"));
+  g_signal_connect_swapped (self->add_contact_action, "clicked", G_CALLBACK (on_add_contact), self);
+  self->block_action = msg_header_add_button (bar, "messaging-block-symbolic", _("Block"));
+  g_signal_connect_swapped (self->archive_action, "clicked", G_CALLBACK (on_archive), self);
+  g_signal_connect_swapped (self->unarchive_action, "clicked", G_CALLBACK (on_unarchive), self);
+  g_signal_connect_swapped (self->block_action, "clicked", G_CALLBACK (on_block), self);
+  /* blocked here or in the Phone: Block goes away for that person */
+  g_signal_connect_swapped (blocked_numbers_get_default (), "changed", G_CALLBACK (sync_select), self);
+  gtk_widget_set_visible (bar, FALSE);
+  return bar;
+}
+
+GtkWidget *
+conversation_list_new (SmsClient *client, Contacts *contacts, gboolean archived)
 {
   ConversationList *self = g_object_new (MSG_TYPE_CONVERSATION_LIST, NULL);
-  GtkWidget *content = gtk_overlay_new ();
-  GtkWidget *inner = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *cancel;
+  GtkWidget *page;
 
   self->client = g_object_ref (client);
   self->contacts = g_object_ref (contacts);
   self->settings = g_settings_new ("de.yesman.Messaging");
   g_signal_connect_swapped (self->settings, "changed::agents-order", G_CALLBACK (reload), self);
   self->archived = archived;
-  self->forward = forward;
-  self->box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  self->box = gtk_overlay_new ();
   gtk_widget_set_parent (self->box, GTK_WIDGET (self));
-  gtk_widget_add_css_class (self->box, "msg-page");
 
-  /* "Messaging", with its overflow; the archived list: "Archived" with the up arrow and no menu */
-  self->bar = msg_action_bar_new (archived, archived ? _("Archived") : _("Messaging"));
+  self->list = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  gtk_widget_add_css_class (self->list, "neo-list");   /* one card, as tall as its rows */
+  gtk_widget_set_valign (self->list, GTK_ALIGN_START);
+  gtk_widget_set_overflow (self->list, GTK_OVERFLOW_HIDDEN);
   if (archived)
-    g_signal_connect_swapped (msg_action_bar_get_up (self->bar), "clicked", G_CALLBACK (on_up), self);
-  else
-    g_signal_connect (msg_action_bar_add_overflow (self->bar), "clicked", G_CALLBACK (on_overflow), self);
-  gtk_box_append (GTK_BOX (self->box), self->bar);
-  /* select mode: the X, no title, Archive or Unarchive, Delete, and Block for one person */
-  self->select_bar = msg_action_bar_new (FALSE, "");
-  cancel = msg_action_bar_add_close (self->select_bar, _("Done"));
-  g_signal_connect_swapped (cancel, "clicked", G_CALLBACK (conversation_list_back), self);
-  self->archive_action = msg_action_bar_add_action (self->select_bar, "messaging-archive-symbolic", _("Archive"));
-  self->unarchive_action = msg_action_bar_add_action (self->select_bar, "messaging-unarchive-symbolic",
-                                                      _("Unarchive"));
-  g_signal_connect_swapped (msg_action_bar_add_action (self->select_bar, "messaging-delete-symbolic", _("Delete")),
-                            "clicked", G_CALLBACK (on_delete), self);
-  self->add_contact_action = msg_action_bar_add_action (self->select_bar, "messaging-people-add-symbolic",
-                                                        _("Add contact"));
-  g_signal_connect_swapped (self->add_contact_action, "clicked", G_CALLBACK (on_add_contact), self);
-  self->block_action = msg_action_bar_add_action (self->select_bar, "messaging-block-symbolic", _("Block"));
-  g_signal_connect_swapped (self->archive_action, "clicked", G_CALLBACK (on_archive), self);
-  g_signal_connect_swapped (self->unarchive_action, "clicked", G_CALLBACK (on_unarchive), self);
-  g_signal_connect_swapped (self->block_action, "clicked", G_CALLBACK (on_block), self);
-  /* blocked here or in the Phone: Block goes away for that person */
-  g_signal_connect_swapped (blocked_numbers_get_default (), "changed", G_CALLBACK (sync_select), self);
-  gtk_widget_set_visible (self->select_bar, FALSE);
-  gtk_box_append (GTK_BOX (self->box), self->select_bar);
-
-  if (!archived && !forward)
     {
-      /* the groups, as chips that scroll sideways when there are more than fit */
-      GtkWidget *strip = self->strip = gtk_scrolled_window_new ();
+      GtkWidget *content;
 
+      page = neo_page_new (_("Archived"), G_CALLBACK (on_back), self, &content);
+      self->bar = neo_page_get_header (page);
+      self->empty = neo_empty_new ("messaging-archive-symbolic", _("Archived conversations appear here"), NULL, NULL,
+                                   NULL);
+      gtk_box_append (GTK_BOX (content), self->empty);
+      gtk_box_append (GTK_BOX (content), self->list);
+    }
+  else
+    {
+      GtkWidget *overflow, *scroll = spongy_scroll_view_new ();
+
+      page = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+      self->bar = neo_header_new (_("Messaging"), TRUE);
+      overflow = msg_header_add_button (self->bar, "messaging-more-symbolic", _("More options"));
+      g_signal_connect (overflow, "clicked", G_CALLBACK (on_overflow), self);
+      gtk_box_append (GTK_BOX (page), self->bar);
+      /* the groups, as chips that scroll sideways when there are more than fit */
+      self->strip = gtk_scrolled_window_new ();
       self->chips = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
       gtk_widget_add_css_class (self->chips, "msg-chips");
-      gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (strip), GTK_POLICY_AUTOMATIC, GTK_POLICY_NEVER);
-      gtk_scrolled_window_set_propagate_natural_height (GTK_SCROLLED_WINDOW (strip), TRUE);
-      gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (strip), self->chips);
-      gtk_widget_set_visible (strip, FALSE);
-      gtk_box_append (GTK_BOX (self->box), strip);
+      gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (self->strip), GTK_POLICY_EXTERNAL, GTK_POLICY_NEVER);
+      gtk_scrolled_window_set_propagate_natural_height (GTK_SCROLLED_WINDOW (self->strip), TRUE);
+      gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (self->strip), self->chips);
+      gtk_widget_set_visible (self->strip, FALSE);
+      gtk_box_append (GTK_BOX (page), self->strip);
+      gtk_widget_set_margin_bottom (self->list, NEO_MAIN_BUTTON_SPACE);
+      spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (scroll), self->list);
+      gtk_widget_set_vexpand (scroll, TRUE);
+      g_signal_connect (scroll, "notify::offset", G_CALLBACK (on_scrolled), self);
+      gtk_box_append (GTK_BOX (page), scroll);
+      self->scroll = scroll;
+      self->empty = neo_empty_new ("messaging-message-symbolic", _("No conversations yet"), NULL, NULL, NULL);
+      gtk_box_append (GTK_BOX (page), self->empty);
     }
-  self->list = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_add_css_class (self->list, "neo-list");   /* one card of slices in a theme look (neo-look.css) */
-  gtk_widget_set_margin_top (self->list, LIST_TOP_PADDING);
-  gtk_box_append (GTK_BOX (inner), self->list);
-  self->scroll = spongy_scroll_view_new ();
-  spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (self->scroll), inner);
-  gtk_widget_set_vexpand (self->scroll, TRUE);
-  g_signal_connect (self->scroll, "notify::offset", G_CALLBACK (on_scrolled), self);
-  self->empty = make_empty (archived);
-  gtk_overlay_set_child (GTK_OVERLAY (content), gtk_box_new (GTK_ORIENTATION_VERTICAL, 0));
-  gtk_box_append (GTK_BOX (gtk_overlay_get_child (GTK_OVERLAY (content))), self->scroll);
-  gtk_box_append (GTK_BOX (gtk_overlay_get_child (GTK_OVERLAY (content))), self->empty);
-  if (!archived && !forward)
+  self->select_bar = make_select_bar (self);
+  gtk_box_insert_child_after (GTK_BOX (page), self->select_bar, self->bar);
+  gtk_widget_set_vexpand (page, TRUE);
+  gtk_overlay_set_child (GTK_OVERLAY (self->box), page);
+  self->snackbar = NEO_SNACKBAR (neo_snackbar_new ());
+  if (!archived)
     {
-      self->fab = make_fab ();
-      g_signal_connect_swapped (self->fab, "clicked", G_CALLBACK (on_fab), self);
-      gtk_overlay_add_overlay (GTK_OVERLAY (content), self->fab);
+      self->fab = neo_main_button_new ("messaging-message-symbolic", _("Start new conversation"));
+      g_signal_connect (self->fab, "clicked", G_CALLBACK (on_fab), self);
+      gtk_overlay_add_overlay (GTK_OVERLAY (self->box), self->fab);
+      g_signal_connect (self->snackbar, "notify::lift", G_CALLBACK (on_snackbar_lift), self);
     }
-  self->snackbar = msg_snackbar_new ();
-  gtk_overlay_add_overlay (GTK_OVERLAY (content), GTK_WIDGET (self->snackbar));
-  if (self->fab)
-    g_signal_connect (self->snackbar, "notify::lift", G_CALLBACK (on_snackbar_lift), self);
-  gtk_widget_set_vexpand (content, TRUE);
-  gtk_box_append (GTK_BOX (self->box), content);
+  gtk_overlay_add_overlay (GTK_OVERLAY (self->box), GTK_WIDGET (self->snackbar));
 
   g_signal_connect (client, "changed", G_CALLBACK (on_changed), self);
   /* the network's country and the address book come in after the window opens: numbers and names as they then read
    * (before the country, a number is formatted for the locale's, and its avatar colour changes with it) */
   g_signal_connect_swapped (client, "notify::country", G_CALLBACK (reload), self);
   g_signal_connect_swapped (self->contacts, "changed", G_CALLBACK (reload), self);
-  {
-    GWeakRef *ref = g_new0 (GWeakRef, 1);   /* kept as long as libneo keeps the handler: the app's life */
-
-    g_weak_ref_init (ref, self);
-    neo_on_look_changed (on_look_changed, ref);
-  }
   /* a provider names a chat later, or renames a group: the titles read again */
   g_signal_connect_object (msg_directory_get_default (), "changed", G_CALLBACK (reload), self, G_CONNECT_SWAPPED);
   self->refresh_id = g_timeout_add (REFRESH_MS, on_refresh, self);
   reload (self);
   return GTK_WIDGET (self);
-}
-
-/* the look changed: the rows are made again, at the look's avatar size (a weak reference: the list may be gone) */
-static void
-on_look_changed (gpointer data)
-{
-  g_autoptr(GObject) self = g_weak_ref_get (data);
-
-  if (self)
-    reload (MSG_CONVERSATION_LIST (self));
-}
-
-GtkWidget *
-conversation_list_new (SmsClient *client, Contacts *contacts, gboolean archived)
-{
-  return build (client, contacts, archived, FALSE);
-}
-
-GtkWidget *
-conversation_list_new_forward (SmsClient *client, Contacts *contacts)
-{
-  return build (client, contacts, FALSE, TRUE);
 }

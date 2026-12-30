@@ -1,10 +1,7 @@
-/* The Contacts tab: see contacts-page.h. The rules are ContactsAdapter's and ContactsFragment's (the anchored
- * header); the geometry is contact_row.xml's, add_contact_row.xml's and header.xml's, measured on
- * still:dialer-contacts (spec §7.1, §7.2). */
+/* The Contacts tab: see contacts-page.h. The rules are ContactsAdapter's and ContactsFragment's (the anchored header). */
 #include "contacts-page.h"
 #include "avatar.h"
 #include "contacts-app.h"
-#include "empty-view.h"
 #include "text.h"
 
 #include <glib/gi18n.h>
@@ -12,32 +9,21 @@
 #include <neo.h>
 #include <spongy-gtk.h>
 
-#define LIST_PAD_BOTTOM 88      /* floating_action_button_list_bottom_padding */
 #define ROW_HEIGHT      56      /* contact_row_height */
-#define HEADER_WIDTH    56      /* the section letter's square */
-#define TARGET_END      16      /* click_target's marginEnd */
-#define TARGET_PAD      8       /* its paddingTop/Bottom */
-#define TARGET_START    16      /* its paddingStart */
-#define PHOTO           40      /* QuickContactBadge */
-#define NAME_START      16      /* the name's paddingStart and paddingEnd */
-#define NAME_END        8
-#define ADD_TOP         8       /* add_contact_row: marginTop */
+#define LETTERS         44      /* the section letters' column, beside the card */
+#define LIST_TOP        6       /* .neo-list's margin */
+#define PAD_X           20      /* a row's own (.neo-row): the picture, 18 px, the name */
+#define PHOTO           40
+#define NAME_START      (PAD_X + PHOTO + 18)
+#define NAME_END        20
 #define FIRST_ROWS      20      /* rows made at once; the rest come in chunks while idle */
 #define CHUNK_ROWS      40
 
-#define THUMB_WIDTH     4       /* fast_scroller_scroll_bar */
-#define THUMB_HEIGHT    32
-#define THUMB_END       16      /* its paddingEnd */
 #define SCROLLER_MARGIN 8       /* the fast scroller's top and bottom margins */
 #define TOUCH_WIDTH     20      /* fast_scroller_touch_target_width */
-#define BUBBLE          88
-#define THUMB_IDLE      0xa3a7ac        /* textColorSecondary */
-#define THUMB_DRAGGED   0x1f2728        /* colorPrimary as a background, made dark */
-#define BUBBLE_TEXT     0xdadce0        /* textColorPrimaryInverse */
 
-#define NAME_STYLE      ((TextStyle) { TEXT_GSF, 16, 700 })     /* config_bodyFontFamily, 16 sp */
-#define BUBBLE_STYLE    ((TextStyle) { TEXT_GSF, 48, 700 })
-#define HEADER_STYLE    ((TextStyle) { TEXT_GSF, 16, 1000 })    /* Header2 + textStyle bold, capped */
+#define BUBBLE_STYLE    ((TextStyle) { 44, 600 })
+#define LETTER_STYLE    ((TextStyle) { 16, 700 })
 
 /* ---- an entry: what a row needs of a contact, which outlives the model's next "changed" --------------------- */
 
@@ -124,20 +110,20 @@ contacts_content_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
   ContactsContent *self = CONTACTS_CONTENT (widget);
   const Entry *entry = self->entry;
   double width = gtk_widget_get_width (widget), height = gtk_widget_get_height (widget);
-  double x = TARGET_START + PHOTO + NAME_START;
-  GdkRGBA raw = text_rgb (COLOR_TEXT_PRIMARY), color = neo_theme_map_ink (&raw);
+  double x = NAME_START;
+  GdkRGBA color = neo_color (NEO_ON_SURFACE);
   GdkTexture *photo = entry->photo ? avatar_photo (widget, entry->uid, entry->photo) : NULL;
 
   if (self->laid_out != width)
     {
       g_clear_object (&self->name);
-      self->name = text_layout (widget, NAME_STYLE, entry->name, MAX (width - x - NAME_END, 1));
+      self->name = text_layout (widget, TEXT_PRIMARY, entry->name, MAX (width - x - NAME_END, 1));
       self->laid_out = width;
     }
-  avatar_snapshot (snapshot, widget, TARGET_START + PHOTO / 2.0, height / 2.0, PHOTO, entry->uid, entry->name,
+  avatar_snapshot (snapshot, widget, PAD_X + PHOTO / 2.0, height / 2.0, PHOTO, entry->uid, entry->name,
                    photo);
   /* the name is centred in the row (gravity center_vertical) */
-  text_draw (snapshot, self->name, NAME_STYLE, x, (height - text_box_height (self->name, NAME_STYLE)) / 2, &color);
+  text_draw (snapshot, self->name, TEXT_PRIMARY, x, (height - text_box_height (self->name, TEXT_PRIMARY)) / 2, &color);
 }
 
 static void
@@ -193,20 +179,18 @@ contacts_row_size_allocate (GtkWidget *widget, int width, int height, int baseli
 {
   ContactsRow *self = CONTACTS_ROW (widget);
 
-  gtk_widget_allocate (self->target, MAX (width - HEADER_WIDTH - TARGET_END, 0), height, -1,
-                       gsk_transform_translate (NULL, &GRAPHENE_POINT_INIT (HEADER_WIDTH, 0)));
+  gtk_widget_allocate (self->target, width, height, -1, NULL);
 }
 
 static void
-draw_section (GtkSnapshot *snapshot, PangoLayout *layout, double top)
+draw_section (GtkSnapshot *snapshot, PangoLayout *layout, double left, double top)
 {
-  GdkRGBA raw = text_rgb (COLOR_ACCENT_TEXT), color = neo_theme_map_ink (&raw);
+  GdkRGBA color = neo_color (NEO_PRIMARY);
   PangoRectangle ink, logical;
 
-  /* centred in the 56 dp square, by its line box as the TextView centres it */
   pango_layout_get_pixel_extents (layout, &ink, &logical);
-  text_draw (snapshot, layout, HEADER_STYLE, (HEADER_WIDTH - logical.width) / 2.0 - logical.x,
-             top + (ROW_HEIGHT - text_box_height (layout, HEADER_STYLE)) / 2, &color);
+  text_draw (snapshot, layout, LETTER_STYLE, left + (LETTERS - logical.width) / 2.0 - logical.x,
+             top + (ROW_HEIGHT - text_box_height (layout, LETTER_STYLE)) / 2, &color);
 }
 
 static void
@@ -215,7 +199,7 @@ contacts_row_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
   ContactsRow *self = CONTACTS_ROW (widget);
 
   if (self->first && !self->header_hidden)
-    draw_section (snapshot, self->header, 0);
+    draw_section (snapshot, self->header, -LETTERS, 0);        /* beside the card, left of the row */
   gtk_widget_snapshot_child (widget, self->target, snapshot);
 }
 
@@ -236,7 +220,7 @@ contacts_row_set_entry (ContactsRow *self, Entry *entry, gboolean first)
   self->content->laid_out = 0;
   g_clear_object (&self->header);
   if (first)
-    self->header = text_layout (GTK_WIDGET (self), HEADER_STYLE, entry->section, 0);
+    self->header = text_layout (GTK_WIDGET (self), LETTER_STYLE, entry->section, 0);
   gtk_accessible_update_property (GTK_ACCESSIBLE (self->target), GTK_ACCESSIBLE_PROPERTY_LABEL, entry->name, -1);
   gtk_widget_queue_draw (GTK_WIDGET (self->content));
   gtk_widget_queue_draw (GTK_WIDGET (self));
@@ -280,9 +264,7 @@ contacts_row_init (ContactsRow *self)
 {
   self->content = g_object_new (CONTACTS_TYPE_CONTENT, NULL);
   self->target = neo_pressable_new (GTK_WIDGET (self->content));
-  /* ?selectableItemBackground over the click target only, white 12 % under force dark */
   neo_pressable_set_ripple (NEO_PRESSABLE (self->target), NEO_RIPPLE_BOUNDED, 0);
-  neo_pressable_set_ripple_color (NEO_PRESSABLE (self->target), &(GdkRGBA) { 1, 1, 1, 0.06 });
   gtk_widget_set_parent (self->target, GTK_WIDGET (self));
   g_signal_connect_swapped (self->target, "clicked", G_CALLBACK (on_target_clicked), self);
 }
@@ -325,6 +307,12 @@ static guint signals[N_SIGNALS];
 /* The anchored header (ContactsFragment.onScrolled): when the first visible row and the first completely visible
  * one are in the same section, the letter is pinned at the top and those rows' own letters hide; otherwise the
  * rows show theirs, so the next letter pushes the last one out. The "Create new contact" row does not count. */
+static double
+first_row (ContactsPage *self)
+{
+  return LIST_TOP + (gtk_widget_get_visible (self->add) ? ROW_HEIGHT : 0);
+}
+
 static ContactsRow *
 row_at (ContactsPage *self, int index)
 {
@@ -338,9 +326,8 @@ row_at (ContactsPage *self, int index)
 static void
 update_anchored (ContactsPage *self)
 {
-  /* the rows are all 56 dp, under the add row and its 8 dp margin (a picker has none) */
-  double y = spongy_scroll_view_get_offset (SPONGY_SCROLL_VIEW (self->scroller))
-             - (gtk_widget_get_visible (self->add) ? ADD_TOP + ROW_HEIGHT : 0);
+  /* the rows are all as tall, the add row (a picker has none) too */
+  double y = spongy_scroll_view_get_offset (SPONGY_SCROLL_VIEW (self->scroller)) - first_row (self);
   ContactsRow *visible = NULL, *complete = NULL;
   const char *section = NULL;
 
@@ -366,7 +353,7 @@ update_anchored (ContactsPage *self)
   self->anchored_section = g_strdup (section);
   g_clear_object (&self->anchored);
   if (section)
-    self->anchored = text_layout (GTK_WIDGET (self), HEADER_STYLE, section, 0);
+    self->anchored = text_layout (GTK_WIDGET (self), LETTER_STYLE, section, 0);
   gtk_widget_queue_draw (GTK_WIDGET (self));
 }
 
@@ -387,7 +374,7 @@ thumb_top (ContactsPage *self)
   double range = gtk_adjustment_get_upper (adj) - gtk_adjustment_get_page_size (adj);
   double proportion = range > 0 ? CLAMP (gtk_adjustment_get_value (adj) / range, 0, 1) : 0;
 
-  return SCROLLER_MARGIN + proportion * (track - THUMB_HEIGHT);
+  return SCROLLER_MARGIN + proportion * (track - NEO_FAST_SCROLLER_THUMB);
 }
 
 static gboolean
@@ -399,47 +386,12 @@ scroller_shown (ContactsPage *self)
          && gtk_adjustment_get_upper (adj) > gtk_adjustment_get_page_size (adj);
 }
 
-static void
-draw_fast_scroller (ContactsPage *self, GtkSnapshot *snapshot)
-{
-  double width = gtk_widget_get_width (GTK_WIDGET (self));
-  double top = thumb_top (self);
-  graphene_rect_t thumb = GRAPHENE_RECT_INIT (width - THUMB_END - THUMB_WIDTH, top, THUMB_WIDTH, THUMB_HEIGHT);
-  GskRoundedRect shape;
-  GdkRGBA color = text_rgb (self->dragging ? THUMB_DRAGGED : THUMB_IDLE);
-
-  gsk_rounded_rect_init_from_rect (&shape, &thumb, 2);
-  gtk_snapshot_push_rounded_clip (snapshot, &shape);
-  gtk_snapshot_append_color (snapshot, &color, &thumb);
-  gtk_snapshot_pop (snapshot);
-
-  /* the bubble: an 88 dp teardrop pointing at the thumb, left of it, its foot level with the thumb's centre */
-  if (self->dragging && self->bubble)
-    {
-      graphene_rect_t box = GRAPHENE_RECT_INIT (thumb.origin.x - BUBBLE, top + THUMB_HEIGHT / 2.0 - BUBBLE, BUBBLE,
-                                                BUBBLE);
-      graphene_size_t round = GRAPHENE_SIZE_INIT (BUBBLE / 2.0, BUBBLE / 2.0), square = GRAPHENE_SIZE_INIT (0, 0);
-      GdkRGBA fill = text_rgb (THUMB_DRAGGED), ink = text_rgb (BUBBLE_TEXT);
-      PangoRectangle logical;
-
-      box.origin.y = MAX (box.origin.y, 0);
-      gsk_rounded_rect_init (&shape, &box, &round, &round, &square, &round);
-      gtk_snapshot_push_rounded_clip (snapshot, &shape);
-      gtk_snapshot_append_color (snapshot, &fill, &box);
-      gtk_snapshot_pop (snapshot);
-      pango_layout_get_pixel_extents (self->bubble, NULL, &logical);
-      text_draw (snapshot, self->bubble, BUBBLE_STYLE, box.origin.x + (BUBBLE - logical.width) / 2.0 - logical.x,
-                 box.origin.y + (BUBBLE - text_box_height (self->bubble, BUBBLE_STYLE)) / 2, &ink);
-    }
-}
-
 /* the row under @y of the track, as setRecyclerViewPosition maps it: the list scrolls to put it on top */
 static void
 drag_to (ContactsPage *self, double y)
 {
   double track = gtk_widget_get_height (GTK_WIDGET (self));
   guint rows = self->n_rows;
-  double first = gtk_widget_get_visible (self->add) ? ADD_TOP + ROW_HEIGHT : 0;
   guint index;
   ContactsRow *row;
   GtkAdjustment *adj = vadjustment (self);
@@ -448,7 +400,7 @@ drag_to (ContactsPage *self, double y)
     return;
   index = MIN ((guint) (CLAMP (y / track, 0, 1) * rows), rows - 1);
   spongy_scroll_view_scroll_to (SPONGY_SCROLL_VIEW (self->scroller),
-                                MIN (first + index * ROW_HEIGHT,
+                                MIN (first_row (self) + index * ROW_HEIGHT,
                                      gtk_adjustment_get_upper (adj) - gtk_adjustment_get_page_size (adj)));
   row = row_at (self, index);
   g_clear_object (&self->bubble);
@@ -495,9 +447,9 @@ contacts_page_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
   gtk_widget_snapshot_child (widget, self->stack, snapshot);
   /* the pinned header, over the list at its top-left */
   if (self->anchored && gtk_stack_get_visible_child (GTK_STACK (self->stack)) == self->scroller)
-    draw_section (snapshot, self->anchored, 0);
+    draw_section (snapshot, self->anchored, 0, 0);
   if (scroller_shown (self))
-    draw_fast_scroller (self, snapshot);
+    neo_fast_scroller_append (snapshot, GTK_WIDGET (self), thumb_top (self), self->dragging, self->bubble);
 }
 
 static void
@@ -538,7 +490,7 @@ build_rows (gpointer data)
         {
           GtkWidget *row = GTK_WIDGET (contacts_row_new (self, entry, first));
 
-          gtk_widget_add_css_class (row, "neo-li");   /* a slice of the list's card in a theme look */
+          gtk_widget_add_css_class (row, "neo-li");
           gtk_box_append (GTK_BOX (self->list), row);
         }
     }
@@ -602,9 +554,9 @@ on_add_clicked (ContactsPage *self)
 }
 
 static void
-on_create (gpointer data)
+on_create (GtkWidget *button, gpointer data)
 {
-  contacts_app_insert (GTK_WIDGET (data), NULL);
+  contacts_app_insert (button, NULL);
 }
 
 /* "Create new contact", on top of the list and under the empty view's line, only where the Contacts app is there to
@@ -618,9 +570,8 @@ update_create (ContactsPage *self)
   gtk_widget_set_visible (self->add, can_create);
   if (self->empty && can_create == self->empty_creates)
     return;
-  /* ContactsFragment's empty view: the contacts picture, the line, "Create new contact" */
-  empty = empty_view_new ("/de/yesman/Dialer/images/empty-contacts.png", _("You don't have any contacts yet"),
-                          can_create ? _("Create new contact") : NULL, on_create, self);
+  empty = neo_empty_new ("dialer-people-symbolic", _("You don't have any contacts yet"),
+                          can_create ? _("Create new contact") : NULL, G_CALLBACK (on_create), self);
   gtk_stack_add_child (GTK_STACK (self->stack), empty);
   if (self->empty)
     {
@@ -633,38 +584,27 @@ update_create (ContactsPage *self)
   update_anchored (self);
 }
 
-/* add_contact_row.xml: 8 dp down, 56 dp in from the start, 16 from the end; the person-add icon in a 40 dp box and
- * "Create new contact" in Primary */
+/* "Create new contact", the card's first row: as tall as the contacts' */
 static GtkWidget *
 add_contact_row (ContactsPage *self)
 {
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *icon = gtk_image_new_from_icon_name ("dialer-person-add-symbolic");
+  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, NAME_START - PAD_X - PHOTO);
   GtkWidget *label = gtk_label_new (_("Create new contact"));
   GtkWidget *row;
 
   gtk_widget_set_size_request (box, -1, ROW_HEIGHT);
-  gtk_image_set_pixel_size (GTK_IMAGE (icon), 24);
-  gtk_widget_set_size_request (icon, PHOTO, PHOTO);
-  gtk_widget_set_valign (icon, GTK_ALIGN_CENTER);
-  gtk_widget_set_margin_start (icon, TARGET_START);
-  gtk_widget_add_css_class (icon, "dialer-icon");
-  gtk_box_append (GTK_BOX (box), icon);
+  gtk_widget_set_margin_start (box, PAD_X);
+  gtk_widget_set_margin_end (box, NAME_END);
+  gtk_box_append (GTK_BOX (box), neo_badge_new ("dialer-person-add-symbolic", "blue"));
   gtk_label_set_xalign (GTK_LABEL (label), 0);
   gtk_label_set_ellipsize (GTK_LABEL (label), PANGO_ELLIPSIZE_END);
   gtk_widget_set_hexpand (label, TRUE);
-  gtk_widget_set_valign (label, GTK_ALIGN_CENTER);
-  gtk_widget_set_margin_start (label, NAME_START);
-  gtk_widget_set_margin_end (label, NAME_END);
-  gtk_widget_add_css_class (label, "dialer-primary-text");
-  neo_label_set_font_padding (label, 16);
+  gtk_widget_add_css_class (label, "neo-row-title");
   gtk_box_append (GTK_BOX (box), label);
   row = neo_pressable_new (box);
   neo_pressable_set_ripple (NEO_PRESSABLE (row), NEO_RIPPLE_BOUNDED, 0);
-  neo_pressable_set_ripple_color (NEO_PRESSABLE (row), &(GdkRGBA) { 1, 1, 1, 0.06 });
-  gtk_widget_set_margin_top (row, ADD_TOP);
-  gtk_widget_set_margin_start (row, HEADER_WIDTH);
-  gtk_widget_set_margin_end (row, TARGET_END);
+  gtk_widget_add_css_class (row, "neo-li");
+  gtk_accessible_update_property (GTK_ACCESSIBLE (row), GTK_ACCESSIBLE_PROPERTY_LABEL, _("Create new contact"), -1);
   g_signal_connect_swapped (row, "clicked", G_CALLBACK (on_add_clicked), self);
   return row;
 }
@@ -713,10 +653,10 @@ contacts_page_init (ContactsPage *self)
   self->stack = gtk_stack_new ();
   gtk_widget_set_parent (self->stack, GTK_WIDGET (self));
 
-  /* the RecyclerView: no side padding, 88 dp of room at the foot */
   self->list = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_add_css_class (self->list, "neo-list");   /* one card in a theme look (neo-look.css) */
-  gtk_widget_set_margin_bottom (self->list, LIST_PAD_BOTTOM);
+  gtk_widget_add_css_class (self->list, "neo-list");   /* one card (neo-look.css), the letters beside it */
+  gtk_widget_set_margin_start (self->list, LETTERS - NEO_CARD_MARGIN);
+  gtk_widget_set_margin_bottom (self->list, NEO_MAIN_BUTTON_SPACE - 24);
   gtk_widget_set_valign (self->list, GTK_ALIGN_START);
   self->add = add_contact_row (self);
   gtk_box_append (GTK_BOX (self->list), self->add);
@@ -758,7 +698,7 @@ contacts_page_new_picker (Contacts *contacts, NeoSnackbar *snackbar)
   gtk_widget_set_visible (self->add, FALSE);
   self->contacts = g_object_ref (contacts);
   self->snackbar = snackbar;
-  self->empty = empty_view_new ("/de/yesman/Dialer/images/empty-contacts.png", _("You don't have any contacts yet"),
+  self->empty = neo_empty_new ("dialer-people-symbolic", _("You don't have any contacts yet"),
                                 NULL, NULL, NULL);
   gtk_stack_add_child (GTK_STACK (self->stack), self->empty);
   g_signal_connect_swapped (contacts, "changed", G_CALLBACK (on_contacts_changed), self);

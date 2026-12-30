@@ -10,7 +10,7 @@
 #define ICON_VIEW       64      /* incall_labeled_button_size */
 #define ICON_PADDING    14      /* the drawable inside is 36 dp: the 24 dp vectors are scaled up */
 #define LABEL_GAP       8
-#define LABEL_SIZE      12      /* Dialer.Incall.TextAppearance.Label */
+#define LABEL_SIZE      13      /* Dialer.Incall.TextAppearance.Label */
 #define LABEL_MAX_EMS   9
 #define WIDTH           104     /* a column of the grid on a 360 dp screen */
 #define DISABLED_ALPHA  0.3
@@ -73,28 +73,16 @@ incall_button_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
   graphene_rect_t box = GRAPHENE_RECT_INIT (cx - ICON_VIEW / 2.0, PADDING, ICON_VIEW, ICON_VIEW);
   GskRoundedRect oval;
   PangoRectangle logical;
-  /* incall_button_icon: black on the light disc, white without it; the ripple #80888888 or #80ffffff, halved as
-   * RippleDrawable halves it */
-  GdkRGBA icon = self->checked ? (GdkRGBA) { 0, 0, 0, 1 } : (GdkRGBA) { 1, 1, 1, 1 };
-  GdkRGBA ripple = self->checked ? (GdkRGBA) { 0x88 / 255.0, 0x88 / 255.0, 0x88 / 255.0, 0.25 }
-                                 : (GdkRGBA) { 1, 1, 1, 0.25 };
+  GdkRGBA icon, ink = neo_color (NEO_ON_SURFACE), ripple;
 
   if (!gtk_widget_is_sensitive (widget))
     gtk_snapshot_push_opacity (snapshot, DISABLED_ALPHA);
   gsk_rounded_rect_init_from_rect (&oval, &box, ICON_VIEW / 2.0);
-  if (self->checked)
-    {
-      /* incall_button_background_color, neutral1_50; raised 4 dp when checked, 8 dp while pressed */
-      GdkRGBA disc = { 0xed / 255.0, 0xf1 / 255.0, 0xf2 / 255.0, gtk_widget_is_sensitive (widget) ? 1 : 0.6 };
-
-      gtk_snapshot_append_outset_shadow (snapshot, &oval, &(GdkRGBA) { 0, 0, 0, 0.2 }, 0, self->pressed ? 4 : 2, 0,
-                                         self->pressed ? 8 : 4);
-      gtk_snapshot_push_rounded_clip (snapshot, &oval);
-      gtk_snapshot_append_color (snapshot, &disc, &box);
-      gtk_snapshot_pop (snapshot);
-    }
+  icon = neo_toggle_append (snapshot, &oval, self->checked);
   if (neo_ripple_is_active (&self->ripple))
     {
+      ripple = icon;
+      ripple.alpha = 0.12f;
       gtk_snapshot_push_rounded_clip (snapshot, &oval);
       neo_ripple_snapshot (&self->ripple, snapshot, &box, &ripple);
       gtk_snapshot_pop (snapshot);
@@ -107,7 +95,7 @@ incall_button_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
   gtk_snapshot_save (snapshot);
   gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT (round (cx - logical.width / 2.0) - logical.x,
                                                           PADDING + ICON_VIEW + LABEL_GAP + PAD_TOP (LABEL_SIZE)));
-  gtk_snapshot_append_layout (snapshot, self->label, &(GdkRGBA) { 1, 1, 1, 1 });
+  gtk_snapshot_append_layout (snapshot, self->label, &ink);
   gtk_snapshot_restore (snapshot);
   if (!gtk_widget_is_sensitive (widget))
     gtk_snapshot_pop (snapshot);
@@ -185,14 +173,10 @@ static void
 incall_button_init (InCallButton *self)
 {
   GtkGesture *click = gtk_gesture_click_new ();
-  g_autoptr(PangoFontDescription) font = pango_font_description_from_string ("Neo Roboto");
 
   neo_ripple_init (&self->ripple, GTK_WIDGET (self));
   self->label = gtk_widget_create_pango_layout (GTK_WIDGET (self), NULL);
-  /* Roboto at 400, which Bold text makes 700 */
-  pango_font_description_set_absolute_size (font, LABEL_SIZE * PANGO_SCALE);
-  pango_font_description_set_weight (font, 700);
-  pango_layout_set_font_description (self->label, font);
+  neo_layout_set_font (self->label, LABEL_SIZE, 500);
   pango_layout_set_ellipsize (self->label, PANGO_ELLIPSIZE_END);
   pango_layout_set_alignment (self->label, PANGO_ALIGN_CENTER);
 

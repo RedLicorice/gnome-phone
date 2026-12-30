@@ -1,6 +1,5 @@
-/* Small pieces every Contacts screen uses: colours from the spec's ARGB constants, Roboto text in Android's line
- * boxes (the Dialer's text.c), the toolbar's icon buttons, the AppCompat checkbox, and handing a tel:, sms:,
- * mailto: or web address to the app that takes it. */
+/* Small pieces every Contacts screen uses, over libneo's (neo-parts.h): a named icon button, a label, the counts, and
+ * handing a tel:, sms:, mailto: or web address to the app that takes it. */
 #pragma once
 
 #include "ct-constants.h"
@@ -11,38 +10,12 @@
 
 G_BEGIN_DECLS
 
-/* an ARGB constant (0xAARRGGBB) as a GdkRGBA */
-GdkRGBA    ct_rgba (guint32 argb);
+/* A bar's or a row's icon button (neo_icon_button_new) with its @name for assistive technology. "Back" is the name the
+ * shell's back gesture presses (extension/a11y.js). */
+GtkWidget *ct_icon_button (const char *icon_name, const char *name);
 
-/* Roboto at an effective weight (Bold text adds 300: regular 700, medium 800, bold 900, spec §0.4) */
-#define CT_TEXT(size, weight) ((TextStyle) { TEXT_ROBOTO, (size), (weight) })
-
-/* A toolbar icon button: @width wide and the toolbar's height, a 24 dp icon centred, an unbounded ripple of
- * @ripple (ARGB) as ?selectableItemBackgroundBorderless draws it (radius half the button's diagonal, §7.1), and
- * @name for assistive technology. "Back" is the name the shell's back gesture presses (extension/a11y.js). */
-GtkWidget *ct_icon_button (const char *icon_name, const char *name, double width, double height, guint32 ripple);
-
-/* An icon in a colour of its own rather than the CSS colour: QuickContact's kind icons take the contact's theme
- * colour (SRC_ATOP), which no fixed style sheet knows. @size dp square. */
-GtkWidget *ct_tinted_icon_new (const char *icon_name, double size, guint32 argb);
-void       ct_tinted_icon_set (GtkWidget *icon, const char *icon_name, guint32 argb);
-
-/* a GtkLabel in one of the app's CSS text styles, Android's font padding added (neo_label_set_font_padding) */
-GtkWidget *ct_label (const char *text, const char *css_class, double size);
-
-/* A borderless text button: an AlertDialog's or the empty view's (14 sp medium caps colorAccent, 64 dp min width,
- * 8 dp padding, a bounded ripple with 2 dp corners). The label is upper-cased as allCaps does. */
-GtkWidget *ct_text_button (const char *label, const char *css_class);
-
-/* AppCompat's abc_btn_check_material at (x, y), its 32 dp box's top-left: an 18 dp square with 2 dp corners, a 2 dp
- * outline in @off, or filled with @on and the check mark knocked out */
-void       ct_snapshot_checkbox (GtkSnapshot *snapshot, double x, double y, gboolean checked, guint32 on,
-                                 guint32 off);
-
-/* the same check box as a widget (32 dp square), for rows that are not drawn by hand */
-GtkWidget *ct_check_new        (guint32 on, guint32 off);
-void       ct_check_set_active (GtkWidget *check, gboolean active);
-gboolean   ct_check_get_active (GtkWidget *check);
+/* a GtkLabel in a CSS text style, from its start, ending in an ellipsis */
+GtkWidget *ct_label       (const char *text, const char *css_class);
 
 /* whether an app takes @scheme ("tel", "sms", "mailto", "geo", "sip"); an action nothing could take is not shown */
 gboolean   ct_can_open_scheme (const char *scheme);

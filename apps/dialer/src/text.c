@@ -1,20 +1,12 @@
 /* Text as the Dialer draws it: see text.h. */
 #include "text.h"
 
-/* includeFontPadding: the box above the ascent and below the descent, as fractions of the size. Roboto's head
- * yMax/yMin are 2163/-555 against its hhea 1900/-500 of 2048 units; Google Sans Flex's 2210/-605 against
- * 1932/-572 of 2000 (answer-view.c measured both against the stills) */
-static double
-pad_top (TextStyle style)
-{
-  return style.size * (style.family == TEXT_ROBOTO ? 263 / 2048.0 : 278 / 2000.0);
-}
+#include <neo.h>
 
-static double
-pad_bottom (TextStyle style)
-{
-  return style.size * (style.family == TEXT_ROBOTO ? 55 / 2048.0 : 33 / 2000.0);
-}
+/* a little air over and under the font's ascent and descent, as fractions of the size: the rows and the headers were laid
+ * out with it */
+#define PAD_TOP         0.13
+#define PAD_BOTTOM      0.02
 
 GdkRGBA
 text_rgb (guint32 value)
@@ -25,12 +17,7 @@ text_rgb (guint32 value)
 void
 text_layout_set_style (PangoLayout *layout, TextStyle style)
 {
-  g_autoptr(PangoFontDescription) font =
-    pango_font_description_from_string (style.family == TEXT_ROBOTO ? "Neo Roboto" : "Google Sans Flex, Neo Roboto");
-
-  pango_font_description_set_absolute_size (font, style.size * PANGO_SCALE);
-  pango_font_description_set_weight (font, style.weight);
-  pango_layout_set_font_description (layout, font);
+  neo_layout_set_font (layout, neo_text_size (layout, style.size), style.weight);
 }
 
 PangoLayout *
@@ -54,7 +41,7 @@ text_box_height (PangoLayout *layout, TextStyle style)
   int width, height;
 
   pango_layout_get_size (layout, &width, &height);
-  return pad_top (style) + height / (double) PANGO_SCALE + pad_bottom (style);
+  return PAD_TOP * style.size + height / (double) PANGO_SCALE + PAD_BOTTOM * style.size;
 }
 
 double
@@ -71,7 +58,7 @@ text_draw (GtkSnapshot *snapshot, PangoLayout *layout, TextStyle style, double x
            const GdkRGBA *color)
 {
   gtk_snapshot_save (snapshot);
-  gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT (x, box_top + pad_top (style)));
+  gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT (x, box_top + PAD_TOP * style.size));
   gtk_snapshot_append_layout (snapshot, layout, color);
   gtk_snapshot_restore (snapshot);
 }

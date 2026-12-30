@@ -11,13 +11,12 @@
 
 #include <glib/gi18n.h>
 #include <neo.h>
-#include <spongy-gtk.h>
 #include <string.h>
 
 /* ===== a page: the toolbar, the busy line and a scrolling column =============================================== */
 
 typedef struct {
-  GtkWidget *page, *window, *busy, *rows;
+  GtkWidget *page, *window, *busy, *rows, *group;    /* group: the card of the chats, in rows */
   char *provider;               /* a provider's chats: its id, */
   gboolean linking;             /* for an existing contact: the chats other contacts have show too */
   CtChatPicked picked;          /* who gets the chat picked, */
@@ -42,30 +41,15 @@ page_new (GtkWidget *window, const char *title, const char *key)
 {
   P *p = g_new0 (P, 1);
   GtkWidget *page = ct_page_new (window);
-  GtkWidget *scroll = spongy_scroll_view_new ();
-  GtkWidget *content = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *overlay = gtk_overlay_new ();
-  GtkWidget *shadow = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  GtkWidget *content = ct_page_column (CT_PAGE (page), title, NULL);
 
   p->page = page;
   p->window = window;
   g_object_set_data_full (G_OBJECT (page), key, p, p_free);
-  gtk_widget_add_css_class (page, "ct-settings");
-  gtk_box_append (GTK_BOX (page), ct_page_toolbar (CT_PAGE (page), NULL, "ct-arrow-back-symbolic", _("Back"), title,
-                                                   NULL, NULL));
   p->busy = ct_busy_new ();
   gtk_box_append (GTK_BOX (content), p->busy);
   p->rows = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
   gtk_box_append (GTK_BOX (content), p->rows);
-  spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (scroll), content);
-  gtk_overlay_set_child (GTK_OVERLAY (overlay), scroll);
-  gtk_widget_add_css_class (shadow, "ct-toolbar-shadow");
-  gtk_widget_add_css_class (shadow, "settings");
-  gtk_widget_set_valign (shadow, GTK_ALIGN_START);
-  gtk_widget_set_can_target (shadow, FALSE);
-  gtk_overlay_add_overlay (GTK_OVERLAY (overlay), shadow);
-  gtk_widget_set_vexpand (overlay, TRUE);
-  gtk_box_append (GTK_BOX (page), overlay);
   return p;
 }
 
@@ -74,6 +58,7 @@ clear_rows (P *p)
 {
   GtkWidget *child;
 
+  p->group = NULL;
   while ((child = gtk_widget_get_first_child (p->rows)))
     gtk_box_remove (GTK_BOX (p->rows), child);
 }
@@ -81,8 +66,9 @@ clear_rows (P *p)
 static void
 note (P *p, const char *text)
 {
-  GtkWidget *label = ct_label (text, "ct-pref-note", 14);
+  GtkWidget *label = ct_label (text, "neo-note");
 
+  gtk_label_set_ellipsize (GTK_LABEL (label), PANGO_ELLIPSIZE_NONE);
   gtk_label_set_wrap (GTK_LABEL (label), TRUE);
   gtk_label_set_wrap_mode (GTK_LABEL (label), PANGO_WRAP_WORD_CHAR);
   gtk_box_append (GTK_BOX (p->rows), label);
@@ -126,13 +112,13 @@ chats_filter (GtkEditable *search, P *p)
   g_autofree char *fold = g_utf8_casefold (gtk_editable_get_text (search), -1);
   g_auto(GStrv) words = g_strsplit (fold, " ", -1);
 
-  for (GtkWidget *row = gtk_widget_get_first_child (p->rows); row; row = gtk_widget_get_next_sibling (row))
+  for (GtkWidget *row = p->group ? gtk_widget_get_first_child (p->group) : NULL; row; row = gtk_widget_get_next_sibling (row))
     {
       const char *text = g_object_get_data (G_OBJECT (row), "ct-text");
       gboolean shown = TRUE;
 
       if (!text)
-        continue;               /* a note */
+        continue;
       for (guint i = 0; shown && words[i]; i++)
         shown = !*words[i] || strstr (text, words[i]);
       gtk_widget_set_visible (row, shown);
@@ -163,7 +149,7 @@ on_taken_confirmed (int response, gpointer data)
 }
 
 static void
-on_chat (NeoPressable *row, gpointer data)
+on_chat (GtkWidget *row, gpointer data)
 {
   P *p = data;
   const char *chat = g_object_get_data (G_OBJECT (row), "ct-chat");
@@ -213,13 +199,15 @@ chats_loaded (JsonObject *root, const char *err, gpointer data)
        * names such a chat after its contact) */
       sub = taken ? ct_mnv_textf ("link_taken_row", (const char *const[]) { "name", label, NULL })
                   : g_strcmp0 (label, chat) ? g_strdup (chat) : NULL;
-      row = ct_pref_row (taken ? chat : label, sub, NULL, G_CALLBACK (on_chat), p);
+      if (!p->group)
+        p->group = neo_group_new (p->rows, NULL);
+      row = neo_row_new (p->group, "ct-message-symbolic", neo_tint_name (label), taken ? chat : label, sub);
+      neo_row_on_activate (row, on_chat, p);
       text = g_utf8_casefold (label, -1);
       g_object_set_data_full (G_OBJECT (row), "ct-chat", g_strdup (chat), g_free);
       if (taken)
         g_object_set_data_full (G_OBJECT (row), "ct-contact-name", g_strdup (label), g_free);
       g_object_set_data_full (G_OBJECT (row), "ct-text", g_strconcat (text, " ", chat, NULL), g_free);
-      gtk_box_append (GTK_BOX (p->rows), row);
       shown++;
     }
   if (!shown)
@@ -235,27 +223,19 @@ ct_mnv_chats_new (GtkWidget *window, const char *provider, gboolean linking, CtC
   const char *label = *ns_json_str (def, "label") ? ns_json_str (def, "label") : provider;
   g_autofree char *title = ct_mnv_textf ("import_pick_title", (const char *const[]) { "provider", label, NULL });
   P *p = page_new (window, title, "ct-mnv-chats");
-  GtkWidget *field = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *input = gtk_overlay_new ();
 
   p->provider = g_strdup (provider);
   p->linking = linking;
   p->picked = picked;
   p->picked_data = data;
   p->picked_destroy = destroy;
-  /* the search field, in the editor's look (an EditText) */
   p->search = gtk_text_new ();
   gtk_text_set_placeholder_text (GTK_TEXT (p->search), ct_mnv_text ("import_search"));
-  gtk_widget_add_css_class (p->search, "ct-ed-text");
-  gtk_widget_set_valign (p->search, GTK_ALIGN_CENTER);
+  gtk_widget_add_css_class (p->search, "neo-field");
+  gtk_widget_add_css_class (p->search, "ct-chats-search");
   gtk_accessible_update_property (GTK_ACCESSIBLE (p->search), GTK_ACCESSIBLE_PROPERTY_LABEL,
                                   ct_mnv_text ("import_search"), -1);
-  gtk_widget_add_css_class (field, "ct-ed-field");
-  gtk_widget_add_css_class (input, "ct-ed-input");
-  gtk_overlay_set_child (GTK_OVERLAY (input), p->search);
-  gtk_widget_set_vexpand (input, TRUE);
-  gtk_box_append (GTK_BOX (field), input);
-  gtk_box_insert_child_after (GTK_BOX (gtk_widget_get_parent (p->rows)), field, p->busy);
+  gtk_box_insert_child_after (GTK_BOX (gtk_widget_get_parent (p->rows)), p->search, p->busy);
   g_signal_connect (p->search, "changed", G_CALLBACK (chats_filter), p);
   ct_busy_start (p->busy, ct_mnv_text ("import_loading"), ct_mnv_text ("busy_slow"), (guint) ct_mnv_int ("busy_slow_s"));
   ct_mnv_user_chats (G_OBJECT (p->page), provider, chats_loaded, p);

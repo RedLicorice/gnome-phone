@@ -4,15 +4,15 @@
 
 #include <glib/gi18n.h>
 #include <neo.h>
+#include <spongy-gtk.h>
 
 typedef struct {
   NvStore      *store;
   GtkWindow    *win;
-  GtkWidget    *box, *body, *stack, *side, *back_btn, *title, *snackbar;
+  GtkWidget    *box, *stack, *side, *back_btn, *snackbar;
   GtkWidget    *list_root, *detail_root, *status, *filters, *rows, *empty;
-  /* the detail */
-  GtkWidget    *d_title, *d_lines, *d_heard, *wave, *no_audio, *play_btn, *trim_save, *trim_reset, *labels, *note;
-  GtkWidget    *pick_hint, *detail_box;
+  /* the detail: a page, or (landscape, before one is picked) the hint in its place */
+  GtkWidget    *pick_hint, *detail_page, *facts, *no_audio, *clip_group, *wave, *play_row, *labels, *note;
   GtkMediaStream *media;
   GBytes       *clip;
   JsonNode     *records;   /* the last list (an array) */
@@ -26,19 +26,10 @@ typedef struct {
 static void load (Win *self);
 static void show_detail (Win *self, JsonObject *record);
 
+#define ACCEPTED_ICON "object-select-symbolic"
+#define REJECTED_ICON "window-close-symbolic"
+
 /* ---- small shapes ---- */
-
-static GtkWidget *
-label_new (const char *text, const char *css)
-{
-  GtkWidget *label = gtk_label_new (text ? text : "");
-
-  gtk_label_set_xalign (GTK_LABEL (label), 0);
-  gtk_label_set_wrap (GTK_LABEL (label), TRUE);
-  if (css)
-    gtk_widget_add_css_class (label, css);
-  return label;
-}
 
 static const char *
 str (JsonObject *o, const char *key)
@@ -105,16 +96,53 @@ score_text (JsonObject *record)
   return g_strdup ("");
 }
 
+static gboolean
+accepted (JsonObject *record)
+{
+  return !g_strcmp0 (str (record, "outcome"), "accepted");
+}
+
+/* the engine that heard it, with its score: "Vosk 0.42" */
+static char *
+engine_text (Win *self, JsonObject *record)
+{
+  g_autofree char *score = score_text (record);
+
+  return g_strdup_printf ("%s%s%s", named (self, "engine", str (record, "engine")), *score ? " " : "", score);
+}
+
+/* the line under a record's time, and under it the words the voice service heard, in quotes */
 static char *
 row_sub (Win *self, JsonObject *r)
 {
+  g_autofree char *engine = engine_text (self, r);
   GString *s = g_string_new (named (self, "outcome", str (r, "outcome")));
 
+  g_string_append_printf (s, " · %s", engine);
   if (*str (r, "reason"))
     g_string_append_printf (s, " · %s", named (self, "reason", str (r, "reason")));
   g_string_append_printf (s, " · %s", named (self, "band", str (r, "speaker_band")));
   g_string_append_printf (s, " · %s", named (self, "label", str (r, "label")));
+  if (*str (r, "heard"))
+    {
+      g_string_append_c (s, '\n');
+      g_string_append_printf (s, _ ("\"%s\""), str (r, "heard"));
+    }
   return g_string_free (s, FALSE);
+}
+
+/* the selected record's row, while its detail is beside the list (landscape) */
+static void
+mark_row (Win *self)
+{
+  for (GtkWidget *row = self->rows ? gtk_widget_get_first_child (self->rows) : NULL; row;
+       row = gtk_widget_get_next_sibling (row))
+    {
+      if (self->landscape && self->sel_id && !g_strcmp0 (str (g_object_get_data (G_OBJECT (row), "nv-record"), "id"), self->sel_id))
+        gtk_widget_add_css_class (row, "neo-picked");
+      else
+        gtk_widget_remove_css_class (row, "neo-picked");
+    }
 }
 
 /* ---- the layout: rotation ---- */
@@ -124,8 +152,8 @@ update_chrome (Win *self)
 {
   gboolean detail = !self->landscape && self->detail_open;
 
-  gtk_widget_set_visible (self->back_btn, detail);
-  gtk_label_set_text (GTK_LABEL (self->title), nv_ui (self->store, "app.name"));
+  gtk_widget_set_visible (self->back_btn, !self->landscape);
+  mark_row (self);
   if (!self->landscape)
     gtk_stack_set_visible_child (GTK_STACK (self->stack), detail ? self->detail_root : self->list_root);
 }
@@ -151,7 +179,7 @@ relayout (Win *self, gboolean landscape)
   if (landscape)
     {
       gtk_box_append (GTK_BOX (self->side), self->list_root);
-      gtk_box_append (GTK_BOX (self->body), self->detail_root);
+      gtk_box_append (GTK_BOX (self->box), self->detail_root);
     }
   else
     {
@@ -207,52 +235,79 @@ on_back_action (GtkWidget *widget, GVariant *args, gpointer data)
   return TRUE;
 }
 
+/* ---- chips ---- */
+
+/* chips, one for each id of the ui file's list `order`, named by `group`; a narrow page breaks them over two lines */
+static GtkWidget *
+chips_new (Win *self, const char *order, const char *group, GCallback clicked)
+{
+  g_autoptr(GPtrArray) ids = nv_ui_list (self->store, order);
+  GtkWidget *chips = gtk_flow_box_new ();
+
+  gtk_flow_box_set_selection_mode (GTK_FLOW_BOX (chips), GTK_SELECTION_NONE);
+  gtk_flow_box_set_max_children_per_line (GTK_FLOW_BOX (chips), MAX (1, ids->len));
+  gtk_flow_box_set_column_spacing (GTK_FLOW_BOX (chips), 8);
+  gtk_flow_box_set_row_spacing (GTK_FLOW_BOX (chips), 8);
+  gtk_widget_set_halign (chips, GTK_ALIGN_START);
+  gtk_widget_add_css_class (chips, "nv-chips");
+  for (guint i = 0; i < ids->len; i++)
+    {
+      g_autofree char *key = g_strdup_printf ("%s.%s", group, (char *) ids->pdata[i]);
+      GtkWidget *chip = neo_pressable_new (gtk_label_new (nv_ui (self->store, key)));
+
+      gtk_widget_add_css_class (chip, "neo-chip");
+      gtk_widget_add_css_class (chip, "nv-chip");
+      neo_pressable_set_ripple (NEO_PRESSABLE (chip), NEO_RIPPLE_BOUNDED, 24);
+      g_object_set_data_full (G_OBJECT (chip), "nv-id", g_strdup (ids->pdata[i]), g_free);
+      g_signal_connect (chip, "clicked", clicked, self);
+      gtk_flow_box_append (GTK_FLOW_BOX (chips), chip);
+    }
+  return chips;
+}
+
+/* the chip of `id` is on, the others off */
+static void
+chips_choose (GtkWidget *chips, const char *id)
+{
+  for (GtkWidget *w = gtk_widget_get_first_child (chips); w; w = gtk_widget_get_next_sibling (w))
+    {
+      GtkWidget *chip = gtk_flow_box_child_get_child (GTK_FLOW_BOX_CHILD (w));
+
+      if (!g_strcmp0 (g_object_get_data (G_OBJECT (chip), "nv-id"), id))
+        gtk_widget_add_css_class (chip, "neo-on");
+      else
+        gtk_widget_remove_css_class (chip, "neo-on");
+    }
+}
+
 /* ---- the list ---- */
 
 static void
 on_row (GtkWidget *row, gpointer data)
 {
-  Win *self = data;
-
-  show_detail (self, g_object_get_data (G_OBJECT (row), "nv-record"));
+  show_detail (data, g_object_get_data (G_OBJECT (row), "nv-record"));
 }
 
 static void
 fill_rows (Win *self)
 {
   JsonArray *array = self->records && JSON_NODE_HOLDS_ARRAY (self->records) ? json_node_get_array (self->records) : NULL;
-  GtkWidget *child = NULL;
   guint n = array ? json_array_get_length (array) : 0;
 
-  while ((child = gtk_widget_get_first_child (self->rows)))
-    gtk_box_remove (GTK_BOX (self->rows), child);
+  gtk_list_box_remove_all (GTK_LIST_BOX (self->rows));
+  gtk_widget_set_visible (self->rows, n > 0);
   gtk_widget_set_visible (self->empty, n == 0);
   for (guint i = 0; i < n; i++)
     {
       JsonObject *r = json_array_get_object_element (array, i);
-      GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 2);
-      g_autofree char *time = when (r), *score = score_text (r), *sub = row_sub (self, r);
-      g_autofree char *title = g_strdup_printf ("%s · %s %s", time, named (self, "engine", str (r, "engine")), score);
-      GtkWidget *row = neo_pressable_new (box);
+      g_autofree char *time = when (r), *sub = row_sub (self, r);
+      GtkWidget *row = neo_row_new (self->rows, accepted (r) ? ACCEPTED_ICON : REJECTED_ICON,
+                                    accepted (r) ? "green" : "grey", time, sub);
 
-      gtk_box_append (GTK_BOX (box), label_new (title, "nv-row-title"));
-      gtk_box_append (GTK_BOX (box), label_new (sub, "nv-sub"));
-      if (*str (r, "heard"))
-        {
-          /* the quotes around the words the voice service heard */
-          g_autofree char *heard = g_strdup_printf (_ ("\"%s\""), str (r, "heard"));
-
-          gtk_box_append (GTK_BOX (box), label_new (heard, "nv-heard"));
-        }
-      gtk_widget_add_css_class (row, "nv-row");
-      gtk_widget_add_css_class (row, g_strcmp0 (str (r, "outcome"), "accepted") ? "nv-rejected" : "nv-accepted");
-      if (!g_strcmp0 (str (r, "id"), self->sel_id))
-        gtk_widget_add_css_class (row, "nv-selected");
-      neo_pressable_set_ripple (NEO_PRESSABLE (row), NEO_RIPPLE_BOUNDED, 0);
       g_object_set_data (G_OBJECT (row), "nv-record", r);
-      g_signal_connect (row, "clicked", G_CALLBACK (on_row), self);
-      gtk_box_append (GTK_BOX (self->rows), row);
+      neo_row_on_activate (row, on_row, self);
     }
+  mark_row (self);
 }
 
 static void
@@ -353,13 +408,7 @@ on_filter (GtkWidget *button, gpointer data)
 
   g_free (self->filter);
   self->filter = g_strdup (g_object_get_data (G_OBJECT (button), "nv-id"));
-  for (GtkWidget *b = gtk_widget_get_first_child (self->filters); b; b = gtk_widget_get_next_sibling (b))
-    {
-      if (b == button)
-        gtk_widget_add_css_class (b, "nv-on");
-      else
-        gtk_widget_remove_css_class (b, "nv-on");
-    }
+  chips_choose (self->filters, self->filter);
   load (self);
 }
 
@@ -371,8 +420,10 @@ on_playing (GObject *media, GParamSpec *pspec, gpointer data)
   Win *self = data;
   gboolean playing = gtk_media_stream_get_playing (GTK_MEDIA_STREAM (media));
 
-  neo_pressable_set_child (NEO_PRESSABLE (self->play_btn),
-                           label_new (nv_ui (self->store, playing ? "detail.stop" : "detail.play"), "nv-button"));
+  gtk_label_set_text (GTK_LABEL (neo_row_get_title (self->play_row)),
+                      nv_ui (self->store, playing ? "detail.stop" : "detail.play"));
+  gtk_image_set_from_icon_name (GTK_IMAGE (neo_row_get_badge (self->play_row)),
+                                playing ? "media-playback-stop-symbolic" : "media-playback-start-symbolic");
   if (!playing)
     nv_wave_set_playhead (self->wave, -1);
 }
@@ -387,7 +438,7 @@ on_timestamp (GObject *media, GParamSpec *pspec, gpointer data)
 }
 
 static void
-on_play (GtkWidget *button, gpointer data)
+on_play (GtkWidget *row, gpointer data)
 {
   Win *self = data;
 
@@ -429,32 +480,13 @@ on_clip (gpointer data, GBytes *wav, const char *error)
   if (word && json_array_get_length (word) == 2)
     wa = json_array_get_int_element (word, 0), wb = json_array_get_int_element (word, 1);
   nv_wave_set (self->wave, wav, (int) a, (int) b, (int) wa, (int) wb);
-  gtk_widget_set_sensitive (self->play_btn, wav != NULL);
-}
-
-static void
-detail_line (Win *self, const char *text)
-{
-  gtk_box_append (GTK_BOX (self->d_lines), label_new (text, "nv-sub"));
-}
-
-static void
-mark_label (Win *self)
-{
-  for (GtkWidget *b = gtk_widget_get_first_child (self->labels); b; b = gtk_widget_get_next_sibling (b))
-    {
-      if (!g_strcmp0 (g_object_get_data (G_OBJECT (b), "nv-id"), str (self->sel, "label")))
-        gtk_widget_add_css_class (b, "nv-on");
-      else
-        gtk_widget_remove_css_class (b, "nv-on");
-    }
+  gtk_widget_set_sensitive (self->play_row, wav != NULL);
 }
 
 static void
 show_detail (Win *self, JsonObject *record)
 {
-  GtkWidget *child = NULL;
-  g_autofree char *time = NULL, *score = NULL, *line = NULL;
+  g_autofree char *time = NULL, *engine = NULL, *turn = NULL, *loud = NULL;
   double level = 0;
   gboolean audio = FALSE;
 
@@ -471,52 +503,36 @@ show_detail (Win *self, JsonObject *record)
   self->detail_open = TRUE;
 
   time = when (record);
-  score = score_text (record);
-  gtk_label_set_text (GTK_LABEL (self->d_title), time);
-  while ((child = gtk_widget_get_first_child (self->d_lines)))
-    gtk_box_remove (GTK_BOX (self->d_lines), child);
-  line = g_strdup_printf ("%s · %s%s%s", named (self, "outcome", str (record, "outcome")),
-                          named (self, "engine", str (record, "engine")), *score ? " " : "", score);
-  detail_line (self, line);
-  if (*str (record, "reason"))
-    detail_line (self, named (self, "reason", str (record, "reason")));
-  detail_line (self, named (self, "band", str (record, "speaker_band")));
-  if (num (record, "energy_dbfs", &level))
-    {
-      g_autofree char *text = g_strdup_printf (nv_ui (self->store, "detail.level"), level);
-
-      detail_line (self, text);
-    }
+  engine = engine_text (self, record);
   if (*str (record, "turn"))
-    {
-      g_autofree char *text = g_strdup_printf (nv_ui (self->store, "detail.turn"),
-                                               named (self, "reason", str (record, "turn")));
-
-      detail_line (self, text);
-    }
+    turn = g_strdup_printf (nv_ui (self->store, "detail.turn"), named (self, "reason", str (record, "turn")));
+  if (num (record, "energy_dbfs", &level))
+    loud = g_strdup_printf (nv_ui (self->store, "detail.level"), level);
+  neo_page_set_title (self->detail_page, time);
+  gtk_list_box_remove_all (GTK_LIST_BOX (self->facts));
+  neo_row_new (self->facts, accepted (record) ? ACCEPTED_ICON : REJECTED_ICON, accepted (record) ? "green" : "grey",
+               named (self, "outcome", str (record, "outcome")),
+               *str (record, "reason") ? named (self, "reason", str (record, "reason")) : NULL);
   if (*str (record, "heard"))
     {
-      g_autofree char *text = g_strdup_printf (nv_ui (self->store, "detail.heard"), str (record, "heard"));
+      g_autofree char *heard = g_strdup_printf (_ ("\"%s\""), str (record, "heard"));
 
-      gtk_label_set_text (GTK_LABEL (self->d_heard), text);
+      neo_row_new (self->facts, "audio-volume-high-symbolic", "orange", heard, nv_ui (self->store, "detail.heard"));
     }
-  gtk_widget_set_visible (self->d_heard, *str (record, "heard") != '\0');
+  neo_row_new (self->facts, "avatar-default-symbolic", "blue", named (self, "band", str (record, "speaker_band")), turn);
+  neo_row_new (self->facts, "audio-input-microphone-symbolic", "purple", engine, loud);
   gtk_editable_set_text (GTK_EDITABLE (self->note), str (record, "note"));
-  mark_label (self);
+  chips_choose (self->labels, str (record, "label"));
 
   audio = json_object_has_member (record, "audio") && json_object_get_boolean_member (record, "audio");
-  gtk_widget_set_visible (self->wave, audio);
-  gtk_widget_set_visible (self->play_btn, audio);
-  gtk_widget_set_visible (self->trim_save, audio);
-  gtk_widget_set_visible (self->trim_reset, audio);
+  gtk_widget_set_visible (self->clip_group, audio);
   gtk_widget_set_visible (self->no_audio, !audio);
   gtk_widget_set_visible (self->pick_hint, FALSE);
-  gtk_widget_set_visible (self->detail_box, TRUE);
+  gtk_widget_set_visible (self->detail_page, TRUE);
   g_clear_pointer (&self->clip, g_bytes_unref);
   nv_wave_set (self->wave, NULL, 0, 0, 0, 0);
   if (audio)
     nv_clip (self->store, self->sel_id, on_clip, self);
-  fill_rows (self);   /* the selected row's mark */
   update_chrome (self);
 }
 
@@ -563,7 +579,7 @@ on_note (GtkWidget *button, gpointer data)
 }
 
 static void
-on_trim_save (GtkWidget *button, gpointer data)
+on_trim_save (GtkWidget *row, gpointer data)
 {
   Win *self = data;
   int a = 0, b = 0;
@@ -574,7 +590,7 @@ on_trim_save (GtkWidget *button, gpointer data)
 }
 
 static void
-on_trim_reset (GtkWidget *button, gpointer data)
+on_trim_reset (GtkWidget *row, gpointer data)
 {
   Win *self = data;
 
@@ -596,7 +612,7 @@ on_deleted (gpointer data, JsonNode *reply, const char *error)
   g_clear_pointer (&self->sel_id, g_free);
   self->sel = NULL;
   self->detail_open = FALSE;
-  gtk_widget_set_visible (self->detail_box, FALSE);
+  gtk_widget_set_visible (self->detail_page, FALSE);
   gtk_widget_set_visible (self->pick_hint, TRUE);
   update_chrome (self);
   snack (self, nv_ui (self->store, "snack.deleted"));
@@ -613,7 +629,7 @@ on_delete_response (NeoDialog *dialog, int response, gpointer data)
 }
 
 static void
-on_delete (GtkWidget *button, gpointer data)
+on_delete (GtkWidget *row, gpointer data)
 {
   Win *self = data;
   NeoDialog *dialog = neo_dialog_new (nv_ui (self->store, "confirm.delete_title"));
@@ -626,118 +642,94 @@ on_delete (GtkWidget *button, gpointer data)
 }
 
 static GtkWidget *
-text_button (const char *text, GCallback cb, gpointer data)
-{
-  GtkWidget *button = neo_text_button_new (text);
-
-  g_signal_connect (button, "clicked", cb, data);
-  return button;
-}
-
-static GtkWidget *
 detail_page (Win *self)
 {
-  GtkWidget *scroller = gtk_scrolled_window_new ();
-  GtkWidget *outer = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 8);
-  GtkWidget *row = NULL, *note_row = NULL;
-  g_autoptr(GPtrArray) order = nv_ui_list (self->store, "labels_order");
+  GtkWidget *root = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0), *content = NULL, *row = NULL, *save = NULL;
+  GtkWidget *wave_row = gtk_list_box_row_new (), *note_row = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 4);
 
-  gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (scroller), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
-  gtk_widget_set_hexpand (scroller, TRUE);
-  gtk_widget_set_vexpand (scroller, TRUE);
-  gtk_widget_add_css_class (box, "nv-detail");
-  self->pick_hint = label_new (nv_ui (self->store, "app.choose"), "nv-sub");
-  gtk_widget_set_valign (self->pick_hint, GTK_ALIGN_CENTER);
-  gtk_widget_set_halign (self->pick_hint, GTK_ALIGN_CENTER);
-  gtk_widget_set_vexpand (self->pick_hint, TRUE);
-  self->detail_box = box;
-  gtk_widget_set_visible (box, FALSE);
+  gtk_widget_set_hexpand (root, TRUE);
+  self->pick_hint = neo_empty_new ("audio-input-microphone-symbolic", nv_ui (self->store, "app.choose"), NULL, NULL, NULL);
+  self->detail_page = neo_page_new ("", G_CALLBACK (on_back), self, &content);
+  self->back_btn = gtk_widget_get_first_child (neo_page_get_header (self->detail_page));
+  gtk_widget_set_vexpand (self->detail_page, TRUE);
+  gtk_widget_set_visible (self->detail_page, FALSE);
+  gtk_box_append (GTK_BOX (root), self->pick_hint);
+  gtk_box_append (GTK_BOX (root), self->detail_page);
 
-  self->d_title = label_new ("", "nv-title");
-  self->d_lines = gtk_box_new (GTK_ORIENTATION_VERTICAL, 2);
-  self->d_heard = label_new ("", "nv-heard");
+  self->facts = neo_group_new (content, NULL);
+
+  self->no_audio = neo_group_new (content, NULL);
+  neo_row_new (self->no_audio, "audio-volume-muted-symbolic", "grey", nv_ui (self->store, "detail.no_audio"),
+               nv_ui (self->store, "detail.no_audio_why"));
   self->wave = nv_wave_new ((int) nv_conf_int (self->store, "wave_height"),
                             (int) nv_conf_int (self->store, "handle_grab_px"));
-  self->no_audio = label_new (nv_ui (self->store, "detail.no_audio"), "nv-sub");
-  row = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 4);
-  self->play_btn = text_button (nv_ui (self->store, "detail.play"), G_CALLBACK (on_play), self);
-  self->trim_save = text_button (nv_ui (self->store, "detail.trim_save"), G_CALLBACK (on_trim_save), self);
-  self->trim_reset = text_button (nv_ui (self->store, "detail.trim_reset"), G_CALLBACK (on_trim_reset), self);
-  gtk_box_append (GTK_BOX (row), self->play_btn);
-  gtk_box_append (GTK_BOX (row), self->trim_save);
-  gtk_box_append (GTK_BOX (row), self->trim_reset);
+  self->clip_group = neo_group_new (content, NULL);
+  gtk_list_box_row_set_activatable (GTK_LIST_BOX_ROW (wave_row), FALSE);
+  gtk_list_box_row_set_child (GTK_LIST_BOX_ROW (wave_row), self->wave);
+  gtk_list_box_append (GTK_LIST_BOX (self->clip_group), wave_row);
+  self->play_row = neo_row_new (self->clip_group, "media-playback-start-symbolic", "green",
+                                nv_ui (self->store, "detail.play"), NULL);
+  neo_row_on_activate (self->play_row, on_play, self);
+  row = neo_row_new (self->clip_group, "edit-cut-symbolic", "blue", nv_ui (self->store, "detail.trim_save"), NULL);
+  neo_row_on_activate (row, on_trim_save, self);
+  row = neo_row_new (self->clip_group, "edit-undo-symbolic", "orange", nv_ui (self->store, "detail.trim_reset"), NULL);
+  neo_row_on_activate (row, on_trim_reset, self);
 
-  self->labels = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 6);
-  gtk_widget_add_css_class (self->labels, "nv-labels");
-  for (guint i = 0; i < order->len; i++)
-    {
-      g_autofree char *key = g_strdup_printf ("label.%s", (char *) order->pdata[i]);
-      GtkWidget *b = text_button (nv_ui (self->store, key), G_CALLBACK (on_label), self);
+  self->labels = chips_new (self, "labels_order", "label", G_CALLBACK (on_label));
+  gtk_box_append (GTK_BOX (content), self->labels);
 
-      g_object_set_data_full (G_OBJECT (b), "nv-id", g_strdup (order->pdata[i]), g_free);
-      gtk_widget_add_css_class (b, "nv-chip");
-      gtk_box_append (GTK_BOX (self->labels), b);
-    }
-  note_row = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 6);
   self->note = gtk_entry_new ();
   gtk_entry_set_placeholder_text (GTK_ENTRY (self->note), nv_ui (self->store, "detail.note"));
+  gtk_editable_set_width_chars (GTK_EDITABLE (self->note), 8);
+  gtk_widget_add_css_class (self->note, "neo-field");
   gtk_widget_set_hexpand (self->note, TRUE);
+  save = neo_text_button_new (nv_ui (self->store, "detail.note_save"));
+  g_signal_connect (save, "clicked", G_CALLBACK (on_note), self);
+  gtk_widget_add_css_class (note_row, "nv-note");
   gtk_box_append (GTK_BOX (note_row), self->note);
-  gtk_box_append (GTK_BOX (note_row), text_button (nv_ui (self->store, "detail.note_save"), G_CALLBACK (on_note), self));
+  gtk_box_append (GTK_BOX (note_row), save);
+  gtk_box_append (GTK_BOX (content), note_row);
 
-  gtk_box_append (GTK_BOX (box), self->d_title);
-  gtk_box_append (GTK_BOX (box), self->d_lines);
-  gtk_box_append (GTK_BOX (box), self->d_heard);
-  gtk_box_append (GTK_BOX (box), self->wave);
-  gtk_box_append (GTK_BOX (box), self->no_audio);
-  gtk_box_append (GTK_BOX (box), row);
-  gtk_box_append (GTK_BOX (box), self->labels);
-  gtk_box_append (GTK_BOX (box), note_row);
-  gtk_box_append (GTK_BOX (box), text_button (nv_ui (self->store, "detail.delete"), G_CALLBACK (on_delete), self));
-  gtk_box_append (GTK_BOX (outer), self->pick_hint);
-  gtk_box_append (GTK_BOX (outer), box);
-  gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (scroller), outer);
-  return scroller;
+  row = neo_row_new (neo_group_new (content, NULL), NULL, NULL, nv_ui (self->store, "detail.delete"), NULL);
+  gtk_widget_add_css_class (neo_row_get_title (row), "neo-danger");
+  neo_row_on_activate (row, on_delete, self);
+  return root;
 }
 
 static GtkWidget *
 list_page (Win *self)
 {
   GtkWidget *page = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *scroller = gtk_scrolled_window_new ();
-  GtkWidget *inner = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  GtkWidget *header = neo_header_new (nv_ui (self->store, "app.name"), TRUE);
+  GtkWidget *refresh = neo_icon_button_new ("view-refresh-symbolic");
+  GtkWidget *scroller = spongy_scroll_view_new ();
+  GtkWidget *column = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
   g_autoptr(GPtrArray) order = nv_ui_list (self->store, "filters_order");
 
-  self->status = label_new ("", "nv-status");
-  gtk_widget_set_visible (self->status, FALSE);
-  self->filters = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 4);
-  gtk_widget_add_css_class (self->filters, "nv-filters");
-  for (guint i = 0; i < order->len; i++)
-    {
-      g_autofree char *key = g_strdup_printf ("filters.%s", (char *) order->pdata[i]);
-      GtkWidget *b = text_button (nv_ui (self->store, key), G_CALLBACK (on_filter), self);
+  gtk_accessible_update_property (GTK_ACCESSIBLE (refresh), GTK_ACCESSIBLE_PROPERTY_LABEL,
+                                  nv_ui (self->store, "app.refresh"), -1);
+  g_signal_connect_swapped (refresh, "clicked", G_CALLBACK (load), self);
+  gtk_box_append (GTK_BOX (header), refresh);
 
-      g_object_set_data_full (G_OBJECT (b), "nv-id", g_strdup (order->pdata[i]), g_free);
-      gtk_widget_add_css_class (b, "nv-chip");
-      if (i == 0)
-        {
-          gtk_widget_add_css_class (b, "nv-on");
-          self->filter = g_strdup (order->pdata[i]);
-        }
-      gtk_box_append (GTK_BOX (self->filters), b);
-    }
-  self->rows = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_add_css_class (self->rows, "nv-card");
-  self->empty = label_new (nv_ui (self->store, "app.empty"), "nv-sub");
-  gtk_widget_add_css_class (self->empty, "nv-empty");
+  self->filters = chips_new (self, "filters_order", "filters", G_CALLBACK (on_filter));
+  if (order->len)
+    self->filter = g_strdup (order->pdata[0]);
+  chips_choose (self->filters, self->filter);
+
+  self->status = gtk_label_new (NULL);
+  gtk_label_set_xalign (GTK_LABEL (self->status), 0);
+  gtk_label_set_wrap (GTK_LABEL (self->status), TRUE);
+  gtk_widget_add_css_class (self->status, "neo-note");
+  gtk_widget_set_visible (self->status, FALSE);
+  self->empty = neo_empty_new ("audio-input-microphone-symbolic", nv_ui (self->store, "app.empty"), NULL, NULL, NULL);
   gtk_widget_set_visible (self->empty, FALSE);
-  gtk_box_append (GTK_BOX (inner), self->status);
-  gtk_box_append (GTK_BOX (inner), self->empty);
-  gtk_box_append (GTK_BOX (inner), self->rows);
-  gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (scroller), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
-  gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (scroller), inner);
+  gtk_widget_add_css_class (column, "neo-column");
+  gtk_box_append (GTK_BOX (column), self->status);
+  self->rows = neo_group_new (column, NULL);
+  gtk_box_append (GTK_BOX (column), self->empty);
+  spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (scroller), column);
   gtk_widget_set_vexpand (scroller, TRUE);
+  gtk_box_append (GTK_BOX (page), header);
   gtk_box_append (GTK_BOX (page), self->filters);
   gtk_box_append (GTK_BOX (page), scroller);
   return page;
@@ -770,13 +762,12 @@ GtkWidget *
 nv_window_new (GtkApplication *app, NvStore *store)
 {
   Win *self = g_new0 (Win, 1);
-  GtkWidget *window = neo_window_new (app), *bar = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 2), *refresh = NULL;
+  GtkWidget *window = neo_window_new (app);
   GtkEventController *keys = gtk_shortcut_controller_new ();
   GtkOverlay *overlay = NULL;
 
   self->store = store;
   self->win = GTK_WINDOW (window);
-  gtk_widget_add_css_class (window, "nv");
   g_object_set_data_full (G_OBJECT (window), "nv-win", self, (GDestroyNotify) win_free);
   g_signal_connect (window, "realize", G_CALLBACK (on_realize), self);
   gtk_shortcut_controller_add_shortcut (
@@ -786,35 +777,16 @@ nv_window_new (GtkApplication *app, NvStore *store)
                       gtk_callback_action_new (on_back_action, self, NULL)));
   gtk_widget_add_controller (window, keys);
 
-  gtk_widget_add_css_class (bar, "neo-app-bar");
-  self->back_btn = neo_icon_button_new ("go-previous-symbolic");
-  /* named as the shell's Back gesture looks for it: GTK's own translation of "Back" */
-  gtk_accessible_update_property (GTK_ACCESSIBLE (self->back_btn), GTK_ACCESSIBLE_PROPERTY_LABEL,
-                                  g_dgettext ("gtk40", "Back"), -1);
-  g_signal_connect (self->back_btn, "clicked", G_CALLBACK (on_back), self);
-  self->title = label_new (nv_ui (store, "app.name"), "neo-app-bar-title");
-  gtk_widget_set_hexpand (self->title, TRUE);
-  refresh = neo_icon_button_new ("view-refresh-symbolic");
-  g_signal_connect_swapped (refresh, "clicked", G_CALLBACK (load), self);
-  gtk_box_append (GTK_BOX (bar), self->back_btn);
-  gtk_box_append (GTK_BOX (bar), self->title);
-  gtk_box_append (GTK_BOX (bar), refresh);
-
   self->list_root = list_page (self);
   self->detail_root = detail_page (self);
   self->snackbar = neo_snackbar_new ();
   self->stack = gtk_stack_new ();
-  gtk_widget_set_vexpand (self->stack, TRUE);
+  gtk_widget_set_hexpand (self->stack, TRUE);
   self->side = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
   gtk_widget_set_size_request (self->side, (int) nv_conf_int (store, "list_width"), -1);
-  gtk_widget_add_css_class (self->side, "nv-side");
-  self->body = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  gtk_widget_set_vexpand (self->body, TRUE);
-  gtk_box_append (GTK_BOX (self->body), self->side);
-  gtk_box_append (GTK_BOX (self->body), self->stack);
-  self->box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_box_append (GTK_BOX (self->box), bar);
-  gtk_box_append (GTK_BOX (self->box), self->body);
+  self->box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
+  gtk_box_append (GTK_BOX (self->box), self->side);
+  gtk_box_append (GTK_BOX (self->box), self->stack);
   neo_window_set_content (self->win, self->box);
   overlay = neo_window_get_overlay (self->box);
   if (overlay)

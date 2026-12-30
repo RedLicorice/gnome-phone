@@ -306,7 +306,7 @@ ct_window_push (GtkWidget *window, GtkWidget *page)
 {
   Shell *shell = shell_of (window);
 
-  ct_popup_dismiss (window);
+  neo_menu_dismiss (window);
   /* a page opens with nothing focused, as an activity does unless it asks (no keyboard coming up uninvited) */
   gtk_window_set_focus (GTK_WINDOW (shell->window), NULL);
   pager_push (shell->pager, page);
@@ -317,7 +317,7 @@ ct_window_pop (GtkWidget *window, GtkWidget *page)
 {
   Shell *shell = shell_of (window);
 
-  ct_popup_dismiss (window);
+  neo_menu_dismiss (window);
   gtk_window_set_focus (GTK_WINDOW (shell->window), NULL);
   pager_pop (shell->pager, page);
 }
@@ -411,19 +411,15 @@ static GtkWidget *
 make_toast (Shell *shell)
 {
   GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *icon = gtk_image_new_from_icon_name ("de.yesman.Contacts");
 
-  gtk_image_set_pixel_size (GTK_IMAGE (icon), 24);
-  gtk_widget_add_css_class (icon, "ct-toast-icon");
-  gtk_box_append (GTK_BOX (box), icon);
   shell->toast_label = gtk_label_new (NULL);
   gtk_label_set_wrap (GTK_LABEL (shell->toast_label), TRUE);
   gtk_label_set_lines (GTK_LABEL (shell->toast_label), 2);
   gtk_label_set_ellipsize (GTK_LABEL (shell->toast_label), PANGO_ELLIPSIZE_END);
   gtk_label_set_max_width_chars (GTK_LABEL (shell->toast_label), 30);
   gtk_label_set_xalign (GTK_LABEL (shell->toast_label), 0);
-  gtk_widget_add_css_class (shell->toast_label, "ct-toast-text");
   gtk_box_append (GTK_BOX (box), shell->toast_label);
+  gtk_widget_add_css_class (box, "neo-toast");
   gtk_widget_add_css_class (box, "ct-toast");
   gtk_widget_set_halign (box, GTK_ALIGN_CENTER);
   gtk_widget_set_valign (box, GTK_ALIGN_END);
@@ -456,7 +452,7 @@ on_escape (GtkWidget *widget, GVariant *args, gpointer data)
   Shell *shell = data;
   GtkWidget *top = pager_top (shell->pager);
 
-  if (ct_popup_dismiss (shell->window))
+  if (neo_menu_dismiss (shell->window))
     return TRUE;
   if (top != shell->people)
     ct_page_back (CT_PAGE (top));
@@ -494,10 +490,7 @@ ct_window_new (GtkApplication *app, CtStore *store, GSettings *settings)
 
   shell->pager = g_object_new (CT_TYPE_PAGER, NULL);
   gtk_overlay_set_child (GTK_OVERLAY (root), GTK_WIDGET (shell->pager));
-  /* the snackbar is edge to edge: the legacy design_layout_snackbar on a phone (§7.8) */
   shell->snackbar = neo_snackbar_new ();
-  neo_snackbar_set_margin (NEO_SNACKBAR (shell->snackbar), 0);
-  gtk_widget_add_css_class (shell->snackbar, "ct-snackbar");
   gtk_overlay_add_overlay (GTK_OVERLAY (root), shell->snackbar);
   gtk_overlay_add_overlay (GTK_OVERLAY (root), make_toast (shell));
   neo_window_set_content (GTK_WINDOW (window), root);

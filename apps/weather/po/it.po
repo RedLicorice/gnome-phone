@@ -167,11 +167,6 @@ msgstr "Ieri"
 msgid "Today"
 msgstr "Oggi"
 
-#: src/main.c:538
-#, c-format
-msgid "Sunset %s"
-msgstr "Tramonto %s"
-
 #: src/main.c:542
 #, c-format
 msgid "%.0f km/h"
@@ -210,10 +205,6 @@ msgstr "Nessuna risposta"
 msgid "Check the network and try again."
 msgstr "Controlla la rete e riprova."
 
-#: src/main.c:1017
-msgid "OK"
-msgstr "OK"
-
 #: src/main.c:1065
 msgid "No city found."
 msgstr "Nessuna città trovata."
@@ -225,10 +216,6 @@ msgstr "Scrivi il nome di una città."
 #: src/main.c:1095
 msgid "Searching…"
 msgstr "Ricerca in corso…"
-
-#: src/main.c:1112
-msgid "Location"
-msgstr "Posizione"
 
 #: src/main.c:1124
 msgid "Search for a city"
@@ -245,6 +232,18 @@ msgstr "Richiede la Posizione attiva nelle Impostazioni"
 #: src/main.c:1265
 msgid "Finding where you are…"
 msgstr "Ricerca della tua posizione…"
+
+#: src/main.c
+msgid "Try again"
+msgstr "Riprova"
+
+#: src/main.c
+msgid "Refresh"
+msgstr "Aggiorna"
+
+#: src/main.c
+msgid "No city yet"
+msgstr "Ancora nessuna città"
 
 #~ msgid ""
 #~ "No location. Choose a city, or turn on Location in Settings and tap "

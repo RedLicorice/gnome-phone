@@ -1,7 +1,7 @@
 #!/usr/bin/python3 -I
 """gen_app_overrides.py OUTDIR APPDIR...: the theme looks for the apps that carry their own palette (Messaging,
-Dialer, Contacts, Calendar ...), as one sheet, OUTDIR/neo-look-apps.css, for every look (Vetro, AMOLED nero and the
-four Rinascimento variants).
+Dialer, Contacts, Calendar ...), as one sheet, OUTDIR/neo-look-apps.css, for every look (the stock one by day and by
+night, Vetro, AMOLED nero and the four Rinascimento variants).
 
 A Neo app in a theme look reads like Neo Settings in that look: its pages show the window's look (the glass and its
 washes, the Renaissance marble), the parts libneo's look language names (neo-look.css: cards, list slices, badges,
@@ -20,7 +20,8 @@ write. For every CSS rule of the given apps that names a colour, a family or a w
            the type's own (400, 500, 700), as Settings sets them
 Colours are read in every syntax the apps use: #rrggbb, rgb(), rgba() and the CSS named colours. Alpha is kept.
 
-The looks' values for the contrast check are read from OUTDIR/neo-looks.h (gen_looks.py, from palette.json).
+The looks' values for the contrast check are read from OUTDIR/neo-looks.h (gen_looks.py, from palette.json) and
+OUTDIR/neo-looks-stock.h.
 libneo's neo_theme_map_rgba and neo_theme_map_ink (neo-style.c) map the colours apps draw in C the same way.
 
 Run by debian/rules before libneo is built, so the sheet follows every change to an app's CSS.
@@ -50,6 +51,7 @@ BARS = re.compile(r"bar\b|bar[-.:\s]|tabs|toolbar|header|band", re.I)
 WEIGHTS = {"700": "400", "800": "500", "900": "700", "bold": "normal", "bolder": "normal"}
 TARGET = 4.5                                     # WCAG AA for body text
 RULE = re.compile(r"([^{}@]+)\{([^{}]*)\}", re.S)
+AT_LINE = re.compile(r"@(?:define-color|import|charset)\b[^;]*;")
 TOKEN = re.compile(r"^(?:alpha\(@(\w+), ([\d.]+)\)|@(\w+))$")
 
 
@@ -102,10 +104,10 @@ def named(name, alpha):
 
 # ---- the looks, for the contrast check: each look's tokens as (rgb, alpha), and the plates its pages sit on
 
-def read_looks(path):
-    text = open(path).read()
+def read_looks(*paths):
+    text = "\n".join(open(path).read() for path in paths)
     looks = {}
-    for m in re.finditer(r'\{ "(\w+)", (TRUE|FALSE),(.*?)\n    (NULL|"[^\n]*") \},', text, re.S):
+    for m in re.finditer(r'\{ "([\w-]+)", (TRUE|FALSE),(.*?)\n    (NULL|"[^\n]*") \},', text, re.S):
         lid, body = m.group(1), m.group(3)
         roles = {k.lower(): parse_hex(v) for k, v in re.findall(r"\[NEO_(\w+)\] = 0x([0-9a-f]{6})", body)}
         extras = {k: parse_hex(v) for v, k in re.findall(r"0x([0-9a-f]{6}), /\* (\w+) \*/", body)}
@@ -117,13 +119,17 @@ def read_looks(path):
             t.update({"neo_t_pane": ((255, 255, 255), 0.08), "neo_t_float": glass["float"],
                       "neo_t_stroke": glass["stroke"]})
             plates = [glass["bg"][0]]
+        elif lid.startswith("stock"):
+            t.update({"neo_t_pane": card_a, "neo_t_float": (roles["surface_container_highest"], 1),
+                      "neo_t_stroke": (extras["line"], 0.10)})
+            plates = [roles["surface"]]
         else:
             t.update({"neo_t_pane": card_a, "neo_t_float": (roles["surface_container_highest"], 1),
                       "neo_t_stroke": (extras["silver"], 0.30)})
             plates = [extras["wall_a"], extras["wall_b"]]
         looks[lid] = (t, plates)
     if not looks:
-        sys.exit("gen_app_overrides: no looks in %s" % path)
+        sys.exit("gen_app_overrides: no looks in %s" % ", ".join(paths))
     return looks
 
 
@@ -268,6 +274,7 @@ def sheet(dirs, looks):
             if path.endswith(SKIP):
                 continue
             text = re.sub(r"/\*.*?\*/", "", open(path).read(), flags=re.S)
+            text = AT_LINE.sub("", text)                         # else it would become part of the next selector
             if re.search(r"\.[\w-]+-glass\b", text):
                 continue                                         # an app that draws the theme looks itself
             lines.append(f"/* {os.path.relpath(path, os.path.dirname(d))} */")
@@ -317,7 +324,7 @@ def sheet(dirs, looks):
 
 def main():
     out, dirs = sys.argv[1], sys.argv[2:]
-    looks = read_looks(os.path.join(out, "neo-looks.h"))
+    looks = read_looks(*(os.path.join(out, f) for f in ("neo-looks.h", "neo-looks-stock.h")))
     path = os.path.join(out, "neo-look-apps.css")
     lines = sheet(dirs, looks)
     open(path, "w").write("\n".join(lines) + "\n")

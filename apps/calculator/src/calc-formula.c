@@ -7,7 +7,6 @@
 
 #define LONG_PRESS_MS      400          /* ViewConfiguration.getLongPressTimeout () */
 #define SIZE_CHANGE_MS     400          /* config_mediumAnimTime */
-#define UNPROCESSED_COLOR  0xff0000     /* Color.RED */
 
 struct _CalcFormula {
   GtkWidget       parent;
@@ -52,7 +51,7 @@ static void
 ensure_layout (CalcFormula *self)
 {
   if (!self->layout) {
-    self->layout = calc_text_layout (GTK_WIDGET (self), "", self->size, CALC_WEIGHT_REGULAR);
+    self->layout = calc_text_layout (GTK_WIDGET (self), "", self->size);
     self->layout_dirty = TRUE;
   }
   if (self->layout_dirty) {
@@ -60,8 +59,8 @@ ensure_layout (CalcFormula *self)
 
     pango_attr_list_insert (attrs, pango_attr_font_features_new ("tnum, cv03, cv04"));
     if (self->text && self->text[self->processed_len]) {
-      PangoAttribute *red = pango_attr_foreground_new ((UNPROCESSED_COLOR >> 16) * 257, ((UNPROCESSED_COLOR >> 8) & 0xff) * 257,
-                                                       (UNPROCESSED_COLOR & 0xff) * 257);
+      GdkRGBA error = neo_color (NEO_ERROR);
+      PangoAttribute *red = pango_attr_foreground_new (error.red * 65535, error.green * 65535, error.blue * 65535);
       red->start_index = self->processed_len;
       pango_attr_list_insert (attrs, red);
     }
@@ -71,7 +70,7 @@ ensure_layout (CalcFormula *self)
     self->layout_dirty = FALSE;
   }
   if (self->layout_size != self->size) {
-    calc_text_set_size (self->layout, self->size, CALC_WEIGHT_REGULAR);
+    calc_text_set_size (self->layout, self->size);
     self->layout_size = self->size;
   }
 }
@@ -104,11 +103,11 @@ calc_formula_get_variable_text_size (CalcFormula *self, const char *text)
 
   if (self->width_constraint < 0 || self->max_size <= self->min_size)
     return self->size;
-  probe = calc_text_layout (GTK_WIDGET (self), text ? text : "", self->min_size, CALC_WEIGHT_REGULAR);
+  probe = calc_text_layout (GTK_WIDGET (self), text ? text : "", self->min_size);
   while (last_fit < self->max_size) {
     double size = MIN (last_fit + self->step, self->max_size);
 
-    calc_text_set_size (probe, size, CALC_WEIGHT_REGULAR);
+    calc_text_set_size (probe, size);
     if (calc_text_width (probe) > self->width_constraint)
       break;
     last_fit = size;

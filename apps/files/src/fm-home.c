@@ -1,7 +1,6 @@
 /* Home (fm-home.h). */
 #include "fm-home.h"
 #include "fm-icon.h"
-#include "fm-ui.h"
 #include "fm-util.h"
 
 #include <glib/gi18n.h>
@@ -10,19 +9,15 @@
 
 struct _FmHome {
   FmShell *shell;
-  GtkWidget *scroll, *grid;
+  GtkWidget *scroll, *column;
   GCancellable *cancellable;
 };
 
-typedef enum {
-  TILE_FOLDER,                  /* a folder or a medium: browse it */
-  TILE_REMOTE,                  /* the Remote page */
-} TileKind;
-
 static void
-on_tile (NeoPressable *tile, FmHome *home)
+on_place (GtkWidget *row, gpointer data)
 {
-  GFile *location = g_object_get_data (G_OBJECT (tile), "fm-file");
+  FmHome *home = data;
+  GFile *location = g_object_get_data (G_OBJECT (row), "fm-file");
 
   if (location)
     fm_shell_open_location (home->shell, location);
@@ -33,7 +28,7 @@ on_tile (NeoPressable *tile, FmHome *home)
 static void
 on_free_space (GObject *source, GAsyncResult *result, gpointer data)
 {
-  GtkWidget *info = data;
+  GtkWidget *row = data;
   g_autoptr(GFileInfo) fs = g_file_query_filesystem_info_finish (G_FILE (source), result, NULL);
 
   if (fs && g_file_info_has_attribute (fs, G_FILE_ATTRIBUTE_FILESYSTEM_FREE))
@@ -41,9 +36,9 @@ on_free_space (GObject *source, GAsyncResult *result, gpointer data)
       g_autofree char *size = fm_format_size (g_file_info_get_attribute_uint64 (fs, G_FILE_ATTRIBUTE_FILESYSTEM_FREE));
       g_autofree char *text = g_strdup_printf (_("%s free"), size);
 
-      gtk_label_set_text (GTK_LABEL (info), text);
+      neo_row_set_sub (row, text);
     }
-  g_object_unref (info);
+  g_object_unref (row);
 }
 
 /* the count of a folder's items, or the Recycle Bin's size, in a worker */
@@ -90,19 +85,18 @@ measure_thread (GTask *task, gpointer source, gpointer data, GCancellable *cance
 static void
 on_measured (GObject *source, GAsyncResult *result, gpointer data)
 {
-  GtkWidget *info = data;
+  GtkWidget *row = data;
   g_autofree char *text = g_task_propagate_pointer (G_TASK (result), NULL);
 
-  if (text)
-    gtk_label_set_text (GTK_LABEL (info), text);
-  g_object_unref (info);
+  neo_row_set_sub (row, text);  /* not known: no line */
+  g_object_unref (row);
 }
 
 static void
-measure (FmHome *home, GtkWidget *info, GFile *file, gboolean size)
+measure (FmHome *home, GtkWidget *row, GFile *file, gboolean size)
 {
   Measure *job = g_new0 (Measure, 1);
-  g_autoptr(GTask) task = g_task_new (NULL, home->cancellable, on_measured, g_object_ref (info));
+  g_autoptr(GTask) task = g_task_new (NULL, home->cancellable, on_measured, g_object_ref (row));
 
   job->file = g_object_ref (file);
   job->size = size;
@@ -111,37 +105,23 @@ measure (FmHome *home, GtkWidget *info, GFile *file, gboolean size)
   g_task_run_in_thread (task, measure_thread);
 }
 
-/* desktop_item: the 64 dp icon, the name (16 sp) and the info line (12 sp), centred, 5 dp padding */
+/* a place's row; the line under its name comes later (the free space, a count), its room kept */
 static GtkWidget *
-tile (FmHome *home, FmGlyph glyph, const char *name, GFile *location, GtkWidget **info_out)
+place_row (FmHome *home, GtkWidget *group, FmGlyph glyph, const char *name, GFile *location)
 {
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *icon = fm_icon_new (glyph, 64);
-  GtkWidget *label = fm_label (name, "fm-tile-name", 16, FALSE);
-  GtkWidget *info = fm_label (" ", "fm-tile-info", 12, FALSE);
-  GtkWidget *pressable;
-  GdkRGBA ripple = fm_rgba (FM_C_RIPPLE);
+  GtkWidget *row = neo_row_new (group, fm_glyph_icon (glyph), fm_glyph_tint (glyph), name, " ");
 
-  gtk_label_set_xalign (GTK_LABEL (label), 0.5f);
-  gtk_label_set_xalign (GTK_LABEL (info), 0.5f);
-  gtk_widget_set_halign (icon, GTK_ALIGN_CENTER);
-  gtk_box_append (GTK_BOX (box), icon);
-  gtk_box_append (GTK_BOX (box), label);
-  gtk_box_append (GTK_BOX (box), info);
-  pressable = neo_pressable_new (box);
-  gtk_widget_add_css_class (pressable, "fm-tile");
-  neo_pressable_set_ripple (NEO_PRESSABLE (pressable), NEO_RIPPLE_BOUNDED, 2);
-  neo_pressable_set_ripple_color (NEO_PRESSABLE (pressable), &ripple);
   if (location)
-    g_object_set_data_full (G_OBJECT (pressable), "fm-file", g_object_ref (location), g_object_unref);
-  g_signal_connect (pressable, "clicked", G_CALLBACK (on_tile), home);
-  gtk_accessible_update_property (GTK_ACCESSIBLE (pressable), GTK_ACCESSIBLE_PROPERTY_LABEL, name, -1);
-  gtk_flow_box_append (GTK_FLOW_BOX (home->grid), pressable);
-  /* the flow box's own child takes no focus or highlight: the tile is the pressable */
-  gtk_widget_set_focusable (gtk_widget_get_parent (pressable), FALSE);
-  if (info_out)
-    *info_out = info;
-  return pressable;
+    g_object_set_data_full (G_OBJECT (row), "fm-file", g_object_ref (location), g_object_unref);
+  neo_row_on_activate (row, on_place, home);
+  return row;
+}
+
+static void
+storage_row (FmHome *home, GtkWidget *group, FmGlyph glyph, const char *name, GFile *location)
+{
+  g_file_query_filesystem_info_async (location, G_FILE_ATTRIBUTE_FILESYSTEM_FREE, G_PRIORITY_LOW, home->cancellable,
+                                      on_free_space, g_object_ref (place_row (home, group, glyph, name, location)));
 }
 
 void
@@ -163,17 +143,17 @@ fm_home_refresh (FmHome *home)
   g_autoptr(GFile) trash = g_file_new_for_uri ("trash:///");
   g_autoptr(GFile) network = g_file_new_for_uri ("network:///");
   GList *mounts = fm_shell_mounts (home->shell);
-  GtkWidget *info;
+  GtkWidget *child, *group = NULL;
 
   if (home->cancellable)
     g_cancellable_cancel (home->cancellable);
   g_clear_object (&home->cancellable);
   home->cancellable = g_cancellable_new ();
-  gtk_flow_box_remove_all (GTK_FLOW_BOX (home->grid));
+  while ((child = gtk_widget_get_first_child (home->column)))
+    gtk_box_remove (GTK_BOX (home->column), child);
 
-  tile (home, FM_GLYPH_STORAGE, _("Main storage"), home_dir, &info);
-  g_file_query_filesystem_info_async (home_dir, G_FILE_ATTRIBUTE_FILESYSTEM_FREE, G_PRIORITY_LOW, home->cancellable,
-                                      on_free_space, g_object_ref (info));
+  group = neo_group_new (home->column, NULL);
+  storage_row (home, group, FM_GLYPH_STORAGE, _("Main storage"), home_dir);
   for (GList *l = mounts; l; l = l->next)
     {
       g_autoptr(GFile) root = NULL;
@@ -184,12 +164,11 @@ fm_home_refresh (FmHome *home)
         continue;
       root = g_mount_get_root (l->data);
       label = fm_mount_label (l->data, &glyph);
-      tile (home, glyph, label, root, &info);
-      g_file_query_filesystem_info_async (root, G_FILE_ATTRIBUTE_FILESYSTEM_FREE, G_PRIORITY_LOW, home->cancellable,
-                                          on_free_space, g_object_ref (info));
+      storage_row (home, group, glyph, label, root);
     }
   g_list_free_full (mounts, g_object_unref);
   /* the XDG folders that exist (and are not $HOME itself, as an unset one is) */
+  group = NULL;
   for (guint i = 0; i < G_N_ELEMENTS (folders); i++)
     {
       const char *path = g_get_user_special_dir (folders[i].dir);
@@ -197,22 +176,21 @@ fm_home_refresh (FmHome *home)
 
       if (!path || g_str_equal (path, g_get_home_dir ()) || !g_file_test (path, G_FILE_TEST_IS_DIR))
         continue;
+      if (!group)
+        group = neo_group_new (home->column, NULL);
       folder = g_file_new_for_path (path);
-      tile (home, folders[i].glyph, _(folders[i].name), folder, &info);
-      measure (home, info, folder, FALSE);
+      measure (home, place_row (home, group, folders[i].glyph, _(folders[i].name), folder), folder, FALSE);
     }
-  tile (home, FM_GLYPH_RECENT, _("Recent files"), recent, &info);
-  measure (home, info, recent, FALSE);
-  tile (home, FM_GLYPH_TRASH, _("Recycle Bin"), trash, &info);
-  measure (home, info, trash, TRUE);
-  tile (home, FM_GLYPH_REMOTE, _("Remote"), NULL, &info);
-  if (home->shell->remotes->len)
-    {
-      g_autofree char *count = fm_format_items ((int) home->shell->remotes->len);
+  group = neo_group_new (home->column, NULL);
+  measure (home, place_row (home, group, FM_GLYPH_RECENT, _("Recent files"), recent), recent, FALSE);
+  measure (home, place_row (home, group, FM_GLYPH_TRASH, _("Recycle Bin"), trash), trash, TRUE);
+  group = neo_group_new (home->column, NULL);
+  {
+    g_autofree char *count = home->shell->remotes->len ? fm_format_items ((int) home->shell->remotes->len) : NULL;
 
-      gtk_label_set_text (GTK_LABEL (info), count);
-    }
-  tile (home, FM_GLYPH_NETWORK, _("Local Network"), network, NULL);
+    neo_row_set_sub (place_row (home, group, FM_GLYPH_REMOTE, _("Remote"), NULL), count);
+  }
+  neo_row_set_sub (place_row (home, group, FM_GLYPH_NETWORK, _("Local network"), network), NULL);
 }
 
 FmHome *
@@ -221,20 +199,10 @@ fm_home_new (FmShell *shell)
   FmHome *home = g_new0 (FmHome, 1);
 
   home->shell = shell;
-  home->grid = gtk_flow_box_new ();
-  gtk_flow_box_set_selection_mode (GTK_FLOW_BOX (home->grid), GTK_SELECTION_NONE);
-  gtk_flow_box_set_homogeneous (GTK_FLOW_BOX (home->grid), TRUE);
-  /* desktop_grid_column_width 96 dp, stretched: three columns on a 360 dp phone */
-  gtk_flow_box_set_min_children_per_line (GTK_FLOW_BOX (home->grid), 3);
-  gtk_flow_box_set_max_children_per_line (GTK_FLOW_BOX (home->grid), 8);
-  gtk_flow_box_set_column_spacing (GTK_FLOW_BOX (home->grid), 4);
-  gtk_flow_box_set_row_spacing (GTK_FLOW_BOX (home->grid), 5);
-  gtk_flow_box_set_activate_on_single_click (GTK_FLOW_BOX (home->grid), FALSE);
-  gtk_widget_set_valign (home->grid, GTK_ALIGN_START);
-  gtk_widget_add_css_class (home->grid, "fm-home-grid");
+  home->column = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  gtk_widget_add_css_class (home->column, "neo-column");
   home->scroll = spongy_scroll_view_new ();
-  spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (home->scroll), home->grid);
-  gtk_widget_add_css_class (home->scroll, "fm-home");
+  spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (home->scroll), home->column);
   return home;
 }
 

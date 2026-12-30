@@ -10,6 +10,10 @@
 #define CONNECT_WAIT_SECONDS 30         /* e_cal_client_connect: how long a backend may take to come online */
 #define CHANGED_DELAY_MS 250            /* a burst of view notifications (a sync, an import) is one "changed" */
 
+/* The worker threads' turns. libical-glib and e-d-s's own expansion of a calendar share the time zones' objects and count
+ * their references without a lock: two calendars read at once corrupted the heap. */
+static GMutex libical;
+
 /* one calendar's connection */
 typedef struct {
   CalStore *store;                      /* not a reference: the store frees its connections */
@@ -833,6 +837,7 @@ on_instance (ICalComponent *icomp, ICalTime *start, ICalTime *end, gpointer data
 static void
 read_thread (GTask *task, gpointer source, gpointer data, GCancellable *cancellable)
 {
+  G_MUTEX_AUTO_LOCK (&libical, locked);
   Reading *reading = data;
 
   reading->events = g_ptr_array_new_with_free_func ((GDestroyNotify) cal_event_unref);
@@ -1007,6 +1012,7 @@ on_found_instance (ICalComponent *icomp, ICalTime *start, ICalTime *end, gpointe
 static void
 find_thread (GTask *task, gpointer source, gpointer data, GCancellable *cancellable)
 {
+  G_MUTEX_AUTO_LOCK (&libical, locked);
   Finding *finding = data;
 
   /* a year either way: an event moved by its editor is still found */
@@ -1390,6 +1396,7 @@ create (ECalClient *client, ECalComponent *comp, CalEvent *original, CalEvent *e
 static void
 save_thread (GTask *task, gpointer source, gpointer data, GCancellable *cancellable)
 {
+  G_MUTEX_AUTO_LOCK (&libical, locked);
   Writing *w = data;
   CalEvent *original = w->original, *edited = w->edited;
   g_autoptr(GError) error = NULL;
@@ -1550,6 +1557,7 @@ cal_store_save_finish (CalStore *self, GAsyncResult *result, GError **error)
 static void
 delete_thread (GTask *task, gpointer source, gpointer data, GCancellable *cancellable)
 {
+  G_MUTEX_AUTO_LOCK (&libical, locked);
   Writing *w = data;
   CalEvent *event = w->original;
   g_autoptr(GError) error = NULL;

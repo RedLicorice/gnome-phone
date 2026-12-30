@@ -2,12 +2,11 @@
  * Grid), in a SpongyScrollView, the filter of the search bar, selection mode with its check column, thumbnails
  * decoded in a worker, and the message that takes the list's place ("Empty folder", "No results", an error).
  *
- * A row: the 44 dp icon 8 dp in, the name (18 sp #dbdbdb, wrapping) from 60 dp, under it the count or size (left)
- * and the date (right) in 14 sp #a7a7a7, and for a search result or a Recycle Bin item the folder it is (or was) in.
- * A 1 dp #272727 line under each.
+ * A row is a slice of one card: the badge or the thumbnail, the name (wrapping), under it the count or size and the date,
+ * and for a search result or a Recycle Bin item the folder it is (or was) in.
  *
- * A tile (File Manager+'s filegrid_item): the 64 dp icon and under it the name, 14 sp, centred, at most two lines;
- * the columns at least 66 dp + 2 dp apart, as many as fit (five on a 360 dp phone), stretched to the width. */
+ * A tile is a small card: the badge or the thumbnail and under it the name, centred, at most two lines; as many columns
+ * as fit (three on a 360 dp phone), stretched to the width. */
 #pragma once
 
 #include <gtk/gtk.h>
@@ -27,8 +26,8 @@ void        fm_list_append_items       (FmList *self, GPtrArray *items);
 GListModel *fm_list_get_items          (FmList *self);
 /* the search bar's text: only the rows whose names hold it show; NULL or "" for all */
 void        fm_list_set_filter         (FmList *self, const char *text);
-/* a message in the list's place, or NULL for the list */
-void        fm_list_set_message        (FmList *self, const char *message);
+/* the empty page in the list's place: @message under @icon's badge, or NULL for the list */
+void        fm_list_set_message        (FmList *self, const char *icon, const char *message);
 void        fm_list_set_show_thumbnails (FmList *self, gboolean show);
 /* tiles (TRUE) or rows */
 void        fm_list_set_grid           (FmList *self, gboolean grid);

@@ -1,7 +1,8 @@
 /* NeoNavBar: Material 3's bottom navigation bar (BottomNavigationView, labelVisibilityMode labeled).
  *
- * 80 dp tall in surfaceContainerHighest, the items in equal columns. The selected item has a 64 x 32 dp pill in
- * secondaryContainer behind its 24 dp icon, and its icon and label in primary; the others are white at 50 %.
+ * 80 dp tall on the window's own ground, under a hairline, the items in equal columns. The selected item has a 64 x 32
+ * dp pill behind its 24 dp icon in what the look shows for "on" (gold glass, Rinascimento's gold rule, the stock
+ * accent's soft fill), and its icon and label in full ink; the others are in the dim one. An item can carry a count.
  * A tap selects an item and emits "selected" (its index); there is no swipe between tabs. */
 #pragma once
 
@@ -18,6 +19,10 @@ int        neo_nav_bar_append       (NeoNavBar *self, const char *icon_name, con
 /* selects without emitting "selected" and without the indicator's animation */
 void       neo_nav_bar_set_selected (NeoNavBar *self, int index);
 int        neo_nav_bar_get_selected (NeoNavBar *self);
+/* the filled icon an item shows while it is selected (its own otherwise) */
+void       neo_nav_bar_set_selected_icon (NeoNavBar *self, int index, const char *icon_name);
+/* a count over the item's icon (new missed calls); 0 hides it */
+void       neo_nav_bar_set_count    (NeoNavBar *self, int index, guint count);
 /* the rail: the items stacked down the start edge (Material 3's NavigationRail, for a landscape window); FALSE: the
  * bottom bar again. The items, the selection and the signal stay the same. */
 void       neo_nav_bar_set_rail     (NeoNavBar *self, gboolean rail);

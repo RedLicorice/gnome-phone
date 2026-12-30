@@ -1,5 +1,5 @@
-/* Compass: which way the phone points, on a drawn compass rose, and where you are. The C port of the GJS
- * de.yesman.Compass (yesman gnome/compass), same dial.
+/* Compass: which way the phone points, on a drawn compass rose, and where you are. The dial is the GJS
+ * de.yesman.Compass's (yesman gnome/compass), in the look's colours and type; the page is libneo's.
  *
  * The heading comes from iio-sensor-proxy (net.hadess.SensorProxy.Compass, fed by the sensor hub's
  * bcm4775-compass); the dial turns so its N points at magnetic north. The position comes from GeoClue.
@@ -8,10 +8,10 @@
  * DSP and CPU wakeups a second) and the GPS is let go. iio-sensor-proxy crashes on a quick claim / release / claim
  * of the compass, so the sensor is released only after 3 s in the background, and coming back within that time
  * keeps it. */
-#include <adwaita.h>
 #include <glib/gi18n.h>
 #include <locale.h>
 #include <math.h>
+#include <neo.h>
 
 #define APP_ID      "de.yesman.Compass"
 #define SENSOR_BUS  "net.hadess.SensorProxy"
@@ -33,7 +33,7 @@ static const char *const NAMES[] = {NC_ ("compass point", "N"), NC_ ("compass po
                                     NC_ ("compass point", "W"), NC_ ("compass point", "NW")};
 
 typedef struct {
-  GtkWidget    *win, *area, *status;
+  GtkWidget    *win, *stack, *area, *place;   /* place: the row that says where you are */
   gboolean      active;         /* in front: the sensor and the GPS are wanted */
   guint         release_id;
 
@@ -50,30 +50,12 @@ typedef struct {
   guint         geo_signal;
   gboolean      geo_asked;
   gboolean      have_position;
-  double        lat, lon;
-  char         *geo_error;
 } Compass;
 
 static void claim (Compass *c);
 static void release (Compass *c);
 static void geo_start (Compass *c);
 static void geo_stop (Compass *c);
-
-static void
-set_status (Compass *c, const char *text)
-{
-  gtk_label_set_text (GTK_LABEL (c->status), text ? text : "");
-  gtk_widget_set_visible (c->status, text && *text);
-}
-
-/* what went wrong: a popup over the window, never the status line */
-static void
-failed (Compass *c, const char *heading, const char *body)
-{
-  AdwDialog *d = adw_alert_dialog_new (heading, body);
-  adw_alert_dialog_add_response (ADW_ALERT_DIALOG (d), "ok", _ ("OK"));
-  adw_dialog_present (d, c->win);
-}
 
 /* ---- the needle: eased towards the reading at the display's rate, only while it is still moving ---- */
 
@@ -138,10 +120,8 @@ on_claimed (GObject *src, GAsyncResult *res, gpointer data)
   if (!ret) {
     c->claimed = FALSE;
     g_message ("compass: claim failed: %s", error->message);
-    failed (c, _ ("Could not use the compass"), error->message);
-    return;
+    neo_dialog_alert (c->win, _ ("Could not use the compass"), error->message);
   }
-  set_status (c, NULL);
 }
 
 static void
@@ -162,12 +142,12 @@ on_sensor_proxy (GObject *src, GAsyncResult *res, gpointer data)
   c->sensor = g_dbus_proxy_new_for_bus_finish (res, &error);
   c->sensor_asked = FALSE;
   if (!c->sensor) {
-    failed (c, _ ("The sensor service does not answer"), error->message);
+    neo_dialog_alert (c->win, _ ("The sensor service does not answer"), error->message);
     return;
   }
   g_autoptr (GVariant) has = g_dbus_proxy_get_cached_property (c->sensor, "HasCompass");
   if (has && !g_variant_get_boolean (has)) {
-    set_status (c, _ ("This phone reports no compass."));
+    gtk_stack_set_visible_child_name (GTK_STACK (c->stack), "none");
     g_clear_object (&c->sensor);
     return;
   }
@@ -204,9 +184,19 @@ static void
 geo_failed (Compass *c, const char *what, GError *error)
 {
   g_message ("compass: %s: %s", what, error ? error->message : "?");
-  g_free (c->geo_error);
-  c->geo_error = g_strdup ("—");   /* no position, and no popup: refused, off, or no agent to ask */
-  gtk_widget_queue_draw (c->area);
+  if (!c->have_position)
+    neo_row_set_sub (c->place, "—");   /* and no popup: refused, off, or no agent to ask */
+}
+
+static void
+dms (char *out, gsize n, double v, const char *pos, const char *neg)
+{
+  double a = fabs (v);
+  int d = (int) floor (a);
+  int m = (int) floor ((a - d) * 60);
+  double s = ((a - d) * 60 - m) * 60;
+
+  g_snprintf (out, n, "%d°%02d'%.1f\"%s", d, m, s, v >= 0 ? pos : neg);
 }
 
 static void
@@ -215,6 +205,7 @@ on_location (GDBusConnection *bus, const char *sender, const char *path, const c
 {
   Compass *c = data;
   const char *old_path, *new_path;
+  double lat, lon;
   g_autoptr (GError) error = NULL;
 
   g_variant_get (params, "(&o&o)", &old_path, &new_path);
@@ -227,10 +218,13 @@ on_location (GDBusConnection *bus, const char *sender, const char *path, const c
     return;
   }
   g_autoptr (GVariant) props = g_variant_get_child_value (all, 0);
-  if (g_variant_lookup (props, "Latitude", "d", &c->lat) && g_variant_lookup (props, "Longitude", "d", &c->lon)) {
+  if (g_variant_lookup (props, "Latitude", "d", &lat) && g_variant_lookup (props, "Longitude", "d", &lon)) {
+    char la[32], lo[32];
+    dms (la, sizeof la, lat, C_ ("compass point", "N"), C_ ("compass point", "S"));
+    dms (lo, sizeof lo, lon, C_ ("compass point", "E"), C_ ("compass point", "W"));
+    g_autofree char *text = g_strdup_printf ("%s  %s", la, lo);
+    neo_row_set_sub (c->place, text);
     c->have_position = TRUE;
-    g_clear_pointer (&c->geo_error, g_free);
-    gtk_widget_queue_draw (c->area);
   }
 }
 
@@ -386,175 +380,131 @@ rad (double d)
   return d * G_PI / 180.0;
 }
 
-/* text in the dial's font, size in px; returns its ink extents through ink */
-static PangoLayout *
-text_layout (GtkWidget *w, const char *text, double size, gboolean bold, PangoRectangle *ink)
-{
-  PangoLayout *layout = gtk_widget_create_pango_layout (w, text);
-  PangoFontDescription *font = pango_font_description_from_string ("Sans");
-
-  pango_font_description_set_absolute_size (font, size * PANGO_SCALE);
-  pango_font_description_set_weight (font, bold ? PANGO_WEIGHT_BOLD : PANGO_WEIGHT_NORMAL);
-  pango_layout_set_font_description (layout, font);
-  pango_font_description_free (font);
-  pango_layout_get_pixel_extents (layout, ink, NULL);
-  return layout;
-}
-
-/* centred on x, its ink's baseline-ish bottom at y (as cairo's showText at y) */
+/* text along the dial, `size` px, centred on its own middle at `dist` from the centre and turned to angle `a` */
 static void
-centred (cairo_t *cr, GtkWidget *w, const char *text, double size, gboolean bold, double x, double y)
+along (GtkSnapshot *snapshot, GtkWidget *w, double a, double dist, const char *text, double size, int weight,
+       const GdkRGBA *color)
 {
   PangoRectangle ink;
-  g_autoptr (PangoLayout) layout = text_layout (w, text, size, bold, &ink);
-  int baseline = pango_layout_get_baseline (layout) / PANGO_SCALE;
+  g_autoptr (PangoLayout) layout = gtk_widget_create_pango_layout (w, text);
 
-  cairo_move_to (cr, x - ink.width / 2.0 - ink.x, y - baseline);
-  pango_cairo_show_layout (cr, layout);
+  neo_layout_set_font (layout, size, weight);
+  pango_layout_get_pixel_extents (layout, &ink, NULL);
+  gtk_snapshot_save (snapshot);
+  gtk_snapshot_rotate (snapshot, a);
+  gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT (-ink.width / 2.0f - ink.x,
+                                                          (float) -dist - ink.height / 2.0f - ink.y));
+  gtk_snapshot_append_layout (snapshot, layout, color);
+  gtk_snapshot_restore (snapshot);
 }
 
-/* text along the dial: centred on its own middle at dist from the centre, turned to angle a */
+/* the rim's ticks: every 2°, longer every 10°, the longest at the cardinals */
 static void
-along (cairo_t *cr, GtkWidget *w, double a, double dist, const char *text, double size, gboolean bold,
-       double r, double g, double b)
+draw_ticks (cairo_t *cr, double R)
 {
-  PangoRectangle ink;
-  g_autoptr (PangoLayout) layout = text_layout (w, text, size, bold, &ink);
+  GdkRGBA ink = neo_color (NEO_ON_SURFACE);
 
-  cairo_save (cr);
-  cairo_rotate (cr, rad (a));
-  cairo_translate (cr, 0, -dist);
-  cairo_set_source_rgb (cr, r, g, b);
-  cairo_move_to (cr, -ink.width / 2.0 - ink.x, -ink.height / 2.0 - ink.y);
-  pango_cairo_show_layout (cr, layout);
-  cairo_restore (cr);
-}
-
-static void
-dms (char *out, gsize n, double v, const char *pos, const char *neg)
-{
-  double a = fabs (v);
-  int d = (int) floor (a);
-  int m = (int) floor ((a - d) * 60);
-  double s = ((a - d) * 60 - m) * 60;
-
-  g_snprintf (out, n, "%d°%02d'%.1f\"%s", d, m, s, v >= 0 ? pos : neg);
-}
-
-/* A round dark dial: ticks and degrees on the rim, N/E/S/W and the intercardinals inside, all turning with the
- * heading; a red pointer fixed at the top; the heading and where you are in the middle. */
-static void
-draw (GtkDrawingArea *area, cairo_t *cr, int w, int h, gpointer data)
-{
-  Compass *c = data;
-  GtkWidget *wd = GTK_WIDGET (area);
-  double R = MIN (w, h) / 2.0 * 0.86, cx = w / 2.0, cy = h / 2.0;   /* a margin round the dial, as on Android */
-  double rim = R * 0.80;                                           /* where the ticks start */
-
-  /* body: a dark disc with a lighter rim band */
-  cairo_set_source_rgb (cr, 0.16, 0.16, 0.17);
-  cairo_arc (cr, cx, cy, R, 0, 2 * G_PI);
-  cairo_fill (cr);
-  cairo_set_source_rgb (cr, 0.11, 0.11, 0.12);
-  cairo_arc (cr, cx, cy, rim - 2, 0, 2 * G_PI);
-  cairo_fill (cr);
-  cairo_set_source_rgba (cr, 1, 1, 1, 0.08);
-  cairo_set_line_width (cr, 1);
-  cairo_arc (cr, cx, cy, rim * 0.72, 0, 2 * G_PI);
-  cairo_stroke (cr);
-
-  cairo_save (cr);
-  cairo_translate (cr, cx, cy);
-  cairo_rotate (cr, -rad (c->shown));
-  /* rim ticks: every 2°, longer every 10°, white and longest at the cardinals */
   for (int a = 0; a < 360; a += 2) {
     gboolean card = a % 90 == 0, ten = a % 10 == 0;
     cairo_save (cr);
     cairo_rotate (cr, rad (a));
-    cairo_set_source_rgba (cr, 1, 1, 1, card ? 1 : ten ? 0.85 : 0.45);
+    cairo_set_source_rgba (cr, ink.red, ink.green, ink.blue, card ? 1 : ten ? 0.85 : 0.45);
     cairo_set_line_width (cr, card ? 3 : ten ? 1.8 : 1);
-    cairo_move_to (cr, 0, -R + 4);
-    cairo_line_to (cr, 0, -R + (card ? 22 : ten ? 15 : 10));
+    cairo_move_to (cr, 0, -R + 6);
+    cairo_line_to (cr, 0, -R + (card ? 24 : ten ? 17 : 12));
     cairo_stroke (cr);
     cairo_restore (cr);
   }
-  /* degrees every 30° just inside the ticks, letters further in (they turn with it) */
+}
+
+#define COMPASS_TYPE_DIAL (compass_dial_get_type ())
+G_DECLARE_FINAL_TYPE (CompassDial, compass_dial, COMPASS, DIAL, GtkWidget)
+
+struct _CompassDial {
+  GtkWidget parent;
+  Compass  *c;
+};
+
+G_DEFINE_FINAL_TYPE (CompassDial, compass_dial, GTK_TYPE_WIDGET)
+
+/* A round card: ticks and degrees on the rim, N/E/S/W and the intercardinals inside, all turning with the heading; a
+ * pointer in the accent fixed at the top; the heading in the middle. */
+static void
+compass_dial_snapshot (GtkWidget *w, GtkSnapshot *snapshot)
+{
+  static const struct { int a; const char *t; } points[] = {
+    {0, NC_ ("compass point", "N")},   {45, NC_ ("compass point", "NE")},  {90, NC_ ("compass point", "E")},
+    {135, NC_ ("compass point", "SE")}, {180, NC_ ("compass point", "S")}, {225, NC_ ("compass point", "SW")},
+    {270, NC_ ("compass point", "W")}, {315, NC_ ("compass point", "NW")}};
+  Compass *c = COMPASS_DIAL (w)->c;
+  double width = gtk_widget_get_width (w), height = gtk_widget_get_height (w);
+  double R = MIN (width, height) / 2.0 - NEO_CARD_MARGIN;
+  graphene_rect_t box = GRAPHENE_RECT_INIT ((float) -R, (float) -R, (float) (2 * R), (float) (2 * R));
+  GdkRGBA ink = neo_color (NEO_ON_SURFACE), dim = neo_color (NEO_ON_SURFACE_VARIANT), accent = neo_color (NEO_PRIMARY);
+  GdkRGBA north = neo_color (NEO_ERROR);      /* the red of a needle's north end, as the look has it */
+  GskRoundedRect disc;
+  cairo_t *cr;
+  char hd[32];
+
+  if (R <= 0)
+    return;
+  gtk_snapshot_save (snapshot);
+  gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT ((float) (width / 2), (float) (height / 2)));
+  gsk_rounded_rect_init_from_rect (&disc, &box, (float) R);
+  neo_card_append (snapshot, &disc);
+
+  gtk_snapshot_save (snapshot);
+  gtk_snapshot_rotate (snapshot, (float) -c->shown);
+  cr = gtk_snapshot_append_cairo (snapshot, &box);
+  draw_ticks (cr, R);
+  cairo_destroy (cr);
   for (int a = 0; a < 360; a += 30) {
     char deg[8];
     g_snprintf (deg, sizeof deg, "%d", a);
-    along (cr, wd, a, R - 38, deg, R * 0.075, FALSE, 0.92, 0.92, 0.94);
+    along (snapshot, w, a, R * 0.77, deg, R * 0.075, 500, &dim);
   }
-  static const struct { int a; const char *t; } cardinals[] = {{0, NC_ ("compass point", "N")}, {90, NC_ ("compass point", "E")},
-                                                                {180, NC_ ("compass point", "S")},
-                                                                {270, NC_ ("compass point", "W")}},
-                                                 inter[] = {{45, NC_ ("compass point", "NE")},
-                                                            {135, NC_ ("compass point", "SE")},
-                                                            {225, NC_ ("compass point", "SW")},
-                                                            {315, NC_ ("compass point", "NW")}};
-  for (guint i = 0; i < G_N_ELEMENTS (cardinals); i++) {
-    gboolean north = cardinals[i].a == 0;
-    along (cr, wd, cardinals[i].a, rim * 0.80, POINT (cardinals[i].t), R * 0.14, TRUE, 1, north ? 0.18 : 1, north ? 0.15 : 1);
+  for (guint i = 0; i < G_N_ELEMENTS (points); i++) {
+    gboolean cardinal = points[i].a % 90 == 0;
+    along (snapshot, w, points[i].a, R * 0.60, POINT (points[i].t), R * (cardinal ? 0.15 : 0.08), cardinal ? 700 : 500,
+           points[i].a == 0 ? &north : cardinal ? &ink : &dim);
   }
-  for (guint i = 0; i < G_N_ELEMENTS (inter); i++)
-    along (cr, wd, inter[i].a, rim * 0.80, POINT (inter[i].t), R * 0.065, FALSE, 0.75, 0.75, 0.78);
-  cairo_restore (cr);
+  gtk_snapshot_restore (snapshot);
 
-  /* the fixed red pointer at the top: where the phone points */
-  cairo_set_source_rgb (cr, 1, 0.18, 0.15);
-  cairo_move_to (cr, cx, cy - R + 14);
-  cairo_line_to (cr, cx - 10, cy - R - 6);
-  cairo_line_to (cr, cx + 10, cy - R - 6);
+  /* where the phone points */
+  cr = gtk_snapshot_append_cairo (snapshot, &GRAPHENE_RECT_INIT (-12, (float) -R - 12, 24, 48));
+  gdk_cairo_set_source_rgba (cr, &accent);
+  cairo_move_to (cr, 0, -R + 14);
+  cairo_line_to (cr, -10, -R - 6);
+  cairo_line_to (cr, 10, -R - 6);
   cairo_close_path (cr);
   cairo_fill (cr);
   cairo_set_line_width (cr, 2.5);
-  cairo_move_to (cr, cx, cy - R + 10);
-  cairo_line_to (cr, cx, cy - R + 30);
+  cairo_move_to (cr, 0, -R + 10);
+  cairo_line_to (cr, 0, -R + 32);
   cairo_stroke (cr);
+  cairo_destroy (cr);
 
-  /* the middle: heading, a divider, where you are */
-  char hd[32];
   if (c->heading < 0)
     g_strlcpy (hd, "—", sizeof hd);
   else
-    g_snprintf (hd, sizeof hd, "%d°%s", (int) lround (c->heading) % 360,
-                POINT (NAMES[(int) lround (c->heading / 45) % 8]));
-  cairo_set_source_rgb (cr, 1, 1, 1);
-  centred (cr, wd, hd, R * 0.24, FALSE, cx, cy - R * 0.04);
-  cairo_set_source_rgba (cr, 1, 1, 1, 0.35);
-  cairo_set_line_width (cr, 1);
-  cairo_move_to (cr, cx - R * 0.30, cy + R * 0.06);
-  cairo_line_to (cr, cx + R * 0.30, cy + R * 0.06);
-  cairo_stroke (cr);
+    g_snprintf (hd, sizeof hd, "%d° %s", (int) lround (c->heading) % 360, POINT (NAMES[(int) lround (c->heading / 45) % 8]));
+  along (snapshot, w, 0, 0, hd, R * 0.25, 600, &ink);
+  gtk_snapshot_restore (snapshot);
+}
 
-  /* a location pin */
-  double py = cy + R * 0.17, pr = R * 0.045;
-  cairo_set_source_rgb (cr, 0.92, 0.92, 0.94);
-  cairo_arc (cr, cx, py, pr, G_PI, 0);
-  cairo_line_to (cr, cx, py + pr * 2.2);
-  cairo_close_path (cr);
-  cairo_fill (cr);
-  cairo_set_source_rgb (cr, 0.11, 0.11, 0.12);
-  cairo_arc (cr, cx, py, pr * 0.42, 0, 2 * G_PI);
-  cairo_fill (cr);
-  cairo_set_source_rgb (cr, 0.92, 0.92, 0.94);
-  centred (cr, wd, _ ("Location"), R * 0.07, TRUE, cx, cy + R * 0.38);
-  if (c->have_position) {
-    char lat[32], lon[32];
-    dms (lat, sizeof lat, c->lat, C_ ("compass point", "N"), C_ ("compass point", "S"));
-    dms (lon, sizeof lon, c->lon, C_ ("compass point", "E"), C_ ("compass point", "W"));
-    centred (cr, wd, lat, R * 0.062, FALSE, cx, cy + R * 0.49);
-    centred (cr, wd, lon, R * 0.062, FALSE, cx, cy + R * 0.59);
-  } else {
-    cairo_set_source_rgba (cr, 1, 1, 1, 0.5);
-    centred (cr, wd, c->geo_error ? c->geo_error : _ ("Locating…"), R * 0.062, FALSE, cx, cy + R * 0.49);
-  }
+static void
+compass_dial_class_init (CompassDialClass *klass)
+{
+  GTK_WIDGET_CLASS (klass)->snapshot = compass_dial_snapshot;
+  gtk_widget_class_set_css_name (GTK_WIDGET_CLASS (klass), "compass-dial");
+}
+
+static void
+compass_dial_init (CompassDial *self)
+{
 }
 
 /* ---- the window ---- */
-
-static const char CSS[] =
-  "window.compass, window.compass .compass-bg { background: #000; color: #fff; }"
-  ".compass-status { color: #8e8e93; font-size: 13px; }";
 
 static void
 on_activate (GtkApplication *app, gpointer data)
@@ -565,34 +515,22 @@ on_activate (GtkApplication *app, gpointer data)
     gtk_window_present (GTK_WINDOW (c->win));
     return;
   }
-  adw_style_manager_set_color_scheme (adw_style_manager_get_default (), ADW_COLOR_SCHEME_FORCE_DARK);
-  GtkCssProvider *css = gtk_css_provider_new ();
-  gtk_css_provider_load_from_string (css, CSS);
-  gtk_style_context_add_provider_for_display (gdk_display_get_default (), GTK_STYLE_PROVIDER (css),
-                                              GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
-  g_object_unref (css);
-
-  c->win = adw_application_window_new (app);
+  neo_init ();
+  c->win = neo_window_new (app);
   gtk_window_set_title (GTK_WINDOW (c->win), _ ("Compass"));
-  gtk_window_set_default_size (GTK_WINDOW (c->win), 360, 720);
-  gtk_widget_add_css_class (c->win, "compass");
 
   GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_add_css_class (box, "compass-bg");
-  c->area = gtk_drawing_area_new ();
-  gtk_widget_set_hexpand (c->area, TRUE);
-  gtk_widget_set_vexpand (c->area, TRUE);
-  gtk_drawing_area_set_draw_func (GTK_DRAWING_AREA (c->area), draw, c, NULL);
-  c->status = gtk_label_new ("");
-  gtk_widget_add_css_class (c->status, "compass-status");
-  gtk_label_set_wrap (GTK_LABEL (c->status), TRUE);
-  gtk_label_set_justify (GTK_LABEL (c->status), GTK_JUSTIFY_CENTER);
-  gtk_widget_set_margin_start (c->status, 24);
-  gtk_widget_set_margin_end (c->status, 24);
-  gtk_widget_set_margin_bottom (c->status, 40);
-  gtk_box_append (GTK_BOX (box), c->area);
-  gtk_box_append (GTK_BOX (box), c->status);
-  adw_application_window_set_content (ADW_APPLICATION_WINDOW (c->win), box);
+  c->area = g_object_new (COMPASS_TYPE_DIAL, NULL);
+  COMPASS_DIAL (c->area)->c = c;
+  c->stack = gtk_stack_new ();
+  gtk_widget_set_vexpand (c->stack, TRUE);
+  gtk_stack_add_named (GTK_STACK (c->stack), c->area, "dial");
+  gtk_stack_add_named (GTK_STACK (c->stack), neo_empty_new ("find-location-symbolic", _ ("This phone reports no compass."),
+                                                            NULL, NULL, NULL), "none");
+  gtk_box_append (GTK_BOX (box), neo_header_new (_ ("Compass"), TRUE));
+  gtk_box_append (GTK_BOX (box), c->stack);
+  c->place = neo_row_new (neo_group_new (box, NULL), "mark-location-symbolic", "green", _ ("Location"), _ ("Locating…"));
+  neo_window_set_content (GTK_WINDOW (c->win), box);
 
   g_signal_connect (c->win, "close-request", G_CALLBACK (on_close), c);
   g_signal_connect (c->win, "notify::is-active", G_CALLBACK (on_window_notify), c);
@@ -610,12 +548,11 @@ main (int argc, char **argv)
   bindtextdomain (GETTEXT_PACKAGE, LOCALEDIR);
   bind_textdomain_codeset (GETTEXT_PACKAGE, "UTF-8");
   textdomain (GETTEXT_PACKAGE);
-  g_autoptr (AdwApplication) app = adw_application_new (APP_ID, G_APPLICATION_DEFAULT_FLAGS);
+  g_autoptr (GtkApplication) app = gtk_application_new (APP_ID, G_APPLICATION_DEFAULT_FLAGS);
 
   g_signal_connect (app, "activate", G_CALLBACK (on_activate), &c);
   int status = g_application_run (G_APPLICATION (app), argc, argv);
   g_clear_object (&c.sensor);
   g_clear_object (&c.system);
-  g_free (c.geo_error);
   return status;
 }

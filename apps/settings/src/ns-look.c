@@ -203,7 +203,7 @@ static void
 look_changed (GSettings *settings, const char *key, gpointer data)
 {
   const Look *want = look_wanted ();
-  if (want == look)
+  if (want == look && want)   /* the stock look is NULL here, by day and by night: libneo's sheet tells them apart */
     return;
   look = want;
   load_css ();

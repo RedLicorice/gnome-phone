@@ -70,12 +70,8 @@ static PangoLayout *
 make_layout (NeoTimePicker *self, const char *text, int size)
 {
   PangoLayout *layout = gtk_widget_create_pango_layout (GTK_WIDGET (self), text);
-  PangoFontDescription *font = pango_font_description_from_string ("Neo Roboto");
-  /* TextAppearance.Material: Roboto Regular 400, which "Bold text" makes 700 */
-  pango_font_description_set_weight (font, 700);
-  pango_font_description_set_absolute_size (font, size * PANGO_SCALE);
-  pango_layout_set_font_description (layout, font);
-  pango_font_description_free (font);
+
+  neo_layout_set_font (layout, size, 700);
   return layout;
 }
 
@@ -140,11 +136,26 @@ draw_ring (NeoTimePicker *self, GtkSnapshot *snapshot, int ring, double radius, 
   }
 }
 
+/* the hand and its disc: what the look shows for "on", and the ink on it */
+static GdkRGBA
+selector_color (float alpha)
+{
+  GdkRGBA color = neo_theme_is_stock () ? neo_accent_fill () : neo_color (NEO_PRIMARY);
+  color.alpha = alpha;
+  return color;
+}
+
+static GdkRGBA
+on_selector_color (float alpha)
+{
+  return neo_color_alpha (neo_theme_is_stock () ? NEO_WHITE : NEO_ON_PRIMARY, alpha);
+}
+
 static void
 draw_numbers (NeoTimePicker *self, GtkSnapshot *snapshot, int which, gboolean activated, float alpha)
 {
-  GdkRGBA outer = activated ? neo_color_alpha (NEO_SURFACE, alpha) : neo_color_alpha (NEO_ON_SURFACE, alpha);
-  GdkRGBA inner = activated ? neo_color_alpha (NEO_SURFACE, alpha) : neo_color_alpha (NEO_ON_SURFACE_VARIANT, alpha);
+  GdkRGBA outer = activated ? on_selector_color (alpha) : neo_color_alpha (NEO_ON_SURFACE, alpha);
+  GdkRGBA inner = activated ? on_selector_color (alpha) : neo_color_alpha (NEO_ON_SURFACE_VARIANT, alpha);
   if (which == HOURS) {
     draw_ring (self, snapshot, 0, DIAL / 2.0 - INSET_OUTER, &outer);
     if (self->use_24h)
@@ -164,7 +175,7 @@ draw_dial (NeoTimePicker *self, GtkSnapshot *snapshot, int which, float alpha)
   selector_of (self, which, &degrees, &distance);
   double a = degrees * G_PI / 180;
   double sx = cx + distance * sin (a), sy = cy - distance * cos (a);
-  GdkRGBA selector = neo_color_alpha (NEO_SECONDARY, alpha);
+  GdkRGBA selector = selector_color (alpha);
 
   /* the numbers, then the selector over them, then the numbers again inside the selector in the dark colour
    * (RadialTimePickerView.drawHours: drawHoursClipped, clipPath (mSelectorPath), drawHoursClipped activated) */
@@ -178,7 +189,7 @@ draw_dial (NeoTimePicker *self, GtkSnapshot *snapshot, int which, float alpha)
   draw_numbers (self, snapshot, which, TRUE, alpha);
   /* between two numbers (a minute that is not a multiple of five) a dot marks the selector's middle */
   if (which == MINUTES && self->minute % 5) {
-    GdkRGBA dot = neo_color_alpha (NEO_SURFACE, alpha);
+    GdkRGBA dot = on_selector_color (alpha);
     GskRoundedRect d;
     gsk_rounded_rect_init_from_rect (&d, &GRAPHENE_RECT_INIT (sx - SELECTOR_DOT_R, sy - SELECTOR_DOT_R,
                                                               2 * SELECTOR_DOT_R, 2 * SELECTOR_DOT_R), SELECTOR_DOT_R);
@@ -202,9 +213,6 @@ draw_dial (NeoTimePicker *self, GtkSnapshot *snapshot, int which, float alpha)
 static void
 draw_header (NeoTimePicker *self, GtkSnapshot *snapshot, double width)
 {
-  GdkRGBA header = neo_color (NEO_SURFACE_CONTAINER_HIGHEST);
-  gtk_snapshot_append_color (snapshot, &header, &GRAPHENE_RECT_INIT (0, 0, width, HEADER_H));
-
   /* the header's text colour is "primary when activated, secondary otherwise" */
   GdkRGBA on = neo_color (NEO_ON_SURFACE), off = neo_color (NEO_ON_SURFACE_VARIANT);
   PangoRectangle h, m, s;
@@ -254,15 +262,14 @@ neo_time_picker_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
 {
   NeoTimePicker *self = NEO_TIME_PICKER (widget);
   double width = gtk_widget_get_width (widget);
-  GdkRGBA surface = neo_color (NEO_SURFACE);
-  gtk_snapshot_append_color (snapshot, &surface, &GRAPHENE_RECT_INIT (0, 0, width, gtk_widget_get_height (widget)));
+
   draw_header (self, snapshot, width);
 
   double cx, cy;
   dial_centre (self, &cx, &cy);
   GskRoundedRect disc;
   gsk_rounded_rect_init_from_rect (&disc, &GRAPHENE_RECT_INIT (cx - DIAL / 2.0, cy - DIAL / 2.0, DIAL, DIAL), DIAL / 2.0);
-  GdkRGBA background = neo_color (NEO_SURFACE_CONTAINER_HIGHEST);
+  GdkRGBA background = neo_color_alpha (NEO_ON_SURFACE, 0.07f);      /* quiet on the dialog's card */
   gtk_snapshot_push_rounded_clip (snapshot, &disc);
   gtk_snapshot_append_color (snapshot, &background, &disc.bounds);
   gtk_snapshot_pop (snapshot);
@@ -271,7 +278,7 @@ neo_time_picker_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
   draw_dial (self, snapshot, MINUTES, self->to_minutes);
 
   GskRoundedRect dot;
-  GdkRGBA selector = neo_color (NEO_SECONDARY);
+  GdkRGBA selector = selector_color (1);
   gsk_rounded_rect_init_from_rect (&dot, &GRAPHENE_RECT_INIT (cx - CENTER_DOT_R, cy - CENTER_DOT_R,
                                                               2 * CENTER_DOT_R, 2 * CENTER_DOT_R), CENTER_DOT_R);
   gtk_snapshot_push_rounded_clip (snapshot, &dot);

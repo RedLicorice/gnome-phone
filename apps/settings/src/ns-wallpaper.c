@@ -4,6 +4,7 @@
 #include "ns-wallpaper.h"
 #include "ns-pages.h"
 #include "ns-ui.h"
+#include <neo.h>
 
 #include <glib/gi18n.h>
 #include <json-glib/json-glib.h>
@@ -712,7 +713,7 @@ ns_wallpaper_row (GtkWidget *group)
   GtkWidget *pic = ns_wallpaper_thumb (NULL, 40, 72);
   gtk_widget_add_css_class (pic, "ns-wall-mini");
   gtk_widget_set_valign (pic, GTK_ALIGN_CENTER);
-  gtk_box_prepend (GTK_BOX (g_object_get_data (G_OBJECT (row), "ns-box")), pic);
+  gtk_box_prepend (GTK_BOX (neo_row_get_box (row)), pic);
   g_object_set_data (G_OBJECT (row), "ns-thumb", pic);
   ns_row_on_activate (row, ns_page_wallpaper_picker, NULL);
   const char *const schemas[] = { "org.gnome.desktop.background", "org.gnome.desktop.interface", THEME_SCHEMA };

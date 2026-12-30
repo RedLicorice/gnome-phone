@@ -3,234 +3,27 @@
 #include "ct-mnv-core.h"
 
 #include <glib/gi18n.h>
-#include <math.h>
 #include <neo.h>
 
-GdkRGBA
-ct_rgba (guint32 argb)
-{
-  return (GdkRGBA) { ((argb >> 16) & 0xff) / 255.0f, ((argb >> 8) & 0xff) / 255.0f, (argb & 0xff) / 255.0f,
-                     ((argb >> 24) & 0xff) / 255.0f };
-}
-
 GtkWidget *
-ct_icon_button (const char *icon_name, const char *name, double width, double height, guint32 ripple)
+ct_icon_button (const char *icon_name, const char *name)
 {
-  GtkWidget *image = gtk_image_new_from_icon_name (icon_name);
-  GtkWidget *button = neo_pressable_new (image);
-  GdkRGBA color = ct_rgba (ripple);
+  GtkWidget *button = neo_icon_button_new (icon_name);
 
-  gtk_image_set_pixel_size (GTK_IMAGE (image), 24);
-  gtk_widget_set_size_request (button, (int) width, (int) height);
-  gtk_widget_add_css_class (button, "ct-icon-button");
-  /* unbounded: a circle of half the button's diagonal around its centre (RippleDrawable's MASK_UNKNOWN radius) */
-  neo_pressable_set_ripple (NEO_PRESSABLE (button), NEO_RIPPLE_CIRCLE, hypot (width, height) / 2);
-  neo_pressable_set_ripple_color (NEO_PRESSABLE (button), &color);
+  gtk_widget_set_valign (button, GTK_ALIGN_CENTER);
   gtk_accessible_update_property (GTK_ACCESSIBLE (button), GTK_ACCESSIBLE_PROPERTY_LABEL, name, -1);
   return button;
 }
 
-#define CT_TYPE_TINTED_ICON (ct_tinted_icon_get_type ())
-G_DECLARE_FINAL_TYPE (CtTintedIcon, ct_tinted_icon, CT, TINTED_ICON, GtkWidget)
-
-struct _CtTintedIcon {
-  GtkWidget parent;
-  char *icon_name;
-  double size;
-  GdkRGBA color;
-};
-
-G_DEFINE_FINAL_TYPE (CtTintedIcon, ct_tinted_icon, GTK_TYPE_WIDGET)
-
-static void
-ct_tinted_icon_measure (GtkWidget *widget, GtkOrientation orientation, int for_size, int *minimum, int *natural,
-                        int *minimum_baseline, int *natural_baseline)
-{
-  *minimum = *natural = (int) CT_TINTED_ICON (widget)->size;
-}
-
-static void
-ct_tinted_icon_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
-{
-  CtTintedIcon *self = CT_TINTED_ICON (widget);
-
-  if (self->icon_name)
-    neo_snapshot_icon (snapshot, widget, self->icon_name, 0, 0, self->size, &self->color);
-}
-
-static void
-ct_tinted_icon_finalize (GObject *object)
-{
-  g_free (CT_TINTED_ICON (object)->icon_name);
-  G_OBJECT_CLASS (ct_tinted_icon_parent_class)->finalize (object);
-}
-
-static void
-ct_tinted_icon_class_init (CtTintedIconClass *klass)
-{
-  G_OBJECT_CLASS (klass)->finalize = ct_tinted_icon_finalize;
-  GTK_WIDGET_CLASS (klass)->measure = ct_tinted_icon_measure;
-  GTK_WIDGET_CLASS (klass)->snapshot = ct_tinted_icon_snapshot;
-  gtk_widget_class_set_css_name (GTK_WIDGET_CLASS (klass), "ct-tinted-icon");
-}
-
-static void
-ct_tinted_icon_init (CtTintedIcon *self)
-{
-  gtk_widget_set_can_target (GTK_WIDGET (self), FALSE);
-}
-
 GtkWidget *
-ct_tinted_icon_new (const char *icon_name, double size, guint32 argb)
-{
-  CtTintedIcon *self = g_object_new (CT_TYPE_TINTED_ICON, NULL);
-
-  self->size = size;
-  ct_tinted_icon_set (GTK_WIDGET (self), icon_name, argb);
-  return GTK_WIDGET (self);
-}
-
-void
-ct_tinted_icon_set (GtkWidget *icon, const char *icon_name, guint32 argb)
-{
-  CtTintedIcon *self = CT_TINTED_ICON (icon);
-
-  g_free (self->icon_name);
-  self->icon_name = g_strdup (icon_name);
-  self->color = ct_rgba (argb);
-  gtk_widget_queue_draw (icon);
-}
-
-GtkWidget *
-ct_label (const char *text, const char *css_class, double size)
+ct_label (const char *text, const char *css_class)
 {
   GtkWidget *label = gtk_label_new (text);
 
   gtk_widget_add_css_class (label, css_class);
   gtk_label_set_xalign (GTK_LABEL (label), 0);
-  neo_label_set_font_padding (label, size);
+  gtk_label_set_ellipsize (GTK_LABEL (label), PANGO_ELLIPSIZE_END);
   return label;
-}
-
-GtkWidget *
-ct_text_button (const char *label, const char *css_class)
-{
-  g_autofree char *caps = g_utf8_strup (label, -1);
-  GtkWidget *text = gtk_label_new (caps);
-  GtkWidget *button;
-  GdkRGBA ripple = ct_rgba (CT_RIPPLE_APPCOMPAT);
-
-  neo_label_set_font_padding (text, 14);
-  gtk_widget_set_valign (text, GTK_ALIGN_CENTER);
-  button = neo_pressable_new (text);
-  gtk_widget_add_css_class (button, "ct-text-button");
-  if (css_class)
-    gtk_widget_add_css_class (button, css_class);
-  neo_pressable_set_ripple (NEO_PRESSABLE (button), NEO_RIPPLE_BOUNDED, 2);
-  neo_pressable_set_ripple_color (NEO_PRESSABLE (button), &ripple);
-  gtk_accessible_update_property (GTK_ACCESSIBLE (button), GTK_ACCESSIBLE_PROPERTY_LABEL, label, -1);
-  return button;
-}
-
-/* abc_btn_check_to_on_mtrl_015 / _000 at rest: in a 32 dp box, an 18 dp square from (7, 7), 2 dp outline and
- * corners; checked, the square is filled and the mark (a path from the vector) cut out of it */
-void
-ct_snapshot_checkbox (GtkSnapshot *snapshot, double x, double y, gboolean checked, guint32 on, guint32 off)
-{
-  GskRoundedRect outer;
-  graphene_rect_t box = GRAPHENE_RECT_INIT ((float) x + 7, (float) y + 7, 18, 18);
-  GdkRGBA color = ct_rgba (checked ? on : off);
-
-  gsk_rounded_rect_init_from_rect (&outer, &box, 2);
-  if (!checked)
-    {
-      float widths[4] = { 2, 2, 2, 2 };
-      GdkRGBA colors[4] = { color, color, color, color };
-
-      gtk_snapshot_append_border (snapshot, &outer, widths, colors);
-      return;
-    }
-  gtk_snapshot_push_rounded_clip (snapshot, &outer);
-  gtk_snapshot_append_color (snapshot, &color, &box);
-  gtk_snapshot_pop (snapshot);
-  {
-    /* the check: M 9.6 14.2 L 12.4 17 L 18.4 11 in the 24 dp vector's units, drawn white (the knocked-out mark
-     * shows the list's background, which is near enough to the window colour) */
-    g_autoptr(GskPathBuilder) builder = gsk_path_builder_new ();
-    g_autoptr(GskPath) path = NULL;
-    g_autoptr(GskStroke) stroke = gsk_stroke_new (2);
-    GdkRGBA mark = ct_rgba (CT_C_WINDOW_BG);
-    double ox = x + 4, oy = y + 4;     /* the 24 dp vector centred in the 32 dp box */
-
-    gsk_path_builder_move_to (builder, (float) (ox + 6.6), (float) (oy + 12.2));
-    gsk_path_builder_line_to (builder, (float) (ox + 10.0), (float) (oy + 15.6));
-    gsk_path_builder_line_to (builder, (float) (ox + 17.4), (float) (oy + 8.2));
-    path = gsk_path_builder_to_path (builder);
-    gtk_snapshot_append_stroke (snapshot, path, stroke, &mark);
-  }
-}
-
-#define CT_TYPE_CHECK (ct_check_get_type ())
-G_DECLARE_FINAL_TYPE (CtCheck, ct_check, CT, CHECK, GtkWidget)
-
-struct _CtCheck {
-  GtkWidget parent;
-  gboolean active;
-  guint32 on, off;
-};
-
-G_DEFINE_FINAL_TYPE (CtCheck, ct_check, GTK_TYPE_WIDGET)
-
-static void
-ct_check_measure (GtkWidget *widget, GtkOrientation orientation, int for_size, int *minimum, int *natural,
-                  int *minimum_baseline, int *natural_baseline)
-{
-  *minimum = *natural = 32;
-}
-
-static void
-ct_check_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
-{
-  CtCheck *self = CT_CHECK (widget);
-
-  ct_snapshot_checkbox (snapshot, 0, (gtk_widget_get_height (widget) - 32) / 2.0, self->active, self->on, self->off);
-}
-
-static void
-ct_check_class_init (CtCheckClass *klass)
-{
-  GTK_WIDGET_CLASS (klass)->measure = ct_check_measure;
-  GTK_WIDGET_CLASS (klass)->snapshot = ct_check_snapshot;
-  gtk_widget_class_set_css_name (GTK_WIDGET_CLASS (klass), "ct-check");
-}
-
-static void
-ct_check_init (CtCheck *self)
-{
-  gtk_widget_set_can_target (GTK_WIDGET (self), FALSE);
-}
-
-GtkWidget *
-ct_check_new (guint32 on, guint32 off)
-{
-  CtCheck *self = g_object_new (CT_TYPE_CHECK, NULL);
-
-  self->on = on;
-  self->off = off;
-  return GTK_WIDGET (self);
-}
-
-void
-ct_check_set_active (GtkWidget *check, gboolean active)
-{
-  CT_CHECK (check)->active = active;
-  gtk_widget_queue_draw (check);
-}
-
-gboolean
-ct_check_get_active (GtkWidget *check)
-{
-  return CT_CHECK (check)->active;
 }
 
 /* Calls, texts, mail and maps leave the app as URIs to whatever handles their scheme (x-scheme-handler/tel and
@@ -364,9 +157,9 @@ ct_busy_new (void)
   GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 12);
 
   busy->spinner = gtk_spinner_new ();
-  busy->label = ct_label ("", "ct-busy-text", 14);
+  busy->label = ct_label ("", "neo-row-sub");
+  gtk_label_set_ellipsize (GTK_LABEL (busy->label), PANGO_ELLIPSIZE_NONE);
   gtk_label_set_wrap (GTK_LABEL (busy->label), TRUE);
-  gtk_label_set_xalign (GTK_LABEL (busy->label), 0);
   gtk_widget_set_hexpand (busy->label, TRUE);
   gtk_box_append (GTK_BOX (box), busy->spinner);
   gtk_box_append (GTK_BOX (box), busy->label);

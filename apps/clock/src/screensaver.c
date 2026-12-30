@@ -1,5 +1,4 @@
-/* The screen saver: see screensaver.h. Laid out as L/desk_clock_saver.xml; no still shows it, so the sizes are the
- * layout's and the motion is MoveScreensaverRunnable's. */
+/* The screen saver: see screensaver.h. The motion is MoveScreensaverRunnable's. */
 #include "screensaver.h"
 #include "alarms-client.h"
 #include "analog-clock.h"
@@ -11,7 +10,6 @@
 #define FADE_MS       3000      /* MoveScreensaverRunnable.FADE_TIME */
 #define START_DELAY   5         /* START_DELAY: before every fade-in */
 #define SHRUNK        0.85      /* the scale it fades out to, and back in from */
-#define TIME_SIZE     80        /* main_clock_font_size (values-sw360dp) */
 #define ANALOG_SIZE   294       /* analog_clock_size, the dial's own size (wrap_content) */
 
 typedef enum {
@@ -66,19 +64,17 @@ show_time (SaverView *self)
 {
   g_autoptr(GDateTime) now = g_date_time_new_now_local ();
   g_autofree char *time = time_markup (self, now);
-  g_autofree char *date = g_date_time_format (now, "%a, %b %-d");
-  g_autofree char *upper = g_utf8_strup (date, -1);
+  g_autofree char *date = clock_date_text (now);
   gint64 next = alarms_client_get_next_alarm (alarms_client_get ());
 
   gtk_label_set_markup (GTK_LABEL (self->time), time);
-  gtk_label_set_text (GTK_LABEL (self->date), upper);
+  gtk_label_set_text (GTK_LABEL (self->date), date);
   gtk_widget_set_visible (self->alarm_icon, next > 0);
   gtk_widget_set_visible (self->alarm, next > 0);
   if (next > 0)
     {
       g_autoptr(GDateTime) when = g_date_time_new_from_unix_local (next);
-      g_autofree char *text = clock_alarm_time_text (when, neo_clock_uses_24h ());
-      g_autofree char *alarm = g_utf8_strup (text, -1);
+      g_autofree char *alarm = clock_alarm_time_text (when, neo_clock_uses_24h ());
 
       gtk_label_set_text (GTK_LABEL (self->alarm), alarm);
     }
@@ -360,29 +356,22 @@ build (SaverView *self)
   gtk_widget_set_visible (self->analog, analog);
   gtk_box_append (GTK_BOX (self->block), self->analog);
 
-  /* big_thin at 80 sp, centred; bottom_text_spacing_digital pulls the date 8 dp up under it */
   self->time = gtk_label_new (NULL);
   gtk_widget_add_css_class (self->time, "saver-time");
   gtk_widget_set_halign (self->time, GTK_ALIGN_CENTER);
-  neo_label_set_font_padding (self->time, TIME_SIZE);
-  gtk_widget_set_margin_bottom (self->time, gtk_widget_get_margin_bottom (self->time) - 8);
   gtk_widget_set_visible (self->time, !analog);
   gtk_box_append (GTK_BOX (self->block), self->time);
 
   gtk_widget_set_halign (line, GTK_ALIGN_START);
+  gtk_widget_add_css_class (line, "saver-line");
   self->date = gtk_label_new (NULL);
-  gtk_widget_add_css_class (self->date, "body");
-  neo_label_set_font_padding (self->date, 14);
   gtk_box_append (GTK_BOX (line), self->date);
   self->alarm_icon = gtk_image_new_from_icon_name ("clock-alarm-small-symbolic");
   gtk_image_set_pixel_size (GTK_IMAGE (self->alarm_icon), 14);
   gtk_widget_set_margin_start (self->alarm_icon, 6);
   gtk_widget_set_margin_end (self->alarm_icon, 6);
-  gtk_widget_add_css_class (self->alarm_icon, "next-alarm");
   gtk_box_append (GTK_BOX (line), self->alarm_icon);
   self->alarm = gtk_label_new (NULL);
-  gtk_widget_add_css_class (self->alarm, "body");
-  neo_label_set_font_padding (self->alarm, 14);
   gtk_box_append (GTK_BOX (line), self->alarm);
   gtk_box_append (GTK_BOX (self->block), line);
   show_time (self);

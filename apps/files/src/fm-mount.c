@@ -65,9 +65,9 @@ typedef struct {
 } Ask;
 
 static void
-on_anonymous_toggled (GtkWidget *check, GParamSpec *pspec, Ask *ask)
+on_anonymous_toggled (GtkSwitch *control, GParamSpec *pspec, Ask *ask)
 {
-  gboolean anonymous = fm_check_get_active (check);
+  gboolean anonymous = gtk_switch_get_active (control);
 
   for (GtkWidget **field = &ask->user; field <= &ask->password; field++)
     if (*field)
@@ -85,7 +85,7 @@ on_ask_response (NeoDialog *dialog, int response, Ask *ask)
       g_mount_operation_reply (op, G_MOUNT_OPERATION_ABORTED);
       return;
     }
-  if (ask->anonymous && fm_check_get_active (fm_check_row_get_check (ask->anonymous)))
+  if (ask->anonymous && gtk_switch_get_active (GTK_SWITCH (ask->anonymous)))
     g_mount_operation_set_anonymous (op, TRUE);
   else
     {
@@ -95,8 +95,7 @@ on_ask_response (NeoDialog *dialog, int response, Ask *ask)
         g_mount_operation_set_domain (op, gtk_editable_get_text (GTK_EDITABLE (ask->domain)));
       if (ask->password)
         g_mount_operation_set_password (op, gtk_editable_get_text (GTK_EDITABLE (ask->password)));
-      g_mount_operation_set_password_save (op, ask->remember
-                                                   && fm_check_get_active (fm_check_row_get_check (ask->remember))
+      g_mount_operation_set_password_save (op, ask->remember && gtk_switch_get_active (GTK_SWITCH (ask->remember))
                                                ? G_PASSWORD_SAVE_PERMANENTLY
                                                : G_PASSWORD_SAVE_NEVER);
     }
@@ -147,7 +146,7 @@ on_ask_password (GMountOperation *op, const char *message, const char *default_u
   ask = g_new0 (Ask, 1);
   ask->mount = mount;
   if (message && *message)
-    gtk_box_append (GTK_BOX (content), fm_label (message, "fm-dialog-message", 14, TRUE));
+    neo_dialog_set_message (dialog, message);
   if (flags & G_ASK_PASSWORD_NEED_USERNAME)
     {
       ask->user = fm_entry_new (mount->remote && *mount->remote->user ? mount->remote->user : default_user);
@@ -168,18 +167,15 @@ on_ask_password (GMountOperation *op, const char *message, const char *default_u
     }
   if (flags & G_ASK_PASSWORD_ANONYMOUS_SUPPORTED)
     {
-      ask->anonymous = fm_check_row (_("Anonymous"), FALSE, FALSE);
-      g_signal_connect (fm_check_row_get_check (ask->anonymous), "notify::active", G_CALLBACK (on_anonymous_toggled),
-                        ask);
-      gtk_box_append (GTK_BOX (content), ask->anonymous);
+      gtk_box_append (GTK_BOX (content), fm_switch_row (_("Anonymous"), FALSE, &ask->anonymous));
+      g_signal_connect (ask->anonymous, "notify::active", G_CALLBACK (on_anonymous_toggled), ask);
     }
   if (flags & G_ASK_PASSWORD_SAVING_SUPPORTED)
     {
-      ask->remember = fm_check_row (_("Remember password"), FALSE, TRUE);
-      gtk_box_append (GTK_BOX (content), ask->remember);
+      gtk_box_append (GTK_BOX (content), fm_switch_row (_("Remember password"), TRUE, &ask->remember));
     }
-  fm_dialog_add_button (dialog, _("Cancel"), NEO_RESPONSE_CANCEL);
-  fm_dialog_add_button (dialog, _("OK"), NEO_RESPONSE_OK);
+  neo_dialog_add_button (dialog, _("Cancel"), NEO_RESPONSE_CANCEL);
+  neo_dialog_add_button (dialog, _("OK"), NEO_RESPONSE_OK);
   g_object_set_data_full (G_OBJECT (dialog), "fm-ask", ask, g_free);
   g_signal_connect (dialog, "response", G_CALLBACK (on_ask_response), ask);
   mount->dialog = dialog;
@@ -208,19 +204,17 @@ static void
 on_ask_question (GMountOperation *op, const char *message, const char **choices, Mount *mount)
 {
   g_auto(GStrv) lines = g_strsplit (message, "\n", 2);
-  GtkWidget *content;
   NeoDialog *dialog;
   int n = choices ? (int) g_strv_length ((char **) choices) : 0;
 
   /* answered later, as the password is */
   g_signal_stop_emission_by_name (op, "ask-question");
   /* GVfs's first line is the title, the rest the body */
-  dialog = fm_dialog_new (lines[0] && lines[1] ? lines[0] : NULL, &content);
-  gtk_box_append (GTK_BOX (content), fm_label (lines[0] && lines[1] ? lines[1] : message, "fm-dialog-message", 14,
-                                               TRUE));
+  dialog = neo_dialog_new (lines[0] && lines[1] ? lines[0] : NULL);
+  neo_dialog_set_message (dialog, lines[0] && lines[1] ? lines[1] : message);
   /* the first choice is the positive one: it goes at the end */
   for (int i = n - 1; i >= 0; i--)
-    fm_dialog_add_button (dialog, choices[i], i);
+    neo_dialog_add_button (dialog, choices[i], i);
   g_signal_connect (dialog, "response", G_CALLBACK (on_question_response), mount);
   mount->dialog = dialog;
   neo_dialog_present (dialog, mount->parent);

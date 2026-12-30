@@ -2,6 +2,8 @@
  * measurement of the reference phone (the § says where). Sizes are dp, which are GTK's pixels on the phone. */
 #pragma once
 
+#include <neo.h>
+
 /* bands, chained bottom-up from the window's bottom edge (§2) */
 #define CAM_MODE_SELECTOR_H        80       /* 16 + 48 + 16                                  §2     */
 #define CAM_MODE_PAD               16
@@ -15,19 +17,19 @@
 #define CAM_SHUTTER_DRAW           72       /* the vector, drawn unscaled                    §4.1   */
 #define CAM_GALLERY_SIZE           60
 #define CAM_GALLERY_MARGIN         32
-#define CAM_GALLERY_RADIUS         8
+#define CAM_GALLERY_RADIUS         16
 #define CAM_GALLERY_ICON           30       /* the 60 dp ImageView at scale 0.5              §5.1   */
 #define CAM_FLIP_SIZE              60
 #define CAM_FLIP_ICON              32
-#define CAM_PAUSE_SIZE             32
+#define CAM_PAUSE_SIZE             48       /* to touch; the disc is 32                                       */
 #define CAM_SECONDARY_BAR_H        72       /*                                               §2     */
 #define CAM_BAR_BUTTON             48
 #define CAM_BAR_BUTTON_PAD         4
 #define CAM_BAR_BUTTON_MARGIN      40
 #define CAM_BAR_ICON               24
 #define CAM_LENS_BUTTON            32
-#define CAM_LENS_MARGIN            (5.0 / 3)   /* 5 px, not dp (LensSelectorLayout.kt)       §6.2   */
-#define CAM_LENS_RADIUS            8
+#define CAM_LENS_W                 44       /* to touch: 44 x 48 around the pill                              */
+#define CAM_LENS_H                 48
 #define CAM_LENS_PAD               8        /* a wider pill's side padding (not in Aperture: it has the ratio only) */
 #define CAM_DIVIDER_H              1
 #define CAM_PRO_ROW_H              (253.0 / 3) /* measured: 1298…1551 px                     §7     */
@@ -43,31 +45,29 @@
 #define CAM_FOCUS_RING             75
 #define CAM_FOCUS_RING_INSET       8        /* padding 0 → 8 dp while focusing              §9     */
 #define CAM_ZOOM_SLIDER_W          250
+#define CAM_ZOOM_SLIDER_MIN_W      160      /* beside a long name in the tuning sheet                         */
 #define CAM_ZOOM_SLIDER_H          32
 #define CAM_FOCUS_SLIDER_GAP       8        /* the manual focus slider over the zoom slider */
 #define CAM_TUNE_MARGIN            8        /* the sheet's distance from the viewfinder's edges and bottom           */
-#define CAM_TUNE_LABEL_W           74       /* the tuning sheet: a slider's name                                 */
 #define CAM_FLING_MIN              75       /*                                               §1     */
 #define CAM_FLING_MIN_VELOCITY     50       /* ViewConfiguration's minimum fling, dp/s              */
 #define CAM_RIPPLE_RADIUS          34       /* half the 48 dp button's diagonal (102 px)     §6.1   */
 
-/* text (§0.4) */
-#define CAM_SP_MODE_LABEL          14       /* Droid Sans Mono, synthetic bold                      */
-#define CAM_SP_PRO_LABEL           12       /* Droid Sans Mono, synthetic bold, ≤ 3 lines           */
-#define CAM_SP_DURATION            14       /* sans 800                                             */
-#define CAM_DP_LENS_TEXT           10       /* dp, sans 800                                         */
-#define CAM_SP_COUNTDOWN           125      /* sans 700                                             */
+/* text drawn in a shape, in the theme's face */
+#define CAM_DP_LENS_TEXT           11
+#define CAM_DP_COUNTDOWN           125
 #define CAM_DP_SLIDER_TEXT         10
 
-/* colours (standard contrast, §0.5) */
-#define CAM_C_REC_RED              0xE95950
-#define CAM_C_GRAY_10              0xF6FAFA
-#define CAM_C_GRAY_60              0x2A3232
-#define CAM_C_DARK_GREY            0x444444
-#define CAM_C_YELLOW               0xE9B650
-#define CAM_C_PRO_ROW_BG           0x99000000 /* ARGB                                               */
-#define CAM_C_GRID                 0x7FFFFFFF /* ARGB, 2 px lines; leveler 4 px                     */
-#define CAM_C_ZOOM_TRACK           0x7FCCCCCC /* ARGB                                               */
+/* colours: the screen is a picture on black, by day as by night, so what lies on it is white and its grounds black
+ * (what is on or chosen takes the look's own: neo_toggle_append) */
+#define CAM_WHITE(alpha)           neo_color_alpha (NEO_WHITE, alpha)
+#define CAM_BLACK(alpha)           ((GdkRGBA) { 0, 0, 0, alpha })
+#define CAM_RED                    neo_tint_color ("red")      /* recording, a focus not found                */
+#define CAM_YELLOW                 neo_tint_color ("yellow")   /* level, in focus                             */
+#define CAM_A_OFF                  0.45f    /* a control that cannot be used now                              */
+#define CAM_A_VEIL                 0.60f    /* a panel over the picture                                       */
+#define CAM_A_LINE                 0.50f    /* the grid (2 px lines), the leveler (4 px), a slider's track    */
+#define CAM_A_DIVIDER              0.12f
 
 /* timing (ms) */
 #define CAM_MS_DEFAULT             300      /* the platform's default animator, AD          §0.3   */
@@ -107,8 +107,3 @@
 /* the stream: about 2 MP for the aspect asked for (owner, 11-10), from the sizes libcamera lists */
 #define CAM_STREAM_TARGET_PIXELS   2000000
 #define CAM_THUMB_PX               225      /* Coil decodes the thumbnail at 75 dp          §5.1   */
-
-#define CAM_C(rgb)    ((GdkRGBA) { (((rgb) >> 16) & 0xff) / 255.f, (((rgb) >> 8) & 0xff) / 255.f, \
-                                   ((rgb) & 0xff) / 255.f, 1 })
-#define CAM_CA(argb)  ((GdkRGBA) { (((argb) >> 16) & 0xff) / 255.f, (((argb) >> 8) & 0xff) / 255.f, \
-                                   ((argb) & 0xff) / 255.f, (((guint32) (argb) >> 24) & 0xff) / 255.f })

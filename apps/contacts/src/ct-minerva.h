@@ -17,7 +17,7 @@ G_BEGIN_DECLS
 
 /* NULL when minerva-config is not installed; the card stays hidden until `people ui` answers */
 GtkWidget *ct_minerva_card_new    (GtkWidget *window, const char *uid);
-/* the contact's name now (a new person's name, the editor's title) and the card title's theme colour (ARGB) */
-void       ct_minerva_card_update (GtkWidget *card, const char *name, guint32 title_argb);
+/* the contact's name now (a new person's name, the editor's title) */
+void       ct_minerva_card_update (GtkWidget *card, const char *name);
 
 G_END_DECLS

@@ -1,10 +1,7 @@
-/* The search bar at the top of the Phone app (dialer/main/impl/toolbar: SearchBarView, toolbar_layout.xml,
- * expanded_search_bar.xml; spec §2.2, §4.1).
- *
- * Collapsed it is a rounded bar inset 8 dp: the magnifier, "Search contacts", the voice search button and the
- * overflow ⋮. A tap on it opens the search; it then grows to the full 64 dp row over 200 ms, square, with a back
- * arrow, the search field and a ✕ that clears it. The window decides what opening and closing mean; the bar only
- * draws them and reports the taps and the text. */
+/* The search field at the top of the Phone app, a pill as Settings' search: the magnifier, "Search contacts", the voice
+ * search button and the overflow ⋮. A tap on it opens the search: over 200 ms the hint and the buttons give way to a back
+ * arrow, the field and a ✕ that clears it. The window decides what opening and closing mean; the bar only draws them and
+ * reports the taps and the text. */
 #pragma once
 
 #include <gtk/gtk.h>

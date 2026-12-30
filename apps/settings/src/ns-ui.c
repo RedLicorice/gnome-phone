@@ -6,10 +6,7 @@
 #include <neo.h>
 
 #include <math.h>
-
-#ifdef HAVE_SPONGY
 #include <spongy-gtk.h>
-#endif
 
 static AdwNavigationView *nav;
 static gint64 tapped;          /* when a row was tapped: NS_TIMING logs how long its page took to build */
@@ -52,195 +49,9 @@ ns_open_root (NsActivate cb, GtkWidget *row, gpointer data)
 GtkWidget *
 ns_scroller_new (GtkWidget *child)
 {
-#ifdef HAVE_SPONGY
   GtkWidget *sc = spongy_scroll_view_new ();
   spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (sc), child);
-#else
-  GtkWidget *sc = gtk_scrolled_window_new ();
-  gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (sc), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
-  gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (sc), child);
-#endif
   return sc;
-}
-
-/* ---- the page's title: big in the page, small in the bar ----
- *
- * Android's Settings pages (SettingsLib's CollapsingToolbarBaseActivity: Material's CollapsingToolbarLayout with
- * titleCollapseMode "fade", scroll|exitUntilCollapsed|snap) open with the title big, above the first card, and
- * only the back arrow in the bar. Scrolled, the big title goes up with the cards and fades out; once it is under
- * the bar, the bar's own small title fades in. Measured frame by frame on the Galaxy S10e, over the 168 dp it
- * takes the big title's block to go under the bar:
- *   the big title   fully there until a quarter of the way, gone at 62.5 %
- *   the small title  appears at 62.5 %, fully there at the end
- * (Material's fade mode: the big title fades from fadeModeStartFraction, here 0.25, to halfway between that and
- * the end; the small title over the rest.) The bar keeps its colour all along.
- *
- * Here the big title is the first thing in the scrolled column, so it moves with the content for nothing; only
- * the two opacities follow the scroll offset, which redraws but lays nothing out again. It comes back only with
- * the top of the page, as Android's does. A finger let go with the block part way under the bar finishes the
- * move (Android's "snap"): to the closer end, once the scrolling has stopped.
- *
- * Every page can scroll its title all the way under the bar, however short it is: the page below the title is
- * made at least as tall as the scroller's view, as Android's content view is as tall as the screen below the
- * collapsed bar (ScrollingViewBehavior). Without that, a page of a few rows (Software information) ran out of
- * scrolling with the block a quarter of the way still to go, and the bar's title stayed a third faded in. */
-
-#define TITLE_FADE_START   0.25
-#define TITLE_FADE_SWITCH  0.625   /* TITLE_FADE_START + (1 - TITLE_FADE_START) / 2 */
-
-typedef struct {
-  GtkWidget     *block, *small;   /* the big title's block (first in the column), the bar's title: held */
-  GtkWidget     *body;            /* the page under it, at least as tall as the view: held */
-  GtkWidget     *scroller;
-  GtkAdjustment *adj;
-  AdwAnimation  *snap;
-  guint          settle;          /* waits for the scrolling to stop, then snaps */
-  guint          fill;            /* sets the body's height after a layout */
-  int            touches;         /* fingers (or buttons) down on the page */
-} Title;
-
-static void
-title_free (Title *t)
-{
-  g_clear_handle_id (&t->settle, g_source_remove);
-  g_clear_handle_id (&t->fill, g_source_remove);
-  if (t->snap)
-    adw_animation_pause (t->snap);
-  g_clear_object (&t->snap);
-  g_signal_handlers_disconnect_by_data (t->adj, t);
-  g_object_unref (t->adj);
-  g_object_unref (t->block);
-  g_object_unref (t->small);
-  g_object_unref (t->body);
-  g_free (t);
-}
-
-/* how far the block can go: its own height, from the top of the column */
-static double
-title_range (Title *t)
-{
-  graphene_rect_t b;
-  if (!gtk_widget_compute_bounds (t->block, gtk_widget_get_parent (t->block), &b))
-    return 0;
-  return b.origin.y + b.size.height;
-}
-
-/* 0 up to `from`, 1 from `to`, a straight line between */
-static double
-ramp (double from, double to, double x)
-{
-  return x <= from ? 0 : x >= to ? 1 : (x - from) / (to - from);
-}
-
-static void
-title_fade (Title *t)
-{
-  /* the page is going: the scroller lets go of its column first, and moves its adjustment after */
-  if (!gtk_widget_get_parent (t->block))
-    return;
-  double range = title_range (t);
-  double f = range > 0 ? gtk_adjustment_get_value (t->adj) / range : 0;
-  gtk_widget_set_opacity (gtk_widget_get_first_child (t->block), 1 - ramp (TITLE_FADE_START, TITLE_FADE_SWITCH, f));
-  gtk_widget_set_opacity (t->small, ramp (TITLE_FADE_SWITCH, 1, f));
-}
-
-static gboolean
-title_snap (gpointer data)
-{
-  Title *t = data;
-  t->settle = 0;
-  if (!gtk_widget_get_parent (t->block))
-    return G_SOURCE_REMOVE;
-  double range = title_range (t), at = gtk_adjustment_get_value (t->adj);
-  if (t->touches || range <= 0 || at <= 0 || at >= range)
-    return G_SOURCE_REMOVE;
-  double to = at < range / 2 ? 0 : range;
-  /* AppBarLayout's timing: 150 ms, and up to 150 more for a longer way; slowing down at the end */
-  guint ms = (guint) (150 * (1 + fabs (to - at) / range));
-  if (t->snap)
-    adw_animation_pause (t->snap);
-  g_clear_object (&t->snap);
-  t->snap = adw_timed_animation_new (t->scroller, at, to, ms,
-                                     adw_property_animation_target_new (G_OBJECT (t->adj), "value"));
-  adw_timed_animation_set_easing (ADW_TIMED_ANIMATION (t->snap), ADW_EASE_OUT_CUBIC);
-  adw_animation_play (t->snap);
-  return G_SOURCE_REMOVE;
-}
-
-/* scrolling stopped when the offset has not moved for a moment with no finger down */
-static void
-title_settle_later (Title *t)
-{
-  g_clear_handle_id (&t->settle, g_source_remove);
-  if (!t->touches)
-    t->settle = g_timeout_add (120, title_snap, t);
-}
-
-static void
-title_scrolled (GtkAdjustment *adj, Title *t)
-{
-  title_fade (t);
-  /* the snap's own moves are not a scroll to wait for */
-  if (!t->snap || adw_animation_get_state (t->snap) != ADW_ANIMATION_PLAYING)
-    title_settle_later (t);
-}
-
-/* The view's height is the adjustment's page size, which the scroller sets while it lays the page out; the body
- * takes it after that layout, not in the middle of it. It changes when the window does (the keyboard, a turn), and
- * the height set is the same again after the next layout, so this settles at once. */
-static gboolean
-title_fill (gpointer data)
-{
-  Title *t = data;
-  t->fill = 0;
-  if (!gtk_widget_get_parent (t->body))
-    return G_SOURCE_REMOVE;
-  int view = (int) ceil (gtk_adjustment_get_page_size (t->adj)), now;
-  gtk_widget_get_size_request (t->body, NULL, &now);
-  if (view > 0 && view != now)
-    gtk_widget_set_size_request (t->body, -1, view);
-  return G_SOURCE_REMOVE;
-}
-
-static void
-title_resized (GtkAdjustment *adj, Title *t)
-{
-  if (!t->fill)
-    t->fill = g_idle_add (title_fill, t);
-}
-
-/* a finger down stops a snap, and holds the next one off until it is lifted */
-static gboolean
-title_touch (GtkEventControllerLegacy *c, GdkEvent *e, Title *t)
-{
-  switch (gdk_event_get_event_type (e)) {
-  case GDK_BUTTON_PRESS:
-  case GDK_TOUCH_BEGIN:
-    t->touches++;
-    if (t->snap)
-      adw_animation_pause (t->snap);
-    g_clear_handle_id (&t->settle, g_source_remove);
-    break;
-  case GDK_BUTTON_RELEASE:
-  case GDK_TOUCH_END:
-  case GDK_TOUCH_CANCEL:
-    t->touches = MAX (t->touches - 1, 0);
-    title_settle_later (t);
-    break;
-  default:
-    break;
-  }
-  return GDK_EVENT_PROPAGATE;
-}
-
-static GtkAdjustment *
-scroller_vadjustment (GtkWidget *sc)
-{
-#ifdef HAVE_SPONGY
-  return spongy_scroll_view_get_vadjustment (SPONGY_SCROLL_VIEW (sc));
-#else
-  return gtk_scrolled_window_get_vadjustment (GTK_SCROLLED_WINDOW (sc));
-#endif
 }
 
 static AdwNavigationPage *
@@ -250,46 +61,14 @@ page_with (const char *title, GtkWidget *child)
   GtkWidget *bar = adw_header_bar_new ();
   /* One UI: the title next to the back arrow, not centred */
   adw_header_bar_set_title_widget (ADW_HEADER_BAR (bar), gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0));
-  Title *t = g_new0 (Title, 1);
-  t->small = gtk_label_new (title);
-  gtk_widget_add_css_class (t->small, "neo-head");
-  gtk_label_set_ellipsize (GTK_LABEL (t->small), PANGO_ELLIPSIZE_END);
-  gtk_widget_set_opacity (t->small, 0);
-  adw_header_bar_pack_start (ADW_HEADER_BAR (bar), t->small);
+  GtkWidget *small = gtk_label_new (title);
+  gtk_widget_add_css_class (small, "neo-head");
+  gtk_label_set_ellipsize (GTK_LABEL (small), PANGO_ELLIPSIZE_END);
+  adw_header_bar_pack_start (ADW_HEADER_BAR (bar), small);
   gtk_widget_add_css_class (bar, "flat");
   adw_toolbar_view_add_top_bar (ADW_TOOLBAR_VIEW (tv), bar);
-
-  /* the column: the big title's block, then the page */
-  GtkWidget *col = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  t->block = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_add_css_class (t->block, "ns-big-title-block");
-  GtkWidget *big = gtk_label_new (title);
-  gtk_label_set_wrap (GTK_LABEL (big), TRUE);
-  gtk_label_set_lines (GTK_LABEL (big), 3);
-  gtk_label_set_ellipsize (GTK_LABEL (big), PANGO_ELLIPSIZE_END);
-  gtk_label_set_xalign (GTK_LABEL (big), 0);
-  gtk_widget_add_css_class (big, "neo-big-title");
-  gtk_box_append (GTK_BOX (t->block), big);
-  gtk_box_append (GTK_BOX (col), t->block);
-  /* the page at the top of a box of its own, which is made as tall as the view (title_fill) */
-  t->body = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_box_append (GTK_BOX (t->body), child);
-  gtk_box_append (GTK_BOX (col), t->body);
-
-  t->scroller = ns_scroller_new (col);
-  /* held: the snap's animation holds it too, and may let go of it after the scroller has gone */
-  t->adj = g_object_ref (scroller_vadjustment (t->scroller));
-  g_object_ref (t->block);
-  g_object_ref (t->small);
-  g_object_ref (t->body);
-  g_object_set_data_full (G_OBJECT (t->scroller), "neo-row-title", t, (GDestroyNotify) title_free);
-  g_signal_connect (t->adj, "value-changed", G_CALLBACK (title_scrolled), t);
-  g_signal_connect (t->adj, "changed", G_CALLBACK (title_resized), t);
-  GtkEventController *touch = gtk_event_controller_legacy_new ();
-  gtk_event_controller_set_propagation_phase (touch, GTK_PHASE_CAPTURE);
-  g_signal_connect (touch, "event", G_CALLBACK (title_touch), t);
-  gtk_widget_add_controller (t->scroller, touch);
-  adw_toolbar_view_set_content (ADW_TOOLBAR_VIEW (tv), t->scroller);
+  /* the title big over the first card, fading into the bar's as the page scrolls */
+  adw_toolbar_view_set_content (ADW_TOOLBAR_VIEW (tv), neo_title_scroller_new (title, small, child));
 
   AdwNavigationPage *page = adw_navigation_page_new (tv, title);
   gtk_widget_add_css_class (GTK_WIDGET (page), "ns-root");
@@ -300,7 +79,7 @@ AdwNavigationPage *
 ns_page_new (const char *title, GtkWidget **content)
 {
   GtkWidget *col = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_add_css_class (col, "ns-column");
+  gtk_widget_add_css_class (col, "neo-column");
   *content = col;
   return page_with (title, col);
 }
@@ -320,136 +99,63 @@ ns_page_set_title (AdwNavigationPage *page, const char *title)
   adw_navigation_page_set_title (page, title);
   GtkWidget *tv = adw_navigation_page_get_child (page);
   GtkWidget *sc = tv && ADW_IS_TOOLBAR_VIEW (tv) ? adw_toolbar_view_get_content (ADW_TOOLBAR_VIEW (tv)) : NULL;
-  Title *t = sc ? g_object_get_data (G_OBJECT (sc), "neo-row-title") : NULL;
-  if (!t)
-    return;
-  gtk_label_set_text (GTK_LABEL (t->small), title);
-  GtkWidget *big = t->block ? gtk_widget_get_first_child (t->block) : NULL;
-  if (big)
-    gtk_label_set_text (GTK_LABEL (big), title);
+  if (sc)
+    neo_title_scroller_set_title (sc, title);
 }
 
 /* ---- groups and rows ---- */
 
-static void
-inset_lines (GtkListBoxRow *row, GtkListBoxRow *before, gpointer data)
-{
-  if (!before || !gtk_widget_get_visible (GTK_WIDGET (before))) {
-    gtk_list_box_row_set_header (row, NULL);
-    return;
-  }
-  GtkWidget *sep = gtk_list_box_row_get_header (row);
-  if (sep)
-    return;
-  sep = gtk_separator_new (GTK_ORIENTATION_HORIZONTAL);
-  /* from where the text starts: past the icon, if the row has one */
-  gtk_widget_add_css_class (sep, g_object_get_data (G_OBJECT (row), "neo-badge") ? "ns-inset-icon" : "ns-inset");
-  gtk_list_box_row_set_header (row, sep);
-}
+/* libneo's (neo-parts.h), with Neo Settings' own on top: the badges follow the look's glyph pack, the rows carry the
+ * text the search reads */
 
 static void
-activated (GtkListBox *box, GtkListBoxRow *row, gpointer data)
+activated (GtkWidget *row, gpointer data)
 {
   NsActivate cb = g_object_get_data (G_OBJECT (row), "ns-cb");
   tapped = g_get_monotonic_time ();
   if (cb)
-    cb (GTK_WIDGET (row), g_object_get_data (G_OBJECT (row), "ns-data"));
+    cb (row, data);
 }
 
 GtkWidget *
 ns_group (GtkWidget *content, const char *title)
 {
-  if (title) {
-    GtkWidget *l = gtk_label_new (title);
-    gtk_label_set_xalign (GTK_LABEL (l), 0);
-    gtk_widget_add_css_class (l, "neo-group-title");
-    gtk_box_append (GTK_BOX (content), l);
-  }
-  GtkWidget *box = gtk_list_box_new ();
-  if (title)
-    g_object_set_data (G_OBJECT (box), "neo-group-title", gtk_widget_get_last_child (content));
-  gtk_list_box_set_selection_mode (GTK_LIST_BOX (box), GTK_SELECTION_NONE);
-  gtk_list_box_set_header_func (GTK_LIST_BOX (box), inset_lines, NULL, NULL);
-  gtk_widget_set_overflow (box, GTK_OVERFLOW_HIDDEN);
-  gtk_widget_add_css_class (box, "neo-card");
-  g_signal_connect (box, "row-activated", G_CALLBACK (activated), NULL);
-  gtk_box_append (GTK_BOX (content), box);
-  return box;
+  return neo_group_new (content, title);
 }
 
 GtkWidget *
 ns_row (GtkWidget *group, const char *icon, const char *color, const char *title, const char *subtitle)
 {
-  GtkWidget *row = gtk_list_box_row_new ();
-  gtk_list_box_row_set_activatable (GTK_LIST_BOX_ROW (row), FALSE);
-  gtk_widget_add_css_class (row, "ns-row");
-  GtkWidget *h = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 18);
-  if (icon) {
-    GtkWidget *bubble = gtk_image_new ();
-    ns_look_set_icon (GTK_IMAGE (bubble), icon);   /* the icon theme's, or the Renaissance look's bare glyph */
-    gtk_widget_set_valign (bubble, GTK_ALIGN_CENTER);
-    gtk_widget_add_css_class (bubble, "neo-badge");
-    g_autofree char *cls = g_strconcat ("neo-tint-", color ? color : "blue", NULL);
-    gtk_widget_add_css_class (bubble, cls);
-    gtk_box_append (GTK_BOX (h), bubble);
-    g_object_set_data (G_OBJECT (row), "neo-badge", bubble);
-  }
-  GtkWidget *v = gtk_box_new (GTK_ORIENTATION_VERTICAL, 2);
-  gtk_widget_set_hexpand (v, TRUE);
-  gtk_widget_set_valign (v, GTK_ALIGN_CENTER);
-  GtkWidget *t = gtk_label_new (title);
-  gtk_label_set_xalign (GTK_LABEL (t), 0);
-  /* two lines at most, then an ellipsis: a long word (a model id) never widens the row past the screen */
-  gtk_label_set_wrap (GTK_LABEL (t), TRUE);
-  gtk_label_set_wrap_mode (GTK_LABEL (t), PANGO_WRAP_WORD_CHAR);
-  gtk_label_set_lines (GTK_LABEL (t), 2);
-  gtk_label_set_ellipsize (GTK_LABEL (t), PANGO_ELLIPSIZE_END);
-  gtk_widget_add_css_class (t, "neo-row-title");
-  gtk_box_append (GTK_BOX (v), t);
-  g_object_set_data (G_OBJECT (row), "ns-title-label", t);
-  GtkWidget *s = gtk_label_new (subtitle);
-  gtk_label_set_xalign (GTK_LABEL (s), 0);
-  gtk_label_set_wrap (GTK_LABEL (s), TRUE);
-  gtk_label_set_wrap_mode (GTK_LABEL (s), PANGO_WRAP_WORD_CHAR);   /* a value without spaces (a list) breaks too */
-  gtk_widget_add_css_class (s, "neo-row-sub");
-  gtk_widget_set_visible (s, subtitle && *subtitle);
-  gtk_box_append (GTK_BOX (v), s);
-  gtk_box_append (GTK_BOX (h), v);
-  gtk_list_box_row_set_child (GTK_LIST_BOX_ROW (row), h);
-  g_object_set_data (G_OBJECT (row), "ns-box", h);
-  g_object_set_data (G_OBJECT (row), "ns-subtitle", s);
+  GtkWidget *row = neo_row_new (group, icon, color, title, subtitle);
+  if (icon)
+    ns_look_set_icon (GTK_IMAGE (neo_row_get_badge (row)), icon);   /* the icon theme's, or the Renaissance look's bare glyph */
   g_object_set_data_full (G_OBJECT (row), "ns-text", g_strconcat (title, " ", subtitle ? subtitle : "", NULL), g_free);
-  gtk_list_box_append (GTK_LIST_BOX (group), row);
   return row;
 }
 
 void
 ns_row_on_activate (GtkWidget *row, NsActivate cb, gpointer data)
 {
-  gtk_list_box_row_set_activatable (GTK_LIST_BOX_ROW (row), TRUE);
   g_object_set_data (G_OBJECT (row), "ns-cb", cb);
-  g_object_set_data (G_OBJECT (row), "ns-data", data);
+  neo_row_on_activate (row, activated, data);
 }
 
 void
 ns_row_suffix (GtkWidget *row, GtkWidget *suffix)
 {
-  gtk_widget_set_valign (suffix, GTK_ALIGN_CENTER);
-  gtk_box_append (GTK_BOX (g_object_get_data (G_OBJECT (row), "ns-box")), suffix);
+  neo_row_add_suffix (row, suffix);
 }
 
 void
 ns_row_set_subtitle (GtkWidget *row, const char *subtitle)
 {
-  GtkWidget *s = g_object_get_data (G_OBJECT (row), "ns-subtitle");
-  gtk_label_set_text (GTK_LABEL (s), subtitle ? subtitle : "");
-  gtk_widget_set_visible (s, subtitle && *subtitle);
+  neo_row_set_sub (row, subtitle);
 }
 
 const char *
 ns_row_get_subtitle (GtkWidget *row)
 {
-  return gtk_label_get_text (GTK_LABEL (g_object_get_data (G_OBJECT (row), "ns-subtitle")));
+  return gtk_label_get_text (GTK_LABEL (neo_row_get_sub (row)));
 }
 
 static void
@@ -475,7 +181,7 @@ ns_row_widget (GtkWidget *group, const char *title, GtkWidget *child)
 {
   GtkWidget *row = gtk_list_box_row_new ();
   gtk_list_box_row_set_activatable (GTK_LIST_BOX_ROW (row), FALSE);
-  gtk_widget_add_css_class (row, "ns-row");
+  gtk_widget_add_css_class (row, "neo-row");
   GtkWidget *v = gtk_box_new (GTK_ORIENTATION_VERTICAL, 10);
   if (title) {
     GtkWidget *t = gtk_label_new (title);
@@ -622,7 +328,7 @@ choice_show (Choice *c)
   }
   g_autofree char *t = g_strdup_printf ("%s • %s", choice_label (c), _ (FONT_SAMPLE));
   ns_row_set_subtitle (c->row, t);
-  font_preview (g_object_get_data (G_OBJECT (c->row), "ns-subtitle"), v);
+  font_preview (neo_row_get_sub (c->row), v);
 }
 
 static void
@@ -635,12 +341,7 @@ choice_picked (GtkWidget *row, gpointer data)
     g_settings_set_string (c->s, c->key, data);
   if (c->row)
     choice_show (c);
-  GtkWidget *box = gtk_widget_get_parent (row);
-  for (GtkWidget *r = gtk_widget_get_first_child (box); r; r = gtk_widget_get_next_sibling (r)) {
-    GtkWidget *mark = g_object_get_data (G_OBJECT (r), "ns-mark");
-    if (mark)
-      gtk_widget_set_opacity (mark, r == row ? 1 : 0);
-  }
+  neo_row_choose (row);
 }
 
 static void
@@ -672,16 +373,13 @@ choice_open (GtkWidget *row, gpointer data)
   GtkWidget *g = ns_group (content, NULL);
   g_autofree char *v = choice_get (c);
   for (guint i = 0; c->values[i]; i++) {
-    GtkWidget *r = ns_row (g, NULL, NULL, label_text (c->labels[i]), c->font ? _ (FONT_SAMPLE) : NULL);
+    GtkWidget *r = neo_row_new_choice (g, label_text (c->labels[i]), !g_strcmp0 (v, c->values[i]));
+    if (c->font)
+      neo_row_set_sub (r, _ (FONT_SAMPLE));
     if (c->font) {
-      font_preview (g_object_get_data (G_OBJECT (r), "ns-title-label"), c->values[i]);
-      font_preview (g_object_get_data (G_OBJECT (r), "ns-subtitle"), c->values[i]);
+      font_preview (neo_row_get_title (r), c->values[i]);
+      font_preview (neo_row_get_sub (r), c->values[i]);
     }
-    GtkWidget *mark = gtk_image_new_from_icon_name ("object-select-symbolic");
-    gtk_widget_add_css_class (mark, "neo-accent");
-    gtk_widget_set_opacity (mark, !g_strcmp0 (v, c->values[i]));
-    ns_row_suffix (r, mark);
-    g_object_set_data (G_OBJECT (r), "ns-mark", mark);
     g_object_set_data (G_OBJECT (r), "ns-choice", c);
     ns_row_on_activate (r, choice_picked, (gpointer) c->values[i]);
   }
@@ -762,7 +460,7 @@ ns_switch_syncing (GtkWidget *sw)
 GtkWidget *
 ns_row_get_switch (GtkWidget *row)
 {
-  return gtk_widget_get_last_child (g_object_get_data (G_OBJECT (row), "ns-box"));
+  return gtk_widget_get_last_child (neo_row_get_box (row));
 }
 
 GtkWidget *
@@ -773,7 +471,7 @@ ns_row_app (GtkWidget *group, GAppInfo *app, const char *subtitle)
   GtkWidget *img = gi ? gtk_image_new_from_gicon (gi) : gtk_image_new_from_icon_name ("application-x-executable");
   gtk_image_set_pixel_size (GTK_IMAGE (img), 40);
   gtk_widget_set_valign (img, GTK_ALIGN_CENTER);
-  gtk_box_prepend (GTK_BOX (g_object_get_data (G_OBJECT (row), "ns-box")), img);
+  gtk_box_prepend (GTK_BOX (neo_row_get_box (row)), img);
   g_object_set_data (G_OBJECT (row), "neo-badge", img);
   return row;
 }
@@ -790,7 +488,7 @@ GtkWidget *
 ns_row_button (GtkWidget *group, const char *title, gboolean destructive, NsActivate cb, gpointer data)
 {
   GtkWidget *r = ns_row (group, NULL, NULL, title, NULL);
-  gtk_widget_add_css_class (g_object_get_data (G_OBJECT (r), "ns-title-label"), destructive ? "ns-danger" : "neo-accent");
+  gtk_widget_add_css_class (neo_row_get_title (r), destructive ? "neo-danger" : "neo-accent");
   ns_row_on_activate (r, cb, data);
   return r;
 }
@@ -887,33 +585,10 @@ typedef struct {
 } Pick;
 
 static void
-mark_only (GtkWidget *row)
-{
-  GtkWidget *box = gtk_widget_get_parent (row);
-  for (GtkWidget *r = gtk_widget_get_first_child (box); r; r = gtk_widget_get_next_sibling (r)) {
-    GtkWidget *mark = g_object_get_data (G_OBJECT (r), "ns-mark");
-    if (mark)
-      gtk_widget_set_opacity (mark, r == row ? 1 : 0);
-  }
-}
-
-static GtkWidget *
-mark_row (GtkWidget *g, const char *label, gboolean on)
-{
-  GtkWidget *r = ns_row (g, NULL, NULL, label, NULL);
-  GtkWidget *mark = gtk_image_new_from_icon_name ("object-select-symbolic");
-  gtk_widget_add_css_class (mark, "neo-accent");
-  gtk_widget_set_opacity (mark, on);
-  ns_row_suffix (r, mark);
-  g_object_set_data (G_OBJECT (r), "ns-mark", mark);
-  return r;
-}
-
-static void
 pick_picked (GtkWidget *row, gpointer index)
 {
   Pick *p = g_object_get_data (G_OBJECT (row), "ns-pick");
-  mark_only (row);
+  neo_row_choose (row);
   ns_row_pick_select (p->row, GPOINTER_TO_UINT (index));
   if (p->picked)
     p->picked (p->row, GPOINTER_TO_UINT (index), p->data);
@@ -929,7 +604,7 @@ pick_open (GtkWidget *row, gpointer data)
     p->header (content, p->header_data);
   GtkWidget *g = ns_group (content, NULL);
   for (guint i = 0; p->labels[i]; i++) {
-    GtkWidget *r = mark_row (g, label_text (p->labels[i]), i == p->selected);
+    GtkWidget *r = neo_row_new_choice (g, label_text (p->labels[i]), i == p->selected);
     const char *reason = p->reasons && i < g_strv_length (p->reasons) ? p->reasons[i] : NULL;
     if (reason && *reason) {
       ns_row_set_subtitle (r, reason);
@@ -1032,8 +707,8 @@ field_new (GtkWidget *row, const char *value, gboolean secret, const char *place
     gtk_password_entry_set_show_peek_icon (GTK_PASSWORD_ENTRY (f), TRUE);
   g_object_set (f, "placeholder-text", placeholder, NULL);
   gtk_editable_set_text (GTK_EDITABLE (f), value ? value : "");
-  gtk_widget_add_css_class (f, "ns-field");
-  GtkWidget *title = g_object_get_data (G_OBJECT (row), "ns-title-label");
+  gtk_widget_add_css_class (f, "neo-field");
+  GtkWidget *title = neo_row_get_title (row);
   gtk_box_append (GTK_BOX (gtk_widget_get_parent (title)), f);
   g_object_set_data (G_OBJECT (f), "ns-field-done", done);
   g_object_set_data (G_OBJECT (f), "ns-field-data", data);
@@ -1213,7 +888,7 @@ busy_free (NsBusy *b)
 static void
 busy_set_title (GtkWidget *row, const char *text)
 {
-  gtk_label_set_text (GTK_LABEL (g_object_get_data (G_OBJECT (row), "ns-title-label")), text ? text : "");
+  gtk_label_set_text (GTK_LABEL (neo_row_get_title (row)), text ? text : "");
 }
 
 static void
@@ -1347,7 +1022,7 @@ ns_group_clear (GtkWidget *group)
 void
 ns_group_set_visible (GtkWidget *group, gboolean visible)
 {
-  GtkWidget *t = g_object_get_data (G_OBJECT (group), "neo-group-title");
+  GtkWidget *t = neo_group_get_title (group);
   gtk_widget_set_visible (group, visible);
   if (t)
     gtk_widget_set_visible (t, visible);

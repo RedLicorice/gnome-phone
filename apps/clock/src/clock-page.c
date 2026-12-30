@@ -1,6 +1,4 @@
-/* ClockPage: see clock-page.h. Measured on still:clock-main: the time 72…1008 × 308…696 px, the date
- * 72…286 × 696…753 px (the frame's 24 dp margins, the time's 24 dp paddingTop). No still shows a city card or the
- * analog clock; their sizes are DeskClock's (L/world_clock_item.xml, L/main_clock_frame.xml). */
+/* ClockPage: see clock-page.h. */
 #include "clock-page.h"
 #include "alarms-client.h"
 #include "analog-clock.h"
@@ -12,27 +10,23 @@
 #include <neo.h>
 #include <spongy-gtk.h>
 
-#define FAB_HEIGHT       88     /* the list's paddingBottom (fab_height), so the last card scrolls out from under the
-                                 * FAB */
-#define ANALOG_SIZE      294    /* analog_clock_size. The layout's constraintWidth_percent (0.5) does nothing here:
-                                 * ConstraintLayout applies it only to a 0dp (match-constraint) width, and the clock is
-                                 * wrap_content, so it is the drawables' own size (V-land gives 168dp) */
-#define CITY_ANALOG      56     /* world_clock_analog_size 80 dp less its 24 dp paddingStart, as fitCenter draws it */
+#define ANALOG_SIZE      294    /* analog_clock_size */
+#define CITY_ANALOG      56     /* a city's */
 
-/* one world clock: a city's card, or Home's */
+/* one world clock: a city's row, or Home's */
 typedef struct
 {
-  GtkWidget *widget, *time, *hours;
+  GtkWidget *row, *time;        /* time: NULL with the analog style */
   GTimeZone *tz;
-} Card;
+} WorldClock;
 
 struct _ClockPage
 {
   GtkWidget parent;
   GSettings *settings;
   GtkWidget *scroller, *list;
-  GtkWidget *frame, *time, *analog, *line, *date, *alarm_icon, *alarm;
-  GPtrArray *cards;
+  GtkWidget *frame, *time, *analog, *line, *date, *alarm_icon, *alarm, *world;
+  GPtrArray *clocks;            /* WorldClock *, by their rows in `world` */
   gboolean home_shown;
   guint tick;
 };
@@ -66,9 +60,8 @@ show_next_alarm (ClockPage *self)
     {
       g_autoptr(GDateTime) time = g_date_time_new_from_unix_local (next);
       g_autofree char *text = clock_alarm_time_text (time, neo_clock_uses_24h ());
-      g_autofree char *upper = g_utf8_strup (text, -1);
 
-      gtk_label_set_text (GTK_LABEL (self->alarm), upper);
+      gtk_label_set_text (GTK_LABEL (self->alarm), text);
     }
 }
 
@@ -76,7 +69,7 @@ static void
 show_main_time (ClockPage *self, GDateTime *now, gboolean seconds)
 {
   gboolean use_24h = neo_clock_uses_24h ();
-  g_autofree char *time = NULL, *date = NULL, *upper = NULL;
+  g_autofree char *time = NULL, *date = clock_date_text (now);
   int hour = g_date_time_get_hour (now), minute = g_date_time_get_minute (now);
 
   /* "Hm" / "Hms", or "hma" / "hmsa" with the AM/PM at 0.4 of the size, bold (Utils.setClockStyle) */
@@ -89,10 +82,12 @@ show_main_time (ClockPage *self, GDateTime *now, gboolean seconds)
     time = clock_time_markup (hour, minute, use_24h, 0.4);
   gtk_label_set_markup (GTK_LABEL (self->time), time);
 
-  /* the best "EEEMMMd" pattern, in capitals: "SAT, NOV 7" */
-  date = g_date_time_format (now, "%a, %b %-d");
-  upper = g_utf8_strup (date, -1);
-  gtk_label_set_text (GTK_LABEL (self->date), upper);
+  gtk_label_set_text (GTK_LABEL (self->date), date);
+  /* the seconds need a smaller size to fit the page */
+  if (seconds)
+    gtk_widget_add_css_class (self->time, "seconds");
+  else
+    gtk_widget_remove_css_class (self->time, "seconds");
 }
 
 /* Utils.setClockStyle and updateDateGravity: the digital time left-aligned with the date under it, or the analog
@@ -147,92 +142,57 @@ hours_text (GTimeZone *tz, GDateTime *local)
 }
 
 static void
-show_card (Card *card, GDateTime *local)
+show_clock (WorldClock *clock, GDateTime *local)
 {
-  g_autofree char *hours = hours_text (card->tz, local);
+  g_autofree char *hours = hours_text (clock->tz, local);
 
-  gtk_widget_set_visible (card->hours, hours != NULL);
-  gtk_label_set_text (GTK_LABEL (card->hours), hours ? hours : "");
-  if (card->time)
+  neo_row_set_sub (clock->row, hours);
+  if (clock->time)
     {
-      g_autoptr(GDateTime) there = g_date_time_to_timezone (local, card->tz);
+      g_autoptr(GDateTime) there = g_date_time_to_timezone (local, clock->tz);
       g_autofree char *markup = clock_time_markup (g_date_time_get_hour (there), g_date_time_get_minute (there),
-                                                   neo_clock_uses_24h (), 0.3);
+                                                   neo_clock_uses_24h (), 0.5);
 
-      gtk_label_set_markup (GTK_LABEL (card->time), markup);
+      gtk_label_set_markup (GTK_LABEL (clock->time), markup);
     }
 }
 
 static void
-card_free (gpointer data)
+world_clock_free (gpointer data)
 {
-  Card *card = data;
+  WorldClock *clock = data;
 
-  g_time_zone_unref (card->tz);
-  g_free (card);
+  g_time_zone_unref (clock->tz);
+  g_free (clock);
 }
 
-/* L/world_clock_item.xml: on the alarm cards' background, the name over the difference at the start, the time (48
- * sp light, AM/PM at 0.3) or an analog clock without its second hand at the end */
-static Card *
-make_card (ClockPage *self, const char *name, GTimeZone *tz)
+/* the name over the difference, and the time there at the end, or an analog clock without its second hand */
+static void
+add_clock (ClockPage *self, const char *name, GTimeZone *tz)
 {
-  Card *card = g_new0 (Card, 1);
-  GtkWidget *row = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *column = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *label = gtk_label_new (name);
+  WorldClock *clock = g_new0 (WorldClock, 1);
 
-  card->tz = g_time_zone_ref (tz);
-  card->widget = row;
-  gtk_widget_add_css_class (row, "world-card");
-
-  /* world_clock_city_container: weight 1; the name one line, the difference (3 dp under it) up to two */
-  gtk_widget_set_hexpand (column, TRUE);
-  gtk_widget_set_valign (column, GTK_ALIGN_CENTER);
-  gtk_label_set_xalign (GTK_LABEL (label), 0);
-  gtk_label_set_ellipsize (GTK_LABEL (label), PANGO_ELLIPSIZE_END);
-  gtk_label_set_single_line_mode (GTK_LABEL (label), TRUE);
-  gtk_widget_add_css_class (label, "body");
-  neo_label_set_font_padding (label, 14);
-  gtk_box_append (GTK_BOX (column), label);
-  card->hours = gtk_label_new (NULL);
-  gtk_label_set_xalign (GTK_LABEL (card->hours), 0);
-  gtk_label_set_wrap (GTK_LABEL (card->hours), TRUE);
-  gtk_label_set_lines (GTK_LABEL (card->hours), 2);
-  gtk_label_set_ellipsize (GTK_LABEL (card->hours), PANGO_ELLIPSIZE_END);
-  gtk_widget_add_css_class (card->hours, "secondary-label");
-  neo_label_set_font_padding (card->hours, 14);
-  gtk_widget_set_margin_top (card->hours, gtk_widget_get_margin_top (card->hours) + 3);
-  gtk_box_append (GTK_BOX (column), card->hours);
-  gtk_box_append (GTK_BOX (row), column);
-
+  clock->tz = g_time_zone_ref (tz);
+  clock->row = neo_row_new (self->world, NULL, NULL, name, NULL);
   if (is_analog (self))
     {
       GtkWidget *analog = analog_clock_new (CITY_ANALOG);
 
-      /* 80 dp square less its 24 dp paddingStart, 6 dp over the card's bottom padding */
       analog_clock_set_time_zone (CLOCK_ANALOG_CLOCK (analog), tz);
-      gtk_widget_set_size_request (analog, CITY_ANALOG, 80);
-      gtk_widget_set_margin_start (analog, 24);
-      gtk_widget_set_margin_bottom (analog, 6);
-      gtk_widget_set_valign (analog, GTK_ALIGN_CENTER);
-      gtk_box_append (GTK_BOX (row), analog);
+      neo_row_add_suffix (clock->row, analog);
     }
   else
     {
-      card->time = gtk_label_new (NULL);
-      gtk_widget_set_margin_start (card->time, 24);
-      gtk_widget_set_valign (card->time, GTK_ALIGN_CENTER);
-      gtk_widget_add_css_class (card->time, "world-clock-time");
-      neo_label_set_font_padding (card->time, 48);
-      gtk_box_append (GTK_BOX (row), card->time);
+      clock->time = gtk_label_new (NULL);
+      gtk_widget_add_css_class (clock->time, "world-clock-time");
+      neo_row_add_suffix (clock->row, clock->time);
     }
-  return card;
+  g_ptr_array_add (self->clocks, clock);
 }
 
 /* SelectedCitiesAdapter: the main clock, Home if it shows, then the chosen cities by time */
 static void
-show_cards (ClockPage *self)
+show_clocks (ClockPage *self)
 {
   g_auto(GStrv) ids = g_settings_get_strv (self->settings, "selected-cities");
   g_autoptr(GPtrArray) cities = cities_get_selected ((const char *const *) ids);
@@ -240,30 +200,25 @@ show_cards (ClockPage *self)
   /* first: finding home may store it, and that change rebuilds the list in the middle of this call */
   gboolean home_shown = clock_show_home_clock (self->settings);
 
-  for (guint i = 0; i < self->cards->len; i++)
-    gtk_box_remove (GTK_BOX (self->list), ((Card *) self->cards->pdata[i])->widget);
-  g_ptr_array_set_size (self->cards, 0);
+  gtk_list_box_remove_all (GTK_LIST_BOX (self->world));
+  g_ptr_array_set_size (self->clocks, 0);
 
   self->home_shown = home_shown;
   if (self->home_shown)
     {
       g_autoptr(GTimeZone) home = clock_home_zone (self->settings);
 
-      g_ptr_array_add (self->cards, make_card (self, _("Home"), home));
+      add_clock (self, _("Home"), home);
     }
   for (guint i = 0; i < cities->len; i++)
     {
       City *city = cities->pdata[i];
 
-      g_ptr_array_add (self->cards, make_card (self, city->name, city->tz));
+      add_clock (self, city->name, city->tz);
     }
-  for (guint i = 0; i < self->cards->len; i++)
-    {
-      Card *card = self->cards->pdata[i];
-
-      show_card (card, now);
-      gtk_box_append (GTK_BOX (self->list), card->widget);
-    }
+  for (guint i = 0; i < self->clocks->len; i++)
+    show_clock (self->clocks->pdata[i], now);
+  gtk_widget_set_visible (self->world, self->clocks->len > 0);
 }
 
 /* --- ticking: the digital time each second or minute, the world clocks each minute */
@@ -280,10 +235,10 @@ update (ClockPage *self)
   show_main_time (self, now, seconds);
   /* the home clock comes and goes as the offsets change (a DST switch on one side) */
   if (clock_show_home_clock (self->settings) != self->home_shown)
-    show_cards (self);
+    show_clocks (self);
   else
-    for (guint i = 0; i < self->cards->len; i++)
-      show_card (self->cards->pdata[i], now);
+    for (guint i = 0; i < self->clocks->len; i++)
+      show_clock (self->clocks->pdata[i], now);
 
   g_clear_handle_id (&self->tick, g_source_remove);
   if (!seconds)
@@ -305,7 +260,7 @@ static void
 on_settings (GSettings *settings, const char *key, ClockPage *self)
 {
   show_style (self);
-  show_cards (self);
+  show_clocks (self);
   if (gtk_widget_get_mapped (GTK_WIDGET (self)))
     update (self);
 }
@@ -341,7 +296,7 @@ clock_page_map (GtkWidget *widget)
 
   GTK_WIDGET_CLASS (clock_page_parent_class)->map (widget);
   /* the zone, the home clock or the choice may have changed while it was away */
-  show_cards (self);
+  show_clocks (self);
   update (self);
   show_next_alarm (self);
 }
@@ -364,7 +319,7 @@ clock_page_dispose (GObject *object)
   g_clear_handle_id (&self->tick, g_source_remove);
   g_signal_handlers_disconnect_by_data (alarms_client_get (), self);
   g_clear_pointer (&self->scroller, gtk_widget_unparent);
-  g_clear_pointer (&self->cards, g_ptr_array_unref);
+  g_clear_pointer (&self->clocks, g_ptr_array_unref);
   if (self->settings)
     g_signal_handlers_disconnect_by_data (self->settings, self);
   g_clear_object (&self->settings);
@@ -401,38 +356,32 @@ clock_page_init (ClockPage *self)
 {
   GtkGesture *long_press = gtk_gesture_long_press_new ();
 
-  self->cards = g_ptr_array_new_with_free_func (card_free);
+  self->clocks = g_ptr_array_new_with_free_func (world_clock_free);
   /* ViewConfiguration's long-press timeout, 400 ms, against GTK's 500 */
   gtk_gesture_long_press_set_delay_factor (GTK_GESTURE_LONG_PRESS (long_press), 0.8);
   gtk_event_controller_set_propagation_phase (GTK_EVENT_CONTROLLER (long_press), GTK_PHASE_CAPTURE);
   g_signal_connect (long_press, "pressed", G_CALLBACK (on_long_press), self);
   gtk_widget_add_controller (GTK_WIDGET (self), GTK_EVENT_CONTROLLER (long_press));
 
-  /* the list (L/clock_fragment.xml): the main clock, then the cards, 88 dp of room under the last */
+  /* the main clock, then the cities in one card, with room for the main button under it */
   self->list = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_set_margin_bottom (self->list, FAB_HEIGHT);
+  gtk_widget_set_margin_bottom (self->list, NEO_MAIN_BUTTON_SPACE);
   self->scroller = spongy_scroll_view_new ();
   spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (self->scroller), self->list);
   gtk_widget_set_parent (self->scroller, GTK_WIDGET (self));
 
-  /* main_clock_frame: 24 dp from the sides, 14 dp under it */
   self->frame = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_set_margin_start (self->frame, 24);
-  gtk_widget_set_margin_end (self->frame, 24);
-  gtk_widget_set_margin_bottom (self->frame, 14);
+  gtk_widget_set_margin_start (self->frame, 26);
+  gtk_widget_set_margin_end (self->frame, 26);
+  gtk_widget_set_margin_bottom (self->frame, 24);
   gtk_box_append (GTK_BOX (self->list), self->frame);
 
-  /* the time: 24 dp paddingTop, includeFontPadding off, left-aligned for the digital style */
   self->time = gtk_label_new (NULL);
   gtk_label_set_xalign (GTK_LABEL (self->time), 0);
-  gtk_widget_set_margin_top (self->time, 24);
-  /* GTK rounds the line up to 106 dp (90 px × 2400/2048 = 105.5); Android's is 316 px, 105.3 dp, so the date
-   * would sit 2 device pixels low */
-  gtk_widget_set_margin_bottom (self->time, -1);
   gtk_widget_add_css_class (self->time, "main-clock");
   gtk_box_append (GTK_BOX (self->frame), self->time);
 
-  /* or the analog clock, centred, 16 dp down (circle_margin_top) */
+  /* or the analog clock, centred */
   self->analog = analog_clock_new (ANALOG_SIZE);
   gtk_widget_set_halign (self->analog, GTK_ALIGN_CENTER);
   gtk_widget_set_margin_top (self->analog, 16);
@@ -441,20 +390,19 @@ clock_page_init (ClockPage *self)
   /* the date, and the next alarm with the alarm glyph 6 dp either side of it */
   self->line = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
   self->date = gtk_label_new (NULL);
-  gtk_widget_add_css_class (self->date, "body");
-  neo_label_set_font_padding (self->date, 14);
+  gtk_widget_add_css_class (self->date, "neo-row-sub");
   self->alarm_icon = gtk_image_new_from_icon_name ("clock-alarm-small-symbolic");
   gtk_image_set_pixel_size (GTK_IMAGE (self->alarm_icon), 14);
   gtk_widget_set_margin_start (self->alarm_icon, 6);
   gtk_widget_set_margin_end (self->alarm_icon, 6);
-  gtk_widget_add_css_class (self->alarm_icon, "next-alarm");
+  gtk_widget_add_css_class (self->alarm_icon, "neo-row-sub");
   self->alarm = gtk_label_new (NULL);
-  gtk_widget_add_css_class (self->alarm, "body");
-  neo_label_set_font_padding (self->alarm, 14);
+  gtk_widget_add_css_class (self->alarm, "neo-row-sub");
   gtk_box_append (GTK_BOX (self->line), self->date);
   gtk_box_append (GTK_BOX (self->line), self->alarm_icon);
   gtk_box_append (GTK_BOX (self->line), self->alarm);
   gtk_box_append (GTK_BOX (self->frame), self->line);
+  self->world = neo_group_new (self->list, NULL);
 }
 
 GtkWidget *

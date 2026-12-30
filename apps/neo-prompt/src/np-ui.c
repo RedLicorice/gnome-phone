@@ -1,87 +1,56 @@
-/* Neo Prompt's small building blocks: see np-ui.h. */
+/* Neo Prompt's small helpers: see np-ui.h. */
 #include "np-ui.h"
 
 #include <neo.h>
+#include <spongy-gtk.h>
+#include <string.h>
 
 GtkWidget *
-np_label (const char *text, const char *css)
+np_column (GtkWidget **column)
 {
-  GtkWidget *label = gtk_label_new (text ? text : "");
+  GtkWidget *scroller = spongy_scroll_view_new ();
 
-  gtk_label_set_xalign (GTK_LABEL (label), 0);
-  gtk_label_set_wrap (GTK_LABEL (label), TRUE);
-  if (css)
-    gtk_widget_add_css_class (label, css);
-  return label;
+  *column = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  gtk_widget_add_css_class (*column, "neo-column");
+  spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (scroller), *column);
+  gtk_widget_set_vexpand (scroller, TRUE);
+  return scroller;
 }
 
 GtkWidget *
-np_sub (const char *text)
+np_text_scroller (GtkWidget *view)
 {
-  return np_label (text, "np-sub");
-}
+  GtkWidget *scroller = gtk_scrolled_window_new ();
 
-GtkWidget *
-np_card (void)
-{
-  GtkWidget *card = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-
-  gtk_widget_add_css_class (card, "neo-card");
-  gtk_widget_add_css_class (card, "np-card");
-  return card;
-}
-
-GtkWidget *
-np_row (const char *title, const char *subtitle, const char *css)
-{
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 2);
-  GtkWidget *t = np_label (title, "np-row-title");
-  GtkWidget *s = np_sub (subtitle ? subtitle : "");
-  GtkWidget *pressable = neo_pressable_new (box);
-
-  gtk_widget_set_visible (s, subtitle && *subtitle);
-  gtk_box_append (GTK_BOX (box), t);
-  gtk_box_append (GTK_BOX (box), s);
-  g_object_set_data (G_OBJECT (pressable), "np-sub", s);
-  gtk_widget_add_css_class (pressable, "np-row");
-  if (css)
-    gtk_widget_add_css_class (pressable, css);
-  neo_pressable_set_ripple (NEO_PRESSABLE (pressable), NEO_RIPPLE_BOUNDED, 0);
-  return pressable;
+  gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (scroller), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+  gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (scroller), view);
+  gtk_widget_set_vexpand (scroller, TRUE);
+  return scroller;
 }
 
 void
-np_row_set_sub (GtkWidget *row, const char *subtitle)
+np_set_mono (GtkWidget *view, gboolean mono)
 {
-  GtkWidget *sub = g_object_get_data (G_OBJECT (row), "np-sub");
-
-  if (!sub)
-    return;
-  gtk_label_set_text (GTK_LABEL (sub), subtitle ? subtitle : "");
-  gtk_widget_set_visible (sub, subtitle && *subtitle);
+  gtk_text_view_set_monospace (GTK_TEXT_VIEW (view), mono);
+  if (mono)
+    gtk_widget_add_css_class (view, "neo-tabular");
+  else
+    gtk_widget_remove_css_class (view, "neo-tabular");
 }
 
-GtkWidget *
-np_badge (const char *text, const char *tone)
+/* `mono`: any widget of the window with .neo-tabular */
+char *
+np_mono_family (GtkWidget *mono)
 {
-  GtkWidget *badge = np_label (text, "np-badge");
+  PangoContext *context = gtk_widget_get_pango_context (mono);
 
-  gtk_label_set_wrap (GTK_LABEL (badge), FALSE);
-  gtk_widget_set_halign (badge, GTK_ALIGN_START);
-  if (tone)
-    gtk_widget_add_css_class (badge, tone);
-  return badge;
+  return g_strdup (pango_font_description_get_family (pango_context_get_font_description (context)));
 }
 
-GtkWidget *
-np_scroller (GtkWidget *child)
+void
+np_set_name (GtkWidget *widget, const char *name)
 {
-  GtkWidget *scroll = gtk_scrolled_window_new ();
-
-  gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
-  gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (scroll), child);
-  gtk_widget_set_vexpand (scroll, TRUE);
-  return scroll;
+  gtk_accessible_update_property (GTK_ACCESSIBLE (widget), GTK_ACCESSIBLE_PROPERTY_LABEL, name, -1);
 }
 
 const char *
@@ -98,12 +67,4 @@ np_short_path (const char *path)
       return buffer;
     }
   return path;
-}
-
-gboolean
-np_lookup (GtkWidget *widget, const char *name, GdkRGBA *out)
-{
-  GtkStyleContext *context = gtk_widget_get_style_context (widget);
-
-  return gtk_style_context_lookup_color (context, name, out);
 }

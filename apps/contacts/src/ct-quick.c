@@ -35,11 +35,22 @@
 #include "ct-window.h"
 
 #include "phone-number.h"
+#include "text.h"
 
 #include <glib/gi18n.h>
 #include <math.h>
 #include <neo.h>
 #include <spongy-gtk.h>
+
+#define BAR_H           56
+#define BAR_PAD         4                       /* .neo-header's */
+#define NAME_MARGIN     26                      /* .neo-big-title-block's */
+#define NAME_BOTTOM     18
+#define FACE            112                     /* the avatar of someone without a photo */
+#define FACE_GAP        14
+#define NAME_STYLE      ((TextStyle) { 32, 700 })
+#define PHONETIC_STYLE  ((TextStyle) { 18, 500 })
+#define BAR_STYLE       ((TextStyle) { 20, 700 })     /* .neo-head */
 
 typedef struct _Quick Quick;
 
@@ -53,22 +64,17 @@ struct _Quick {
   EContact *contact;            /* the card shown (a ref) */
   char *name, *phonetic;
   GdkTexture *photo;
-  guint32 header_tint;          /* the header's colour behind the silhouette, and the photo's tint when collapsed */
-  guint32 primary;              /* the kind icons */
-  guint32 title_color;          /* the card titles */
 
   GtkWidget *stage, *scrim, *scroll, *content, *header, *cards;
-  GtkWidget *actions, *star, *edit, *overflow;
+  GtkWidget *back, *actions, *star, *edit, *overflow;
   GtkWidget *minerva;           /* the Minerva card (ct-minerva.h, a ref kept across rebuilds), NULL without one */
   double max_h, min_h;          /* the header's heights */
   double view_h;                /* the sheet's height */
-  SpongyInterp title_curve;
 
   double sheet;                 /* how far the sheet is below its place: 0 in place … 1 off the bottom */
   NeoAnim *sheet_anim, *scrim_anim, *expand_anim;
   gboolean closing;
 
-  double press_x, press_y;      /* where the last press on an entry was, for its context menu */
 };
 
 static void rebuild (Quick *quick);
@@ -83,7 +89,7 @@ header_height (Quick *quick)
   return CLAMP (quick->max_h - MAX (offset, 0), quick->min_h, quick->max_h);
 }
 
-/* ===== QcHeader: the photo or the tinted silhouette, the gradients, the title, the toolbar ===================== */
+/* ===== QcHeader: the photo or the large avatar, the title, the bar ============================================== */
 
 #define QC_TYPE_HEADER (qc_header_get_type ())
 G_DECLARE_FINAL_TYPE (QcHeader, qc_header, QC, HEADER, GtkWidget)
@@ -102,16 +108,18 @@ qc_header_measure (GtkWidget *widget, GtkOrientation orientation, int for_size, 
   *minimum = *natural = 0;
 }
 
-/* the toolbar: its buttons at the end of the 56 dp bar at the top */
+/* the bar over the header's top: Back at its start, the actions at its end */
 static void
 qc_header_size_allocate (GtkWidget *widget, int width, int height, int baseline)
 {
   Quick *quick = QC_HEADER (widget)->quick;
-  int natural;
+  int back, natural, bar = (int) quick->min_h;
 
+  gtk_widget_measure (quick->back, GTK_ORIENTATION_HORIZONTAL, -1, NULL, &back, NULL, NULL);
+  gtk_widget_allocate (quick->back, back, bar, -1, gsk_transform_translate (NULL, &GRAPHENE_POINT_INIT (BAR_PAD, 0)));
   gtk_widget_measure (quick->actions, GTK_ORIENTATION_HORIZONTAL, -1, NULL, &natural, NULL, NULL);
-  gtk_widget_allocate (quick->actions, natural, (int) quick->min_h, -1,
-                       gsk_transform_translate (NULL, &GRAPHENE_POINT_INIT ((float) (width - natural), 0)));
+  gtk_widget_allocate (quick->actions, natural, bar, -1,
+                       gsk_transform_translate (NULL, &GRAPHENE_POINT_INIT ((float) (width - natural - BAR_PAD), 0)));
 }
 
 /* the header takes touches only where it shows; under it, the cards do */
@@ -123,63 +131,50 @@ qc_header_contains (GtkWidget *widget, double x, double y)
   return x >= 0 && x < gtk_widget_get_width (widget) && y >= 0 && y < header_height (quick);
 }
 
-/* MultiShrinkScroller.updatePhotoTintAndDropShadow for a photo (§3.4): below half the maximum height the photo
- * loses its saturation, washes towards white and takes the tint by a multiply, all by r^1.5 */
+/* the name over the first card, as a page's big title (two lines at most), and the phonetic name under it */
+static PangoLayout *
+big_name (Quick *quick, GtkWidget *widget, double width)
+{
+  PangoLayout *layout = text_layout (widget, NAME_STYLE, quick->name, width - 2 * NAME_MARGIN);
+
+  pango_layout_set_wrap (layout, PANGO_WRAP_WORD_CHAR);
+  pango_layout_set_height (layout, -2);
+  pango_layout_set_alignment (layout, quick->photo ? PANGO_ALIGN_LEFT : PANGO_ALIGN_CENTER);
+  return layout;
+}
+
+static double
+name_block_height (Quick *quick, GtkWidget *widget, double width)
+{
+  g_autoptr(PangoLayout) name = big_name (quick, widget, width);
+  double height = text_box_height (name, NAME_STYLE);
+
+  if (quick->phonetic)
+    {
+      g_autoptr(PangoLayout) phonetic = text_layout (widget, PHONETIC_STYLE, quick->phonetic, width - 2 * NAME_MARGIN);
+
+      height += text_box_height (phonetic, PHONETIC_STYLE);
+    }
+  return height;
+}
+
+/* the buttons are white over the photo, the look's ink once it has gone */
 static void
-push_photo_tint (GtkSnapshot *snapshot, Quick *quick, double height)
+mark_over_photo (Quick *quick, gboolean over)
 {
-  double intermediate = quick->max_h * CT_QC_COLOR_BLEND_START;
-  double r = height >= intermediate ? 0 : (intermediate - height) / (intermediate - quick->min_h);
-  double alpha = 1 - MIN (pow (r, 1.5) * 2, 1);
-  double tint = MIN (pow (r, 1.5) * 3, 1);
-  GdkRGBA t = ct_rgba (quick->header_tint);
-  /* ColorMatrix.setSaturation's luminance weights */
-  double lr = 0.213 * (1 - alpha), lg = 0.715 * (1 - alpha), lb = 0.072 * (1 - alpha);
-  double k[3] = { 1 - tint + tint * t.red, 1 - tint + tint * t.green, 1 - tint + tint * t.blue };
-  double s[3][3] = {
-    { lr + alpha, lg, lb },
-    { lr, lg + alpha, lb },
-    { lr, lg, lb + alpha },
-  };
-  graphene_matrix_t matrix;
-  graphene_vec4_t offset;
-  float m[16] = { 0 };
+  GtkWidget *bar[] = { quick->back, quick->actions };
 
-  /* out = K · (alpha · S · in + (1 − alpha) · white): GTK's matrix takes the column for each input channel */
-  for (int row = 0; row < 3; row++)
-    for (int col = 0; col < 3; col++)
-      m[col * 4 + row] = (float) (k[row] * alpha * s[row][col]);
-  m[15] = 1;
-  graphene_matrix_init_from_float (&matrix, m);
-  graphene_vec4_init (&offset, (float) (k[0] * (1 - alpha)), (float) (k[1] * (1 - alpha)),
-                      (float) (k[2] * (1 - alpha)), 0);
-  gtk_snapshot_push_color_matrix (snapshot, &matrix, &offset);
-}
-
-/* the gradients' darkness: a photo's, fading as the tint comes; none over a silhouette */
-static double
-gradient_alpha (Quick *quick, double height)
-{
-  double intermediate = quick->max_h * CT_QC_COLOR_BLEND_START;
-  double r = height >= intermediate ? 0 : (intermediate - height) / (intermediate - quick->min_h);
-
-  return quick->photo ? 1 - MIN (pow (r, 1.5) * 2, 1) : 0;
-}
-
-/* for a silhouette: how far it has blended into the tint, 0 at the full height, 0.8 at the intermediate one */
-static double
-silhouette_blend (Quick *quick, double ratio)
-{
-  double slowing = 1 / (1 - pow (1 - CT_QC_TILE_INTERMEDIATE_ALPHA, 1 / CT_QC_TILE_EXPONENT));
-  double linear = MAX (1 - (1 - ratio) / CT_QC_INTERMEDIATE_RATIO / slowing, 0);
-
-  return 1 - pow (linear, CT_QC_TILE_EXPONENT);
+  for (guint i = 0; i < G_N_ELEMENTS (bar); i++)
+    if (over)
+      gtk_widget_add_css_class (bar[i], "neo-over-photo");
+    else
+      gtk_widget_remove_css_class (bar[i], "neo-over-photo");
 }
 
 static void
 append_gradient (GtkSnapshot *snapshot, double y, double width, double height, double alpha, gboolean dark_bottom)
 {
-  GdkRGBA dark = ct_rgba (CT_QC_GRADIENT_END), clear = { 0, 0, 0, 0 };
+  GdkRGBA dark = { 0, 0, 0, 0.53f }, clear = { 0, 0, 0, 0 };
   GskColorStop stops[2];
 
   dark.alpha *= alpha;
@@ -196,86 +191,55 @@ qc_header_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
   Quick *quick = QC_HEADER (widget)->quick;
   double width = gtk_widget_get_width (widget);
   double height = header_height (quick);
-  double range = MAX (quick->max_h - quick->min_h, 1);
-  double ratio = (height - quick->min_h) / range;
+  double ratio = (height - quick->min_h) / MAX (quick->max_h - quick->min_h, 1);     /* 1 at its full height … 0: the bar */
+  double shown = CLAMP ((ratio - 0.25) / 0.35, 0, 1);         /* what goes as the header shrinks */
+  double bar = 1 - CLAMP (ratio / 0.25, 0, 1);                /* what comes in its place: the name in the bar */
   graphene_rect_t bounds = GRAPHENE_RECT_INIT (0, 0, (float) width, (float) height);
-  TextStyle title_style = CT_TEXT (CT_QC_TITLE_MAX_DP, CT_WEIGHT_REGULAR);
-  TextStyle phonetic_style = CT_TEXT (CT_QC_PHONETIC_MAX_DP, CT_WEIGHT_REGULAR);
-  g_autoptr(PangoLayout) title = NULL;
-  g_autoptr(PangoLayout) phonetic = NULL;
-  GdkRGBA white = ct_rgba (0xFFFFFFFFu);
-  double box, block, b, scale, bottom, top, alpha;
-
-  /* the toolbar's 4.5 dp elevation once the header is down to its least (drawn under it, over the cards) */
-  if (height <= quick->min_h + 0.5)
-    {
-      GdkRGBA shade = { 0, 0, 0, 0.3f }, clear = { 0, 0, 0, 0 };
-
-      gtk_snapshot_append_linear_gradient (snapshot,
-                                           &GRAPHENE_RECT_INIT (0, (float) height, (float) width,
-                                                                CT_QC_TOOLBAR_ELEVATION_DP),
-                                           &GRAPHENE_POINT_INIT (0, (float) height),
-                                           &GRAPHENE_POINT_INIT (0, (float) (height + CT_QC_TOOLBAR_ELEVATION_DP)),
-                                           (GskColorStop[]) { { 0, shade }, { 1, clear } }, 2);
-    }
+  GdkRGBA ink = neo_color (NEO_ON_SURFACE), white = { 1, 1, 1, 1 }, quiet = neo_color (NEO_ON_SURFACE_VARIANT);
+  double block = name_block_height (quick, widget, width);
+  double top = height - NAME_BOTTOM - block;
 
   gtk_snapshot_push_clip (snapshot, &bounds);
-  if (quick->photo)
+  if (shown > 0)
     {
-      gboolean tinted = height < quick->max_h * CT_QC_COLOR_BLEND_START;
+      g_autoptr(PangoLayout) name = big_name (quick, widget, width);
 
-      if (tinted)
-        push_photo_tint (snapshot, quick, height);
-      ct_avatar_header_snapshot (snapshot, &bounds, quick->header_tint, quick->photo);
-      if (tinted)
-        gtk_snapshot_pop (snapshot);
-    }
-  else
-    {
-      GdkRGBA tint = ct_rgba (quick->header_tint);
+      gtk_snapshot_push_opacity (snapshot, shown);
+      if (quick->photo)
+        {
+          double gradient = block + NAME_BOTTOM + 32;
 
-      gtk_snapshot_append_color (snapshot, &tint, &bounds);
-      gtk_snapshot_push_opacity (snapshot, 1 - silhouette_blend (quick, ratio));
-      ct_avatar_header_snapshot (snapshot, &bounds, quick->header_tint, NULL);
+          ct_avatar_banner_snapshot (snapshot, &bounds, quick->photo);
+          append_gradient (snapshot, height - gradient, width, gradient, 1, TRUE);
+          append_gradient (snapshot, 0, width, quick->min_h, 1, FALSE);
+        }
+      else
+        ct_avatar_snapshot (snapshot, widget, width / 2, top - FACE_GAP - FACE / 2, FACE, quick->uid, quick->name, NULL);
+      text_draw (snapshot, name, NAME_STYLE, NAME_MARGIN, top, quick->photo ? &white : &ink);
+      if (quick->phonetic)
+        {
+          g_autoptr(PangoLayout) phonetic = text_layout (widget, PHONETIC_STYLE, quick->phonetic,
+                                                         width - 2 * NAME_MARGIN);
+
+          pango_layout_set_alignment (phonetic, quick->photo ? PANGO_ALIGN_LEFT : PANGO_ALIGN_CENTER);
+          text_draw (snapshot, phonetic, PHONETIC_STYLE, NAME_MARGIN, top + text_box_height (name, NAME_STYLE),
+                     quick->photo ? &white : &quiet);
+        }
       gtk_snapshot_pop (snapshot);
     }
-
-  /* the title (32 dp) and the phonetic name (28 dp) under it, scaled down to the toolbar title's 20 dp along
-   * (0.16, 0.4, 0.2, 1), their start edge 16 dp in; full size, their bottom is 16 dp above the header's, and at
-   * the least they are centred in the 56 dp bar (updateHeaderTextSizeAndMargin) */
-  title = text_layout (widget, title_style, quick->name, width - 2 * CT_QC_TITLE_MARGIN_H_DP);
-  box = text_box_height (title, title_style);
-  block = box;
-  if (quick->phonetic)
+  if (bar > 0)
     {
-      phonetic = text_layout (widget, phonetic_style, quick->phonetic, width - 2 * CT_QC_TITLE_MARGIN_H_DP);
-      block += text_box_height (phonetic, phonetic_style);
+      double x = BAR_PAD + gtk_widget_get_width (quick->back) + 4;
+      double end = width - BAR_PAD - gtk_widget_get_width (quick->actions);
+      g_autoptr(PangoLayout) name = text_layout (widget, BAR_STYLE, quick->name, MAX (end - x, 1));
+
+      gtk_snapshot_push_opacity (snapshot, bar);
+      text_draw (snapshot, name, BAR_STYLE, x, (quick->min_h - text_box_height (name, BAR_STYLE)) / 2, &ink);
+      gtk_snapshot_pop (snapshot);
     }
-  b = spongy_interp_get (&quick->title_curve, (float) CLAMP (ratio, 0, 1));
-  scale = (CT_QC_TITLE_PLACEHOLDER_DP + (CT_QC_TITLE_MAX_DP - CT_QC_TITLE_PLACEHOLDER_DP) * b) / CT_QC_TITLE_MAX_DP;
-  bottom = (quick->min_h - block) / 2 + (CT_QC_TITLE_MAX_MARGIN_DP - (quick->min_h - block) / 2) * b;
-  top = height - bottom - block;
-
-  /* the gradients behind the title and the toolbar, over a photo */
-  alpha = gradient_alpha (quick, height);
-  if (alpha > 0)
-    {
-      double gradient = block * CT_QC_GRADIENT_TITLE_FACTOR;
-
-      append_gradient (snapshot, height - gradient, width, gradient, alpha, TRUE);
-      append_gradient (snapshot, 0, width, quick->min_h, alpha, FALSE);
-    }
-
-  gtk_snapshot_save (snapshot);
-  gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT (CT_QC_TITLE_MARGIN_H_DP, (float) (top + block / 2)));
-  gtk_snapshot_scale (snapshot, (float) scale, (float) scale);
-  gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT (0, (float) (-block / 2)));
-  text_draw (snapshot, title, title_style, 0, 0, &white);
-  if (phonetic)
-    text_draw (snapshot, phonetic, phonetic_style, 0, box, &white);
-  gtk_snapshot_restore (snapshot);
   gtk_snapshot_pop (snapshot);
 
+  gtk_widget_snapshot_child (widget, quick->back, snapshot);
   gtk_widget_snapshot_child (widget, quick->actions, snapshot);
 }
 
@@ -317,12 +281,16 @@ struct _QcContent {
 
 G_DEFINE_FINAL_TYPE (QcContent, qc_content, GTK_TYPE_WIDGET)
 
-/* the maximum height: the header is square with the screen's width, the status bar's inset included
- * (mMaximumHeaderHeight = the photo container's width); the window here starts under the status bar */
+/* the header at its full height: a photo is a square as wide as the screen (less the status bar over the window); the
+ * avatar and the name take what they need */
 static double
-max_header_height (double width)
+max_header_height (Quick *quick, double width)
 {
-  return MAX (width - CT_STATUSBAR_H_PX / (double) CT_PX_PER_DP, CT_TOOLBAR_H_DP);
+  if (width <= 0)
+    return BAR_H;
+  if (quick->photo)
+    return MAX (width - CT_STATUSBAR_H_PX / (double) CT_PX_PER_DP, BAR_H);
+  return BAR_H + FACE + FACE_GAP + name_block_height (quick, quick->header, width) + NAME_BOTTOM;
 }
 
 static void
@@ -341,7 +309,7 @@ qc_content_measure (GtkWidget *widget, GtkOrientation orientation, int for_size,
   {
     int cards_min, cards_nat;
     double view = quick->view_h;
-    double gap = max_header_height (for_size > 0 ? for_size : 0);
+    double gap = max_header_height (quick, for_size);
 
     gtk_widget_measure (quick->cards, orientation, for_size, &cards_min, &cards_nat, NULL, NULL);
     *minimum = *natural = (int) ceil (gap + MAX (cards_nat, view - quick->min_h));
@@ -360,12 +328,27 @@ qc_content_size_allocate (GtkWidget *widget, int width, int height, int baseline
   Quick *quick = QC_CONTENT (widget)->quick;
   double offset = MAX (spongy_scroll_view_get_offset (SPONGY_SCROLL_VIEW (quick->scroll)), 0);
 
-  quick->max_h = max_header_height (width);
+  quick->max_h = ceil (max_header_height (quick, width));
   gtk_widget_allocate (quick->cards, width, (int) (height - quick->max_h), -1,
                        gsk_transform_translate (NULL, &GRAPHENE_POINT_INIT (0, (float) quick->max_h)));
   /* the header at the top of the view, wherever the content is scrolled to */
   gtk_widget_allocate (quick->header, width, (int) ceil (quick->max_h), -1,
                        gsk_transform_translate (NULL, &GRAPHENE_POINT_INIT (0, (float) offset)));
+}
+
+/* the cards pass under the header, whose ground is the sheet's own: they are drawn only below it */
+static void
+qc_content_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
+{
+  Quick *quick = QC_CONTENT (widget)->quick;
+  double offset = MAX (spongy_scroll_view_get_offset (SPONGY_SCROLL_VIEW (quick->scroll)), 0);
+  double top = offset + header_height (quick);
+
+  gtk_snapshot_push_clip (snapshot, &GRAPHENE_RECT_INIT (0, (float) top, gtk_widget_get_width (widget),
+                                                         (float) MAX (gtk_widget_get_height (widget) - top, 0)));
+  gtk_widget_snapshot_child (widget, quick->cards, snapshot);
+  gtk_snapshot_pop (snapshot);
+  gtk_widget_snapshot_child (widget, quick->header, snapshot);
 }
 
 static void
@@ -385,6 +368,7 @@ qc_content_class_init (QcContentClass *klass)
   GTK_WIDGET_CLASS (klass)->measure = qc_content_measure;
   GTK_WIDGET_CLASS (klass)->get_request_mode = qc_content_get_request_mode;
   GTK_WIDGET_CLASS (klass)->size_allocate = qc_content_size_allocate;
+  GTK_WIDGET_CLASS (klass)->snapshot = qc_content_snapshot;
   gtk_widget_class_set_css_name (GTK_WIDGET_CLASS (klass), "ct-qc-content");
 }
 
@@ -458,9 +442,8 @@ qc_stage_init (QcStage *self)
 /* ===== the entries ============================================================================================= */
 
 typedef struct {
-  const char *icon;             /* the kind's icon, NULL for none (the About card) */
-  gboolean icon_shown;          /* only the first entry of a kind shows it (the others keep its space) */
-  const char *header, *sub, *text;
+  const char *icon, *tint;
+  const char *header, *sub;
   char *uri;                    /* what a tap opens, NULL for nothing */
   const char *alt_icon;         /* the 48 dp button at the end (a number's SMS) */
   char *alt_uri, *alt_name;
@@ -469,8 +452,6 @@ typedef struct {
   int index;
   int n_of_kind;
   gboolean add;                 /* "Add phone number" / "Add email": grey, opens the editor */
-  gboolean first_in_untitled;   /* the first entry of a card without a title: 2 dp more above */
-  gboolean later_of_kind;       /* a later entry of the same kind: 6 dp above instead of 13 */
 } Entry;
 
 static void
@@ -490,8 +471,9 @@ open_or_alert (Quick *quick, const char *uri)
 }
 
 static void
-on_entry_clicked (NeoPressable *row, Quick *quick)
+on_entry_clicked (GtkWidget *row, gpointer data)
 {
+  Quick *quick = data;
   const char *uri = g_object_get_data (G_OBJECT (row), "ct-uri");
 
   if (g_object_get_data (G_OBJECT (row), "ct-add"))
@@ -560,8 +542,9 @@ on_context_chosen (int index, gpointer data)
 /* the context menu (§3.7) at the finger: Copy to clipboard, and for a number or an address of several of its kind,
  * Set default or Clear default ("Call via" needs several calling accounts, which this phone does not have) */
 static void
-on_entry_long_pressed (NeoPressable *row, Quick *quick)
+on_entry_long_pressed (GtkGestureLongPress *press, double x, double y, Quick *quick)
 {
+  GtkWidget *row = gtk_event_controller_get_widget (GTK_EVENT_CONTROLLER (press));
   static Context context;
   const char *labels[2];
   int n = 0;
@@ -569,8 +552,9 @@ on_entry_long_pressed (NeoPressable *row, Quick *quick)
 
   if (!g_object_get_data (G_OBJECT (row), "ct-copy"))
     return;
+  gtk_gesture_set_state (GTK_GESTURE (press), GTK_EVENT_SEQUENCE_CLAIMED);      /* no tap comes of it */
   context.quick = quick;
-  context.row = GTK_WIDGET (row);
+  context.row = row;
   labels[n] = _("Copy to clipboard");
   context.actions[n++] = CONTEXT_COPY;
   if (n_of_kind > 1)
@@ -580,146 +564,36 @@ on_entry_long_pressed (NeoPressable *row, Quick *quick)
       labels[n] = is_default ? _("Clear default") : _("Set default");
       context.actions[n++] = is_default ? CONTEXT_CLEAR_DEFAULT : CONTEXT_SET_DEFAULT;
     }
-  ct_popup_show (GTK_WIDGET (row), labels, n, CT_POPUP_AT, quick->press_x, quick->press_y, 0, on_context_chosen,
-                 &context);
+  ct_popup_show_at (row, x, y, labels, n, on_context_chosen, &context);
 }
 
-/* where a press began, for the context menu; it takes nothing from the row's own press */
-static void
-on_entry_pressed (GtkGestureClick *gesture, int n, double x, double y, Quick *quick)
-{
-  quick->press_x = x;
-  quick->press_y = y;
-  gtk_gesture_set_state (GTK_GESTURE (gesture), GTK_EVENT_SEQUENCE_DENIED);
-}
-
+/* a row of a card: what it is of the person over its kind, and a button at the end for the kind's other use */
 static GtkWidget *
-entry_label (const char *text, const char *css_class, double size)
+entry_row (Quick *quick, GtkWidget *card, const Entry *entry)
 {
-  GtkWidget *label = ct_label (text, css_class, size);
+  GtkWidget *row = neo_row_new (card, entry->icon, entry->tint, entry->header, entry->sub);
+  GtkGesture *press = gtk_gesture_long_press_new ();
 
-  gtk_label_set_wrap (GTK_LABEL (label), TRUE);
-  gtk_label_set_wrap_mode (GTK_LABEL (label), PANGO_WRAP_WORD_CHAR);
-  gtk_widget_set_hexpand (label, TRUE);
-  return label;
-}
-
-/* expanding_entry_card_item.xml: the kind icon (24 dp, 12 dp down, 27 dp before the text), the header (16 sp), the
- * sub-header and the text (14 sp), the 48 dp button at the end; 20 dp in, 8 dp from the end, 13 dp above (6 for a
- * later entry of the same kind) and 16 dp below */
-static GtkWidget *
-entry_row (Quick *quick, const Entry *entry, gboolean card_has_icons)
-{
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *lines = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *row = neo_pressable_new (box);
-  GtkGesture *press = gtk_gesture_click_new ();
-  GdkRGBA ripple = ct_rgba (CT_RIPPLE_FRAMEWORK);
-  gboolean header_only = !entry->sub && !entry->text;
-  double top = entry->later_of_kind && !header_only ? CT_QC_NO_ICON_MARGIN_TOP_DP : CT_QC_ENTRY_PAD_TOP_DP;
-  GtkWidget *label;
-
-  if (entry->first_in_untitled)
-    top += CT_QC_NULL_TITLE_EXTRA_DP;
-  gtk_widget_add_css_class (row, "ct-qc-entry");
-  if (entry->add)
-    gtk_widget_add_css_class (row, "add");
-  gtk_widget_set_margin_start (box, (int) CT_QC_ENTRY_PAD_START_DP);
-  gtk_widget_set_margin_end (box, (int) CT_QC_ENTRY_PAD_END_DP);
-  gtk_widget_set_margin_top (box, (int) round (top));
-  gtk_widget_set_margin_bottom (box, (int) CT_QC_ENTRY_PAD_BOTTOM_DP + (header_only ? 2 : 0));
-  if (card_has_icons)
-    {
-      GtkWidget *icon = ct_tinted_icon_new (entry->icon ? entry->icon : "ct-phone-symbolic", CT_QC_ICON_DP,
-                                            entry->add ? CT_C_QC_NO_DATA : quick->primary);
-
-      gtk_widget_set_valign (icon, GTK_ALIGN_START);
-      gtk_widget_set_margin_top (icon, (int) CT_QC_ICON_MARGIN_TOP_DP);
-      gtk_widget_set_margin_end (icon, (int) CT_QC_IMAGE_SPACING_DP);
-      gtk_widget_set_opacity (icon, entry->icon_shown ? 1 : 0);
-      gtk_box_append (GTK_BOX (box), icon);
-    }
-  label = entry_label (entry->header, "ct-qc-entry-header", CT_QC_HEADER_SP);
-  /* a header-only entry sits 6 dp lower (expanding_entry_card_item's header-only margins) */
-  if (header_only)
-    gtk_widget_set_margin_top (label, (int) CT_QC_NO_ICON_MARGIN_TOP_DP);
-  gtk_box_append (GTK_BOX (lines), label);
-  if (entry->sub)
-    gtk_box_append (GTK_BOX (lines), entry_label (entry->sub, "ct-qc-entry-sub", CT_QC_SUB_SP));
-  if (entry->text)
-    gtk_box_append (GTK_BOX (lines), entry_label (entry->text, "ct-qc-entry-text", CT_QC_SUB_SP));
-  gtk_widget_set_hexpand (lines, TRUE);
-  gtk_widget_set_valign (lines, GTK_ALIGN_START);
-  gtk_box_append (GTK_BOX (box), lines);
   if (entry->alt_icon)
     {
-      GtkWidget *icon = ct_tinted_icon_new (entry->alt_icon, CT_QC_ICON_DP, quick->primary);
-      GtkWidget *alt = neo_pressable_new (icon);
+      GtkWidget *alt = ct_icon_button (entry->alt_icon, entry->alt_name);
 
-      gtk_widget_set_halign (icon, GTK_ALIGN_CENTER);
-      gtk_widget_set_valign (icon, GTK_ALIGN_CENTER);
-      gtk_widget_set_size_request (alt, (int) CT_QC_CLICKABLE_ICON_DP, (int) CT_QC_CLICKABLE_ICON_DP);
-      gtk_widget_set_valign (alt, GTK_ALIGN_START);
-      neo_pressable_set_ripple (NEO_PRESSABLE (alt), NEO_RIPPLE_CIRCLE, hypot (CT_QC_CLICKABLE_ICON_DP,
-                                                                                CT_QC_CLICKABLE_ICON_DP) / 2);
-      neo_pressable_set_ripple_color (NEO_PRESSABLE (alt), &ripple);
-      gtk_accessible_update_property (GTK_ACCESSIBLE (alt), GTK_ACCESSIBLE_PROPERTY_LABEL, entry->alt_name, -1);
       g_object_set_data_full (G_OBJECT (alt), "ct-uri", g_strdup (entry->alt_uri), g_free);
       g_signal_connect (alt, "clicked", G_CALLBACK (on_alt_clicked), quick);
-      gtk_box_append (GTK_BOX (box), alt);
+      neo_row_add_suffix (row, alt);
     }
-
-  neo_pressable_set_ripple (NEO_PRESSABLE (row), NEO_RIPPLE_BOUNDED, 0);
-  neo_pressable_set_ripple_color (NEO_PRESSABLE (row), &ripple);
-  gtk_accessible_update_property (GTK_ACCESSIBLE (row), GTK_ACCESSIBLE_PROPERTY_LABEL, entry->header, -1);
   g_object_set_data_full (G_OBJECT (row), "ct-uri", g_strdup (entry->uri), g_free);
   g_object_set_data_full (G_OBJECT (row), "ct-copy", g_strdup (entry->copy), g_free);
   g_object_set_data (G_OBJECT (row), "ct-add", GINT_TO_POINTER (entry->add));
   g_object_set_data (G_OBJECT (row), "ct-kind", GINT_TO_POINTER (entry->kind));
   g_object_set_data (G_OBJECT (row), "ct-index", GINT_TO_POINTER (entry->index));
   g_object_set_data (G_OBJECT (row), "ct-n-of-kind", GINT_TO_POINTER (entry->n_of_kind));
-  g_signal_connect (row, "clicked", G_CALLBACK (on_entry_clicked), quick);
-  g_signal_connect (row, "long-pressed", G_CALLBACK (on_entry_long_pressed), quick);
-  g_signal_connect (press, "pressed", G_CALLBACK (on_entry_pressed), quick);
-  gtk_event_controller_set_propagation_phase (GTK_EVENT_CONTROLLER (press), GTK_PHASE_CAPTURE);
+  if (entry->uri || entry->add)
+    neo_row_on_activate (row, on_entry_clicked, quick);
+  gtk_gesture_single_set_touch_only (GTK_GESTURE_SINGLE (press), FALSE);
+  g_signal_connect (press, "pressed", G_CALLBACK (on_entry_long_pressed), quick);
   gtk_widget_add_controller (row, GTK_EVENT_CONTROLLER (press));
   return row;
-}
-
-/* a card (CardView: 28 dp corners, #1b1b1b, 8 dp from the sides, 12 dp below) */
-static GtkWidget *
-card_new (Quick *quick, const char *title)
-{
-  GtkWidget *card = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-
-  gtk_widget_add_css_class (card, "ct-qc-card");
-  gtk_widget_set_overflow (card, GTK_OVERFLOW_HIDDEN);
-  if (title)
-    {
-      GtkWidget *label = ct_label (title, "ct-qc-card-title", CT_QC_CARD_TITLE_SP);
-      PangoAttrList *attrs = pango_attr_list_new ();
-      GdkRGBA color = ct_rgba (quick->title_color);
-
-      /* the theme colour, which no style sheet knows */
-      pango_attr_list_insert (attrs, pango_attr_foreground_new ((guint16) (color.red * 65535),
-                                                                (guint16) (color.green * 65535),
-                                                                (guint16) (color.blue * 65535)));
-      gtk_label_set_attributes (GTK_LABEL (label), attrs);
-      pango_attr_list_unref (attrs);
-      gtk_label_set_ellipsize (GTK_LABEL (label), PANGO_ELLIPSIZE_END);
-      gtk_box_append (GTK_BOX (card), label);
-    }
-  return card;
-}
-
-/* the 1 dp separator between kinds (transparent: divider_line_color_light) */
-static void
-card_separator (GtkWidget *card)
-{
-  GtkWidget *line = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-
-  gtk_widget_add_css_class (line, "ct-qc-separator");
-  gtk_box_append (GTK_BOX (card), line);
 }
 
 /* the rows of @kind, the default (PREF) one first, as QuickContact sorts super-primary first; each item keeps its
@@ -759,23 +633,22 @@ escaped (const char *value)
 }
 
 /* the communication card (§3.7): numbers, SIP addresses, email addresses, postal addresses, in that order */
-static GtkWidget *
-contact_card (Quick *quick)
+static void
+add_contact_card (Quick *quick)
 {
   static const CtKind kinds[] = { CT_KIND_PHONE, CT_KIND_SIP, CT_KIND_EMAIL, CT_KIND_ADDRESS };
   static const char *const icons[] = { "ct-phone-symbolic", "ct-dialer-sip-symbolic", "ct-email-symbolic",
                                        "ct-place-symbolic" };
-  GtkWidget *card = card_new (quick, NULL);
+  static const char *const tints[] = { "green", "purple", "blue", "orange" };
+  GtkWidget *card = neo_group_new (quick->cards, NULL);
   const char *country = phone_number_locale_country ();
-  gboolean first = TRUE, any = FALSE;
+  gboolean any = FALSE;
 
   for (guint k = 0; k < G_N_ELEMENTS (kinds); k++)
     {
       GArray *indexes;
       g_autoptr(GPtrArray) items = sorted_items (quick->contact, kinds[k], &indexes);
 
-      if (items->len && !first)
-        card_separator (card);
       for (guint i = 0; i < items->len; i++)
         {
           CtItem *item = items->pdata[i];
@@ -785,13 +658,11 @@ contact_card (Quick *quick)
           GtkWidget *row;
 
           entry.icon = icons[k];
-          entry.icon_shown = i == 0;
+          entry.tint = tints[k];
           entry.kind = kinds[k];
           entry.index = g_array_index (indexes, int, i);
           entry.n_of_kind = (int) items->len;
-          entry.first_in_untitled = first;
-          entry.later_of_kind = i > 0;
-          entry.text = _(ct_type_label (kinds[k], item->type, item->label));
+          entry.sub = ct_type_label (kinds[k], item->type, item->label);
           entry.copy = g_strdup (item->value);
           value = escaped (item->value);
           switch (kinds[k])
@@ -814,68 +685,58 @@ contact_card (Quick *quick)
               break;
             }
           entry.header = header ? header : item->value;
-          row = entry_row (quick, &entry, TRUE);
+          row = entry_row (quick, card, &entry);
           g_object_set_data (G_OBJECT (row), "ct-default", GINT_TO_POINTER (item->primary));
-          gtk_box_append (GTK_BOX (card), row);
           entry_clear (&entry);
-          first = FALSE;
           any = TRUE;
         }
       g_array_unref (indexes);
     }
-  if (any)
-    return card;
+  /* no number and no address: "Add phone number" and "Add email", into the editor (no_contact_data_card) */
+  if (!any)
+    {
+      Entry phone = { .icon = "ct-phone-symbolic", .tint = "green", .header = _("Add phone number"), .add = TRUE };
+      Entry email = { .icon = "ct-email-symbolic", .tint = "blue", .header = _("Add email"), .add = TRUE };
 
-  /* no number and no address: "Add phone number" and "Add email", grey, into the editor (no_contact_data_card) */
-  {
-    Entry phone = { .icon = "ct-phone-symbolic", .icon_shown = TRUE, .header = _("Add phone number"), .add = TRUE,
-                    .first_in_untitled = TRUE };
-    Entry email = { .icon = "ct-email-symbolic", .icon_shown = TRUE, .header = _("Add email"), .add = TRUE };
-
-    gtk_box_append (GTK_BOX (card), entry_row (quick, &phone, TRUE));
-    card_separator (card);
-    gtk_box_append (GTK_BOX (card), entry_row (quick, &email, TRUE));
-  }
-  return card;
+      entry_row (quick, card, &phone);
+      entry_row (quick, card, &email);
+    }
 }
 
+/* one line of the About card, which is made with its first one: the value over what it is */
 static void
-about_entry (Quick *quick, GtkWidget *card, gboolean *first, const char *header, const char *sub, const char *text,
-             char *uri, const char *copy)
+about_entry (Quick *quick, GtkWidget **card, const char *title, const char *icon, const char *tint, const char *value,
+             const char *what, char *uri)
 {
-  Entry entry = { 0 };
+  Entry entry = { .icon = icon, .tint = tint, .header = value, .sub = what, .uri = uri, .copy = g_strdup (value),
+                  .kind = CT_N_KINDS };
+  GtkWidget *row;
 
-  if (!*first)
-    card_separator (card);
-  entry.header = header;
-  entry.sub = sub;
-  entry.text = text;
-  entry.uri = uri;
-  entry.copy = g_strdup (copy);
-  entry.kind = CT_N_KINDS;
-  gtk_box_append (GTK_BOX (card), entry_row (quick, &entry, FALSE));
+  if (!*card)
+    *card = neo_group_new (quick->cards, title);
+  row = entry_row (quick, *card, &entry);
+  /* a note is read whole */
+  gtk_label_set_lines (GTK_LABEL (neo_row_get_title (row)), -1);
+  gtk_label_set_ellipsize (GTK_LABEL (neo_row_get_title (row)), PANGO_ELLIPSIZE_NONE);
   entry_clear (&entry);
-  *first = FALSE;
 }
 
-/* the About card (§3.7): nickname, website, organization, events, relations, IM, note, without icons; its title
- * "About" and the given name. NULL when there is nothing to put in it. */
-static GtkWidget *
-about_card (Quick *quick)
+/* the About card (§3.7): nickname, website, organization, events, relations, IM, note; its title "About" and the given
+ * name. None when there is nothing to put in it. */
+static void
+add_about_card (Quick *quick)
 {
   g_autoptr(CtName) name = ct_contact_get_name (quick->contact);
   g_autofree char *title = *name->given ? g_strdup_printf (_("About %s"), name->given) : g_strdup (_("About"));
-  GtkWidget *card = card_new (quick, title);
-  gboolean first = TRUE;
+  GtkWidget *card = NULL;
   g_autoptr(GPtrArray) items = NULL;
 
-  card_separator (card);
   items = ct_contact_get_items (quick->contact, CT_KIND_NICKNAME);
   for (guint i = 0; i < items->len; i++)
     {
       CtItem *item = items->pdata[i];
 
-      about_entry (quick, card, &first, _("Nickname"), item->value, NULL, NULL, item->value);
+      about_entry (quick, &card, title, "ct-person-symbolic", "yellow", item->value, _("Nickname"), NULL);
     }
   g_ptr_array_unref (items);
 
@@ -885,7 +746,7 @@ about_card (Quick *quick)
       CtItem *item = items->pdata[i];
       char *uri = strstr (item->value, "://") ? g_strdup (item->value) : g_strconcat ("http://", item->value, NULL);
 
-      about_entry (quick, card, &first, _("Website"), item->value, NULL, uri, item->value);
+      about_entry (quick, &card, title, "ct-public-symbolic", "blue", item->value, _("Website"), uri);
     }
   g_ptr_array_unref (items);
 
@@ -901,7 +762,7 @@ about_card (Quick *quick)
         if (parts[p] && *parts[p])
           g_string_append_printf (text, "%s%s", text->len ? " • " : "", parts[p]);
       if (text->len)
-        about_entry (quick, card, &first, _("Organization"), NULL, text->str, NULL, text->str);
+        about_entry (quick, &card, title, "ct-business-symbolic", "purple", text->str, _("Organization"), NULL);
     }
   g_ptr_array_unref (items);
 
@@ -911,8 +772,8 @@ about_card (Quick *quick)
       CtItem *item = items->pdata[i];
       g_autofree char *date = ct_date_format_display (item->value);
 
-      about_entry (quick, card, &first, _("Event"), _(ct_type_label (CT_KIND_EVENT, item->type, item->label)),
-                   date ? date : item->value, NULL, date ? date : item->value);
+      about_entry (quick, &card, title, "ct-event-symbolic", "red", date ? date : item->value,
+                   ct_type_label (CT_KIND_EVENT, item->type, item->label), NULL);
     }
   g_ptr_array_unref (items);
 
@@ -921,8 +782,8 @@ about_card (Quick *quick)
     {
       CtItem *item = items->pdata[i];
 
-      about_entry (quick, card, &first, _("Relation"), item->value,
-                   _(ct_type_label (CT_KIND_RELATION, item->type, item->label)), NULL, item->value);
+      about_entry (quick, &card, title, "ct-circles-ext-symbolic", "green", item->value,
+                   ct_type_label (CT_KIND_RELATION, item->type, item->label), NULL);
     }
   g_ptr_array_unref (items);
 
@@ -931,8 +792,8 @@ about_card (Quick *quick)
     {
       CtItem *item = items->pdata[i];
 
-      about_entry (quick, card, &first, _("IM"), item->value2 && *item->value2 ? item->value2 : NULL, item->value,
-                   NULL, item->value);
+      about_entry (quick, &card, title, "ct-message-symbolic", "green", item->value,
+                   item->value2 && *item->value2 ? item->value2 : _("IM"), NULL);
     }
   g_ptr_array_unref (items);
 
@@ -941,16 +802,8 @@ about_card (Quick *quick)
     {
       CtItem *item = items->pdata[i];
 
-      about_entry (quick, card, &first, _("Note"), item->value, NULL, NULL, item->value);
+      about_entry (quick, &card, title, "ct-insert-comment-symbolic", "grey", item->value, _("Note"), NULL);
     }
-
-  if (first)
-    {
-      g_object_ref_sink (card);
-      g_object_unref (card);
-      return NULL;
-    }
-  return card;
 }
 
 /* ===== the toolbar ============================================================================================= */
@@ -1078,28 +931,30 @@ on_overflow (NeoPressable *button, Quick *quick)
   items[n] = MENU_SHARE;
   labels[n++] = _("Share");
   g_object_set_data (G_OBJECT (quick->overflow), "ct-menu-items", items);
-  ct_popup_show (GTK_WIDGET (button), labels, n, CT_POPUP_OVER_END, 0, 0, 0, on_menu_chosen, quick);
+  ct_popup_show (GTK_WIDGET (button), labels, n, CT_POPUP_OVER_END, on_menu_chosen, quick);
 }
 
-/* the star and the pencil 48 dp, ⋮ 40 dp, white, with the #a0ffffff ripple of a dark action bar */
-static GtkWidget *
+static void
+on_nav (NeoPressable *button, Quick *quick)
+{
+  ct_page_back (CT_PAGE (quick->page));
+}
+
+static void
 make_actions (Quick *quick)
 {
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-
-  quick->star = ct_icon_button ("ct-star-border-symbolic", _("Add to favorites"), 48, CT_TOOLBAR_H_DP,
-                                CT_RIPPLE_QC_TOOLBAR);
-  quick->edit = ct_icon_button ("ct-create-symbolic", _("Edit"), 48, CT_TOOLBAR_H_DP, CT_RIPPLE_QC_TOOLBAR);
-  quick->overflow = ct_icon_button ("ct-more-vert-symbolic", _("More options"), 40, CT_TOOLBAR_H_DP,
-                                    CT_RIPPLE_QC_TOOLBAR);
+  quick->back = ct_icon_button ("go-previous-symbolic", _("Back"));
+  quick->actions = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
+  quick->star = ct_icon_button ("ct-star-border-symbolic", _("Add to favorites"));
+  quick->edit = ct_icon_button ("ct-create-symbolic", _("Edit"));
+  quick->overflow = ct_icon_button ("ct-more-vert-symbolic", _("More options"));
+  g_signal_connect (quick->back, "clicked", G_CALLBACK (on_nav), quick);
   g_signal_connect (quick->star, "clicked", G_CALLBACK (on_star), quick);
   g_signal_connect (quick->edit, "clicked", G_CALLBACK (on_edit), quick);
   g_signal_connect (quick->overflow, "clicked", G_CALLBACK (on_overflow), quick);
-  gtk_box_append (GTK_BOX (box), quick->star);
-  gtk_box_append (GTK_BOX (box), quick->edit);
-  gtk_box_append (GTK_BOX (box), quick->overflow);
-  gtk_widget_add_css_class (box, "ct-qc-actions");
-  return box;
+  gtk_box_append (GTK_BOX (quick->actions), quick->star);
+  gtk_box_append (GTK_BOX (quick->actions), quick->edit);
+  gtk_box_append (GTK_BOX (quick->actions), quick->overflow);
 }
 
 /* ===== the contact ============================================================================================= */
@@ -1136,13 +991,18 @@ current_contact (Quick *quick, GBytes **photo)
 }
 
 static void
+update_bar (Quick *quick)
+{
+  mark_over_photo (quick, quick->photo && header_height (quick) - quick->min_h > (quick->max_h - quick->min_h) * 0.4);
+}
+
+static void
 rebuild (Quick *quick)
 {
   GBytes *photo_bytes = NULL;
   EContact *contact = current_contact (quick, &photo_bytes);
   CtNameOrder order = ct_display_order (quick->settings);
-  GtkWidget *child, *about;
-  int index;
+  GtkWidget *child;
 
   if (!contact)
     return;
@@ -1165,33 +1025,17 @@ rebuild (Quick *quick)
       g_bytes_unref (photo_bytes);
     }
 
-  /* the theme colour: the tile's through the hue mapping, or the default for a photo (the top comment) */
-  index = quick->photo ? -1 : ct_avatar_color_index (quick->profile ? CT_PROFILE_UID : quick->uid);
-  if (quick->photo)
-    {
-      quick->header_tint = CT_C_QC_DEFAULT_TINT;
-      quick->primary = CT_C_QC_DEFAULT_TINT;
-      quick->title_color = CT_C_QC_DEFAULT_TITLE;
-    }
-  else
-    {
-      quick->header_tint = ct_avatar_header_color (quick->profile ? CT_PROFILE_UID : quick->uid);
-      quick->primary = index < 0 ? 0xFF4A6366u : CT_QC_PRIMARY[index];
-      quick->title_color = index < 0 ? 0xFF96B1B4u : CT_QC_TITLE[index];
-    }
-
   while ((child = gtk_widget_get_first_child (quick->cards)))
     gtk_box_remove (GTK_BOX (quick->cards), child);
-  gtk_box_append (GTK_BOX (quick->cards), contact_card (quick));
-  about = about_card (quick);
-  if (about)
-    gtk_box_append (GTK_BOX (quick->cards), about);
+  add_contact_card (quick);
+  add_about_card (quick);
   if (quick->minerva)
     {
-      ct_minerva_card_update (quick->minerva, quick->name, quick->title_color);
+      ct_minerva_card_update (quick->minerva, quick->name);
       gtk_box_append (GTK_BOX (quick->cards), quick->minerva);
     }
   update_star (quick);
+  update_bar (quick);
   gtk_accessible_update_property (GTK_ACCESSIBLE (quick->stage), GTK_ACCESSIBLE_PROPERTY_LABEL, quick->name, -1);
   gtk_widget_queue_resize (quick->content);
   gtk_widget_queue_draw (quick->header);
@@ -1288,6 +1132,7 @@ on_header_released (GtkGestureClick *gesture, int n, double x, double y, Quick *
 static void
 on_scrolled (GtkAdjustment *adjustment, Quick *quick)
 {
+  update_bar (quick);
   gtk_widget_queue_allocate (quick->content);
   gtk_widget_queue_draw (quick->header);
 }
@@ -1331,16 +1176,12 @@ ct_quick_new (GtkWidget *window, const char *uid)
   quick->settings = g_object_ref (ct_window_get_settings (window));
   quick->uid = g_strdup (uid);
   quick->profile = profile;
-  quick->min_h = CT_TOOLBAR_H_DP;
-  quick->max_h = max_header_height (360);
+  quick->min_h = quick->max_h = BAR_H;
   quick->sheet = 1;
-  spongy_interp_cubic (&quick->title_curve, CT_QC_TITLE_CURVE_X1, CT_QC_TITLE_CURVE_Y1, CT_QC_TITLE_CURVE_X2,
-                       CT_QC_TITLE_CURVE_Y2);
 
   quick->page = ct_page_new (window);
   ct_page_set_translucent (CT_PAGE (quick->page), TRUE);
   ct_page_set_back_handler (CT_PAGE (quick->page), on_back, quick);
-  gtk_widget_add_css_class (quick->page, "ct-quick");
   g_object_set_data_full (G_OBJECT (quick->page), "ct-quick", quick, quick_free);
 
   quick->stage = g_object_new (QC_TYPE_STAGE, NULL);
@@ -1352,16 +1193,16 @@ ct_quick_new (GtkWidget *window, const char *uid)
   gtk_widget_set_parent (quick->scrim, quick->stage);
 
   quick->scroll = spongy_scroll_view_new ();
-  gtk_widget_add_css_class (quick->scroll, "ct-qc-sheet");
+  gtk_widget_add_css_class (quick->scroll, "neo-ground");   /* the list is under it */
   quick->content = g_object_new (QC_TYPE_CONTENT, NULL);
   QC_CONTENT (quick->content)->quick = quick;
   quick->cards = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_add_css_class (quick->cards, "ct-qc-cards");
-  gtk_widget_add_css_class (quick->cards, "neo-ground");   /* the list is under it */
+  gtk_widget_add_css_class (quick->cards, "neo-column");
   gtk_widget_set_parent (quick->cards, quick->content);
   quick->header = g_object_new (QC_TYPE_HEADER, NULL);
   QC_HEADER (quick->header)->quick = quick;
-  quick->actions = make_actions (quick);
+  make_actions (quick);
+  gtk_widget_set_parent (quick->back, quick->header);
   gtk_widget_set_parent (quick->actions, quick->header);
   /* the header after the cards: drawn over them, picked before them */
   gtk_widget_set_parent (quick->header, quick->content);

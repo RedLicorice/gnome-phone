@@ -145,11 +145,7 @@ static GtkWidget *
 toast_new (Shell *s)
 {
   GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *icon = gtk_image_new_from_icon_name ("de.yesman.Files");
 
-  gtk_image_set_pixel_size (GTK_IMAGE (icon), 24);
-  gtk_widget_add_css_class (icon, "fm-toast-icon");
-  gtk_box_append (GTK_BOX (box), icon);
   s->toast_label = gtk_label_new (NULL);
   gtk_label_set_wrap (GTK_LABEL (s->toast_label), TRUE);
   gtk_label_set_wrap_mode (GTK_LABEL (s->toast_label), PANGO_WRAP_WORD_CHAR);
@@ -157,8 +153,8 @@ toast_new (Shell *s)
   gtk_label_set_ellipsize (GTK_LABEL (s->toast_label), PANGO_ELLIPSIZE_END);
   gtk_label_set_max_width_chars (GTK_LABEL (s->toast_label), 30);
   gtk_label_set_xalign (GTK_LABEL (s->toast_label), 0);
-  gtk_widget_add_css_class (s->toast_label, "fm-toast-text");
   gtk_box_append (GTK_BOX (box), s->toast_label);
+  gtk_widget_add_css_class (box, "neo-toast");
   gtk_widget_add_css_class (box, "fm-toast");
   gtk_widget_set_halign (box, GTK_ALIGN_CENTER);
   gtk_widget_set_valign (box, GTK_ALIGN_END);
@@ -196,13 +192,12 @@ fm_shell_snackbar (FmShell *shell, const char *text, const char *action, FmSnack
                    GDestroyNotify destroy)
 {
   Shell *s = SHELL (shell);
-  g_autofree char *caps = action ? fm_caps (action) : NULL;
 
   snack_clear (s);
   s->snack_cb = action_cb;
   s->snack_data = data;
   s->snack_destroy = destroy;
-  neo_snackbar_show (NEO_SNACKBAR (shell->snackbar), text, action_cb ? caps : NULL,
+  neo_snackbar_show (NEO_SNACKBAR (shell->snackbar), text, action_cb ? action : NULL,
                      action_cb ? on_snack_action : NULL, s, NEO_SNACKBAR_LONG);
 }
 
@@ -680,91 +675,70 @@ add_bookmark (FmShell *shell, FmItem *item)
     fm_shell_toast (shell, _("This folder is already bookmarked"));
 }
 
-typedef enum {
-  MORE_SHARE,
-  MORE_BOOKMARK,
-  MORE_OPEN_WITH,
-  MORE_PROPERTIES,
-} MoreChoice;
-
-/* More (more_single, more_multi): Share, Add Bookmark (a folder), Open with (a file), Properties. The popup's scrim
- * keeps the selection as it is while it shows, so the choice is found again from it. */
-static int
-more_choices (FmShell *shell, GPtrArray *items, MoreChoice *choices, const char **labels)
-{
-  g_autoptr(GPtrArray) files = locations_of (items);
-  int n = 0;
-
-  if (fm_share_possible (files))
-    {
-      choices[n] = MORE_SHARE;
-      labels[n++] = _("Share");
-    }
-  if (items->len == 1 && fm_item_is_folder (items->pdata[0]))
-    {
-      choices[n] = MORE_BOOKMARK;
-      labels[n++] = _("Add Bookmark");
-    }
-  else if (items->len == 1)
-    {
-      choices[n] = MORE_OPEN_WITH;
-      labels[n++] = _("Open with");
-    }
-  choices[n] = MORE_PROPERTIES;
-  labels[n++] = _("Properties");
-  return n;
-}
-
+/* More: Share, Add Bookmark (a folder), Open with (a file), Properties. The menu's scrim keeps the selection as it is
+ * while it shows, so the choice finds it again. */
 static void
-on_more (int index, gpointer data)
+on_more_share (gpointer data)
 {
   FmShell *shell = data;
   g_autoptr(GPtrArray) items = selected_items (shell);
   g_autoptr(GPtrArray) files = locations_of (items);
-  MoreChoice choices[4];
-  const char *labels[4];
-  int n;
 
-  if (!items->len)
-    return;
-  n = more_choices (shell, items, choices, labels);
-  if (index < 0 || index >= n)
-    return;
-  switch (choices[index])
-    {
-    case MORE_SHARE:
-      fm_share_files (shell->window, files);
-      end_selection (shell);
-      break;
-    case MORE_BOOKMARK:
-      add_bookmark (shell, items->pdata[0]);
-      end_selection (shell);
-      break;
-    case MORE_OPEN_WITH:
-      open_with (shell, items->pdata[0]);
-      end_selection (shell);
-      break;
-    case MORE_PROPERTIES:
-      fm_properties_dialog (shell->window, items);
-      break;
-    }
+  fm_share_files (shell->window, files);
+  end_selection (shell);
+}
+
+static void
+on_more_bookmark (gpointer data)
+{
+  FmShell *shell = data;
+  g_autoptr(GPtrArray) items = selected_items (shell);
+
+  if (items->len)
+    add_bookmark (shell, items->pdata[0]);
+  end_selection (shell);
+}
+
+static void
+on_more_open_with (gpointer data)
+{
+  FmShell *shell = data;
+  g_autoptr(GPtrArray) items = selected_items (shell);
+
+  if (items->len)
+    open_with (shell, items->pdata[0]);
+  end_selection (shell);
+}
+
+static void
+on_more_properties (gpointer data)
+{
+  FmShell *shell = data;
+  g_autoptr(GPtrArray) items = selected_items (shell);
+
+  if (items->len)
+    fm_properties_dialog (shell->window, items);
 }
 
 static void
 show_more (FmShell *shell, GtkWidget *anchor)
 {
   g_autoptr(GPtrArray) items = selected_items (shell);
-  MoreChoice choices[4];
-  const char *labels[4];
-  int n;
+  g_autoptr(GPtrArray) files = locations_of (items);
+  NeoMenu *menu;
 
   if (!items->len)
     return;
-  n = more_choices (shell, items, choices, labels);
-  /* above the bar, its bottom on the bar's top and its end at the item's (PopupMenu over an anchor at the bottom);
-   * the menu is 48 dp a row and 8 dp at each end */
-  fm_popup_show (anchor, labels, n, FM_POPUP_AT, gtk_widget_get_width (anchor) - 196, -(double) (n * 48 + 16),
-                 on_more, shell);
+  menu = neo_menu_new ();
+  if (fm_share_possible (files))
+    neo_menu_append (menu, _("Share"), on_more_share, shell);
+  if (items->len == 1 && fm_item_is_folder (items->pdata[0]))
+    neo_menu_append (menu, _("Add bookmark"), on_more_bookmark, shell);
+  else if (items->len == 1)
+    neo_menu_append (menu, _("Open with"), on_more_open_with, shell);
+  neo_menu_append (menu, _("Properties"), on_more_properties, shell);
+  /* a drop-down with no room under the bar opens above it */
+  neo_menu_present (menu, anchor, NEO_MENU_BELOW);
 }
 
 /* ---- the toolbar's actions ----------------------------------------------------------------------------------------- */
@@ -796,7 +770,7 @@ on_search_changed (GtkEditable *entry, FmShell *shell)
 }
 
 static void
-on_search_activate (GtkEntry *entry, FmShell *shell)
+on_search_activate (GtkText *entry, FmShell *shell)
 {
   fm_browser_search_run (shell->browser, gtk_editable_get_text (GTK_EDITABLE (entry)));
 }
@@ -818,7 +792,7 @@ static void
 on_empty (NeoPressable *button, FmShell *shell)
 {
   fm_confirm_dialog (shell->window, _("Empty Recycle Bin"), _("Are you sure you want to empty the Recycle Bin?"),
-                     on_empty_answer, shell);
+                     _("Delete"), on_empty_answer, shell);
 }
 
 static void
@@ -890,58 +864,40 @@ new_folder (FmShell *shell)
 {
   if (shell->page != FM_PAGE_BROWSER || fm_browser_is_virtual (shell->browser))
     return;
-  fm_text_dialog (shell->window, _("Create Folder"), _("New folder"), -1, check_new_folder, on_new_folder_done,
+  fm_text_dialog (shell->window, _("New folder"), _("New folder"), -1, check_new_folder, on_new_folder_done,
                   shell);
 }
 
-typedef enum {
-  OVERFLOW_NEW_FOLDER,
-  OVERFLOW_REFRESH,
-  OVERFLOW_SETTINGS,
-} OverflowChoice;
+static void
+on_menu_new_folder (gpointer shell)
+{
+  new_folder (shell);
+}
 
 static void
-on_overflow_chosen (int index, gpointer data)
+on_menu_refresh (gpointer shell)
 {
-  FmShell *shell = data;
-  OverflowChoice choices[3];
-  int n = 0;
+  fm_shell_reload (shell);
+}
 
-  /* the same list show_overflow made */
-  if (shell->page == FM_PAGE_BROWSER && !fm_browser_is_virtual (shell->browser))
-    choices[n++] = OVERFLOW_NEW_FOLDER;
-  choices[n++] = OVERFLOW_REFRESH;
-  if (shell->page == FM_PAGE_HOME)
-    choices[n++] = OVERFLOW_SETTINGS;
-  if (index < 0 || index >= n)
-    return;
-  switch (choices[index])
-    {
-    case OVERFLOW_NEW_FOLDER:
-      new_folder (shell);
-      break;
-    case OVERFLOW_REFRESH:
-      fm_shell_reload (shell);
-      break;
-    case OVERFLOW_SETTINGS:
-      fm_shell_show_page (shell, FM_PAGE_SETTINGS);
-      break;
-    }
+static void
+on_menu_settings (gpointer shell)
+{
+  fm_shell_show_page (shell, FM_PAGE_SETTINGS);
 }
 
 /* the overflow: Home has Refresh and Settings; a folder New folder and Refresh; the Recycle Bin Refresh */
 static void
 on_overflow (NeoPressable *button, FmShell *shell)
 {
-  const char *labels[3];
-  int n = 0;
+  NeoMenu *menu = neo_menu_new ();
 
   if (shell->page == FM_PAGE_BROWSER && !fm_browser_is_virtual (shell->browser))
-    labels[n++] = _("New folder");
-  labels[n++] = _("Refresh");
+    neo_menu_append (menu, _("New folder"), on_menu_new_folder, shell);
+  neo_menu_append (menu, _("Refresh"), on_menu_refresh, shell);
   if (shell->page == FM_PAGE_HOME)
-    labels[n++] = _("Settings");
-  fm_popup_show (GTK_WIDGET (button), labels, n, FM_POPUP_OVER_END, 0, 0, on_overflow_chosen, shell);
+    neo_menu_append (menu, _("Settings"), on_menu_settings, shell);
+  neo_menu_present (menu, GTK_WIDGET (button), NEO_MENU_END);
 }
 
 static void
@@ -1023,33 +979,29 @@ on_bottom_item (NeoPressable *button, FmShell *shell)
     }
 }
 
-/* item_bottom_menu: the 28 dp glyph over the 14 sp label, white */
-static GtkWidget *
+/* an action of the bar: its glyph over its name, where the bottom bar of an app has a place */
+static void
 bottom_item (FmShell *shell, BottomItem item, const char *icon, const char *label, gboolean sensitive)
 {
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 6);
   GtkWidget *image = gtk_image_new_from_icon_name (icon);
-  GtkWidget *text = fm_label (label, "fm-bottom-text", 14, FALSE);
+  GtkWidget *text = fm_label (label, "neo-nav-label", FALSE);
   GtkWidget *button;
-  GdkRGBA ripple = fm_rgba (FM_C_RIPPLE);
 
   gtk_image_set_pixel_size (GTK_IMAGE (image), 24);
-  gtk_widget_add_css_class (image, "fm-bottom-icon");
   gtk_label_set_xalign (GTK_LABEL (text), 0.5f);
   gtk_box_append (GTK_BOX (box), image);
   gtk_box_append (GTK_BOX (box), text);
   gtk_widget_set_valign (box, GTK_ALIGN_CENTER);
   button = neo_pressable_new (box);
-  gtk_widget_add_css_class (button, "fm-bottom-item");
+  gtk_widget_add_css_class (button, "fm-action");
   gtk_widget_set_hexpand (button, TRUE);
-  neo_pressable_set_ripple (NEO_PRESSABLE (button), NEO_RIPPLE_BOUNDED, 0);
-  neo_pressable_set_ripple_color (NEO_PRESSABLE (button), &ripple);
+  neo_pressable_set_ripple (NEO_PRESSABLE (button), NEO_RIPPLE_CIRCLE, 36);
   gtk_widget_set_sensitive (button, sensitive);
   g_object_set_data (G_OBJECT (button), "fm-item", GINT_TO_POINTER (item));
   g_signal_connect (button, "clicked", G_CALLBACK (on_bottom_item), shell);
   gtk_accessible_update_property (GTK_ACCESSIBLE (button), GTK_ACCESSIBLE_PROPERTY_LABEL, label, -1);
-  gtk_box_append (GTK_BOX (shell->bottom_items), button);
-  return button;
+  gtk_box_append (GTK_BOX (shell->bottom), button);
 }
 
 static void
@@ -1071,29 +1023,29 @@ update_bottom (FmShell *shell, gboolean selecting, guint selected)
     return;
   g_free (s->bottom_mode);
   s->bottom_mode = g_strdup (mode);
-  while ((child = gtk_widget_get_first_child (shell->bottom_items)))
-    gtk_box_remove (GTK_BOX (shell->bottom_items), child);
+  while ((child = gtk_widget_get_first_child (shell->bottom)))
+    gtk_box_remove (GTK_BOX (shell->bottom), child);
   if (!mode)
     return;
   if (selecting && trash)
     {
-      bottom_item (shell, BOTTOM_RESTORE, "edit-undo-symbolic", _("Restore"), TRUE);
-      bottom_item (shell, BOTTOM_DELETE, "edit-delete-symbolic", _("Delete"), TRUE);
+      bottom_item (shell, BOTTOM_RESTORE, "fm-restore-from-trash-symbolic", _("Restore"), TRUE);
+      bottom_item (shell, BOTTOM_DELETE, "fm-delete-symbolic", _("Delete"), TRUE);
     }
   else if (selecting)
     {
-      bottom_item (shell, BOTTOM_COPY, "edit-copy-symbolic", _("Copy"), TRUE);
-      bottom_item (shell, BOTTOM_CUT, "edit-cut-symbolic", _("Cut"), TRUE);
-      bottom_item (shell, BOTTOM_DELETE, "user-trash-symbolic", _("Delete"), TRUE);
+      bottom_item (shell, BOTTOM_COPY, "fm-content-copy-symbolic", _("Copy"), TRUE);
+      bottom_item (shell, BOTTOM_CUT, "fm-content-cut-symbolic", _("Cut"), TRUE);
+      bottom_item (shell, BOTTOM_DELETE, "fm-delete-symbolic", _("Delete"), TRUE);
       if (selected == 1)
-        bottom_item (shell, BOTTOM_RENAME, "document-edit-symbolic", _("Rename"), TRUE);
-      bottom_item (shell, BOTTOM_MORE, "view-more-symbolic", _("More"), TRUE);
+        bottom_item (shell, BOTTOM_RENAME, "fm-drive-file-rename-outline-symbolic", _("Rename"), TRUE);
+      bottom_item (shell, BOTTOM_MORE, "fm-more-vert-symbolic", _("More"), TRUE);
     }
   else
     {
-      bottom_item (shell, BOTTOM_CANCEL, "window-close-symbolic", _("Cancel"), TRUE);
-      bottom_item (shell, BOTTOM_NEW_FOLDER, "folder-new-symbolic", _("New folder"), can_paste);
-      bottom_item (shell, BOTTOM_PASTE, "edit-paste-symbolic", _("Paste"), can_paste);
+      bottom_item (shell, BOTTOM_CANCEL, "fm-close-symbolic", _("Cancel"), TRUE);
+      bottom_item (shell, BOTTOM_NEW_FOLDER, "fm-create-new-folder-symbolic", _("New folder"), can_paste);
+      bottom_item (shell, BOTTOM_PASTE, "fm-content-paste-symbolic", _("Paste"), can_paste);
     }
 }
 
@@ -1142,19 +1094,21 @@ fm_shell_update_bars (FmShell *shell)
   FmPlace *place = fm_browser_get_place (shell->browser);
   gboolean network = browsing && place && place->kind == FM_PLACE_NETWORK;
   guint selected = selecting ? fm_list_count_selected (list) : 0;
-  const char *mode = selecting ? "select" : searching ? "search" : shell->page == FM_PAGE_SETTINGS ? "settings"
-                                                                                                   : "normal";
+  const char *mode = selecting ? "select" : searching ? "search" : "normal";
 
   gtk_stack_set_visible_child_name (GTK_STACK (shell->toolbar), mode);
-  gtk_widget_remove_css_class (shell->toolbar, "fm-cab");
+  /* Settings has a bar of its own (neo_page_new) */
+  gtk_widget_set_visible (shell->toolbar, shell->page != FM_PAGE_SETTINGS);
   if (selecting)
     {
       g_autofree char *title = g_strdup_printf (ngettext ("%d selected", "%d selected", selected), selected);
 
-      gtk_widget_add_css_class (shell->toolbar, "fm-cab");
       gtk_label_set_text (GTK_LABEL (shell->select_title), title);
     }
   gtk_label_set_text (GTK_LABEL (shell->title), page_title (shell));
+  /* the app's name is the main page's big title */
+  gtk_widget_remove_css_class (shell->title, shell->page == FM_PAGE_HOME ? "neo-head" : "neo-large-title");
+  gtk_widget_add_css_class (shell->title, shell->page == FM_PAGE_HOME ? "neo-large-title" : "neo-head");
   gtk_window_set_title (GTK_WINDOW (shell->window), shell->page == FM_PAGE_HOME ? _("Files") : page_title (shell));
 
   gtk_widget_set_visible (s->search, browsing && !trash && !network);
@@ -1165,13 +1119,10 @@ fm_shell_update_bars (FmShell *shell)
   gtk_widget_set_visible (s->empty, trash);
   gtk_widget_set_visible (s->edit, shell->page == FM_PAGE_REMOTE && shell->remotes->len > 0);
   gtk_image_set_from_icon_name (GTK_IMAGE (neo_pressable_get_child (NEO_PRESSABLE (s->edit))),
-                                fm_remote_page_is_editing (shell->remote_page) ? "object-select-symbolic"
-                                                                               : "document-edit-symbolic");
+                                fm_remote_page_is_editing (shell->remote_page) ? "fm-check-symbolic"
+                                                                               : "fm-edit-symbolic");
   gtk_widget_set_visible (s->add, shell->page == FM_PAGE_REMOTE);
   gtk_widget_set_visible (s->overflow, shell->page == FM_PAGE_HOME || browsing);
-
-  gtk_widget_set_visible (shell->search_spinner, searching && fm_browser_search_busy (shell->browser));
-  gtk_spinner_set_spinning (GTK_SPINNER (shell->search_spinner), searching && fm_browser_search_busy (shell->browser));
 
   update_bottom (shell, selecting, selected);
   gtk_widget_set_visible (s->back_marker, has_back (shell));
@@ -1234,7 +1185,7 @@ on_escape (GtkWidget *widget, GVariant *args, gpointer data)
 {
   FmShell *shell = data;
 
-  if (fm_popup_dismiss (shell->window))
+  if (neo_menu_dismiss (shell->window))
     return TRUE;
   if (!fm_shell_back (shell))
     gtk_window_close (GTK_WINDOW (shell->window));
@@ -1320,17 +1271,15 @@ shell_free (gpointer data)
   g_free (s);
 }
 
+/* a button at the end of @header */
 static GtkWidget *
-title_label (const char *text)
+header_button (GtkWidget *header, const char *icon, const char *name, GCallback clicked, FmShell *shell)
 {
-  GtkWidget *label = fm_label (text, "fm-title", 18, FALSE);
+  GtkWidget *button = fm_icon_button (icon, name);
 
-  gtk_widget_add_css_class (label, "neo-head");   /* a page's title in its bar, as Settings' */
-
-  gtk_widget_set_valign (label, GTK_ALIGN_CENTER);
-  gtk_widget_set_hexpand (label, TRUE);
-  gtk_widget_set_margin_start (label, 16);
-  return label;
+  g_signal_connect (button, "clicked", clicked, shell);
+  gtk_box_append (GTK_BOX (header), button);
+  return button;
 }
 
 static GtkWidget *
@@ -1338,86 +1287,33 @@ toolbar_new (Shell *s)
 {
   FmShell *shell = &s->pub;
   GtkWidget *stack = gtk_stack_new ();
-  GtkWidget *normal = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *settings = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *search = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *select = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *button;
+  GtkWidget *normal = neo_header_new (_("Files"), TRUE), *select = neo_header_new (NULL, FALSE), *search, *button;
 
-  gtk_widget_add_css_class (stack, "fm-toolbar");
-  gtk_stack_set_hhomogeneous (GTK_STACK (stack), TRUE);
-  gtk_stack_set_vhomogeneous (GTK_STACK (stack), TRUE);
-
-  /* normal: ☰, the title at 72 dp, the actions (48 dp; the overflow 36 dp and 4 dp in) */
-  shell->nav = fm_icon_button ("open-menu-symbolic", _("Navigation menu"), 56, 56);
-  g_signal_connect (shell->nav, "clicked", G_CALLBACK (on_nav), shell);
-  gtk_box_append (GTK_BOX (normal), shell->nav);
-  shell->title = title_label (_("Files"));
-  gtk_box_append (GTK_BOX (normal), shell->title);
-  shell->actions = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  s->search = fm_icon_button ("system-search-symbolic", _("Search"), 48, 56);
-  g_signal_connect (s->search, "clicked", G_CALLBACK (on_search), shell);
-  s->view = fm_icon_button ("view-list-symbolic", _("View"), 48, 56);
-  g_signal_connect (s->view, "clicked", G_CALLBACK (on_view), shell);
-  s->empty = fm_icon_button ("edit-delete-symbolic", _("Empty Recycle Bin"), 48, 56);
-  g_signal_connect (s->empty, "clicked", G_CALLBACK (on_empty), shell);
-  s->edit = fm_icon_button ("document-edit-symbolic", _("Edit"), 48, 56);
-  g_signal_connect (s->edit, "clicked", G_CALLBACK (on_edit), shell);
-  /* File Manager+'s + is 17.3 dp of ink (fmplus-1): the theme's list-add (14 of its 16) at 20 */
-  s->add = fm_icon_button_sized ("list-add-symbolic", _("New location"), 48, 56, 20);
-  g_signal_connect (s->add, "clicked", G_CALLBACK (on_add), shell);
-  s->overflow = fm_icon_button ("view-more-symbolic", _("More options"), 36, 56);
-  gtk_widget_set_margin_end (s->overflow, 4);
-  g_signal_connect (s->overflow, "clicked", G_CALLBACK (on_overflow), shell);
-  gtk_box_append (GTK_BOX (shell->actions), s->search);
-  gtk_box_append (GTK_BOX (shell->actions), s->view);
-  gtk_box_append (GTK_BOX (shell->actions), s->empty);
-  gtk_box_append (GTK_BOX (shell->actions), s->edit);
-  gtk_box_append (GTK_BOX (shell->actions), s->add);
-  gtk_box_append (GTK_BOX (shell->actions), s->overflow);
-  gtk_box_append (GTK_BOX (normal), shell->actions);
+  /* normal: ☰, the title, the page's buttons */
+  button = fm_icon_button ("fm-menu-symbolic", _("Navigation menu"));
+  g_signal_connect (button, "clicked", G_CALLBACK (on_nav), shell);
+  gtk_box_prepend (GTK_BOX (normal), button);
+  shell->title = neo_header_get_title (normal);
+  s->search = header_button (normal, "fm-search-symbolic", _("Search"), G_CALLBACK (on_search), shell);
+  s->view = header_button (normal, "view-list-symbolic", _("View"), G_CALLBACK (on_view), shell);
+  s->empty = header_button (normal, "fm-delete-symbolic", _("Empty Recycle Bin"), G_CALLBACK (on_empty), shell);
+  s->edit = header_button (normal, "fm-edit-symbolic", _("Edit"), G_CALLBACK (on_edit), shell);
+  s->add = header_button (normal, "fm-add-symbolic", _("New location"), G_CALLBACK (on_add), shell);
+  s->overflow = header_button (normal, "fm-more-vert-symbolic", _("More options"), G_CALLBACK (on_overflow), shell);
   gtk_stack_add_named (GTK_STACK (stack), normal, "normal");
 
-  /* Settings: ← and the title */
-  button = fm_icon_button ("go-previous-symbolic", _("Back"), 56, 56);
-  g_signal_connect (button, "clicked", G_CALLBACK (on_back_button), shell);
-  gtk_box_append (GTK_BOX (settings), button);
-  gtk_box_append (GTK_BOX (settings), title_label (_("Settings")));
-  gtk_stack_add_named (GTK_STACK (stack), settings, "settings");
-
-  /* search (view_search): ←, the field with its hint, the spinner while the folders are searched */
-  button = fm_icon_button ("go-previous-symbolic", _("Back"), 56, 56);
-  g_signal_connect (button, "clicked", G_CALLBACK (on_back_button), shell);
-  gtk_box_append (GTK_BOX (search), button);
-  shell->search_entry = gtk_entry_new ();
-  gtk_entry_set_placeholder_text (GTK_ENTRY (shell->search_entry), _("Search"));
-  gtk_widget_add_css_class (shell->search_entry, "fm-search-entry");
-  gtk_widget_set_hexpand (shell->search_entry, TRUE);
-  gtk_widget_set_valign (shell->search_entry, GTK_ALIGN_CENTER);
+  search = neo_search_new (_("Search"), G_CALLBACK (on_back_button), shell, &shell->search_entry);
   s->search_changed = g_signal_connect (shell->search_entry, "changed", G_CALLBACK (on_search_changed), shell);
   g_signal_connect (shell->search_entry, "activate", G_CALLBACK (on_search_activate), shell);
-  gtk_box_append (GTK_BOX (search), shell->search_entry);
-  shell->search_spinner = gtk_spinner_new ();
-  gtk_widget_set_size_request (shell->search_spinner, 30, 30);
-  gtk_widget_set_valign (shell->search_spinner, GTK_ALIGN_CENTER);
-  gtk_widget_add_css_class (shell->search_spinner, "fm-search-spinner");
-  gtk_box_append (GTK_BOX (search), shell->search_spinner);
   gtk_stack_add_named (GTK_STACK (stack), search, "search");
 
-  /* selection (action_mode_file_list): ✕, "N selected", Select All, Select a range */
-  button = fm_icon_button ("window-close-symbolic", _("Done"), 56, 56);
+  /* selection: ✕, "N selected", Select All, Select a range */
+  button = fm_icon_button ("fm-close-symbolic", _("Done"));
   g_signal_connect (button, "clicked", G_CALLBACK (on_select_close), shell);
-  gtk_box_append (GTK_BOX (select), button);
-  shell->select_title = title_label (NULL);
-  gtk_box_append (GTK_BOX (select), shell->select_title);
-  shell->select_actions = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  button = fm_icon_button ("edit-select-all-symbolic", _("Select All"), 48, 56);
-  g_signal_connect (button, "clicked", G_CALLBACK (on_select_all), shell);
-  gtk_box_append (GTK_BOX (shell->select_actions), button);
-  button = fm_icon_button ("selection-mode-symbolic", _("Select a range"), 48, 56);
-  g_signal_connect (button, "clicked", G_CALLBACK (on_select_range), shell);
-  gtk_box_append (GTK_BOX (shell->select_actions), button);
-  gtk_box_append (GTK_BOX (select), shell->select_actions);
+  gtk_box_prepend (GTK_BOX (select), button);
+  shell->select_title = neo_header_get_title (select);
+  header_button (select, "fm-select-all-symbolic", _("Select All"), G_CALLBACK (on_select_all), shell);
+  header_button (select, "fm-arrow-range-symbolic", _("Select a range"), G_CALLBACK (on_select_range), shell);
   gtk_stack_add_named (GTK_STACK (stack), select, "select");
   return stack;
 }
@@ -1444,7 +1340,6 @@ fm_window_new (GtkApplication *app, GSettings *settings)
   shell->back = g_ptr_array_new_with_free_func (back_entry_free);
   g_object_set_data_full (G_OBJECT (window), "fm-shell", shell, shell_free);
   gtk_window_set_title (GTK_WINDOW (window), _("Files"));
-  gtk_widget_add_css_class (window, "fm-window");
 
   shell->toolbar = toolbar_new (s);
   gtk_box_append (GTK_BOX (main), shell->toolbar);
@@ -1469,13 +1364,10 @@ fm_window_new (GtkApplication *app, GSettings *settings)
   gtk_widget_set_vexpand (content, TRUE);
   gtk_box_append (GTK_BOX (main), content);
 
-  /* the selection or paste bar: the items in equal columns (its 2.67 dp line on top is drawn by CSS) */
-  shell->bottom = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_add_css_class (shell->bottom, "fm-bottom");
-  shell->bottom_items = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  gtk_box_set_homogeneous (GTK_BOX (shell->bottom_items), TRUE);
-  gtk_widget_add_css_class (shell->bottom_items, "fm-bottom-items");
-  gtk_box_append (GTK_BOX (shell->bottom), shell->bottom_items);
+  /* the selection or paste bar: the items in equal columns */
+  shell->bottom = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
+  gtk_box_set_homogeneous (GTK_BOX (shell->bottom), TRUE);
+  gtk_widget_add_css_class (shell->bottom, "fm-actions");
   gtk_widget_set_visible (shell->bottom, FALSE);
   gtk_box_append (GTK_BOX (main), shell->bottom);
   neo_window_set_content (GTK_WINDOW (window), main);
@@ -1488,8 +1380,6 @@ fm_window_new (GtkApplication *app, GSettings *settings)
   gtk_widget_set_visible (s->back_marker, FALSE);
   gtk_overlay_add_overlay (overlay, s->back_marker);
   shell->snackbar = neo_snackbar_new ();
-  neo_snackbar_set_margin (NEO_SNACKBAR (shell->snackbar), 0);
-  gtk_widget_add_css_class (shell->snackbar, "fm-snackbar");
   gtk_overlay_add_overlay (overlay, shell->snackbar);
   gtk_overlay_add_overlay (overlay, toast_new (s));
   shell->drawer = fm_drawer_new (shell);

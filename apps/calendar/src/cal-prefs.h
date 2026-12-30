@@ -1,57 +1,49 @@
-/* The preference screens' rows, as androidx.preference lays them out under Etar's Material 3 theme: Settings,
- * General settings, a calendar's page, and the screens that open from them (cal-settings.c, cal-accounts.c).
+/* The rows the calendar's pages share, over libneo's (neo-parts.h):
  *
- *   cal_pref_row       Preference: a 24 dp icon 16 dp in (its space kept without one), the title 16 sp from 72 dp,
- *                      the summary 14 sp under it, 16 dp above and below, an optional widget at the end
- *   cal_pref_category  PreferenceCategory: the title 14 sp in colorPrimary
- *   cal_pref_switch    SwitchPreference bound to a GSettings boolean
- *   CalListPref        ListPreference: the entry as the summary, a dialog of the entries */
+ *   cal_dot_new        a calendar's or an event's own colour, where a row has its badge
+ *   cal_pref_switch    a switch bound to a GSettings boolean
+ *   CalPick            one of a few: the row's line is the one chosen, a tap asks for another in a dialog
+ *   CalListPref        a CalPick over a GSettings key */
 #pragma once
 
-#include "cal-compat-switch.h"
-
 #include <gtk/gtk.h>
-#include <neo.h>
 
 G_BEGIN_DECLS
 
-typedef struct {
-  GtkWidget *row, *title, *summary, *end;
-} CalPref;
+/* the colour @rgb (0xRRGGBB) as a disc, or as a ring when @shown is off (a calendar whose events are hidden) */
+GtkWidget *cal_dot_new     (guint32 rgb, gboolean shown);
+void       cal_dot_set     (GtkWidget *dot, guint32 rgb, gboolean shown);
 
-/* @color: 0xAARRGGBB to tint the icon (a calendar's circle), 0 for the theme's */
-GtkWidget *cal_pref_icon        (const char *icon_name, guint32 color);
-CalPref    cal_pref_row         (const char *icon_name, guint32 color, const char *title, const char *summary,
-                                 GtkWidget *end);
-/* the summary, hidden when @text is NULL or empty */
-void       cal_pref_set_summary (GtkWidget *summary, const char *text);
-void       cal_pref_set_summary_markup (GtkWidget *summary, const char *markup);
-/* the first category on a page takes the "first" class (no divider above it) */
-GtkWidget *cal_pref_category    (const char *icon_name, const char *title);
-/* a page (cal-page.h) with a toolbar titled @title over a scrolling list: rows go into *@list */
-GtkWidget *cal_pref_page        (GtkWidget *window, const char *title, GtkWidget **list);
+/* a page (cal-page.h) titled @title: its cards go into *@list */
+GtkWidget *cal_pref_page   (GtkWidget *window, const char *title, GtkWidget **list);
 
-/* a SwitchPreference: the row toggles it; its summary label is the row's "cal-pref-summary" data */
-GtkWidget *cal_pref_switch      (GSettings *settings, const char *key, const char *title);
-/* a "clicked" handler for a row whose end widget is @toggle */
-void       cal_pref_toggle_row  (NeoPressable *row, CalCompatSwitch *toggle);
+/* a switch bound to @key; returns the row */
+GtkWidget *cal_pref_switch (GtkWidget *group, GSettings *settings, const char *key, const char *title, const char *sub);
+
+typedef struct _CalPick CalPick;
+typedef void (*CalPickChanged) (CalPick *pick, gpointer data);
+
+/* the row owns it; @icon and @tint as neo_row_new's */
+CalPick   *cal_pick_new          (GtkWidget *group, const char *icon, const char *tint, const char *title,
+                                  const char *const *labels, int n_labels, int selected);
+GtkWidget *cal_pick_get_row      (CalPick *pick);
+int        cal_pick_get_selected (CalPick *pick);
+/* after the user chose another */
+void       cal_pick_set_changed  (CalPick *pick, CalPickChanged changed, gpointer data);
 
 typedef struct _CalListPref CalListPref;
-typedef void (*CalListChanged) (CalListPref *list, gpointer data);
 
-/* a ListPreference over a string key (@is_string) or an integer one (the values as decimal strings) */
-CalListPref *cal_list_pref_new         (GSettings *settings, const char *key, const char *title, gboolean is_string);
+/* over a string key (@is_string) or an integer one (the values as decimal strings) */
+CalListPref *cal_list_pref_new    (GSettings *settings, const char *key, const char *title, gboolean is_string);
 /* takes @label and @value */
-void         cal_list_pref_add         (CalListPref *list, char *label, char *value);
-/* after the user chose an entry (and the key has it) */
-void         cal_list_pref_set_changed (CalListPref *list, CalListChanged changed, gpointer data);
+void         cal_list_pref_add    (CalListPref *list, char *label, char *value);
 /* the row; it owns @list */
-GtkWidget   *cal_list_pref_widget      (CalListPref *list);
+GtkWidget   *cal_list_pref_widget (CalListPref *list, GtkWidget *group);
 
-/* EventViewUtils.constructReminderLabel: "None" below 0 */
+/* "10 minutes"; "None" below 0 */
 char      *cal_pref_minutes_label (int minutes);
-/* a ListPreference of minutes (cal_pref_minutes_label) */
-GtkWidget *cal_pref_minutes       (GSettings *settings, const char *key, const char *title, const int *values,
-                                   int n_values);
+/* a CalListPref of minutes (cal_pref_minutes_label) */
+GtkWidget *cal_pref_minutes       (GtkWidget *group, GSettings *settings, const char *key, const char *title,
+                                   const int *values, int n_values);
 
 G_END_DECLS

@@ -63,7 +63,7 @@
       <description>Show Markdown in messages as formatting: bold, italic, code, lists, links and headings</description>
     </key>
 
-    <!-- a message's text is bold already (messaging.css, .msg-message-text): its strong text must be heavier -->
+    <!-- how much a message's strong text stands out of the rest (messaging.css, .msg-text) -->
     <key name="markdown-strong-weight" type="s">
       <choices>  <!-- Pango markup's weight names -->
         <choice value="normal"/> <choice value="medium"/> <choice value="semibold"/> <choice value="bold"/>

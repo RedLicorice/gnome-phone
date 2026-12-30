@@ -1,6 +1,4 @@
-/* SettingsPage: see settings-page.h. Measured on still:clock-settings…-5: the list x 36…1044 px (DeskClock pads it
- * by 36 px), text from x 84 to 996; a category's text 24 dp under its top (the divider's line, for all but the
- * first) and 8 dp over its bottom; rows 16 dp over and under their text, the switch's 52 dp ending at x 996.
+/* SettingsPage: see settings-page.h.
  *
  * Left out, because the phone cannot do what they say ("the UI must not claim what the code can't back"):
  *  - "Device flip action" and "Device shake action". They need the accelerometer's readings as they come, and
@@ -14,7 +12,6 @@
  * settings_page_new_screensaver. */
 #include "settings-page.h"
 #include "cities.h"
-#include "clock-bar.h"
 #include "clock-dialogs.h"
 #include "clock-format.h"
 #include "volume-slider.h"
@@ -22,7 +19,6 @@
 #include <glib/gi18n.h>
 #include <math.h>
 #include <neo.h>
-#include <spongy-gtk.h>
 #include <stdlib.h>
 
 /* Android's STREAM_ALARM steps, 1 … 7 (the slider's 0 … 6), as DeskClock shows them. Here they are only the slider's
@@ -36,113 +32,25 @@ typedef struct
   const char *title, *key;
   gboolean is_int;              /* an "i" key; else a string or enum key, read and written as its string */
   GPtrArray *labels, *values;
-  GtkWidget *row, *summary;
+  GtkWidget *row;
 } ListRow;
 
 struct _SettingsPage
 {
   GtkWidget parent;
   GSettings *settings;
-  GtkWidget *box, *bar, *scroller, *list;
+  GtkWidget *page, *content, *group;     /* the page, its column, and the card rows go in now */
   GPtrArray *lists;             /* ListRow * */
-  GtkWidget *seconds, *home_auto, *home_zone, *timer_vibrate, *timer_sound, *slider;
+  GtkWidget *home_zone, *timer_sound, *slider;
   /* the screen saver's page */
   gboolean saver;
-  GtkWidget *saver_bold, *saver_ampm, *night, *night_dnd, *night_color, *brightness, *brightness_summary;
-  gboolean syncing;             /* the widgets are being set from the settings: their handlers stay quiet */
+  GtkWidget *saver_bold, *saver_ampm, *night_dnd, *night_color, *brightness_row, *brightness;
 };
 
 G_DEFINE_FINAL_TYPE (SettingsPage, settings_page, GTK_TYPE_WIDGET)
 
 enum { CLOSED, PICK_TIMER_SOUND, SHOW_SCREENSAVER, SCREENSAVER_SETTINGS, N_SIGNALS };
 static guint signals[N_SIGNALS];
-
-/* --- the rows (androidx.preference's layouts, as measured) */
-
-/* a category: its divider (1 dp in onSurface at 12 %, not over the first), its title in colorAccent */
-static void
-add_category (SettingsPage *self, const char *title)
-{
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *label = gtk_label_new (title);
-  gboolean first = gtk_widget_get_first_child (self->list) == NULL;
-
-  if (!first)
-    {
-      GtkWidget *divider = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-
-      gtk_widget_set_size_request (divider, -1, 1);
-      gtk_widget_add_css_class (divider, "settings-divider");
-      gtk_box_append (GTK_BOX (box), divider);
-    }
-  gtk_label_set_xalign (GTK_LABEL (label), 0);
-  /* the font padding first: it sets the margins, and the category's spacing goes on top of it */
-  neo_label_set_font_padding (label, 14);
-  gtk_widget_set_margin_top (label, gtk_widget_get_margin_top (label) + (first ? 24 : 23));
-  gtk_widget_set_margin_bottom (label, gtk_widget_get_margin_bottom (label) + 8);
-  gtk_widget_set_margin_start (label, 16);
-  gtk_widget_set_margin_end (label, 16);
-  gtk_widget_add_css_class (label, "settings-category");
-  gtk_box_append (GTK_BOX (box), label);
-  gtk_accessible_update_property (GTK_ACCESSIBLE (label), GTK_ACCESSIBLE_PROPERTY_LABEL, title, -1);
-  gtk_box_append (GTK_BOX (self->list), box);
-}
-
-/* a row: the title (16 sp) over a summary (14 sp, wrapping, hidden when empty), and @end after them; the whole row
- * is the touch target */
-static GtkWidget *
-add_row (SettingsPage *self, const char *title, GtkWidget **summary, GtkWidget *end)
-{
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *column = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *label = gtk_label_new (title);
-  GtkWidget *row;
-
-  gtk_widget_set_margin_start (box, 16);
-  gtk_widget_set_margin_end (box, 16);
-  gtk_widget_set_hexpand (column, TRUE);
-  gtk_widget_set_valign (column, GTK_ALIGN_CENTER);
-  /* 16 dp over and under the text, and 1 dp more under it: Android's text boxes are about ⅔ dp taller than ours
-   * (FontMetricsInt rounds the font's bottom padding up to a whole pixel, which libneo's dp margins cannot), and a
-   * row of two lines drifted 4 px from the still, a row of one 2 px */
-  gtk_widget_set_margin_top (column, 16);
-  gtk_widget_set_margin_bottom (column, 17);
-  gtk_label_set_xalign (GTK_LABEL (label), 0);
-  gtk_label_set_wrap (GTK_LABEL (label), TRUE);
-  gtk_widget_add_css_class (label, "settings-title");
-  neo_label_set_font_padding (label, 16);
-  gtk_box_append (GTK_BOX (column), label);
-  if (summary)
-    {
-      *summary = gtk_label_new (NULL);
-      gtk_label_set_xalign (GTK_LABEL (*summary), 0);
-      gtk_label_set_wrap (GTK_LABEL (*summary), TRUE);
-      gtk_widget_add_css_class (*summary, "settings-summary");
-      neo_label_set_font_padding (*summary, 14);
-      gtk_box_append (GTK_BOX (column), *summary);
-    }
-  gtk_box_append (GTK_BOX (box), column);
-  if (end)
-    {
-      /* the widget frame: 16 dp from the text, centred on the row */
-      gtk_widget_set_margin_start (end, 16);
-      gtk_widget_set_valign (end, GTK_ALIGN_CENTER);
-      gtk_box_append (GTK_BOX (box), end);
-    }
-  row = neo_pressable_new (box);
-  neo_pressable_set_ripple (NEO_PRESSABLE (row), NEO_RIPPLE_BOUNDED, 0);
-  gtk_widget_add_css_class (row, "settings-row");
-  gtk_accessible_update_property (GTK_ACCESSIBLE (row), GTK_ACCESSIBLE_PROPERTY_LABEL, title, -1);
-  gtk_box_append (GTK_BOX (self->list), row);
-  return row;
-}
-
-static void
-set_summary (GtkWidget *summary, const char *text)
-{
-  gtk_widget_set_visible (summary, text && *text);
-  gtk_label_set_text (GTK_LABEL (summary), text ? text : "");
-}
 
 /* --- list rows */
 
@@ -187,13 +95,13 @@ list_index (SettingsPage *self, ListRow *list)
   return -1;
 }
 
-/* ListPreference's "%s" summary: the chosen entry, or none */
+/* the chosen entry under the title, or none */
 static void
 show_list (SettingsPage *self, ListRow *list)
 {
   int index = list_index (self, list);
 
-  set_summary (list->summary, index >= 0 ? list->labels->pdata[index] : NULL);
+  neo_row_set_sub (list->row, index >= 0 ? list->labels->pdata[index] : NULL);
 }
 
 typedef struct
@@ -218,9 +126,10 @@ on_chosen (int chosen, gpointer data)
 }
 
 static void
-on_list (NeoPressable *row, ListRow *list)
+on_list (GtkWidget *row, gpointer data)
 {
-  SettingsPage *self = CLOCK_SETTINGS_PAGE (gtk_widget_get_ancestor (GTK_WIDGET (row), CLOCK_TYPE_SETTINGS_PAGE));
+  ListRow *list = data;
+  SettingsPage *self = CLOCK_SETTINGS_PAGE (gtk_widget_get_ancestor (row, CLOCK_TYPE_SETTINGS_PAGE));
   Pick *pick = g_new0 (Pick, 1);
 
   pick->page = g_object_ref (self);
@@ -240,8 +149,8 @@ add_list (SettingsPage *self, const char *title, const char *key, gboolean is_in
   list->is_int = is_int;
   list->labels = g_ptr_array_new_with_free_func (g_free);
   list->values = g_ptr_array_new_with_free_func (g_free);
-  list->row = add_row (self, title, &list->summary, NULL);
-  g_signal_connect (list->row, "clicked", G_CALLBACK (on_list), list);
+  list->row = neo_row_new (self->group, NULL, NULL, title, NULL);
+  neo_row_on_activate (list->row, on_list, list);
   g_ptr_array_add (self->lists, list);
   return list;
 }
@@ -291,50 +200,15 @@ add_home_zones (ListRow *list)
     }
 }
 
-/* --- switch rows: the row toggles the switch, the switch the setting */
-
-static void
-on_switch_row (NeoPressable *row, NeoSwitch *toggle)
-{
-  neo_switch_set_active (toggle, !neo_switch_get_active (toggle));
-}
-
-static void
-on_switch (NeoSwitch *toggle, GParamSpec *pspec, SettingsPage *self)
-{
-  if (!self->syncing)
-    g_settings_set_boolean (self->settings, g_object_get_data (G_OBJECT (toggle), "key"),
-                            neo_switch_get_active (toggle));
-}
+/* --- switch rows; returns the row */
 
 static GtkWidget *
 add_switch (SettingsPage *self, const char *title, const char *summary, const char *key)
 {
-  GtkWidget *toggle = neo_switch_new ();
-  GtkWidget *label = NULL;
-  GtkWidget *row = add_row (self, title, summary ? &label : NULL, toggle);
+  GtkWidget *row, *toggle = neo_row_new_switch (self->group, title, summary, FALSE, &row);
 
-  if (summary)
-    set_summary (label, summary);
-  /* the switch is not clickable itself (preference_widget_switch_compat): the row is */
-  gtk_widget_set_can_target (toggle, FALSE);
-  g_object_set_data (G_OBJECT (toggle), "key", (gpointer) key);
-  g_object_set_data (G_OBJECT (row), "toggle", toggle);
-  g_signal_connect (row, "clicked", G_CALLBACK (on_switch_row), toggle);
-  g_signal_connect (toggle, "notify::active", G_CALLBACK (on_switch), self);
+  g_settings_bind (self->settings, key, toggle, "active", G_SETTINGS_BIND_DEFAULT);
   return row;
-}
-
-static void
-show_switch (SettingsPage *self, GtkWidget *row)
-{
-  NeoSwitch *toggle = g_object_get_data (G_OBJECT (row), "toggle");
-
-  neo_switch_set_active (toggle, g_settings_get_boolean (self->settings, g_object_get_data (G_OBJECT (toggle),
-                                                                                             "key")));
-  gtk_accessible_update_state (GTK_ACCESSIBLE (row), GTK_ACCESSIBLE_STATE_CHECKED,
-                               neo_switch_get_active (toggle) ? GTK_ACCESSIBLE_TRISTATE_TRUE
-                                                              : GTK_ACCESSIBLE_TRISTATE_FALSE, -1);
 }
 
 /* --- the alarm volume (AlarmVolumePreference) */
@@ -358,84 +232,25 @@ on_volume_released (VolumeSlider *slider, SettingsPage *self)
                             NULL, NULL, NULL);
 }
 
-/* L/alarm_volume_preference.xml: ic_alarm_small in a 44 dp frame, then the title over the slider, 8 dp over and
- * under them */
-static void
-add_volume (SettingsPage *self)
+/* a row with a slider under its title */
+static GtkWidget *
+add_slider (SettingsPage *self, const char *title, int max, GCallback changed, GtkWidget **slider)
 {
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *column = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *icon = gtk_image_new_from_icon_name ("clock-alarm-small-symbolic");
-  GtkWidget *label = gtk_label_new (_("Alarm volume"));
+  GtkWidget *row = neo_row_new (self->group, NULL, NULL, title, NULL);
 
-  gtk_widget_set_margin_start (box, 16);
-  gtk_widget_set_margin_end (box, 16);
-  /* the icon at the start of its 44 dp frame (still:clock-settings-3: x 84…156 px), not centred in it */
-  gtk_image_set_pixel_size (GTK_IMAGE (icon), 24);
-  gtk_widget_set_size_request (icon, 24, -1);
-  gtk_widget_set_margin_end (icon, 20);
-  gtk_widget_set_halign (icon, GTK_ALIGN_START);
-  gtk_widget_set_valign (icon, GTK_ALIGN_CENTER);
-  gtk_widget_add_css_class (icon, "settings-volume-icon");
-  gtk_box_append (GTK_BOX (box), icon);
-  gtk_widget_set_hexpand (column, TRUE);
-  gtk_widget_set_margin_top (column, 8);
-  gtk_widget_set_margin_bottom (column, 8);
-  gtk_label_set_xalign (GTK_LABEL (label), 0);
-  gtk_label_set_ellipsize (GTK_LABEL (label), PANGO_ELLIPSIZE_END);
-  gtk_widget_set_margin_start (label, 12);
-  gtk_widget_add_css_class (label, "settings-title");
-  neo_label_set_font_padding (label, 16);
-  gtk_box_append (GTK_BOX (column), label);
-  self->slider = volume_slider_new (VOLUME_STEPS - 1);
-  gtk_accessible_update_property (GTK_ACCESSIBLE (self->slider), GTK_ACCESSIBLE_PROPERTY_LABEL, _("Alarm volume"),
-                                  -1);
-  g_signal_connect (self->slider, "changed", G_CALLBACK (on_volume), self);
-  g_signal_connect (self->slider, "released", G_CALLBACK (on_volume_released), self);
-  gtk_box_append (GTK_BOX (column), self->slider);
-  gtk_box_append (GTK_BOX (box), column);
-  gtk_box_append (GTK_BOX (self->list), box);
+  *slider = volume_slider_new (max);
+  gtk_accessible_update_property (GTK_ACCESSIBLE (*slider), GTK_ACCESSIBLE_PROPERTY_LABEL, title, -1);
+  g_signal_connect (*slider, "changed", changed, self);
+  gtk_box_append (GTK_BOX (gtk_widget_get_parent (neo_row_get_title (row))), *slider);
+  return row;
 }
 
-/* --- the night mode's brightness (SeekBarPreference 0 … 100, updatesContinuously): the title and its "40%" over
- * the slider, which writes the setting as it moves */
+/* --- the night mode's brightness, 0 … 100, written as it moves */
 
 static void
 on_brightness (VolumeSlider *slider, int value, SettingsPage *self)
 {
   g_settings_set_int (self->settings, "screensaver-night-mode-brightness", value);
-}
-
-static GtkWidget *
-add_brightness (SettingsPage *self)
-{
-  GtkWidget *column = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *label = gtk_label_new (_("Brightness"));
-
-  gtk_widget_set_margin_start (column, 16);
-  gtk_widget_set_margin_end (column, 16);
-  gtk_widget_set_margin_top (column, 16);
-  gtk_widget_set_margin_bottom (column, 8);
-  gtk_label_set_xalign (GTK_LABEL (label), 0);
-  gtk_widget_add_css_class (label, "settings-title");
-  neo_label_set_font_padding (label, 16);
-  gtk_box_append (GTK_BOX (column), label);
-  self->brightness_summary = gtk_label_new (NULL);
-  gtk_label_set_xalign (GTK_LABEL (self->brightness_summary), 0);
-  gtk_widget_add_css_class (self->brightness_summary, "settings-summary");
-  neo_label_set_font_padding (self->brightness_summary, 14);
-  gtk_box_append (GTK_BOX (column), self->brightness_summary);
-  /* the slider's own 14 dp inset puts its track's ends under the text's (the 16 dp beside them taken back) */
-  self->brightness = volume_slider_new (100);
-  gtk_widget_set_margin_start (self->brightness, -14);
-  gtk_widget_set_margin_end (self->brightness, -14);
-  gtk_accessible_update_property (GTK_ACCESSIBLE (self->brightness), GTK_ACCESSIBLE_PROPERTY_LABEL, _("Brightness"),
-                                  -1);
-  g_signal_connect (self->brightness, "changed", G_CALLBACK (on_brightness), self);
-  gtk_box_append (GTK_BOX (column), self->brightness);
-  gtk_widget_add_css_class (column, "settings-row");
-  gtk_box_append (GTK_BOX (self->list), column);
-  return column;
 }
 
 /* --- plain rows */
@@ -457,7 +272,7 @@ on_date_time_done (GObject *source, GAsyncResult *result, gpointer data)
 
 /* "Change date & time" (ACTION_DATE_SETTINGS): the phone's Settings app on its Date & Time page */
 static void
-on_date_time (NeoPressable *row, SettingsPage *self)
+on_date_time (GtkWidget *row, gpointer self)
 {
   GDBusConnection *bus = g_application_get_dbus_connection (g_application_get_default ());
 
@@ -469,32 +284,29 @@ on_date_time (NeoPressable *row, SettingsPage *self)
 }
 
 static void
-on_timer_sound (NeoPressable *row, SettingsPage *self)
+on_timer_sound (GtkWidget *row, gpointer self)
 {
   g_signal_emit (self, signals[PICK_TIMER_SOUND], 0);
 }
 
 static void
-on_preview (NeoPressable *row, SettingsPage *self)
+on_preview (GtkWidget *row, gpointer self)
 {
   g_signal_emit (self, signals[SHOW_SCREENSAVER], 0);
 }
 
 static void
-on_screensaver_settings (NeoPressable *row, SettingsPage *self)
+on_screensaver_settings (GtkWidget *row, gpointer self)
 {
   g_signal_emit (self, signals[SCREENSAVER_SETTINGS], 0);
 }
 
-/* a plain row with a summary that does not change */
 static GtkWidget *
-add_plain (SettingsPage *self, const char *title, const char *text, GCallback clicked)
+add_plain (SettingsPage *self, const char *title, const char *text, NeoRowActivate activate)
 {
-  GtkWidget *summary;
-  GtkWidget *row = add_row (self, title, &summary, NULL);
+  GtkWidget *row = neo_row_new (self->group, NULL, NULL, title, text);
 
-  set_summary (summary, text);
-  g_signal_connect (row, "clicked", clicked, self);
+  neo_row_on_activate (row, activate, self);
   return row;
 }
 
@@ -511,18 +323,13 @@ refresh_screensaver (SettingsPage *self)
   int brightness = g_settings_get_int (self->settings, "screensaver-night-mode-brightness");
   g_autofree char *percent = g_strdup_printf (_("%d%%"), brightness);
 
-  show_switch (self, self->saver_bold);
-  show_switch (self, self->saver_ampm);
-  show_switch (self, self->night);
-  show_switch (self, self->night_dnd);
   gtk_widget_set_visible (self->saver_bold, digital);
   gtk_widget_set_visible (self->saver_ampm, digital);
   gtk_widget_set_sensitive (self->saver_ampm, !neo_clock_uses_24h ());
   gtk_widget_set_sensitive (self->night_dnd, night);
   gtk_widget_set_sensitive (self->night_color, night);
-  gtk_widget_set_sensitive (self->brightness, night);
-  gtk_widget_set_sensitive (gtk_widget_get_parent (self->brightness), night);
-  gtk_label_set_text (GTK_LABEL (self->brightness_summary), percent);
+  gtk_widget_set_sensitive (self->brightness_row, night);
+  neo_row_set_sub (self->brightness_row, percent);
   volume_slider_set_value (CLOCK_VOLUME_SLIDER (self->brightness), brightness);
 }
 
@@ -532,43 +339,27 @@ refresh (SettingsPage *self)
   g_autofree char *timer_sound = NULL;
   double volume;
 
-  self->syncing = TRUE;
   for (guint i = 0; i < self->lists->len; i++)
     show_list (self, self->lists->pdata[i]);
   if (self->saver)
     {
       refresh_screensaver (self);
-      self->syncing = FALSE;
       return;
     }
   timer_sound = clock_timer_sound_title (self->settings);
   volume = g_settings_get_double (self->settings, "alarm-volume");
-  show_switch (self, self->seconds);
-  show_switch (self, self->home_auto);
-  show_switch (self, self->timer_vibrate);
   /* the home time zone only counts with the automatic home clock */
   gtk_widget_set_sensitive (self->home_zone, g_settings_get_boolean (self->settings, "automatic-home-clock"));
-  set_summary (g_object_get_data (G_OBJECT (self->timer_sound), "summary"), timer_sound);
+  neo_row_set_sub (self->timer_sound, timer_sound);
   /* the alarm stream's 1 … 7 from the 0 … 1 volume, less its minimum */
   volume_slider_set_value (CLOCK_VOLUME_SLIDER (self->slider), CLAMP ((int) round (volume * VOLUME_STEPS), 1,
                                                                       VOLUME_STEPS) - 1);
-  self->syncing = FALSE;
 }
 
 static void
 on_settings (GSettings *settings, const char *key, SettingsPage *self)
 {
   refresh (self);
-}
-
-/* the bar lifts (colorSurfaceContainer) once the list leaves its top (AppBarLayout's liftOnScroll) */
-static void
-on_scrolled (GtkAdjustment *adjustment, SettingsPage *self)
-{
-  if (gtk_adjustment_get_value (adjustment) > 0)
-    gtk_widget_add_css_class (self->bar, "lifted");
-  else
-    gtk_widget_remove_css_class (self->bar, "lifted");
 }
 
 static void
@@ -593,7 +384,7 @@ settings_page_dispose (GObject *object)
 
   if (self->settings)
     g_signal_handlers_disconnect_by_data (self->settings, self);
-  g_clear_pointer (&self->box, gtk_widget_unparent);
+  g_clear_pointer (&self->page, gtk_widget_unparent);
   g_clear_pointer (&self->lists, g_ptr_array_unref);
   g_clear_object (&self->settings);
   G_OBJECT_CLASS (settings_page_parent_class)->dispose (object);
@@ -622,19 +413,6 @@ static void
 settings_page_init (SettingsPage *self)
 {
   self->lists = g_ptr_array_new_with_free_func (list_row_free);
-  self->box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_set_parent (self->box, GTK_WIDGET (self));
-
-  /* the list, 12 dp in from the sides (36 px: settings_padding's 4 dp, scaled twice) */
-  self->list = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_set_margin_start (self->list, 12);
-  gtk_widget_set_margin_end (self->list, 12);
-  self->scroller = spongy_scroll_view_new ();
-  gtk_widget_set_vexpand (self->scroller, TRUE);
-  spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (self->scroller), self->list);
-  g_signal_connect (spongy_scroll_view_get_vadjustment (SPONGY_SCROLL_VIEW (self->scroller)), "value-changed",
-                    G_CALLBACK (on_scrolled), self);
-  gtk_box_append (GTK_BOX (self->box), self->scroller);
 }
 
 /* the rows, in X/settings.xml's order */
@@ -643,26 +421,24 @@ build (SettingsPage *self)
 {
   static const char *const minutes_values[] = { "1", "5", "10", "15", "20", "25" };
   ListRow *list;
-  GtkWidget *summary;
 
-  add_category (self, _("Clock"));
+  self->group = neo_group_new (self->content, _("Clock"));
   list = add_list (self, _("Style"), "clock-style", FALSE);
   add_choice (list, g_strdup (_("Analog")), g_strdup ("analog"));
   add_choice (list, g_strdup (_("Digital")), g_strdup ("digital"));
-  self->seconds = add_switch (self, _("Display time with seconds"), NULL, "display-clock-seconds");
-  self->home_auto = add_switch (self, _("Automatic home clock"), NULL,
-                                "automatic-home-clock");
+  add_switch (self, _("Display time with seconds"), NULL, "display-clock-seconds");
+  add_switch (self, _("Automatic home clock"), NULL, "automatic-home-clock");
   list = add_list (self, _("Home time zone"), "home-time-zone", FALSE);
   add_home_zones (list);
   self->home_zone = list->row;
-  g_signal_connect (add_row (self, _("Change date & time"), NULL, NULL), "clicked", G_CALLBACK (on_date_time), self);
+  add_plain (self, _("Change date & time"), NULL, on_date_time);
 
-  add_category (self, _("Screen saver"));
-  add_plain (self, _("Preview"), _("Starts the screen saver immediately"), G_CALLBACK (on_preview));
-  add_plain (self, _("Settings"), _("Opens Clock's screen saver settings"), G_CALLBACK (on_screensaver_settings));
+  self->group = neo_group_new (self->content, _("Screen saver"));
+  add_plain (self, _("Preview"), _("Starts the screen saver immediately"), on_preview);
+  add_plain (self, _("Settings"), _("Opens Clock's screen saver settings"), on_screensaver_settings);
   /* (no "Select/enable screen saver": see the top) */
 
-  add_category (self, _("Alarms"));
+  self->group = neo_group_new (self->content, _("Alarms"));
   list = add_list (self, _("Silence after"), "auto-silence", TRUE);
   for (guint i = 0; i < G_N_ELEMENTS (minutes_values); i++)
     {
@@ -674,7 +450,8 @@ build (SettingsPage *self)
   list = add_list (self, _("Snooze length"), "snooze-duration", TRUE);
   for (int n = 1; n <= 30; n++)
     add_choice (list, g_strdup_printf (ngettext ("%d minute", "%d minutes", n), n), g_strdup_printf ("%d", n));
-  add_volume (self);
+  add_slider (self, _("Alarm volume"), VOLUME_STEPS - 1, G_CALLBACK (on_volume), &self->slider);
+  g_signal_connect (self->slider, "released", G_CALLBACK (on_volume_released), self);
   list = add_list (self, _("Gradually increase volume"), "alarm-crescendo-duration", TRUE);
   for (int s = 0; s <= 60; s += 5)
     add_choice (list, s ? g_strdup_printf (ngettext ("%d second", "%d seconds", s), s) : g_strdup (_("Off")),
@@ -689,17 +466,15 @@ build (SettingsPage *self)
   add_choice (list, g_strdup (_("Sunday")), g_strdup ("sunday"));
   add_choice (list, g_strdup (_("Monday")), g_strdup ("monday"));
 
-  add_category (self, _("Timers"));
-  self->timer_sound = add_row (self, _("Timer sound"), &summary, NULL);
-  g_object_set_data (G_OBJECT (self->timer_sound), "summary", summary);
-  g_signal_connect (self->timer_sound, "clicked", G_CALLBACK (on_timer_sound), self);
+  self->group = neo_group_new (self->content, _("Timers"));
+  self->timer_sound = add_plain (self, _("Timer sound"), NULL, on_timer_sound);
   list = add_list (self, _("Gradually increase volume"), "timer-crescendo-duration", TRUE);
   for (int s = 0; s <= 60; s += 5)
     add_choice (list, s ? g_strdup_printf (ngettext ("%d second", "%d seconds", s), s) : g_strdup (_("Off")),
                 g_strdup_printf ("%d", s));
-  self->timer_vibrate = add_switch (self, _("Timer vibrate"), NULL, "timer-vibrate");
-  /* hidden on a device without a vibrator (SettingsActivity.refresh) */
-  gtk_widget_set_visible (self->timer_vibrate, clock_has_vibrator ());
+  /* not on a device without a vibrator (SettingsActivity.refresh) */
+  if (clock_has_vibrator ())
+    add_switch (self, _("Timer vibrate"), NULL, "timer-vibrate");
 }
 
 /* X/screensaver_settings.xml's rows */
@@ -711,6 +486,7 @@ build_screensaver (SettingsPage *self)
   };
   ListRow *list;
 
+  self->group = neo_group_new (self->content, NULL);
   list = add_list (self, _("Style"), "screensaver-clock-style", FALSE);
   add_choice (list, g_strdup (_("Analog")), g_strdup ("analog"));
   add_choice (list, g_strdup (_("Digital")), g_strdup ("digital"));
@@ -720,15 +496,15 @@ build_screensaver (SettingsPage *self)
   self->saver_bold = add_switch (self, _("Bold clock text"), NULL, "screensaver-bold-text");
   self->saver_ampm = add_switch (self, _("Show AM/PM indicator"), NULL, "screensaver-show-ampm");
 
-  add_category (self, _("Night mode"));
-  self->night = add_switch (self, _("Enabled"), _("Very dim display (for dark rooms)"), "screensaver-night-mode");
+  self->group = neo_group_new (self->content, _("Night mode"));
+  add_switch (self, _("Enabled"), _("Very dim display (for dark rooms)"), "screensaver-night-mode");
   self->night_dnd = add_switch (self, _("Follow DND state"), _("Night mode follows Do Not Disturb state"),
                                 "screensaver-night-mode-dnd");
   list = add_list (self, _("Color"), "screensaver-night-mode-color", FALSE);
   for (guint i = 0; i < G_N_ELEMENTS (colors); i++)
     add_choice (list, g_strdup (_(colors[i][0])), g_strdup (colors[i][1]));
   self->night_color = list->row;
-  add_brightness (self);
+  self->brightness_row = add_slider (self, _("Brightness"), 100, G_CALLBACK (on_brightness), &self->brightness);
 }
 
 static GtkWidget *
@@ -738,11 +514,9 @@ make (GSettings *settings, gboolean saver)
 
   self->settings = g_object_ref (settings);
   self->saver = saver;
-  /* the screen saver's page is titled by its activity's label */
-  self->bar = clock_bar_new (saver ? _("Screen saver settings") : _("Settings"));
-  gtk_widget_add_css_class (self->bar, "settings");
-  g_signal_connect (clock_bar_get_up (self->bar), "clicked", G_CALLBACK (on_up), self);
-  gtk_box_prepend (GTK_BOX (self->box), self->bar);
+  self->page = neo_page_new (saver ? _("Screen saver settings") : _("Settings"), G_CALLBACK (on_up), self,
+                             &self->content);
+  gtk_widget_set_parent (self->page, GTK_WIDGET (self));
   if (saver)
     build_screensaver (self);
   else

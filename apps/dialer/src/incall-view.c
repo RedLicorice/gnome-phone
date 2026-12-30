@@ -31,7 +31,7 @@
 #define ROW_GAP         32      /* incall_button_vertical_padding, w300dp-h620dp */
 #define END_SIZE        64      /* incall_end_call_button_size, w260dp-h520dp */
 #define END_MARGIN      36
-#define END_ICON        48      /* the 36 dp vector, FIT_CENTER in 64 less 2 × 8 padding */
+#define END_ICON        36
 #define DIALPAD_GAP     8       /* the keypad's container: under the contact grid (h650dp) */
 #define DIALPAD_MS      400
 
@@ -47,10 +47,7 @@
 #define GSF_PAD_TOP(size)       ((size) * 278 / 2000.0)
 #define GSF_PAD_BOTTOM(size)    ((size) * 33 / 2000.0)
 
-#define BACKGROUND      0x181c1d        /* incall_background_gradient_*, night: a flat colour */
-#define TEXT_SECONDARY  (0xdd / 255.0)  /* textColorSecondary #DDFFFFFF */
-#define END_COLOR       0xe46962        /* dialer_end_call_button_color, night */
-#define BANNER_COLOR    0x212121        /* at 0xCC */
+#define TEXT_SECONDARY  0.8     /* the lines beside the name, in the ink */
 
 /* the buttons this phone has; the GSM chooser's others (Record, which Germany forbids, Merge, Manage, Video call,
  * Change SIM) need what the modem or this phone does not have, so they are never allowed */
@@ -103,12 +100,6 @@ G_DEFINE_FINAL_TYPE (InCallView, incall_view, GTK_TYPE_WIDGET)
 enum { ADD_CALL, NOTICE, N_SIGNALS };
 static guint signals[N_SIGNALS];
 
-static GdkRGBA
-rgb (guint32 value, double alpha)
-{
-  return (GdkRGBA) { ((value >> 16) & 0xff) / 255.0, ((value >> 8) & 0xff) / 255.0, (value & 0xff) / 255.0, alpha };
-}
-
 static gboolean
 is_live (CallState state)
 {
@@ -118,15 +109,11 @@ is_live (CallState state)
 /* ---- text ----------------------------------------------------------------------------------------------------- */
 
 static PangoLayout *
-new_layout (InCallView *self, const char *family, double size)
+new_layout (InCallView *self, double size, int weight)
 {
   PangoLayout *layout = gtk_widget_create_pango_layout (GTK_WIDGET (self), NULL);
-  g_autoptr(PangoFontDescription) font = pango_font_description_from_string (family);
 
-  /* 400, which Bold text makes 700 */
-  pango_font_description_set_absolute_size (font, size * PANGO_SCALE);
-  pango_font_description_set_weight (font, 700);
-  pango_layout_set_font_description (layout, font);
+  neo_layout_set_font (layout, size, weight);
   pango_layout_set_single_paragraph_mode (layout, TRUE);
   pango_layout_set_ellipsize (layout, PANGO_ELLIPSIZE_END);
   return layout;
@@ -161,19 +148,16 @@ roboto_box (PangoLayout *layout)
 static void
 fit_name (InCallView *self, double width)
 {
-  g_autoptr(PangoFontDescription) font = pango_font_description_copy (pango_layout_get_font_description (self->name));
   double size;
 
   pango_layout_set_width (self->name, -1);
   for (size = NAME_SIZE; size > NAME_MIN_SIZE; size--)
     {
-      pango_font_description_set_absolute_size (font, size * PANGO_SCALE);
-      pango_layout_set_font_description (self->name, font);
+      neo_layout_set_font (self->name, size, 600);
       if (layout_width (self->name) <= width)
         break;
     }
-  pango_font_description_set_absolute_size (font, size * PANGO_SCALE);
-  pango_layout_set_font_description (self->name, font);
+  neo_layout_set_font (self->name, size, 600);
   pango_layout_set_width (self->name, (int) (width * PANGO_SCALE));
   self->name_size = size;
 }
@@ -181,9 +165,11 @@ fit_name (InCallView *self, double width)
 static void
 draw_layout (GtkSnapshot *snapshot, PangoLayout *layout, double x, double y, double alpha)
 {
+  GdkRGBA ink = neo_color_alpha (NEO_ON_SURFACE, alpha);
+
   gtk_snapshot_save (snapshot);
   gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT (x, y));
-  gtk_snapshot_append_layout (snapshot, layout, &(GdkRGBA) { 1, 1, 1, alpha });
+  gtk_snapshot_append_layout (snapshot, layout, &ink);
   gtk_snapshot_restore (snapshot);
 }
 
@@ -617,7 +603,7 @@ draw_banner (InCallView *self, GtkSnapshot *snapshot, double width)
 {
   double height = banner_height (self), x = BANNER_PAD_X;
   double text_y = round ((height - roboto_box (self->banner_label)) / 2) + ROBOTO_PAD_TOP (STATUS_SIZE);
-  GdkRGBA background = rgb (BANNER_COLOR, 0xcc / 255.0), icon = { 1, 1, 1, TEXT_SECONDARY };
+  GdkRGBA background = neo_color (NEO_SURFACE_CONTAINER_HIGH), icon = neo_color_alpha (NEO_ON_SURFACE, TEXT_SECONDARY);
 
   gtk_snapshot_append_color (snapshot, &background, &GRAPHENE_RECT_INIT (0, 0, width, height));
   neo_snapshot_icon (snapshot, GTK_WIDGET (self), "dialer-phone-paused-symbolic", x,
@@ -631,10 +617,8 @@ static void
 incall_view_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
 {
   InCallView *self = INCALL_VIEW (widget);
-  double width = gtk_widget_get_width (widget), height = gtk_widget_get_height (widget);
-  GdkRGBA background = rgb (BACKGROUND, 1);
+  double width = gtk_widget_get_width (widget);
 
-  gtk_snapshot_append_color (snapshot, &background, &GRAPHENE_RECT_INIT (0, 0, width, height));
   if (self->call)
     draw_grid (self, snapshot, width);
   for (GtkWidget *child = gtk_widget_get_first_child (widget); child; child = gtk_widget_get_next_sibling (child))
@@ -719,16 +703,14 @@ add_button (InCallView *self, ButtonId id, const char *icon, const char *label, 
 static void
 incall_view_init (InCallView *self)
 {
-  GtkWidget *icon = gtk_image_new_from_icon_name ("dialer-call-end-symbolic");
-  GdkRGBA end = rgb (END_COLOR, 1);
   CallsClient *client = calls_client_get ();
 
-  self->status = new_layout (self, "Neo Roboto", STATUS_SIZE);
-  self->name = new_layout (self, "Google Sans Flex, Neo Roboto", NAME_SIZE);
+  self->status = new_layout (self, STATUS_SIZE, 500);
+  self->name = new_layout (self, NAME_SIZE, 600);
   self->name_size = NAME_SIZE;
-  self->bottom = new_layout (self, "Neo Roboto", STATUS_SIZE);
-  self->banner_name = new_layout (self, "Neo Roboto", STATUS_SIZE);
-  self->banner_label = new_layout (self, "Neo Roboto", STATUS_SIZE);
+  self->bottom = new_layout (self, STATUS_SIZE, 500);
+  self->banner_name = new_layout (self, STATUS_SIZE, 500);
+  self->banner_label = new_layout (self, STATUS_SIZE, 500);
   pango_layout_set_text (self->banner_label, _("On hold"), -1);
 
   /* the grid's buttons, then the keypad over them, then the end-call button over that */
@@ -748,13 +730,11 @@ incall_view_init (InCallView *self)
   g_signal_connect_swapped (self->dialpad, "close", G_CALLBACK (on_dialpad_close), self);
   self->slide = neo_anim_new (GTK_WIDGET (self), on_slide, self);
 
-  /* Incall.Button.End: a red disc at elevation 8 with the black handset in it, and a white ripple */
-  gtk_image_set_pixel_size (GTK_IMAGE (icon), END_ICON);
-  gtk_widget_add_css_class (icon, "end-call-icon");
-  self->end_button = neo_pressable_new (icon);
-  neo_pressable_set_fill (NEO_PRESSABLE (self->end_button), &end, TRUE);
+  /* red in every look */
+  self->end_button = neo_fab_new ("dialer-call-end-symbolic", FALSE);
+  gtk_widget_add_css_class (self->end_button, "neo-danger");
+  gtk_image_set_pixel_size (GTK_IMAGE (gtk_widget_get_first_child (self->end_button)), END_ICON);
   neo_pressable_set_ripple (NEO_PRESSABLE (self->end_button), NEO_RIPPLE_CIRCLE, END_SIZE / 2.0);
-  neo_pressable_set_ripple_color (NEO_PRESSABLE (self->end_button), &(GdkRGBA) { 1, 1, 1, 0.25 });
   gtk_accessible_update_property (GTK_ACCESSIBLE (self->end_button), GTK_ACCESSIBLE_PROPERTY_LABEL, _("End call"), -1);
   gtk_widget_set_parent (self->end_button, GTK_WIDGET (self));
   g_signal_connect_swapped (self->end_button, "clicked", G_CALLBACK (on_end), self);

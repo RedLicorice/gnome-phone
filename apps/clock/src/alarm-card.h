@@ -1,12 +1,10 @@
-/* AlarmCard: one alarm in the Alarm tab, collapsed or expanded (DeskClock's alarm_time_collapsed.xml,
- * alarm_time_expanded.xml and their view holders; spec/clock.md §2.2-2.7).
+/* AlarmCard: one alarm in the Alarm tab, a card of rows.
  *
- * Collapsed: the label (if any), the time, the repeat days and the on/off switch. Expanded, in addition: the label
- * row (with "Add label"), the seven day buttons, the sound, Vibrate and Delete. Between the two the card's bounds
- * move over 150 ms (fast-out-slow-in) and the extra rows fade in or out in a short stagger.
+ * Closed: the label (if any), the time, the days it rings and the on/off switch. Open, in addition: the seven day
+ * buttons, the label, the sound, Vibrate and Delete. Between the two its height moves over 150 ms while the rows fade.
  *
  * The card makes its changes through the alarm service itself. It asks its page for what is not its own:
- * "toggle-expanded" (a tap on the card or its arrow; the page keeps one card open), "message" (a snackbar text)
+ * "toggle-expanded" (a tap on the first row; the page keeps one card open), "message" (a snackbar text)
  * and "deleted" (the alarm as it was, for the page's undo). */
 #pragma once
 

@@ -1,22 +1,14 @@
 /* Messaging's avatar (msg-avatar.h). */
 #include "msg-avatar.h"
+#include "msg-people.h"
 
 #include <math.h>
 #include <neo.h>
 
-#define TILE_LETTER_RATIO 0.67          /* letter_to_tile_ratio */
-#define TILE_ICON 32                    /* ic_person_light, 24 dp scaled 1.33x */
 #define MAX_PEOPLE 4
 
-/* letter_tile_colors (colors.xml:94-107) as the phone's dark palette resolves them */
-static const char *tile_colors[] = {
-  "#81b4bb", "#96b0b4", "#8dafd1", "#6799a0", "#7c9599", "#7394b5",
-  "#4d7f86", "#627b7f", "#597a9a", "#33666d", "#4a6366", "#406180",
-};
-
 typedef struct {
-  char *letter;                 /* NULL: the person glyph */
-  GdkRGBA color;
+  char *name, *identifier;      /* the letter and the tint; without a letter in the name, the person glyph */
   GdkTexture *photo;
 } Person;
 
@@ -30,38 +22,13 @@ struct _MsgAvatar {
 
 G_DEFINE_FINAL_TYPE (MsgAvatar, msg_avatar, GTK_TYPE_WIDGET)
 
-/* Java's String.hashCode over UTF-16 code units, and Math.abs of it (which leaves INT_MIN negative: the fallback) */
-static int
-tile_index (const char *identifier)
-{
-  g_autofree gunichar2 *units = NULL;
-  glong n = 0;
-  gint32 hash = 0;
-
-  units = g_utf8_to_utf16 (identifier ? identifier : "", -1, NULL, &n, NULL);
-  for (glong i = 0; i < n; i++)
-    hash = (gint32) ((guint32) hash * 31u + units[i]);
-  if (hash == G_MININT32)
-    return -1;
-  return (hash < 0 ? -hash : hash) % G_N_ELEMENTS (tile_colors);
-}
-
-GdkRGBA
-msg_avatar_color (const char *identifier)
-{
-  int index = tile_index (identifier);
-  GdkRGBA color;
-
-  gdk_rgba_parse (&color, index >= 0 ? tile_colors[index] : "#33666d");
-  return color;
-}
-
 static void
 clear_people (MsgAvatar *self)
 {
   for (int i = 0; i < self->count; i++)
     {
-      g_clear_pointer (&self->people[i].letter, g_free);
+      g_clear_pointer (&self->people[i].name, g_free);
+      g_clear_pointer (&self->people[i].identifier, g_free);
       g_clear_object (&self->people[i].photo);
     }
   self->count = 0;
@@ -70,16 +37,8 @@ clear_people (MsgAvatar *self)
 static void
 set_one (Person *person, const char *name, const char *identifier, GBytes *photo)
 {
-  gunichar first = name && *name ? g_utf8_get_char_validated (name, -1) : 0;
-  char letter[8] = { 0 };
-
-  /* the first character, upper-cased, only if it is a letter (a number gets the glyph) */
-  if (first != (gunichar) -1 && first != (gunichar) -2 && g_unichar_isalpha (first))
-    {
-      g_unichar_to_utf8 (g_unichar_toupper (first), letter);
-      person->letter = g_strdup (letter);
-    }
-  person->color = msg_avatar_color (identifier ? identifier : name);
+  person->name = g_strdup (name);
+  person->identifier = g_strdup (identifier);
   if (photo)
     person->photo = gdk_texture_new_from_bytes (photo, NULL);
 }
@@ -94,12 +53,15 @@ msg_avatar_set_person (MsgAvatar *self, const char *name, const char *identifier
 }
 
 void
-msg_avatar_set_group (MsgAvatar *self, const char * const *names, const char * const *identifiers,
-                      GBytes * const *photos)
+msg_avatar_set_people (MsgAvatar *self, const GPtrArray *people)
 {
   clear_people (self);
-  for (int i = 0; names && names[i] && i < MAX_PEOPLE; i++, self->count++)
-    set_one (&self->people[i], names[i], identifiers ? identifiers[i] : NULL, photos ? photos[i] : NULL);
+  for (; self->count < MAX_PEOPLE && self->count < (int) people->len; self->count++)
+    {
+      const MsgPerson *person = people->pdata[self->count];
+
+      set_one (&self->people[self->count], person->name, person->identifier, person->photo);
+    }
   gtk_widget_queue_draw (GTK_WIDGET (self));
 }
 
@@ -115,93 +77,10 @@ msg_avatar_set_checked (MsgAvatar *self, gboolean checked)
 /* --- drawing */
 
 static void
-push_circle (GtkSnapshot *snapshot, double x, double y, double d)
-{
-  GskRoundedRect circle;
-
-  gsk_rounded_rect_init_from_rect (&circle, &GRAPHENE_RECT_INIT (x, y, d, d), d / 2);
-  gtk_snapshot_push_rounded_clip (snapshot, &circle);
-}
-
-/* the glyph, centred on its ink rather than on its line (AvatarRequest draws at the text bounds' centre) */
-static void
-draw_letter (MsgAvatar *self, GtkSnapshot *snapshot, const char *letter, double x, double y, double d,
-             const GdkRGBA *color)
-{
-  PangoLayout *layout = gtk_widget_create_pango_layout (GTK_WIDGET (self), letter);
-  /* a theme look: the theme's type (the widget's family, from libneo's sheet), as Settings' rows */
-  PangoFontDescription *font = neo_theme_look ()
-    ? pango_font_description_copy (pango_context_get_font_description (pango_layout_get_context (layout)))
-    : pango_font_description_from_string ("Neo Roboto");
-  PangoRectangle ink;
-
-  /* Paint text: sans-serif-medium, 500, which Bold text does not adjust */
-  pango_font_description_set_weight (font, 500);
-  pango_font_description_set_absolute_size (font, d * TILE_LETTER_RATIO * PANGO_SCALE);
-  pango_layout_set_font_description (layout, font);
-  pango_layout_get_pixel_extents (layout, &ink, NULL);
-  gtk_snapshot_save (snapshot);
-  gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT (x + (d - ink.width) / 2 - ink.x,
-                                                          y + (d - ink.height) / 2 - ink.y));
-  gtk_snapshot_append_layout (snapshot, layout, color);
-  gtk_snapshot_restore (snapshot);
-  pango_font_description_free (font);
-  g_object_unref (layout);
-}
-
-static void
-draw_icon (MsgAvatar *self, GtkSnapshot *snapshot, const char *name, double x, double y, double size,
-           const GdkRGBA *color)
-{
-  GtkIconTheme *theme = gtk_icon_theme_get_for_display (gtk_widget_get_display (GTK_WIDGET (self)));
-  g_autoptr(GtkIconPaintable) icon = gtk_icon_theme_lookup_icon (theme, name, NULL, (int) ceil (size),
-                                                                 gtk_widget_get_scale_factor (GTK_WIDGET (self)),
-                                                                 GTK_TEXT_DIR_NONE, 0);
-  GdkRGBA colors[4] = { *color, *color, *color, *color };
-
-  gtk_snapshot_save (snapshot);
-  gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT (x, y));
-  gtk_symbolic_paintable_snapshot_symbolic (GTK_SYMBOLIC_PAINTABLE (icon), snapshot, size, size, colors, 4);
-  gtk_snapshot_restore (snapshot);
-}
-
-static void
 draw_person (MsgAvatar *self, GtkSnapshot *snapshot, const Person *person, double x, double y, double d)
 {
-  GdkRGBA white = { 1, 1, 1, 1 };
-
-  /* a theme look: the row's badge, as Settings draws it (the look's disc, the tile's colour as the look's tint in its
-   * letter or glyph); the stock look: the coloured tile with a white letter */
-  gboolean themed = neo_theme_look () != NULL;
-  GdkRGBA ink = themed ? neo_theme_tint (&person->color) : white;
-
-  if (themed && !person->photo)
-    {
-      GskRoundedRect disc;
-
-      gsk_rounded_rect_init_from_rect (&disc, &GRAPHENE_RECT_INIT (x, y, d, d), d / 2);
-      neo_badge_append (snapshot, &disc);
-    }
-  push_circle (snapshot, x, y, d);
-  if (person->photo)
-    gtk_snapshot_append_texture (snapshot, person->photo, &GRAPHENE_RECT_INIT (x, y, d, d));
-  else
-    {
-      if (!themed)
-        gtk_snapshot_append_color (snapshot, &person->color, &GRAPHENE_RECT_INIT (x, y, d, d));
-      if (person->letter)
-        draw_letter (self, snapshot, person->letter, x, y, d, &ink);
-      else
-        {
-          /* its size on a whole tile; a group's smaller circles scale it with them (the 42 dp tile is the
-           * smallest whole one) */
-          double icon = d >= 42 ? TILE_ICON : d * TILE_ICON / 42;
-
-          draw_icon (self, snapshot, "messaging-person-symbolic", x + (d - icon) / 2, y + (d - icon) / 2, icon,
-                     &ink);
-        }
-    }
-  gtk_snapshot_pop (snapshot);
+  neo_avatar_append (snapshot, GTK_WIDGET (self), x + d / 2, y + d / 2, d, person->identifier, person->name,
+                     "messaging-person-symbolic", person->photo);
 }
 
 static void
@@ -212,14 +91,12 @@ msg_avatar_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
 
   if (self->checked)
     {
-      GdkRGBA accent, white = { 1, 1, 1, 1 };
+      GskRoundedRect disc;
+      GdkRGBA ink;
 
-      /* ic_checkmark_circle_blue: a lineage_accent disc with the check cut out of it, white behind */
-      gdk_rgba_parse (&accent, "#b8ebf3");
-      push_circle (snapshot, w * 0.2, w * 0.2, w * 0.6);
-      gtk_snapshot_append_color (snapshot, &white, &GRAPHENE_RECT_INIT (0, 0, w, w));
-      gtk_snapshot_pop (snapshot);
-      draw_icon (self, snapshot, "messaging-checkmark-circle-symbolic", 0, 0, w, &accent);
+      gsk_rounded_rect_init_from_rect (&disc, &GRAPHENE_RECT_INIT (0, 0, w, w), w / 2);
+      ink = neo_toggle_append (snapshot, &disc, TRUE);
+      neo_snapshot_icon (snapshot, widget, "object-select-symbolic", w / 4, w / 4, w / 2, &ink);
       return;
     }
   switch (self->count)

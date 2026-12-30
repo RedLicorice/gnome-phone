@@ -78,7 +78,7 @@ cam_mode_selector_size_allocate (GtkWidget *widget, int width, int height, int b
   CamModeSelector *self = CAM_MODE_SELECTOR (widget);
   /* MaterialButton's 4 dp insets: the 48 dp button draws (and ripples) in its middle 40 dp */
   int y = CAM_MODE_PAD + (CAM_MODE_BUTTON_H - CAM_MODE_PILL_H) / 2;
-  int x = (width - CAM_MODE_BUTTON_W) / 2;
+  int x = (width - CAM_MODE_BUTTON_W) / 2, w;
 
   for (int i = 0; i < CAM_N_MODES; i++)
     gtk_widget_size_allocate (self->buttons[i],
@@ -86,8 +86,12 @@ cam_mode_selector_size_allocate (GtkWidget *widget, int width, int height, int b
                                 ? &(GtkAllocation) { x, (int) button_x (widget, i), CAM_MODE_BUTTON_W, CAM_MODE_PILL_H }
                                 : &(GtkAllocation) { (int) button_x (widget, i), y, CAM_MODE_BUTTON_W, CAM_MODE_PILL_H },
                               -1);
-  gtk_widget_size_allocate (self->duration, &(GtkAllocation) { x, self->vertical ? (height - CAM_MODE_PILL_H) / 2 : y,
-                                                                CAM_MODE_BUTTON_W, CAM_MODE_PILL_H }, -1);
+  /* the duration's pill grows with the owner's font size */
+  gtk_widget_measure (self->duration, GTK_ORIENTATION_HORIZONTAL, -1, NULL, &w, NULL, NULL);
+  w = CLAMP (w, CAM_MODE_BUTTON_W, MAX (width, CAM_MODE_BUTTON_W));
+  gtk_widget_size_allocate (self->duration,
+                            &(GtkAllocation) { (width - w) / 2, self->vertical ? (height - CAM_MODE_PILL_H) / 2 : y, w,
+                                               CAM_MODE_PILL_H }, -1);
   if (self->pill_x < 0 || self->pending)
     {
       self->pending = FALSE;
@@ -104,7 +108,6 @@ cam_mode_selector_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
   if (!self->recording && self->pill_x >= 0)
     {
       GskRoundedRect pill;
-      GdkRGBA fill = neo_color (NEO_SECONDARY_CONTAINER);
 
       if (self->vertical)
         gsk_rounded_rect_init_from_rect (&pill, &GRAPHENE_RECT_INIT ((gtk_widget_get_width (widget)
@@ -114,9 +117,21 @@ cam_mode_selector_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
       else
         gsk_rounded_rect_init_from_rect (&pill, &GRAPHENE_RECT_INIT (self->pill_x, CAM_MODE_PAD + 4, self->pill_w,
                                                                      CAM_MODE_PILL_H), CAM_MODE_PILL_H / 2.0);
-      gtk_snapshot_push_rounded_clip (snapshot, &pill);
-      gtk_snapshot_append_color (snapshot, &fill, &pill.bounds);
-      gtk_snapshot_pop (snapshot);
+      neo_toggle_append (snapshot, &pill, TRUE);
+    }
+  if (self->recording)
+    {
+      GdkRGBA red = CAM_RED;
+      GskRoundedRect pill;
+      graphene_rect_t box;
+
+      if (gtk_widget_compute_bounds (self->duration, widget, &box))
+        {
+          gsk_rounded_rect_init_from_rect (&pill, &box, CAM_MODE_PILL_H / 2.0);
+          gtk_snapshot_push_rounded_clip (snapshot, &pill);
+          gtk_snapshot_append_color (snapshot, &red, &box);
+          gtk_snapshot_pop (snapshot);
+        }
     }
   for (GtkWidget *child = gtk_widget_get_first_child (widget); child; child = gtk_widget_get_next_sibling (child))
     gtk_widget_snapshot_child (widget, child, snapshot);
@@ -173,14 +188,14 @@ cam_mode_selector_class_init (CamModeSelectorClass *klass)
 static void
 cam_mode_selector_init (CamModeSelector *self)
 {
-  /* camera_mode_photo / _video / _qr, upper-cased by textAllCaps */
-  const char *names[CAM_N_MODES] = { C_("mode", "PHOTO"), C_("mode", "VIDEO"), C_("mode", "SCAN"), C_("mode", "NIGHT") };
+  const char *names[CAM_N_MODES] = { C_("mode", "Photo"), C_("mode", "Video"), C_("mode", "Scan"), C_("mode", "Night") };
 
   self->pill_x = -1;
   for (int i = 0; i < CAM_N_MODES; i++)
     {
       self->available[i] = TRUE;
       self->labels[i] = gtk_label_new (names[i]);
+      gtk_label_set_ellipsize (GTK_LABEL (self->labels[i]), PANGO_ELLIPSIZE_END);
       gtk_widget_add_css_class (self->labels[i], "cam-mode-label");
       self->buttons[i] = neo_pressable_new (self->labels[i]);
       neo_pressable_set_ripple (NEO_PRESSABLE (self->buttons[i]), NEO_RIPPLE_BOUNDED, CAM_MODE_PILL_H / 2.0);
@@ -188,7 +203,9 @@ cam_mode_selector_init (CamModeSelector *self)
       g_signal_connect (self->buttons[i], "clicked", G_CALLBACK (on_button), self);
     }
   self->duration = gtk_label_new ("00:00:00");
+  gtk_widget_add_css_class (self->duration, "cam-mode-label");
   gtk_widget_add_css_class (self->duration, "cam-duration");
+  gtk_widget_add_css_class (self->duration, "neo-tabular");
   gtk_widget_set_visible (self->duration, FALSE);
   gtk_widget_set_parent (self->duration, GTK_WIDGET (self));
   self->x_anim = neo_anim_new (GTK_WIDGET (self), on_x, self);

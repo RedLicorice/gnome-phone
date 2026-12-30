@@ -10,6 +10,7 @@
 #include "ns-model-picker.h"
 #include "ns-mc.h"
 #include "ns-ui.h"
+#include <neo.h>
 
 #include <glib/gi18n.h>
 
@@ -152,7 +153,7 @@ screen_fill (Perm *ak)
   if (ak->screen_busy)
     return;
   g_autofree char *sub = g_strdup_printf ("%s • %s", str_of (sc, "state_label"), str_of (sc, "granted_text"));
-  gtk_label_set_text (GTK_LABEL (g_object_get_data (G_OBJECT (ak->screen_row), "ns-title-label")),
+  gtk_label_set_text (GTK_LABEL (neo_row_get_title (ak->screen_row)),
                       str_of (sc, "label"));
   ns_row_set_subtitle (ak->screen_row, sub);
   GtkWidget *sw = ns_row_get_switch (ak->screen_row);

@@ -6,8 +6,6 @@
 #include <math.h>
 #include <neo.h>
 
-#define FAMILY "Neo Roboto, Roboto, sans-serif"
-
 /* a tap: down and up on the widget, "clicked" */
 static void
 on_click_released (GtkGestureClick *gesture, int n, double x, double y, gpointer data)
@@ -53,12 +51,8 @@ static PangoLayout *
 make_layout (GtkWidget *widget, const char *text, double size, int weight)
 {
   PangoLayout *layout = gtk_widget_create_pango_layout (widget, text);
-  PangoFontDescription *font = pango_font_description_from_string (FAMILY);
 
-  pango_font_description_set_absolute_size (font, size * PANGO_SCALE);
-  pango_font_description_set_weight (font, weight);
-  pango_layout_set_font_description (layout, font);
-  pango_font_description_free (font);
+  neo_layout_set_font (layout, size, weight);
   return layout;
 }
 
@@ -187,8 +181,6 @@ struct _CamIcon {
   GtkWidget  parent;
   char      *name;
   double     size;
-  gboolean   has_color;
-  GdkRGBA    color;
 };
 
 G_DEFINE_FINAL_TYPE (CamIcon, cam_icon, GTK_TYPE_WIDGET)
@@ -204,8 +196,7 @@ static void
 cam_icon_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
 {
   CamIcon *self = CAM_ICON (widget);
-  GdkRGBA color = self->has_color ? self->color : gtk_widget_is_sensitive (widget) ? CAM_C (0xFFFFFF)
-                                                                                     : CAM_C (CAM_C_DARK_GREY);
+  GdkRGBA color = CAM_WHITE (gtk_widget_is_sensitive (widget) ? 1 : CAM_A_OFF);
 
   if (self->name)
     neo_snapshot_icon (snapshot, widget, self->name, (gtk_widget_get_width (widget) - self->size) / 2,
@@ -255,13 +246,11 @@ cam_icon_set_icon (CamIcon *self, const char *icon_name)
   gtk_widget_queue_draw (GTK_WIDGET (self));
 }
 
-void
-cam_icon_set_color (CamIcon *self, const GdkRGBA *color)
+/* the main action's fill: the accent, opaque in every look */
+static GdkRGBA
+accent (void)
 {
-  self->has_color = color != NULL;
-  if (color)
-    self->color = *color;
-  gtk_widget_queue_draw (GTK_WIDGET (self));
+  return neo_theme_is_stock () ? neo_accent_fill () : neo_color (NEO_PRIMARY);
 }
 
 /* ---- CamShutter ------------------------------------------------------------------------------------------------ */
@@ -269,7 +258,7 @@ cam_icon_set_color (CamIcon *self, const GdkRGBA *color)
 struct _CamShutter {
   GtkWidget  parent;
   double     cap_scale;         /* the capture disc: 1 photo, 0.3125 video's dot, 0.0625 recording */
-  double     cap_white;         /* its colour, secondaryContainer 0 … white 1 */
+  double     cap_white;         /* its colour, the accent 0 … white 1 */
   double     cap_alpha;
   double     square;            /* the record disc, circle 0 … 18 dp square 1 */
   double     pulse;             /* photo capture, 0 … 1 */
@@ -294,15 +283,12 @@ cam_shutter_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
   double cx = gtk_widget_get_width (widget) / 2.0, cy = gtk_widget_get_height (widget) / 2.0;
   /* avd_photo_capture: both discs to 0.625 and back */
   double pulse = 1 - (1 - CAM_PHOTO_PULSE_SCALE) * self->pulse;
-  GdkRGBA white = CAM_C (0xFFFFFF), backplate = CAM_C (CAM_C_GRAY_10), red = CAM_C (CAM_C_REC_RED);
-  GdkRGBA container = neo_color (NEO_SECONDARY_CONTAINER);
-  GdkRGBA cap = neo_rgba_mix (&container, &white, self->cap_white);
+  GdkRGBA white = CAM_WHITE (1), red = CAM_RED, photo = accent ();
+  GdkRGBA cap = neo_rgba_mix (&photo, &white, self->cap_white);
   double half = (32 + (9 - 32) * self->square) * pulse, radius = 32 * (1 - self->square) * pulse;
   GskRoundedRect record;
 
-  /* ic_shutter_base: the backplate's 4-unit white stroke around its gray_10 fill (r 32 … 36), the vector unscaled */
   fill_circle (snapshot, cx, cy, 36, &white);
-  fill_circle (snapshot, cx, cy, 32, &backplate);
   /* the record disc, morphing into the 18 × 18 square of avd_video_start */
   gsk_rounded_rect_init_from_rect (&record, &GRAPHENE_RECT_INIT (cx - half, cy - half, 2 * half, 2 * half), radius);
   gtk_snapshot_push_rounded_clip (snapshot, &record);
@@ -462,7 +448,7 @@ static void
 cam_flip_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
 {
   CamFlip *self = CAM_FLIP (widget);
-  GdkRGBA white = CAM_C (0xFFFFFF), primary = neo_color (NEO_PRIMARY);
+  GdkRGBA white = CAM_WHITE (1), dot = accent ();
   g_autoptr(GskStroke) stroke = gsk_stroke_new (2);
 
   /* scaleType center: the 32 dp drawable unscaled in the 60 dp button; the group turns about (16, 16) */
@@ -472,7 +458,7 @@ cam_flip_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
   gtk_snapshot_rotate (snapshot, self->angle);
   gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT (-16, -16));
   gtk_snapshot_append_fill (snapshot, self->arrows, GSK_FILL_RULE_EVEN_ODD, &white);
-  gtk_snapshot_append_stroke (snapshot, self->ring, stroke, &primary);
+  gtk_snapshot_append_stroke (snapshot, self->ring, stroke, &dot);
   gtk_snapshot_restore (snapshot);
 }
 
@@ -540,7 +526,7 @@ cam_flip_spin (CamFlip *self)
 struct _CamPause {
   GtkWidget  parent;
   gboolean   paused;
-  double     fill;              /* the backplate, gray_10 0 … gray_60 1 */
+  double     fill;              /* the backplate, white 0 … black 1 */
   double     bars, play;        /* how present each glyph is, 0 … 1 */
   NeoAnim   *fill_anim, *bars_anim, *play_anim;
   GskPath   *bars_path, *play_path;
@@ -579,8 +565,7 @@ static void
 cam_pause_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
 {
   CamPause *self = CAM_PAUSE (widget);
-  GdkRGBA white = CAM_C (0xFFFFFF), gray10 = CAM_C (CAM_C_GRAY_10), gray60 = CAM_C (CAM_C_GRAY_60);
-  GdkRGBA plate = neo_rgba_mix (&gray10, &gray60, self->fill);
+  GdkRGBA white = CAM_WHITE (1), black = CAM_BLACK (1), plate = neo_rgba_mix (&white, &black, self->fill);
 
   gtk_snapshot_save (snapshot);
   gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT ((gtk_widget_get_width (widget) - 32) / 2.0,
@@ -589,7 +574,7 @@ cam_pause_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
   fill_circle (snapshot, 16, 16, 16, &white);
   fill_circle (snapshot, 16, 16, 14, &plate);
   /* the bars leave to −8, the triangle comes from +8 (and back) */
-  pause_glyph (snapshot, self->bars_path, self->bars, -8, &gray60);
+  pause_glyph (snapshot, self->bars_path, self->bars, -8, &black);
   pause_glyph (snapshot, self->play_path, self->play, 8, &white);
   gtk_snapshot_restore (snapshot);
 }
@@ -707,7 +692,8 @@ gallery_layer (GtkSnapshot *snapshot, GtkWidget *widget, GdkTexture *texture, do
     gtk_snapshot_append_scaled_texture (snapshot, texture, GSK_SCALING_FILTER_TRILINEAR, &box);
   else
     {
-      GdkRGBA tint = neo_color (NEO_ON_SECONDARY_CONTAINER);
+      GdkRGBA tint = CAM_WHITE (1);
+
       /* the 60 dp ImageView at scale 0.5 */
       neo_snapshot_icon (snapshot, widget, "cam-image-symbolic", (box.size.width - CAM_GALLERY_ICON) / 2,
                          (box.size.height - CAM_GALLERY_ICON) / 2, CAM_GALLERY_ICON, &tint);
@@ -720,7 +706,7 @@ cam_gallery_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
 {
   CamGallery *self = CAM_GALLERY (widget);
   GskRoundedRect card;
-  GdkRGBA fill = neo_color (NEO_SECONDARY_CONTAINER);
+  GdkRGBA fill = CAM_WHITE (CAM_A_DIVIDER);
 
   gsk_rounded_rect_init_from_rect (&card, &GRAPHENE_RECT_INIT (0, 0, gtk_widget_get_width (widget),
                                                                gtk_widget_get_height (widget)), CAM_GALLERY_RADIUS);
@@ -817,7 +803,7 @@ static guint lens_clicked;
 static double
 lens_pill_width (GtkWidget *widget, const char *text)
 {
-  g_autoptr(PangoLayout) layout = make_layout (widget, text, CAM_DP_LENS_TEXT, 800);
+  g_autoptr(PangoLayout) layout = make_layout (widget, text, CAM_DP_LENS_TEXT, 700);
   int w;
 
   pango_layout_get_pixel_size (layout, &w, NULL);
@@ -828,11 +814,8 @@ static void
 cam_lens_measure (GtkWidget *widget, GtkOrientation orientation, int for_size, int *min, int *nat, int *min_base,
                   int *nat_base)
 {
-  /* 32 dp and LensSelectorLayout's 5 px margins: 35⅓, rounded up; the pill is drawn centred at its exact size */
-  double pill = orientation == GTK_ORIENTATION_HORIZONTAL ? lens_pill_width (widget, CAM_LENS (widget)->text)
-                                                          : CAM_LENS_BUTTON;
-
-  *min = *nat = (int) ceil (pill + 2 * CAM_LENS_MARGIN);
+  *min = *nat = orientation == GTK_ORIENTATION_VERTICAL ? CAM_LENS_H
+                : MAX (CAM_LENS_W, (int) ceil (lens_pill_width (widget, CAM_LENS (widget)->text)) + 4);
 }
 
 static void
@@ -840,29 +823,25 @@ cam_lens_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
 {
   CamLens *self = CAM_LENS (widget);
   double w = gtk_widget_get_width (widget), h = gtk_widget_get_height (widget);
-  g_autoptr(PangoLayout) layout = make_layout (widget, self->text, CAM_DP_LENS_TEXT, 800);
-  GdkRGBA white = CAM_C (0xFFFFFF);
+  g_autoptr(PangoLayout) layout = make_layout (widget, self->text, CAM_DP_LENS_TEXT, 700);
+  GdkRGBA ink = CAM_WHITE (1);
   PangoRectangle logical;
 
   if (self->selected)
     {
       GskRoundedRect pill;
-      GdkRGBA fill = neo_color (NEO_SECONDARY_CONTAINER);
-
       double pw = lens_pill_width (widget, self->text);
 
       gsk_rounded_rect_init_from_rect (&pill, &GRAPHENE_RECT_INIT ((w - pw) / 2, (h - CAM_LENS_BUTTON) / 2, pw,
                                                                    CAM_LENS_BUTTON),
-                                       CAM_LENS_RADIUS);
-      gtk_snapshot_push_rounded_clip (snapshot, &pill);
-      gtk_snapshot_append_color (snapshot, &fill, &pill.bounds);
-      gtk_snapshot_pop (snapshot);
+                                       CAM_LENS_BUTTON / 2.0);
+      ink = neo_toggle_append (snapshot, &pill, TRUE);
     }
   pango_layout_get_extents (layout, NULL, &logical);
   gtk_snapshot_save (snapshot);
   gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT ((w - logical.width / (double) PANGO_SCALE) / 2,
                                                           (h - logical.height / (double) PANGO_SCALE) / 2));
-  gtk_snapshot_append_layout (snapshot, layout, &white);
+  gtk_snapshot_append_layout (snapshot, layout, &ink);
   gtk_snapshot_restore (snapshot);
 }
 
@@ -926,27 +905,25 @@ cam_countdown_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
   g_autoptr(PangoLayout) layout = NULL;
   PangoRectangle logical;
   double scale = 1 + (CAM_COUNTDOWN_END_SCALE - 1) * self->t;
-  GdkRGBA white = CAM_C (0xFFFFFF);
+  float alpha = 1 - self->t;
+  GdkRGBA white = CAM_WHITE (alpha);
 
   if (!self->showing || self->t >= 1)
     return;
   text = g_strdup_printf ("%d", self->remaining);
-  /* 125 sp sans-serif, 400 + Bold text = 700 */
-  layout = make_layout (widget, text, CAM_SP_COUNTDOWN, 700);
+  layout = make_layout (widget, text, CAM_DP_COUNTDOWN, 700);
   pango_layout_get_extents (layout, NULL, &logical);
-  white.alpha = 1 - self->t;
   gtk_snapshot_save (snapshot);
   gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT (gtk_widget_get_width (widget) / 2.0,
                                                           gtk_widget_get_height (widget) / 2.0));
   gtk_snapshot_rotate (snapshot, self->angle);
   gtk_snapshot_scale (snapshot, scale, scale);
-  /* the TextView's box has Roboto's font padding (yMax over the ascent on top, yMin under the descent below, as
-   * neo_label_set_font_padding): centring that box puts the digit 0.05 em lower than centring Pango's */
   gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT (-logical.width / (2.0 * PANGO_SCALE),
-                                                          -logical.height / (2.0 * PANGO_SCALE)
-                                                          + CAM_SP_COUNTDOWN * ((2163 - 1900) - (555 - 500))
-                                                            / (2.0 * 2048)));
+                                                          -logical.height / (2.0 * PANGO_SCALE)));
+  /* a dark halo: the digit shows on a bright picture too */
+  gtk_snapshot_push_shadow (snapshot, &(GskShadow) { CAM_BLACK (alpha), 0, 0, 6 }, 1);
   gtk_snapshot_append_layout (snapshot, layout, &white);
+  gtk_snapshot_pop (snapshot);
   gtk_snapshot_restore (snapshot);
 }
 
@@ -1080,6 +1057,8 @@ cam_zoom_slider_measure (GtkWidget *widget, GtkOrientation orientation, int for_
                          int *min_base, int *nat_base)
 {
   *min = *nat = orientation == GTK_ORIENTATION_HORIZONTAL ? CAM_ZOOM_SLIDER_W : CAM_ZOOM_SLIDER_H;
+  if (orientation == GTK_ORIENTATION_HORIZONTAL)
+    *min = CAM_ZOOM_SLIDER_MIN_W;
 }
 
 static void
@@ -1091,7 +1070,7 @@ cam_zoom_slider_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
   double th = h / 5, left = h / 2, right = w - h / 2, r = h / 2.15;
   double cx = left + (right - left) * self->progress, cy = h / 2;
   GskRoundedRect track, thumb;
-  GdkRGBA track_color = CAM_CA (CAM_C_ZOOM_TRACK), black = CAM_C (0), white = CAM_C (0xFFFFFF);
+  GdkRGBA track_color = CAM_WHITE (CAM_A_LINE), black = CAM_BLACK (1), white = CAM_WHITE (1);
   g_autoptr(PangoLayout) layout = NULL;
   PangoRectangle ink;
 
@@ -1240,7 +1219,7 @@ cam_island_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
   static const char *const icons[] = { "cam-thermostat-symbolic", "cam-thermostat-symbolic",
                                        "cam-battery-1-bar-symbolic", "cam-battery-charging-20-symbolic",
                                        "cam-mic-off-symbolic" };
-  GdkRGBA card = neo_color (NEO_SURFACE), on = neo_color (NEO_ON_SURFACE), error = neo_color (NEO_ERROR);
+  GdkRGBA card = CAM_BLACK (CAM_A_VEIL), on = CAM_WHITE (1), error = CAM_RED;
   GskRoundedRect box;
   double x = 8 + 2;
 
@@ -1254,7 +1233,7 @@ cam_island_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
   for (int i = 0; i < 5; i++)
     if (self->items & (1u << i))
       {
-        /* thermal "moderate/severe" in onSurface, everything worse and the battery in colorError */
+        /* thermal "moderate/severe" in white, everything worse and the battery in red */
         const GdkRGBA *tint = i == CAM_ISLAND_THERMAL || i == CAM_ISLAND_MIC_OFF ? &on : &error;
 
         neo_snapshot_icon (snapshot, widget, icons[i], x, (CAM_ISLAND_H - 24) / 2.0, 24, tint);
@@ -1409,21 +1388,12 @@ cam_toast_class_init (CamToastClass *klass)
 static void
 cam_toast_init (CamToast *self)
 {
-  GtkWidget *icon = gtk_image_new_from_icon_name ("de.yesman.Camera");
-
   self->box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  gtk_widget_add_css_class (self->box, "cam-toast");
-  gtk_image_set_pixel_size (GTK_IMAGE (icon), 24);
-  gtk_widget_set_valign (icon, GTK_ALIGN_CENTER);
-  gtk_widget_add_css_class (icon, "cam-toast-icon");
-  gtk_box_append (GTK_BOX (self->box), icon);
+  gtk_widget_add_css_class (self->box, "neo-toast");
   self->label = gtk_label_new (NULL);
   gtk_label_set_wrap (GTK_LABEL (self->label), TRUE);
-  /* a TextView's width: the text on one line, wrapped only where the toast's widest is too narrow for it */
+  /* the text on one line, wrapped only where the toast's widest is too narrow for it */
   gtk_label_set_natural_wrap_mode (GTK_LABEL (self->label), GTK_NATURAL_WRAP_NONE);
-  gtk_widget_set_hexpand (self->label, TRUE);
-  gtk_label_set_xalign (GTK_LABEL (self->label), 0);
-  gtk_widget_add_css_class (self->label, "cam-toast-text");
   gtk_box_append (GTK_BOX (self->box), self->label);
   gtk_widget_set_parent (self->box, GTK_WIDGET (self));
   gtk_widget_set_opacity (self->box, 0);

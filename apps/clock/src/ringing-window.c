@@ -1,5 +1,4 @@
-/* The ringing alarm: see ringing-window.h. No still shows this screen; every number is from the source
- * (src/alarms/AlarmActivity.java, L/alarm_activity.xml, V/dimens.xml and V-sw360dp/dimens.xml).
+/* The ringing alarm: see ringing-window.h.
  *
  * The layout is AlarmActivity's 3 × 3 GridLayout: the clock and the label each span a row; the third row takes the
  * rest of the height and holds, in three equal columns, Snooze, the handle and Dismiss, with the pulse centred on the
@@ -23,13 +22,15 @@
 #define HINT_SIZE       16      /* bottom_text_size */
 #define HINT_BOTTOM     40      /* alarm_lockscreen_bottom_margin */
 #define ALERT_SIZE      36      /* alarm_info_font_size */
-#define BUTTON          80      /* ic_snooze and ic_dismiss, on bg_circle_white */
+#define SIDE            26      /* the texts' distance from the window's sides, as a page's title */
+#define LINE_GAP        8       /* between the clock and the label, and between the two lines of the alert */
+#define BUTTON          80      /* Snooze's and Dismiss's discs, once reached */
 #define HANDLE          56      /* ic_fab_alarm (fab_alarm_size) */
 #define HANDLE_PAD_X    16      /* alarm_lockscreen_alarm_horizontal_padding */
 #define HANDLE_PAD_Y    48      /* alarm_lockscreen_alarm_vertical_padding */
 #define PULSE_RADIUS    128     /* alarm_lockscreen_pulse_radius */
-#define BUTTON_SCALE    0.7     /* BUTTON_SCALE_DEFAULT */
-#define ICON_ALPHA      165     /* BUTTON_DRAWABLE_ALPHA_DEFAULT, of 255 */
+#define BUTTON_SCALE    0.85    /* ... and at rest: 68 px */
+#define PULSE_ALPHA     0.35
 #define TOUCH_SLOP      8       /* how far a tap may stray off a button and still count */
 
 #define PULSE_MS        1000
@@ -39,10 +40,6 @@
 #define REVEAL_MS       500
 #define ALERT_FADE_MS   500
 #define CLOSE_DELAY_MS  2000
-
-/* includeFontPadding: Android's line box adds Roboto's head yMax/yMin beyond hhea (neo_label_set_font_padding) */
-#define PAD_TOP(size)    ((size) * 263 / 2048.0)
-#define PAD_BOTTOM(size) ((size) * 55 / 2048.0)
 
 #define RINGING_TYPE_VIEW (ringing_view_get_type ())
 G_DECLARE_FINAL_TYPE (RingingView, ringing_view, RINGING, VIEW, GtkWidget)
@@ -63,7 +60,7 @@ struct _RingingView
   NeoAnim *reverse;             /* both fractions back to 0 after a swipe let go short of a button */
   double reverse_from;
 
-  /* the pulse: a white disc growing from the handle and fading, once a second, while nothing touches it */
+  /* the pulse: a disc growing from the handle and fading, once a second, while nothing touches it */
   NeoAnim *pulse;
   double pulse_value;
   gboolean pulse_repeat;
@@ -74,7 +71,7 @@ struct _RingingView
   double bounce_from, bounce_to, shift, hint_alpha;
   gboolean hint_shown;
 
-  /* the end: a grey circle out of the chosen button, then the alert text, then the window closes */
+  /* the end: a circle out of the chosen button, then the alert text, then the window closes */
   gboolean handled, content_gone, alert_info_shown;
   NeoAnim *reveal, *fade;
   double reveal_x, reveal_y, reveal_from, reveal_to, reveal_radius, reveal_alpha;
@@ -100,31 +97,24 @@ layout_height (PangoLayout *layout)
   return height / (double) PANGO_SCALE;
 }
 
-static double
-layout_width (PangoLayout *layout)
-{
-  int width, height;
-
-  pango_layout_get_size (layout, &width, &height);
-  return width / (double) PANGO_SCALE;
-}
-
 static void
 measure_geometry (RingingView *self, Geometry *g)
 {
   double width = gtk_widget_get_width (GTK_WIDGET (self)), height = gtk_widget_get_height (GTK_WIDGET (self));
+  PangoLayout *texts[] = { self->clock, self->title, self->hint, self->alert_title, self->alert_info };
   double row;
 
-  /* row 0: the clock, without font padding; row 1: the label, with it */
+  for (guint i = 0; i < G_N_ELEMENTS (texts); i++)
+    pango_layout_set_width (texts[i], MAX (width - 2 * SIDE, 0) * PANGO_SCALE);
   g->clock_y = CLOCK_TOP;
-  g->title_y = g->clock_y + layout_height (self->clock) + PAD_TOP (TITLE_SIZE);
-  row = g->title_y + layout_height (self->title) + PAD_BOTTOM (TITLE_SIZE);
+  g->title_y = g->clock_y + layout_height (self->clock) + LINE_GAP;
+  row = g->title_y + layout_height (self->title);
   /* row 2: the rest; three columns of equal weight */
   g->cy = (row + height) / 2;
   g->snooze_x = width / 6;
   g->handle_x = width / 2;
   g->dismiss_x = width * 5 / 6;
-  g->hint_y = height - HINT_BOTTOM - PAD_BOTTOM (HINT_SIZE) - layout_height (self->hint);
+  g->hint_y = height - HINT_BOTTOM - layout_height (self->hint);
 }
 
 /* AccelerateDecelerateInterpolator, the default of an ObjectAnimator */
@@ -139,15 +129,6 @@ static double
 decel_accel (double t)
 {
   return 0.5 + 4 * pow (t - 0.5, 3);
-}
-
-/* ArgbEvaluator: the channels are mixed in linear light (gamma 2.2), alpha as it is */
-static GdkRGBA
-argb_evaluate (const GdkRGBA *a, const GdkRGBA *b, double t)
-{
-#define MIX(c) pow (pow (a->c, 2.2) + (pow (b->c, 2.2) - pow (a->c, 2.2)) * t, 1 / 2.2)
-  return (GdkRGBA) { MIX (red), MIX (green), MIX (blue), a->alpha + (b->alpha - a->alpha) * t };
-#undef MIX
 }
 
 static double
@@ -167,15 +148,18 @@ set_fractions (RingingView *self, double snooze, double dismiss)
 
 /* ---- text ----------------------------------------------------------------------------------------------------- */
 
+/* a centred text as wide as the window at most: up to @lines lines, then an ellipsis. @reading: it grows with the
+ * owner's font size; the big ones do not */
 static PangoLayout *
-new_layout (RingingView *self, double size, int weight)
+new_layout (RingingView *self, double size, int weight, int lines, gboolean reading)
 {
   PangoLayout *layout = gtk_widget_create_pango_layout (GTK_WIDGET (self), NULL);
-  g_autoptr(PangoFontDescription) font = pango_font_description_from_string ("Neo Roboto");
 
-  pango_font_description_set_absolute_size (font, size * PANGO_SCALE);
-  pango_font_description_set_weight (font, weight);
-  pango_layout_set_font_description (layout, font);
+  neo_layout_set_font (layout, reading ? neo_text_size (layout, size) : size, weight);
+  pango_layout_set_alignment (layout, PANGO_ALIGN_CENTER);
+  pango_layout_set_wrap (layout, PANGO_WRAP_WORD_CHAR);
+  pango_layout_set_ellipsize (layout, PANGO_ELLIPSIZE_END);
+  pango_layout_set_height (layout, -lines);
   return layout;
 }
 
@@ -331,7 +315,7 @@ on_reveal (NeoAnim *anim, double value, gpointer data)
     }
 }
 
-/* getAlertAnimator: a #444444 circle centred on the button grows from its half-size to the farthest corner */
+/* getAlertAnimator: a circle centred on the button grows from its half-size to the farthest corner */
 static void
 reveal (RingingView *self, Target button, const char *title, const char *info)
 {
@@ -505,59 +489,64 @@ on_drag_cancel (GtkGesture *gesture, GdkEventSequence *sequence, RingingView *se
 /* ---- drawing -------------------------------------------------------------------------------------------------- */
 
 static void
-draw_text (GtkSnapshot *snapshot, PangoLayout *layout, double width, double y, double alpha)
+draw_text (GtkSnapshot *snapshot, PangoLayout *layout, double y, double alpha)
 {
+  GdkRGBA ink = neo_color_alpha (NEO_ON_SURFACE, alpha);
+
   gtk_snapshot_save (snapshot);
-  gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT (round ((width - layout_width (layout)) / 2), y));
-  gtk_snapshot_append_layout (snapshot, layout, &(GdkRGBA) { 1, 1, 1, alpha });
+  gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT (SIDE, y));
+  gtk_snapshot_append_layout (snapshot, layout, &ink);
   gtk_snapshot_restore (snapshot);
 }
 
-/* a button at its fraction: it grows from 0.7 to full size, its disc fades in, its glyph from 165 to full alpha,
- * and Dismiss's glyph turns from white to the background's colour */
+/* a round button with its glyph */
+static void
+draw_disc (RingingView *self, GtkSnapshot *snapshot, double size, const char *icon, gboolean on)
+{
+  GskRoundedRect disc;
+  GdkRGBA glyph;
+
+  gsk_rounded_rect_init_from_rect (&disc, &GRAPHENE_RECT_INIT (-size / 2, -size / 2, size, size), size / 2);
+  glyph = neo_toggle_append (snapshot, &disc, on);
+  neo_snapshot_icon (snapshot, GTK_WIDGET (self), icon, -size / 2, -size / 2, size, &glyph);
+}
+
+/* a button at its fraction: it grows to full size, and from a quiet disc to one that is on */
 static void
 draw_button (RingingView *self, GtkSnapshot *snapshot, double x, double y, double fraction, Target button)
 {
   double v = accel_decel (fraction), scale = BUTTON_SCALE + (1 - BUTTON_SCALE) * v;
-  GdkRGBA white = { 1, 1, 1, 1 }, disc, glyph;
-
-  if (button == TARGET_SNOOZE)
-    {
-      disc = neo_color_alpha (NEO_SECONDARY, v);         /* backgroundTint ?colorAccent, #B1CBCF */
-      glyph = white;
-    }
-  else
-    {
-      GdkRGBA background = neo_color (NEO_SURFACE);
-
-      disc = (GdkRGBA) { 1, 1, 1, v };
-      glyph = argb_evaluate (&white, &background, v);
-    }
-  glyph.alpha = (ICON_ALPHA + (255 - ICON_ALPHA) * v) / 255;
+  const char *icon = button == TARGET_SNOOZE ? "clock-snooze-symbolic" : "clock-dismiss-symbolic";
 
   gtk_snapshot_save (snapshot);
   gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT (x, y));
   gtk_snapshot_scale (snapshot, scale, scale);
+  if (v < 1)
+    draw_disc (self, snapshot, BUTTON, icon, FALSE);
   if (v > 0)
-    clock_snapshot_dot (snapshot, 0, 0, BUTTON / 2.0, &disc);
-  neo_snapshot_icon (snapshot, GTK_WIDGET (self), button == TARGET_SNOOZE ? "clock-snooze-symbolic"
-                                                                          : "clock-dismiss-symbolic",
-                     -BUTTON / 2.0, -BUTTON / 2.0, BUTTON, &glyph);
+    {
+      gtk_snapshot_push_opacity (snapshot, v);
+      draw_disc (self, snapshot, BUTTON, icon, TRUE);
+      gtk_snapshot_pop (snapshot);
+    }
   gtk_snapshot_restore (snapshot);
 }
 
 static void
-draw_content (RingingView *self, GtkSnapshot *snapshot, const Geometry *g, double width)
+draw_content (RingingView *self, GtkSnapshot *snapshot, const Geometry *g)
 {
   double handle_scale = 1 - accel_decel (MAX (self->snooze, self->dismiss));
 
-  draw_text (snapshot, self->clock, width, g->clock_y, 1);
-  draw_text (snapshot, self->title, width, g->title_y, 1);
+  draw_text (snapshot, self->clock, g->clock_y, 1);
+  draw_text (snapshot, self->title, g->title_y, 1);
 
-  /* the pulse: radius 0 → 128 dp, white fading to nothing */
+  /* the pulse: out of the handle, fading to nothing */
   if (self->pulse_value > 0 && self->pulse_value < 1)
-    clock_snapshot_dot (snapshot, g->handle_x, g->cy, PULSE_RADIUS * self->pulse_value,
-                        &(GdkRGBA) { 1, 1, 1, 1 - self->pulse_value });
+    {
+      GdkRGBA pulse = neo_color_alpha (NEO_PRIMARY, PULSE_ALPHA * (1 - self->pulse_value));
+
+      clock_snapshot_dot (snapshot, g->handle_x, g->cy, PULSE_RADIUS * self->pulse_value, &pulse);
+    }
 
   draw_button (self, snapshot, g->snooze_x, g->cy, self->snooze, TARGET_SNOOZE);
   draw_button (self, snapshot, g->dismiss_x, g->cy, self->dismiss, TARGET_DISMISS);
@@ -568,40 +557,41 @@ draw_content (RingingView *self, GtkSnapshot *snapshot, const Geometry *g, doubl
       gtk_snapshot_save (snapshot);
       gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT (g->handle_x + self->shift, g->cy));
       gtk_snapshot_scale (snapshot, handle_scale, handle_scale);
-      neo_snapshot_icon (snapshot, GTK_WIDGET (self), "clock-fab-alarm-symbolic", -HANDLE / 2.0, -HANDLE / 2.0, HANDLE,
-                         &(GdkRGBA) { 1, 1, 1, 1 });
+      draw_disc (self, snapshot, HANDLE, "clock-fab-alarm-symbolic", TRUE);
       gtk_snapshot_restore (snapshot);
     }
 
   if (self->hint_shown)
-    draw_text (snapshot, self->hint, width, g->hint_y, self->hint_alpha);
+    draw_text (snapshot, self->hint, g->hint_y, self->hint_alpha);
 }
 
 static void
 ringing_view_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
 {
   RingingView *self = RINGING_VIEW (widget);
-  double width = gtk_widget_get_width (widget), height = gtk_widget_get_height (widget);
-  GdkRGBA background = neo_color (NEO_SURFACE);       /* windowBackground, #0A0F10 */
+  double height = gtk_widget_get_height (widget);
   Geometry g;
 
   measure_geometry (self, &g);
-  gtk_snapshot_append_color (snapshot, &background, &GRAPHENE_RECT_INIT (0, 0, width, height));
   if (!self->content_gone)
-    draw_content (self, snapshot, &g, width);
+    draw_content (self, snapshot, &g);
   else
     {
-      /* "Snoozed" over "10 min", or "Alarm off", centred, each line with its font padding */
-      double line = PAD_TOP (ALERT_SIZE) + layout_height (self->alert_title) + PAD_BOTTOM (ALERT_SIZE);
-      double y = (height - line * (self->alert_info_shown ? 2 : 1)) / 2;
+      /* "Snoozed" over "10 min", or "Alarm off", in the middle */
+      double title = layout_height (self->alert_title), info = layout_height (self->alert_info) + LINE_GAP;
+      double y = (height - title - (self->alert_info_shown ? info : 0)) / 2;
 
-      draw_text (snapshot, self->alert_title, width, y + PAD_TOP (ALERT_SIZE), 1);
+      draw_text (snapshot, self->alert_title, y, 1);
       if (self->alert_info_shown)
-        draw_text (snapshot, self->alert_info, width, y + line + PAD_TOP (ALERT_SIZE), 1);
+        draw_text (snapshot, self->alert_info, y + title + LINE_GAP, 1);
     }
   if (self->handled && self->reveal_alpha > 0)
-    clock_snapshot_dot (snapshot, self->reveal_x, self->reveal_y, self->reveal_radius,
-                        &(GdkRGBA) { 0x44 / 255.0, 0x44 / 255.0, 0x44 / 255.0, self->reveal_alpha });
+    {
+      GdkRGBA circle = clock_ring_color ();
+
+      circle.alpha = self->reveal_alpha;
+      clock_snapshot_dot (snapshot, self->reveal_x, self->reveal_y, self->reveal_radius, &circle);
+    }
 }
 
 /* ---- the alarm ------------------------------------------------------------------------------------------------ */
@@ -695,13 +685,11 @@ ringing_view_init (RingingView *self)
 {
   GtkGesture *drag = gtk_gesture_drag_new ();
 
-  /* display_time at 70 sp (700 with Bold text), body at 20 sp (800), the hint at 16 sp (700), the alert in
-   * alarm_lockscreen_thin at 36 sp (400) and its bold second line (700) */
-  self->clock = new_layout (self, CLOCK_SIZE, 700);
-  self->title = new_layout (self, TITLE_SIZE, 800);
-  self->hint = new_layout (self, HINT_SIZE, 700);
-  self->alert_title = new_layout (self, ALERT_SIZE, 400);
-  self->alert_info = new_layout (self, ALERT_SIZE, 700);
+  self->clock = new_layout (self, CLOCK_SIZE, 600, 1, FALSE);
+  self->title = new_layout (self, TITLE_SIZE, 600, 3, TRUE);
+  self->hint = new_layout (self, HINT_SIZE, 500, 2, TRUE);
+  self->alert_title = new_layout (self, ALERT_SIZE, 600, 2, FALSE);
+  self->alert_info = new_layout (self, ALERT_SIZE, 500, 1, FALSE);
   pango_layout_set_text (self->hint, _("Swipe right to dismiss"), -1);
 
   self->pulse = neo_anim_new (GTK_WIDGET (self), on_pulse, self);

@@ -1,12 +1,7 @@
 /* CalcHistory: see calc-history.h.
  *
- * Geometry in device pixels, from history_item.xml and checked on still:calc-history (one row, today's): a row is
- * paddingTop 42, the divider (42 + 3 + 42, or nothing for the oldest row, or blank space when the row has no date),
- * the date (14 dp text with font padding: 57), the expression and the result (139 each: calc_text_view_height);
- * the list keeps 42 under the newest row (paddingBottom). The date's "T" ends on row 1298, the expression's "1" on
- * 1402, the result's on 1541, as the model puts them. The toolbar: the arrow centred 83.5 px in and 95.5 px down,
- * the title's pen at 60 dp (contentInsetStartWithNavigation 0, titleMarginStart 4 after the 56 dp navigation
- * button), its 88 px box centred: baseline 122. */
+ * A row, from its top: the day's heading (the first row of a day only), the expression and the result in the row's
+ * slice of the day's card, the space under the card (the last row only). Only the rows in view are widgets. */
 #include "calc-history.h"
 #include "calc-formula.h"
 #include "calc-text.h"
@@ -16,19 +11,13 @@
 #include <neo.h>
 #include <spongy-gtk.h>
 
-#define TOOLBAR        64
-#define DIVIDER_PAD    14     /* history_divider_padding */
-#define DIVIDER        1      /* ?android:listDivider: list_divider_material, 1 dp */
-#define TEXT_SIZE      32     /* result_textsize */
-#define DATE_SIZE      14
-#define TITLE_SIZE     22     /* textAppearanceTitleLarge */
-#define TITLE_X        60
-#define ARROW_X        83.5   /* px */
-#define ICON_Y         95.5   /* px */
-#define OVERFLOW_X     66.5   /* px from the end */
-#define BUTTON         48
-#define EMPTY_SIZE     20     /* empty_history_view: 20 sp */
-#define EMPTY_ICON     24
+#define TOOLBAR        56     /* neo_header_new's */
+#define PAD            16     /* over a row's expression and under its result */
+#define SIDE           20
+#define GAP            14     /* between the expression and the result */
+#define CARD_GAP       18     /* under a card (.neo-group) */
+#define FORMULA_SIZE   18
+#define RESULT_SIZE    26
 
 /* ------------------------------------------------------------------------------------------------------------ */
 /* the date */
@@ -69,53 +58,39 @@ calc_history_date_string (gint64 time_ms, gint64 now_ms)
 /* ------------------------------------------------------------------------------------------------------------ */
 /* a row */
 
-typedef enum {
-  DIVIDER_VISIBLE,
-  DIVIDER_INVISIBLE,
-  DIVIDER_GONE,
-} DividerState;
+/* what every row of a list has the same */
+typedef struct {
+  int    scale;                       /* device pixels per dp */
+  int    title;                       /* dp: a day's heading, its margins included */
+  double formula_size, result_size;   /* at the owner's font size */
+  double formula, result;             /* dp: the two lines' heights, their padding included */
+} Metrics;
+
+typedef struct {
+  gboolean first, last;        /* of its day's card */
+  int      height;             /* px */
+  int      offset;             /* px from the list's end to the row's bottom */
+} RowInfo;
 
 #define CALC_TYPE_HISTORY_ROW (calc_history_row_get_type ())
 G_DECLARE_FINAL_TYPE (CalcHistoryRow, calc_history_row, CALC, HISTORY_ROW, GtkWidget)
 
 struct _CalcHistoryRow {
-  GtkWidget    parent;
-  Evaluator   *evaluator;
-  long         index;
-  char        *date;           /* NULL: no header */
-  DividerState divider;
-  PangoLayout *date_layout;
-  GtkWidget   *formula;
-  GtkWidget   *result;
+  GtkWidget  parent;
+  Evaluator *evaluator;
+  long       index;
+  Metrics    m;
+  gboolean   last;
+  GtkWidget *title;            /* the day's heading, on its first row; or NULL */
+  GtkWidget *formula, *result;
 };
 
 G_DEFINE_FINAL_TYPE (CalcHistoryRow, calc_history_row, GTK_TYPE_WIDGET)
 
 static int
-row_divider_px (DividerState divider, int scale)
+row_height_px (const RowInfo *info, const Metrics *m)
 {
-  return divider == DIVIDER_GONE ? 0 : (2 * DIVIDER_PAD + DIVIDER) * scale;
-}
-
-static int
-date_px (int scale)
-{
-  double px = DATE_SIZE * scale;
-
-  /* includeFontPadding: FontMetricsInt's top (floored) to bottom (rounded up) */
-  return (int) (ceil (CALC_BOTTOM * px) - floor (-CALC_TOP * px));
-}
-
-static int
-text_px (int scale)
-{
-  return (int) round (calc_text_view_height (8, 16, TEXT_SIZE, scale) * scale);
-}
-
-static int
-row_height_px (gboolean header, DividerState divider, int scale)
-{
-  return DIVIDER_PAD * scale + row_divider_px (divider, scale) + (header ? date_px (scale) : 0) + 2 * text_px (scale);
+  return (int) round (((info->first ? m->title : 0) + m->formula + m->result + (info->last ? CARD_GAP : 0)) * m->scale);
 }
 
 static void
@@ -129,44 +104,35 @@ static void
 calc_history_row_size_allocate (GtkWidget *widget, int width, int height, int baseline)
 {
   CalcHistoryRow *self = CALC_HISTORY_ROW (widget);
-  int scale = neo_device_scale (widget);
-  int y = DIVIDER_PAD * scale + row_divider_px (self->divider, scale) + (self->date ? date_px (scale) : 0);
-  double text = (double) text_px (scale) / scale;
+  int w = MAX (0, width - 2 * NEO_CARD_MARGIN);
+  double y = self->title ? self->m.title : 0;
 
-  calc_formula_set_exact_height (CALC_FORMULA (self->formula), text);
-  gtk_widget_allocate (self->formula, width, (int) ceil (text - 0.001), -1,
-                       gsk_transform_translate (NULL, &GRAPHENE_POINT_INIT (0, (double) y / scale)));
-  calc_result_set_exact_height (CALC_RESULT (self->result), text);
-  gtk_widget_allocate (self->result, width, (int) ceil (text - 0.001), -1,
-                       gsk_transform_translate (NULL, &GRAPHENE_POINT_INIT (0, (double) y / scale + text)));
+  if (self->title) {
+    gtk_widget_measure (self->title, GTK_ORIENTATION_HORIZONTAL, -1, NULL, NULL, NULL, NULL);
+    gtk_widget_allocate (self->title, width, self->m.title, -1, NULL);
+  }
+  calc_formula_set_exact_height (CALC_FORMULA (self->formula), self->m.formula);
+  gtk_widget_allocate (self->formula, w, (int) ceil (self->m.formula - 0.001), -1,
+                       gsk_transform_translate (NULL, &GRAPHENE_POINT_INIT (NEO_CARD_MARGIN, y)));
+  calc_result_set_exact_height (CALC_RESULT (self->result), self->m.result);
+  gtk_widget_allocate (self->result, w, (int) ceil (self->m.result - 0.001), -1,
+                       gsk_transform_translate (NULL, &GRAPHENE_POINT_INIT (NEO_CARD_MARGIN, y + self->m.formula)));
 }
 
 static void
 calc_history_row_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
 {
   CalcHistoryRow *self = CALC_HISTORY_ROW (widget);
-  int scale = neo_device_scale (widget);
-  double w = gtk_widget_get_width (widget);
-  double y = DIVIDER_PAD;
+  graphene_rect_t slice = GRAPHENE_RECT_INIT (NEO_CARD_MARGIN, self->title ? self->m.title : 0,
+                                              gtk_widget_get_width (widget) - 2 * NEO_CARD_MARGIN,
+                                              self->m.formula + self->m.result);
 
-  if (self->divider == DIVIDER_VISIBLE) {
-    /* list_divider_material: #1f000000 tinted with colorForeground, white */
-    GdkRGBA divider = { 1, 1, 1, 0x1f / 255.0 };
-
-    gtk_snapshot_append_color (snapshot, &divider, &GRAPHENE_RECT_INIT (0, y + DIVIDER_PAD, w, DIVIDER));
-  }
-  y += (double) row_divider_px (self->divider, scale) / scale;
-  if (self->date) {
-    GdkRGBA color = neo_color (NEO_ON_SURFACE_VARIANT);
-    double top = floor (-CALC_TOP * DATE_SIZE * scale);
-
-    if (!self->date_layout)
-      self->date_layout = calc_text_layout (widget, self->date, DATE_SIZE, CALC_WEIGHT_MEDIUM);
-    /* paddingStart result_padding_start, 16 dp */
-    calc_text_draw (snapshot, self->date_layout, 16, y - top / scale, &color);
-  }
+  if (self->title)
+    gtk_widget_snapshot_child (widget, self->title, snapshot);
+  neo_card_push_slice (snapshot, &slice, self->title != NULL, self->last, SIDE);
   gtk_widget_snapshot_child (widget, self->formula, snapshot);
   gtk_widget_snapshot_child (widget, self->result, snapshot);
+  gtk_snapshot_pop (snapshot);
 }
 
 static void
@@ -177,17 +143,10 @@ calc_history_row_dispose (GObject *object)
   /* onViewRecycled: the row's computation is not needed any more */
   if (self->evaluator && self->result)
     evaluator_cancel (self->evaluator, self->index, TRUE);
+  g_clear_pointer (&self->title, gtk_widget_unparent);
   g_clear_pointer (&self->formula, gtk_widget_unparent);
   g_clear_pointer (&self->result, gtk_widget_unparent);
-  g_clear_object (&self->date_layout);
   G_OBJECT_CLASS (calc_history_row_parent_class)->dispose (object);
-}
-
-static void
-calc_history_row_finalize (GObject *object)
-{
-  g_free (CALC_HISTORY_ROW (object)->date);
-  G_OBJECT_CLASS (calc_history_row_parent_class)->finalize (object);
 }
 
 static void
@@ -196,7 +155,6 @@ calc_history_row_class_init (CalcHistoryRowClass *klass)
   GtkWidgetClass *widget_class = GTK_WIDGET_CLASS (klass);
 
   G_OBJECT_CLASS (klass)->dispose = calc_history_row_dispose;
-  G_OBJECT_CLASS (klass)->finalize = calc_history_row_finalize;
   widget_class->measure = calc_history_row_measure;
   widget_class->size_allocate = calc_history_row_size_allocate;
   widget_class->snapshot = calc_history_row_snapshot;
@@ -208,24 +166,31 @@ calc_history_row_init (CalcHistoryRow *self)
 {
 }
 
+/* `date`: the heading of the day the row is the first of, or NULL */
 static GtkWidget *
-calc_history_row_new (Evaluator *evaluator, long index, const char *date, DividerState divider)
+calc_history_row_new (Evaluator *evaluator, long index, const char *date, gboolean last, const Metrics *metrics)
 {
   CalcHistoryRow *self = g_object_new (CALC_TYPE_HISTORY_ROW, NULL);
   g_autofree char *formula = calc_expr_to_string (evaluator_get_expr (evaluator, index));
+  GdkRGBA ink = neo_color (NEO_ON_SURFACE), quiet = neo_color (NEO_ON_SURFACE_VARIANT);
 
   self->evaluator = evaluator;
   self->index = index;
-  self->date = g_strdup (date);
-  self->divider = divider;
-  /* HistoryItemTextStyle: 32 dp, padding 8 top, 16 bottom, 16 at the sides */
-  self->formula = calc_formula_new (TEXT_SIZE, TEXT_SIZE, 0);
-  calc_formula_set_padding (CALC_FORMULA (self->formula), 8, 16, 16, 16);
+  self->last = last;
+  self->m = *metrics;
+  if (date) {
+    self->title = neo_group_title_new (date);
+    gtk_widget_set_parent (self->title, GTK_WIDGET (self));
+  }
+  self->formula = calc_formula_new (metrics->formula_size, metrics->formula_size, 0);
+  calc_formula_set_padding (CALC_FORMULA (self->formula), PAD, GAP / 2.0, SIDE, SIDE);
   calc_formula_set_scroll_to_end (CALC_FORMULA (self->formula), FALSE);
+  calc_formula_set_color (CALC_FORMULA (self->formula), &quiet);
   calc_formula_set_text (CALC_FORMULA (self->formula), formula, NULL);
   gtk_widget_set_parent (self->formula, GTK_WIDGET (self));
-  self->result = calc_result_new (TEXT_SIZE);
-  calc_result_set_padding (CALC_RESULT (self->result), 8, 16, 16, 16);
+  self->result = calc_result_new (metrics->result_size);
+  calc_result_set_padding (CALC_RESULT (self->result), GAP / 2.0, PAD, SIDE, SIDE);
+  calc_result_set_color (CALC_RESULT (self->result), &ink);
   /* the default request, SHOULD_REQUIRE, with the result as its own listener */
   calc_result_set_evaluator (CALC_RESULT (self->result), evaluator, index);
   gtk_widget_set_parent (self->result, GTK_WIDGET (self));
@@ -238,20 +203,14 @@ calc_history_row_new (Evaluator *evaluator, long index, const char *date, Divide
 #define CALC_TYPE_HISTORY_LIST (calc_history_list_get_type ())
 G_DECLARE_FINAL_TYPE (CalcHistoryList, calc_history_list, CALC, HISTORY_LIST, GtkWidget)
 
-typedef struct {
-  gboolean     header;
-  DividerState divider;
-  int          height;          /* px */
-  int          offset;          /* px from the list's end (its bottom padding included) to the row's bottom */
-} RowInfo;
-
 struct _CalcHistoryList {
   GtkWidget      parent;
   Evaluator     *evaluator;
   long           max_index;
   GArray        *info;          /* RowInfo by position: 0 the newest */
-  int            total;         /* px, the rows and the bottom padding */
-  int            scale;         /* the device scale the heights are for; 0: not worked out yet */
+  int            total;         /* px, the rows */
+  GtkWidget     *title;         /* no row's: a heading's height is measured on it */
+  Metrics        m;             /* m.scale 0: not worked out yet */
   GHashTable    *rows;          /* position -> CalcHistoryRow */
   GtkAdjustment *vadjustment, *hadjustment;
   double         from_end;      /* how far it is scrolled up from its end, dp */
@@ -281,19 +240,25 @@ on_row_long_pressed (CalcResult *result, CalcHistoryList *self)
 static void
 ensure_metrics (CalcHistoryList *self, int scale)
 {
-  int offset = DIVIDER_PAD * scale;   /* the list's paddingBottom */
+  g_autoptr (PangoLayout) probe = NULL;
+  int offset = 0, title;
 
-  if (self->scale == scale)
+  if (self->m.scale == scale)
     return;
+  probe = gtk_widget_create_pango_layout (GTK_WIDGET (self), NULL);
+  gtk_widget_measure (self->title, GTK_ORIENTATION_VERTICAL, -1, NULL, &title, NULL, NULL);
+  self->m = (Metrics) { .scale = scale, .title = title, .formula_size = neo_text_size (probe, FORMULA_SIZE),
+                        .result_size = neo_text_size (probe, RESULT_SIZE) };
+  self->m.formula = calc_text_view_height (PAD, GAP / 2.0, self->m.formula_size, scale);
+  self->m.result = calc_text_view_height (GAP / 2.0, PAD, self->m.result_size, scale);
   for (guint p = 0; p < self->info->len; p++) {
     RowInfo *info = &g_array_index (self->info, RowInfo, p);
 
-    info->height = row_height_px (info->header, info->divider, scale);
+    info->height = row_height_px (info, &self->m);
     info->offset = offset;
     offset += info->height;
   }
   self->total = offset;
-  self->scale = scale;
 }
 
 static void
@@ -335,10 +300,10 @@ calc_history_list_size_allocate (GtkWidget *widget, int width, int height, int b
       g_autofree char *date = NULL;
       CalcHistoryRow *r;
 
-      if (info->header)
+      if (info->first)
         date = calc_history_date_string (evaluator_get_time_stamp (self->evaluator, index),
                                          g_get_real_time () / 1000);
-      child = calc_history_row_new (self->evaluator, index, date, info->divider);
+      child = calc_history_row_new (self->evaluator, index, date, info->last, &self->m);
       r = CALC_HISTORY_ROW (child);
       g_signal_connect (r->result, "long-pressed", G_CALLBACK (on_row_long_pressed), self);
       gtk_widget_set_parent (child, widget);
@@ -368,7 +333,6 @@ calc_history_list_measure (GtkWidget *widget, GtkOrientation orientation, int fo
 static void
 calc_history_list_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
 {
-  /* clipToPadding false: the rows draw into the bottom padding, but not past the list */
   gtk_snapshot_push_clip (snapshot, &GRAPHENE_RECT_INIT (0, 0, gtk_widget_get_width (widget),
                                                          gtk_widget_get_height (widget)));
   for (GtkWidget *child = gtk_widget_get_first_child (widget); child; child = gtk_widget_get_next_sibling (child))
@@ -449,6 +413,7 @@ calc_history_list_dispose (GObject *object)
   CalcHistoryList *self = CALC_HISTORY_LIST (object);
 
   g_clear_pointer (&self->rows, g_hash_table_unref);
+  g_clear_pointer (&self->title, gtk_widget_unparent);
   set_vadjustment (self, NULL);
   g_clear_object (&self->hadjustment);
   g_clear_pointer (&self->info, g_array_unref);
@@ -487,6 +452,9 @@ calc_history_list_init (CalcHistoryList *self)
 {
   self->info = g_array_new (FALSE, FALSE, sizeof (RowInfo));
   self->rows = g_hash_table_new_full (NULL, NULL, NULL, unparent_row);
+  self->title = neo_group_title_new ("0");
+  gtk_widget_set_child_visible (self->title, FALSE);
+  gtk_widget_set_parent (self->title, GTK_WIDGET (self));
 }
 
 static gboolean
@@ -499,7 +467,7 @@ same_day (gint64 a_ms, gint64 b_ms)
          && g_date_time_get_day_of_year (a) == g_date_time_get_day_of_year (b);
 }
 
-/* onViewCreated: one row per history entry, newest first; which ones start a day (shouldShowHeader) */
+/* onViewCreated: one row per history entry, newest first; which ones start a day (shouldShowHeader), the oldest too */
 static GtkWidget *
 calc_history_list_new (Evaluator *evaluator)
 {
@@ -513,11 +481,10 @@ calc_history_list_new (Evaluator *evaluator)
     long index = self->max_index - p;
     RowInfo info;
 
-    /* the oldest row has a date; any other when the next older one is of another day */
-    info.header = p == count - 1
+    info.first = p == count - 1
                   || !same_day (evaluator_get_time_stamp (evaluator, index),
                                 evaluator_get_time_stamp (evaluator, index - 1));
-    info.divider = info.header ? (p == count - 1 ? DIVIDER_GONE : DIVIDER_VISIBLE) : DIVIDER_INVISIBLE;
+    info.last = p == 0 || g_array_index (self->info, RowInfo, p - 1).first;
     info.height = info.offset = 0;
     g_array_append_val (self->info, info);
   }
@@ -530,12 +497,8 @@ calc_history_list_new (Evaluator *evaluator)
 struct _CalcHistory {
   GtkWidget    parent;
   Evaluator   *evaluator;
-  GtkWidget   *back;
-  GtkWidget   *overflow;
-  GtkWidget   *scroll;          /* SpongyScrollView, or NULL when empty */
-  GtkWidget   *list;
-  PangoLayout *title;
-  PangoLayout *empty;
+  GtkWidget   *header, *overflow;
+  GtkWidget   *body;            /* the list's SpongyScrollView, or the empty page */
   double       exact_width, exact_height;
 };
 
@@ -567,69 +530,26 @@ static void
 calc_history_size_allocate (GtkWidget *widget, int width, int height, int baseline)
 {
   CalcHistory *self = CALC_HISTORY (widget);
-  int scale = neo_device_scale (widget);
-  double w = history_width (self), h = history_height (self);
+  /* the list, under the bar, as tall as the frame leaves it (the frame grows as the history comes down; the list keeps
+   * its end at the bottom); the empty page at least as tall as what it says */
+  double h = history_height (self), body_h = MAX (0, h - TOOLBAR);
+  int least;
 
-  gtk_widget_allocate (self->back, BUTTON, BUTTON, -1,
-                       gsk_transform_translate (NULL, &GRAPHENE_POINT_INIT (ARROW_X / scale - BUTTON / 2.0,
-                                                                            ICON_Y / scale - BUTTON / 2.0)));
-  gtk_widget_allocate (self->overflow, BUTTON, BUTTON, -1,
-                       gsk_transform_translate (NULL, &GRAPHENE_POINT_INIT ((w * scale - OVERFLOW_X) / scale
-                                                                            - BUTTON / 2.0,
-                                                                            ICON_Y / scale - BUTTON / 2.0)));
-  if (self->scroll) {
-    /* the list: match_parent under the toolbar, as tall as the frame leaves it (the frame grows as the history
-     * comes down; the list keeps its end at the bottom) */
-    double list_h = MAX (0, h - TOOLBAR);
-
-    gtk_widget_allocate (self->scroll, width, (int) ceil (list_h - 0.001), -1,
-                         gsk_transform_translate (NULL, &GRAPHENE_POINT_INIT (0, h - list_h)));
-  }
+  gtk_widget_measure (self->header, GTK_ORIENTATION_HORIZONTAL, -1, NULL, NULL, NULL, NULL);
+  gtk_widget_allocate (self->header, width, TOOLBAR, -1, NULL);
+  gtk_widget_measure (self->body, GTK_ORIENTATION_VERTICAL, width, &least, NULL, NULL, NULL);
+  gtk_widget_allocate (self->body, width, MAX (least, (int) ceil (body_h - 0.001)), -1,
+                       gsk_transform_translate (NULL, &GRAPHENE_POINT_INIT (0, h - body_h)));
 }
 
 static void
 calc_history_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
 {
   CalcHistory *self = CALC_HISTORY (widget);
-  int scale = neo_device_scale (widget);
-  double w = history_width (self), h = history_height (self);
-  GdkRGBA background = neo_color (NEO_SURFACE_CONTAINER);   /* history_background_color */
-  GdkRGBA on_surface = neo_color (NEO_ON_SURFACE);
 
-  gtk_snapshot_push_clip (snapshot, &GRAPHENE_RECT_INIT (0, 0, w, h));
-  gtk_snapshot_append_color (snapshot, &background, &GRAPHENE_RECT_INIT (0, 0, w, h));
-  if (self->scroll) {
-    gtk_widget_snapshot_child (widget, self->scroll, snapshot);
-  } else {
-    /* empty_history_view: the icon (drawableTop, colorControlNormal) over the text, centred in the list (its
-     * height less the bottom padding). Not measured: the reference phone had a history. */
-    double list_top = TOOLBAR, list_h = MAX (0, h - TOOLBAR - DIVIDER_PAD);
-    double px = EMPTY_SIZE * scale;
-    double text_h = (ceil (CALC_BOTTOM * px) - floor (-CALC_TOP * px)) / scale;
-    double box_h = EMPTY_ICON + text_h;
-    double top = list_top + (list_h - box_h) / 2;
-    GdkRGBA icon = neo_color (NEO_ON_SURFACE_VARIANT);
-    double tw;
-
-    if (!self->empty)
-      self->empty = calc_text_layout (widget, _("No History"), EMPTY_SIZE, CALC_WEIGHT_REGULAR);
-    tw = calc_text_width (self->empty);
-    neo_snapshot_icon (snapshot, widget, "calc-history-symbolic", (w - EMPTY_ICON) / 2, top, EMPTY_ICON, &icon);
-    calc_text_draw (snapshot, self->empty, (w - tw) / 2, top + EMPTY_ICON - floor (-CALC_TOP * px) / scale,
-                    &on_surface);
-  }
-  /* the toolbar, over the list: no background of its own */
-  {
-    double px = TITLE_SIZE * scale;
-    double top = floor (-CALC_TOP * px), bottom = ceil (CALC_BOTTOM * px);
-    double box_top = floor ((TOOLBAR * scale - (bottom - top)) / 2);
-
-    if (!self->title)
-      self->title = calc_text_layout (widget, _("History"), TITLE_SIZE, CALC_WEIGHT_REGULAR);
-    calc_text_draw (snapshot, self->title, TITLE_X, (box_top - top) / scale, &on_surface);
-  }
-  gtk_widget_snapshot_child (widget, self->back, snapshot);
-  gtk_widget_snapshot_child (widget, self->overflow, snapshot);
+  gtk_snapshot_push_clip (snapshot, &GRAPHENE_RECT_INIT (0, 0, history_width (self), history_height (self)));
+  gtk_widget_snapshot_child (widget, self->body, snapshot);
+  gtk_widget_snapshot_child (widget, self->header, snapshot);
   gtk_snapshot_pop (snapshot);
 }
 
@@ -656,11 +576,8 @@ calc_history_dispose (GObject *object)
 {
   CalcHistory *self = CALC_HISTORY (object);
 
-  g_clear_pointer (&self->back, gtk_widget_unparent);
-  g_clear_pointer (&self->overflow, gtk_widget_unparent);
-  g_clear_pointer (&self->scroll, gtk_widget_unparent);
-  g_clear_object (&self->title);
-  g_clear_object (&self->empty);
+  g_clear_pointer (&self->header, gtk_widget_unparent);
+  g_clear_pointer (&self->body, gtk_widget_unparent);
   /* onDestroy: the rows' computations go */
   if (self->evaluator)
     evaluator_cancel_non_main (self->evaluator);
@@ -697,26 +614,24 @@ calc_history_new (Evaluator *evaluator)
   CalcHistory *self = g_object_new (CALC_TYPE_HISTORY, NULL);
 
   self->evaluator = evaluator;
-  self->back = neo_icon_button_new ("calc-back-symbolic");
-  gtk_widget_add_css_class (self->back, "calc-toolbar-icon");
-  gtk_accessible_update_property (GTK_ACCESSIBLE (self->back), GTK_ACCESSIBLE_PROPERTY_LABEL,
-                                  /* the shell's back gesture clicks a button named Back (Android: desc_navigate_up) */
-                                  _("Back"), -1);
-  g_signal_connect (self->back, "clicked", G_CALLBACK (on_back), self);
-  gtk_widget_set_parent (self->back, GTK_WIDGET (self));
-  self->overflow = neo_icon_button_new ("calc-more-symbolic");
-  gtk_widget_add_css_class (self->overflow, "calc-toolbar-icon");
+  self->header = neo_header_new (_("History"), FALSE);
+  neo_header_add_back (self->header, G_CALLBACK (on_back), self);
+  self->overflow = neo_icon_button_new ("view-more-symbolic");
   gtk_accessible_update_property (GTK_ACCESSIBLE (self->overflow), GTK_ACCESSIBLE_PROPERTY_LABEL,
                                   _("More options"), -1);
   g_signal_connect (self->overflow, "clicked", G_CALLBACK (on_overflow), self);
-  gtk_widget_set_parent (self->overflow, GTK_WIDGET (self));
+  gtk_box_append (GTK_BOX (self->header), self->overflow);
   if (evaluator_get_max_index (evaluator) > 0) {
-    self->list = calc_history_list_new (evaluator);
-    g_signal_connect (self->list, "result-long-pressed", G_CALLBACK (on_result_long_pressed), self);
-    self->scroll = spongy_scroll_view_new ();
-    spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (self->scroll), self->list);
-    gtk_widget_set_parent (self->scroll, GTK_WIDGET (self));
+    GtkWidget *list = calc_history_list_new (evaluator);
+
+    g_signal_connect (list, "result-long-pressed", G_CALLBACK (on_result_long_pressed), self);
+    self->body = spongy_scroll_view_new ();
+    spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (self->body), list);
+  } else {
+    self->body = neo_empty_new ("calc-history-symbolic", _("No history"), NULL, NULL, NULL);
   }
+  gtk_widget_set_parent (self->body, GTK_WIDGET (self));
+  gtk_widget_set_parent (self->header, GTK_WIDGET (self));
   return GTK_WIDGET (self);
 }
 

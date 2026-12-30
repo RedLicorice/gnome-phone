@@ -11,6 +11,7 @@
 #include <neo.h>
 #include <string.h>
 
+#define CRUMB_ICON     28
 #define BATCH          200      /* rows asked of the backend at a time */
 #define RELOAD_DELAY   500      /* ms after the last change the monitor saw */
 #define SEARCH_MAX     5000     /* results a search stops at */
@@ -25,7 +26,7 @@ struct _FmBrowser {
   GCancellable *load_cancel, *count_cancel, *search_cancel, *free_cancel, *scan_cancel;
   GPtrArray *pending;           /* the rows being listed */
   GFileMonitor *monitor;
-  guint reload_source;
+  guint reload_source, crumbs_idle;
   gboolean keep_offset, record, mount_tried, dirty;
   char *select_name;
   GHashTable *names;            /* a folder's URI -> the name it was listed under (the crumbs) */
@@ -95,28 +96,24 @@ on_up (NeoPressable *up, FmBrowser *b)
     fm_shell_open_location (b->shell, b->place->root);
 }
 
-/* ic_pathbar_devider's place (a 7 x 12 dp chevron): the theme's go-next at 12 dp */
 static GtkWidget *
 chevron (void)
 {
-  GtkWidget *image = gtk_image_new_from_icon_name ("go-next-symbolic");
+  GtkWidget *image = gtk_image_new_from_icon_name ("fm-chevron-right-symbolic");
 
-  gtk_image_set_pixel_size (GTK_IMAGE (image), 12);
+  gtk_image_set_pixel_size (GTK_IMAGE (image), 18);
   gtk_widget_set_valign (image, GTK_ALIGN_CENTER);
-  gtk_widget_add_css_class (image, "fm-crumb-chevron");
+  gtk_widget_add_css_class (image, "neo-hint");
   return image;
 }
 
 static GtkWidget *
-crumb (FmBrowser *b, GtkWidget *child, GFile *target, const char *css_class)
+crumb (FmBrowser *b, GtkWidget *child, GFile *target)
 {
   GtkWidget *button = neo_pressable_new (child);
-  GdkRGBA ripple = fm_rgba (FM_C_RIPPLE);
 
   gtk_widget_add_css_class (button, "fm-crumb");
-  gtk_widget_add_css_class (button, css_class);
-  neo_pressable_set_ripple (NEO_PRESSABLE (button), NEO_RIPPLE_BOUNDED, 0);
-  neo_pressable_set_ripple_color (NEO_PRESSABLE (button), &ripple);
+  neo_pressable_set_ripple (NEO_PRESSABLE (button), NEO_RIPPLE_BOUNDED, 14);
   if (target)
     {
       g_object_set_data_full (G_OBJECT (button), "fm-file", g_object_ref (target), g_object_unref);
@@ -125,12 +122,15 @@ crumb (FmBrowser *b, GtkWidget *child, GFile *target, const char *css_class)
   return button;
 }
 
+/* the last crumb stays in view: a deep path shows its end, also once the free space comes in beside it and narrows the
+ * crumbs. After the layout that changed the adjustment, which would put its own value back */
 static gboolean
 scroll_crumbs_to_end (gpointer data)
 {
   FmBrowser *b = data;
   GtkAdjustment *adjustment = gtk_scrolled_window_get_hadjustment (GTK_SCROLLED_WINDOW (b->crumb_scroll));
 
+  b->crumbs_idle = 0;
   gtk_adjustment_set_value (adjustment, gtk_adjustment_get_upper (adjustment));
   return G_SOURCE_REMOVE;
 }
@@ -138,9 +138,8 @@ scroll_crumbs_to_end (gpointer data)
 static void
 on_crumbs_changed (GtkAdjustment *adjustment, FmBrowser *b)
 {
-  /* the last crumb stays in view: a deep path shows its end, also when the free space comes in beside it and
-   * narrows the crumbs */
-  gtk_adjustment_set_value (adjustment, gtk_adjustment_get_upper (adjustment));
+  if (!b->crumbs_idle)
+    b->crumbs_idle = g_idle_add (scroll_crumbs_to_end, b);
 }
 
 static void
@@ -155,12 +154,12 @@ pathbar_build (FmBrowser *b)
 
   while ((child = gtk_widget_get_first_child (b->crumbs)))
     gtk_box_remove (GTK_BOX (b->crumbs), child);
-  home = crumb (b, fm_icon_new (FM_GLYPH_HOME, 32), NULL, "fm-crumb-home");
+  home = crumb (b, fm_icon_new (FM_GLYPH_HOME, CRUMB_ICON), NULL);
   g_signal_connect (home, "clicked", G_CALLBACK (on_home_crumb), b);
   gtk_accessible_update_property (GTK_ACCESSIBLE (home), GTK_ACCESSIBLE_PROPERTY_LABEL, _("Home"), -1);
   gtk_box_append (GTK_BOX (b->crumbs), home);
   gtk_box_append (GTK_BOX (b->crumbs), chevron ());
-  last = crumb (b, fm_icon_new (b->place->glyph, 32), b->place->root, "fm-crumb-root");
+  last = crumb (b, fm_icon_new (b->place->glyph, CRUMB_ICON), b->place->root);
   gtk_accessible_update_property (GTK_ACCESSIBLE (last), GTK_ACCESSIBLE_PROPERTY_LABEL, b->place->name, -1);
   gtk_box_append (GTK_BOX (b->crumbs), last);
   for (int i = 0; parts[i]; i++)
@@ -176,18 +175,22 @@ pathbar_build (FmBrowser *b)
       g_set_object (&at, next);
       uri = g_file_get_uri (at);
       name = g_hash_table_lookup (b->names, uri);
-      label = fm_label (name ? name : parts[i], "fm-crumb-text", 18, FALSE);
+      label = fm_label (name ? name : parts[i], "neo-row-sub", FALSE);
       gtk_label_set_ellipsize (GTK_LABEL (label), PANGO_ELLIPSIZE_NONE);
       gtk_widget_set_valign (label, GTK_ALIGN_CENTER);
       gtk_box_append (GTK_BOX (b->crumbs), chevron ());
-      last = crumb (b, label, at, "fm-crumb-folder");
+      last = crumb (b, label, at);
       gtk_box_append (GTK_BOX (b->crumbs), last);
       at_root = FALSE;
     }
-  gtk_widget_add_css_class (last, "last");
+  /* the folder that shows */
+  if (!at_root)
+    {
+      gtk_widget_remove_css_class (neo_pressable_get_child (NEO_PRESSABLE (last)), "neo-row-sub");
+      gtk_widget_add_css_class (neo_pressable_get_child (NEO_PRESSABLE (last)), "neo-row-title");
+    }
   gtk_widget_set_visible (b->up, !at_root);
   gtk_widget_set_visible (b->free_label, FALSE);
-  g_idle_add (scroll_crumbs_to_end, b);
 }
 
 static GtkWidget *
@@ -197,7 +200,6 @@ pathbar_new (FmBrowser *b)
 
   gtk_widget_add_css_class (bar, "fm-pathbar");
   b->crumbs = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  gtk_widget_add_css_class (b->crumbs, "fm-crumbs");
   b->crumb_scroll = gtk_scrolled_window_new ();
   gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (b->crumb_scroll), GTK_POLICY_EXTERNAL, GTK_POLICY_NEVER);
   gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (b->crumb_scroll), b->crumbs);
@@ -205,11 +207,11 @@ pathbar_new (FmBrowser *b)
   /* "changed": the upper or the page size moved (gtk_adjustment_configure, on each allocation) */
   g_signal_connect (gtk_scrolled_window_get_hadjustment (GTK_SCROLLED_WINDOW (b->crumb_scroll)), "changed",
                     G_CALLBACK (on_crumbs_changed), b);
-  b->free_label = fm_label (NULL, "fm-free", 14, FALSE);
+  b->free_label = fm_label (NULL, "neo-row-sub", FALSE);
+  gtk_widget_add_css_class (b->free_label, "fm-free");
   gtk_label_set_ellipsize (GTK_LABEL (b->free_label), PANGO_ELLIPSIZE_NONE);
   gtk_widget_set_valign (b->free_label, GTK_ALIGN_CENTER);
-  b->up = fm_icon_button_sized ("go-up-symbolic", _("Up"), 44, 44, 22);
-  gtk_widget_add_css_class (b->up, "fm-up");
+  b->up = fm_icon_button ("fm-up-symbolic", _("Up"));
   g_signal_connect (b->up, "clicked", G_CALLBACK (on_up), b);
   gtk_box_append (GTK_BOX (bar), b->crumb_scroll);
   gtk_box_append (GTK_BOX (bar), b->free_label);
@@ -411,17 +413,14 @@ list_message (FmBrowser *b)
 {
   GListModel *items = fm_list_get_items (b->list);
 
-  if (b->search_busy)
-    fm_list_set_message (b->list, NULL);
-  else if (b->search_shown && !g_list_model_get_n_items (items))
-    fm_list_set_message (b->list, _("No results"));
-  else if (b->scanning && !g_list_model_get_n_items (items))
-    fm_list_set_message (b->list, NULL);
-  else if (!g_list_model_get_n_items (items))
-    fm_list_set_message (b->list, b->place && b->place->kind == FM_PLACE_TRASH ? _("The Recycle Bin is empty")
-                                                                               : _("Empty folder"));
+  if (g_list_model_get_n_items (items) || b->search_busy || (b->scanning && !b->search_shown))
+    fm_list_set_message (b->list, NULL, NULL);
+  else if (b->search_shown)
+    fm_list_set_message (b->list, "fm-search-symbolic", _("No results"));
+  else if (b->place && b->place->kind == FM_PLACE_TRASH)
+    fm_list_set_message (b->list, "fm-delete-symbolic", _("The Recycle Bin is empty"));
   else
-    fm_list_set_message (b->list, NULL);
+    fm_list_set_message (b->list, "fm-folder-fill-symbolic", _("Empty folder"));
 }
 
 /* ---- the Local Network's hosts (§6.3) ------------------------------------------------------------------------------ */
@@ -562,7 +561,7 @@ load_failed (FmBrowser *b, const GError *error)
 {
   g_clear_pointer (&b->pending, g_ptr_array_unref);
   fm_list_set_items (b->list, NULL, FALSE);
-  fm_list_set_message (b->list, NULL);
+  fm_list_set_message (b->list, NULL, NULL);
   loading (b, FALSE);
   pathbar_build (b);
   /* without GVfs's network backend the Local Network is still the scan's */
@@ -726,7 +725,7 @@ fm_browser_load (FmBrowser *b, GFile *location)
   fm_list_set_selecting (b->list, FALSE);
   fm_list_set_filter (b->list, NULL);
   fm_list_set_items (b->list, NULL, FALSE);
-  fm_list_set_message (b->list, NULL);
+  fm_list_set_message (b->list, NULL, NULL);
   pathbar_build (b);
   load_start (b, FALSE);
 }
@@ -755,8 +754,8 @@ on_activate (FmList *list, FmItem *item, FmBrowser *b)
   /* a file in the Recycle Bin is not opened from there: a tap selects it, to restore or delete */
   if (b->place->kind == FM_PLACE_TRASH)
     {
-      fm_list_set_selecting (list, TRUE);
       fm_list_set_selected (list, item, TRUE);
+      fm_list_set_selecting (list, TRUE);
       fm_shell_update_bars (b->shell);
       return;
     }
@@ -769,29 +768,29 @@ on_activate (FmList *list, FmItem *item, FmBrowser *b)
   fm_shell_open_item_location (b->shell, location, fm_item_is_folder (item));
 }
 
-/* a search result's long press (context_search): Open, Open location */
+/* a search result's long press: Open, Open location. The item stays the menu's while it shows */
 static void
-on_result_menu (int index, gpointer data)
+on_result_open (gpointer data)
 {
-  FmItem *item = data;
-  FmBrowser *b = g_object_get_data (G_OBJECT (item), "fm-browser");
+  FmBrowser *b = data;
+  FmItem *item = g_object_get_data (G_OBJECT (b->list), "fm-result");
   g_autoptr(GFile) location = fm_item_get_location (item);
 
-  if (index == 0)
-    fm_shell_open_item_location (b->shell, location, fm_item_is_folder (item));
-  else
-    {
-      g_autoptr(GFile) parent = fm_parent (location);
+  fm_shell_open_item_location (b->shell, location, fm_item_is_folder (item));
+}
 
-      if (parent)
-        {
-          g_autofree char *name = g_file_get_basename (location);
+static void
+on_result_open_location (gpointer data)
+{
+  FmBrowser *b = data;
+  g_autoptr(GFile) location = fm_item_get_location (g_object_get_data (G_OBJECT (b->list), "fm-result"));
+  g_autoptr(GFile) parent = fm_parent (location);
 
-          fm_shell_open_location (b->shell, parent);
-          g_free (b->select_name);
-          b->select_name = g_steal_pointer (&name);
-        }
-    }
+  if (!parent)
+    return;
+  fm_shell_open_location (b->shell, parent);
+  g_free (b->select_name);
+  b->select_name = g_file_get_basename (location);
 }
 
 static void
@@ -802,16 +801,17 @@ on_long_press (FmList *list, FmItem *item, double x, double y, FmBrowser *b)
     return;
   if (b->search_shown && !fm_list_get_selecting (list))
     {
-      const char *labels[] = { _("Open"), _("Open location") };
+      NeoMenu *menu = neo_menu_new ();
 
-      /* the row stays the menu's while it shows (the menu's scrim keeps the list as it is) */
-      g_object_set_data (G_OBJECT (item), "fm-browser", b);
-      g_object_set_data_full (G_OBJECT (list), "fm-result-menu", g_object_ref (item), g_object_unref);
-      fm_popup_show (GTK_WIDGET (list), labels, 2, FM_POPUP_AT, x, y, on_result_menu, item);
+      g_object_set_data_full (G_OBJECT (list), "fm-result", g_object_ref (item), g_object_unref);
+      neo_menu_append (menu, _("Open"), on_result_open, b);
+      neo_menu_append (menu, _("Open location"), on_result_open_location, b);
+      neo_menu_present_at (menu, GTK_WIDGET (list), x, y);
       return;
     }
-  fm_list_set_selecting (list, TRUE);
+  /* selected first: a selection of none ends itself (on_selection_changed) */
   fm_list_set_selected (list, item, TRUE);
+  fm_list_set_selecting (list, TRUE);
   fm_shell_update_bars (b->shell);
 }
 
@@ -872,8 +872,8 @@ on_found (gpointer data)
       if (found->done)
         {
           b->search_busy = FALSE;
+          loading (b, FALSE);
           list_message (b);
-          fm_shell_update_bars (b->shell);
         }
     }
   g_clear_pointer (&found->items, g_ptr_array_unref);
@@ -970,7 +970,7 @@ fm_browser_search_filter (FmBrowser *b, const char *text)
 
       any = fm_name_matches (item->name, needle);
     }
-  fm_list_set_message (b->list, any ? NULL : _("No results"));
+  fm_list_set_message (b->list, "fm-search-symbolic", any ? NULL : _("No results"));
 }
 
 void
@@ -986,10 +986,11 @@ fm_browser_search_run (FmBrowser *b, const char *text)
   b->search_cancel = new_cancellable (b);
   b->search_shown = TRUE;
   b->search_busy = TRUE;
+  loading (b, TRUE);
   fm_list_set_selecting (b->list, FALSE);
   fm_list_set_filter (b->list, NULL);
   fm_list_set_items (b->list, NULL, FALSE);
-  fm_list_set_message (b->list, NULL);
+  fm_list_set_message (b->list, NULL, NULL);
   search = g_new0 (Search, 1);
   search->from = g_object_ref (b->location);
   search->root = g_object_ref (b->place->root);
@@ -1008,6 +1009,8 @@ fm_browser_search_end (FmBrowser *b)
 
   b->searching = FALSE;
   cancel (&b->search_cancel);
+  if (b->search_busy)
+    loading (b, FALSE);
   b->search_busy = FALSE;
   fm_list_set_filter (b->list, NULL);
   if (shown || b->dirty)
@@ -1020,12 +1023,6 @@ gboolean
 fm_browser_is_searching (FmBrowser *b)
 {
   return b->searching;
-}
-
-gboolean
-fm_browser_search_busy (FmBrowser *b)
-{
-  return b->search_busy;
 }
 
 /* ---- the rest ------------------------------------------------------------------------------------------------------ */
@@ -1104,7 +1101,6 @@ fm_browser_new (FmShell *shell)
   b->shell = shell;
   b->names = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, g_free);
   b->box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_add_css_class (b->box, "fm-browser");
   gtk_box_append (GTK_BOX (b->box), pathbar_new (b));
   b->list = FM_LIST (fm_list_new ());
   fm_list_set_show_thumbnails (b->list, g_settings_get_boolean (shell->settings, "show-thumbnails"));
@@ -1118,8 +1114,8 @@ fm_browser_new (FmShell *shell)
   g_signal_connect (b->list, "long-press", G_CALLBACK (on_long_press), b);
   g_signal_connect (b->list, "selection-changed", G_CALLBACK (on_selection_changed), b);
   gtk_overlay_set_child (GTK_OVERLAY (list_box), GTK_WIDGET (b->list));
-  /* the RefreshProgressBar under the path bar while a folder is being listed */
-  b->loading = fm_progress_new (2.67);
+  /* the line under the path bar while a folder is being listed, or searched */
+  b->loading = fm_progress_new (3);
   gtk_widget_set_valign (b->loading, GTK_ALIGN_START);
   gtk_widget_set_visible (b->loading, FALSE);
   gtk_overlay_add_overlay (GTK_OVERLAY (list_box), b->loading);
@@ -1132,6 +1128,7 @@ void
 fm_browser_free (FmBrowser *b)
 {
   cancel_all (b);
+  g_clear_handle_id (&b->crumbs_idle, g_source_remove);
   if (b->monitor)
     {
       g_signal_handlers_disconnect_by_data (b->monitor, b);

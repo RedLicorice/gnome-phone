@@ -24,7 +24,7 @@ struct _NpContext {
   NpStore   *store;
   GtkWindow *window;
   GtkWidget *snackbar;
-  GtkWidget *root, *list, *scroll;
+  GtkWidget *list, *scroll;
   guint      token;
   void     (*open_cb) (gpointer, const char *id, const char *person);
   gpointer   open_data;
@@ -310,7 +310,7 @@ freq_label (NpContext *self, const char *freq)
 }
 
 static void
-row_clicked (GtkWidget *row, gpointer data)
+row_activated (GtkWidget *row, gpointer data)
 {
   NpContext *self = data;
   const char *id = g_object_get_data (G_OBJECT (row), "np-open");
@@ -319,67 +319,80 @@ row_clicked (GtkWidget *row, gpointer data)
     self->open_cb (self->open_data, id, NULL);
 }
 
+/* a block's badge: what it is, tinted by how often it changes */
+static const char *
+block_icon (Block *block)
+{
+  static const char *const icons[][2] = {
+    { "system", "text-x-generic-symbolic" }, { "tools", "applications-engineering-symbolic" },
+    { "opencode", "utilities-terminal-symbolic" }, { "skills", "application-x-addon-symbolic" },
+    { "state", "document-properties-symbolic" }, { "notebook", "x-office-address-book-symbolic" },
+    { "input", "bookmark-new-symbolic" }, { "message", "user-available-symbolic" }, { "env", "alarm-symbolic" },
+  };
+
+  for (guint i = 0; i < G_N_ELEMENTS (icons); i++)
+    if (!g_strcmp0 (icons[i][0], block->id))
+      return icons[i][1];
+  return "text-x-generic-symbolic";
+}
+
+static const char *
+freq_tint (const char *freq)
+{
+  return !g_strcmp0 (freq, "turn") ? "orange" : !g_strcmp0 (freq, "session") ? "yellow"
+         : !g_strcmp0 (freq, "day") ? "blue" : "green";
+}
+
 static void
-draw_block (NpContext *self, Block *block)
+draw_block (NpContext *self, GtkWidget *group, Block *block)
 {
   g_autofree char *freq = freq_label (self, block->freq);
   g_autofree char *tokens = block->tokens < 0
                             ? g_strdup (np_ui (self->store, "context.unknown_tokens"))
                             : g_strdup_printf (ngettext ("≈ %d token", "≈ %d tokens", block->tokens), block->tokens);
-  g_autofree char *sub = g_strdup_printf ("%s · %s · %s", block->source ? block->source : "", tokens, freq);
-  GtkWidget *row = np_row (block->title, sub, "np-block");
+  gboolean note = block->note && *block->note;
+  g_autofree char *sub = g_strdup_printf ("%s · %s · %s%s%s", block->source ? block->source : "", tokens, freq,
+                                          note ? "\n" : "", note ? block->note : "");
+  GtkWidget *row = neo_row_new (group, block_icon (block), freq_tint (block->freq), block->title, sub);
 
   if (block->open_id)
     {
       g_object_set_data_full (G_OBJECT (row), "np-open", g_strdup (block->open_id), g_free);
-      g_signal_connect (row, "clicked", G_CALLBACK (row_clicked), self);
-    }
-  else
-    gtk_widget_add_css_class (row, "np-block-flat");
-  gtk_box_append (GTK_BOX (self->list), row);
-  if (block->note && *block->note)
-    {
-      GtkWidget *note = np_label (block->note, "np-block-note");
-
-      gtk_box_append (GTK_BOX (self->list), note);
+      neo_row_on_activate (row, row_activated, self);
     }
 }
 
+/* the sum of what could be read, and what costs the provider's cache */
 static void
-cache_line (NpContext *self, GPtrArray *blocks)
+draw_summary (NpContext *self, GtkWidget *group, GPtrArray *blocks)
 {
-  int volatile_at = -1, stable_after = 0, sessions = 0;
+  int volatile_at = -1, stable_after = 0, sessions = 0, sum = 0;
+  g_autofree char *total = NULL, *quiet = NULL, *sub = NULL;
 
   for (guint i = 0; i < blocks->len; i++)
     {
       Block *block = g_ptr_array_index (blocks, i);
 
+      sum += MAX (block->tokens, 0);
+      if (volatile_at >= 0 && !g_strcmp0 (block->freq, "static") && block->tokens > 0)
+        stable_after += block->tokens;
       if (!g_strcmp0 (block->freq, "turn") && volatile_at < 0)
         volatile_at = (int) i;
       if (!g_strcmp0 (block->freq, "session"))
         sessions++;
     }
-  if (volatile_at >= 0)
-    for (guint i = volatile_at + 1; i < blocks->len; i++)
-      {
-        Block *block = g_ptr_array_index (blocks, i);
-
-        if (!g_strcmp0 (block->freq, "static") && block->tokens > 0)
-          stable_after += block->tokens;
-      }
+  total = g_strdup_printf (ngettext ("At least %d token", "At least %d tokens", sum), sum);
+  quiet = sessions ? g_strdup_printf (np_ui (self->store, "context.cache_session"), sessions) : NULL;
+  sub = g_strdup_printf ("%s%s%s", np_ui (self->store, "context.reconstructed_short"), quiet ? "\n" : "",
+                         quiet ? quiet : "");
+  neo_row_new (group, "dialog-information-symbolic", "blue", total, sub);
   if (stable_after >= self->store->conf.cache_min_tokens)
     {
-      g_autofree char *text = g_strdup_printf (np_ui (self->store, "context.cache_warning"), stable_after);
-      GtkWidget *banner = np_label (text, "np-cache-warning");
+      g_autofree char *text = g_strdup_printf (ngettext ("%d stable token comes after a changing block",
+                                                         "%d stable tokens come after a changing block", stable_after),
+                                               stable_after);
 
-      gtk_box_insert_child_after (GTK_BOX (self->list), banner, gtk_widget_get_first_child (self->list));
-    }
-  if (sessions)
-    {
-      g_autofree char *quiet = g_strdup_printf (np_ui (self->store, "context.cache_session"), sessions);
-      GtkWidget *note = np_label (quiet, "np-block-note");
-
-      gtk_box_insert_child_after (GTK_BOX (self->list), note, gtk_widget_get_first_child (self->list));
+      neo_row_new (group, "dialog-warning-symbolic", "red", _ ("The cache misses at every message"), text);
     }
 }
 
@@ -387,40 +400,21 @@ static void
 rebuild (NpContext *self, const char *state_text, JsonObject *state_vars)
 {
   g_autoptr(GPtrArray) blocks = g_ptr_array_new_with_free_func ((GDestroyNotify) block_free);
-  g_autofree char *total = NULL;
-  int sum = 0;
   JsonArray *order = self->store->conf.block_order;
+  GtkWidget *child = NULL, *group = NULL;
 
-  if (self->list)
-    gtk_box_remove (GTK_BOX (self->root), self->list);
-  self->list = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_add_css_class (self->list, "np-context");
-  gtk_widget_set_margin_top (self->list, 8);
-  gtk_widget_set_margin_bottom (self->list, 24);
-  gtk_box_append (GTK_BOX (self->root), self->list);
-
-  gtk_box_append (GTK_BOX (self->list),
-                  np_label (np_ui (self->store, "context.reconstructed"), "np-reconstructed"));
-
+  while ((child = gtk_widget_get_first_child (self->list)))
+    gtk_box_remove (GTK_BOX (self->list), child);
   build_blocks (self, blocks, state_text, state_vars);
 
   /* the order lives in the configuration: the provider's cache prefix runs first block to last */
   if (order && json_array_get_length (order))
     g_ptr_array_sort_with_data (blocks, order_cmp, order);
 
+  draw_summary (self, neo_group_new (self->list, NULL), blocks);
+  group = neo_group_new (self->list, NULL);
   for (guint i = 0; i < blocks->len; i++)
-    {
-      Block *block = g_ptr_array_index (blocks, i);
-
-      draw_block (self, block);
-      if (block->tokens > 0)
-        sum += block->tokens;
-    }
-  cache_line (self, blocks);
-
-  total = g_strdup_printf (np_ui (self->store, "context.total"), sum, self->store->conf.chars_per_token);
-  gtk_box_append (GTK_BOX (self->list), np_label (np_ui (self->store, "context.reconstructed_short"), "np-badge"));
-  gtk_box_append (GTK_BOX (self->list), np_label (total, "np-total"));
+    draw_block (self, group, g_ptr_array_index (blocks, i));
 }
 
 typedef struct {
@@ -441,7 +435,7 @@ state_answered (NpAns *ans, gpointer data)
     }
   if (!ans->ok || !ans->json)
     {
-      neo_dialog_failed (self->root, np_ui (self->store, "context.state_error"), ans->error);
+      neo_dialog_failed (self->scroll, np_ui (self->store, "context.state_error"), ans->error);
       rebuild (self, NULL, NULL);
     }
   else
@@ -470,10 +464,7 @@ np_context_new (NpStore *store, GtkWindow *window, GtkWidget *snackbar)
   self->store = store;
   self->window = window;
   self->snackbar = snackbar;
-  self->root = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  self->list = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_box_append (GTK_BOX (self->root), self->list);
-  self->scroll = np_scroller (self->root);
+  self->scroll = np_column (&self->list);
   return self;
 }
 

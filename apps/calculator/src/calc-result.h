@@ -10,9 +10,9 @@
  * and it starts one itself when it is first laid out, as onLayout does: SHOULD_EVALUATE as the user types,
  * SHOULD_REQUIRE when a result is needed, SHOULD_NOT_EVALUATE while the window drives it.
  *
- * Signals: "long-pressed" () after 400 ms held still on a valid result (the window opens the copy toolbar there);
+ * Signals: "long-pressed" () after 400 ms held still on a valid result (the window opens the copy menu there);
  * "copied" () after calc_result_copy put the result on the clipboard; "scroll-started" () when a drag or fling
- * moves it (the toolbar goes away). */
+ * moves it . */
 #pragma once
 
 #include "evaluator.h"
@@ -68,14 +68,14 @@ char       *calc_result_get_full_copy_text (CalcResult *self);
 void        calc_result_set_color        (CalcResult *self, const GdkRGBA *color);
 GdkRGBA     calc_result_get_color        (CalcResult *self);
 double      calc_result_get_text_size    (CalcResult *self);
-/* the copy toolbar's highlight over the text (highlightResult) */
+/* the copy menu's highlight over the text (highlightResult) */
 void        calc_result_set_highlight    (CalcResult *self, gboolean highlight);
-/* where the text is drawn, in the widget's coordinates (the toolbar's content rect) */
+/* where the text is drawn, in the widget's coordinates (where its menu opens) */
 void        calc_result_get_text_bounds  (CalcResult *self, graphene_rect_t *bounds);
 /* the padding, dp: the window scales the result about its bottom end, less this */
 void        calc_result_get_padding      (CalcResult *self, double *bottom, double *end);
 
-/* the copy toolbar's actions */
+/* the copy menu's actions */
 void        calc_result_memory_store     (CalcResult *self);
 void        calc_result_memory_add       (CalcResult *self);
 void        calc_result_memory_subtract  (CalcResult *self);

@@ -1,6 +1,4 @@
-/* TimerSetup: see timer-setup.h. Measured on still:clock-timer: the time's box 172…908 × 308…651 px (as wide as
- * the pad, a quarter of the height above the FAB row), its digits 51 sp (shrunk from 72 to fit); the pad
- * 172…908 × 651…1632, its keys 233 px circles in 245 px cells, the "1" 36 sp. */
+/* TimerSetup: see timer-setup.h. */
 #include "timer-setup.h"
 
 #include <glib/gi18n.h>
@@ -8,16 +6,14 @@
 #include <neo.h>
 #include <string.h>
 
-#define FAB_ROW         120     /* the view's paddingBottom (fab_container_height) */
 #define TIME_FRACTION   0.25    /* the time between guidelines at the top and a quarter of the height */
 #define TIME_SIZE       72      /* timer_setup_digit_font_size, at most: it shrinks to fit (AutoSizingTextView) */
 #define SUFFIX_SCALE    0.5f    /* h, m and s at half the size (RelativeSizeSpan) */
 #define PAD_MAX_WIDTH   315     /* the pad: 3:4, at most 315 × 420 dp */
 #define PAD_MAX_HEIGHT  420
 #define PAD_MARGIN      16      /* ... with 16 dp under it */
-#define KEY_MARGIN      2       /* Widget.Button.TimerSetupDigit: layout_margin */
-#define DIGIT_SIZE      36      /* ... its text */
-#define DELETE_ICON     40      /* the delete key's iconSize */
+#define KEY_MARGIN      3       /* around a key in its cell */
+#define DELETE_ICON     28
 #define DIGITS          6
 
 /* the keys in the pad's order: 1 to 9, then 00, 0 and delete */
@@ -275,7 +271,7 @@ timer_setup_size_allocate (GtkWidget *widget, int width, int height, int baselin
 {
   TimerSetup *self = TIMER_SETUP (widget);
   int scale = neo_device_scale (widget);
-  double inner = height - FAB_ROW, time_bottom = guideline (inner, TIME_FRACTION, scale);
+  double inner = height - NEO_MAIN_BUTTON_SPACE, time_bottom = guideline (inner, TIME_FRACTION, scale);
   double room = inner - PAD_MARGIN - time_bottom;
   double pad_height = MIN (room, PAD_MAX_HEIGHT), pad_width = pad_height * 3 / 4;
   double pad_x, pad_y, columns[4], rows[5];
@@ -322,24 +318,31 @@ timer_setup_measure (GtkWidget *widget, GtkOrientation orientation, int for_size
   *minimum = *natural = 0;
 }
 
-/* the time centred in its box the way a TextView with its font padding centres it: the baseline 0.39 of the size
- * under the middle (the padding is Roboto's yMax 2163 over yMin -555 of 2048 units) */
+/* the time in the middle of its box, the keys on their discs */
 static void
 timer_setup_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
 {
   TimerSetup *self = TIMER_SETUP (widget);
   GdkRGBA color = neo_color (NEO_ON_SURFACE);
   PangoRectangle extents;
-  double baseline = self->time_box.origin.y + self->time_box.size.height / 2
-                    + self->time_size * (2163 - 555) / 2.0 / 2048;
 
   pango_layout_get_extents (self->time, NULL, &extents);
   gtk_snapshot_save (snapshot);
   gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT (
     self->time_box.origin.x + (self->time_box.size.width - (double) extents.width / PANGO_SCALE) / 2,
-    baseline - (double) pango_layout_get_baseline (self->time) / PANGO_SCALE));
+    self->time_box.origin.y + (self->time_box.size.height - (double) extents.height / PANGO_SCALE) / 2));
   gtk_snapshot_append_layout (snapshot, self->time, &color);
   gtk_snapshot_restore (snapshot);
+  for (int i = 0; i < N_KEYS; i++)
+    {
+      graphene_rect_t bounds;
+      GskRoundedRect disc;
+
+      if (!gtk_widget_compute_bounds (self->keys[i], widget, &bounds))
+        continue;
+      gsk_rounded_rect_init_from_rect (&disc, &bounds, bounds.size.width / 2);
+      neo_toggle_append (snapshot, &disc, FALSE);
+    }
   GTK_WIDGET_CLASS (timer_setup_parent_class)->snapshot (widget, snapshot);
 }
 
@@ -384,15 +387,12 @@ timer_setup_class_init (TimerSetupClass *klass)
 static void
 timer_setup_init (TimerSetup *self)
 {
-  GdkRGBA key_fill = neo_color (NEO_SURFACE_CONTAINER_HIGHEST), delete_fill = neo_color (NEO_TERTIARY_CONTAINER);
-
   self->pointer = -1;
   self->time = gtk_widget_create_pango_layout (GTK_WIDGET (self), NULL);
   self->time_size = TIME_SIZE;
   set_time (self, TIME_SIZE);
 
-  /* round tonal keys in surfaceVariant with the digits in onSurface; delete in tertiaryContainer with ic_backspace
-   * at 40 dp in onTertiaryContainer. The pad is left to right in every language. */
+  /* the pad is left to right in every language */
   gtk_widget_set_direction (GTK_WIDGET (self), GTK_TEXT_DIR_LTR);
   for (int i = 0; i < N_KEYS; i++)
     {
@@ -402,7 +402,6 @@ timer_setup_init (TimerSetup *self)
         {
           child = gtk_image_new_from_icon_name ("clock-backspace-symbolic");
           gtk_image_set_pixel_size (GTK_IMAGE (child), DELETE_ICON);
-          gtk_widget_add_css_class (child, "timer-delete");
         }
       else
         {
@@ -410,11 +409,8 @@ timer_setup_init (TimerSetup *self)
 
           child = gtk_label_new (digit);
           gtk_widget_add_css_class (child, "timer-digit");
-          neo_label_set_font_padding (child, DIGIT_SIZE);
-          gtk_widget_set_valign (child, GTK_ALIGN_CENTER);
         }
       self->keys[i] = neo_pressable_new (child);
-      neo_pressable_set_fill (NEO_PRESSABLE (self->keys[i]), i == KEY_DELETE ? &delete_fill : &key_fill, FALSE);
       g_object_set_data (G_OBJECT (self->keys[i]), "key", GINT_TO_POINTER (i));
       g_signal_connect (self->keys[i], "clicked", G_CALLBACK (on_key), self);
       gtk_widget_set_parent (self->keys[i], GTK_WIDGET (self));

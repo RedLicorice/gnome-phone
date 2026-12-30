@@ -55,19 +55,6 @@ nb_host (const char *url)
   return g_strndup (start, end - start);
 }
 
-char *
-nb_letter (const char *url)
-{
-  g_autofree char *host = nb_host (url);
-
-  if (!*host)
-    return g_strdup ("?");
-  gunichar c = g_unichar_toupper (g_utf8_get_char_validated (host, -1));
-  char buf[8] = {0};
-  g_unichar_to_utf8 (c ? c : '?', buf);
-  return g_strdup (buf);
-}
-
 /* ---- files ---- */
 
 JsonNode *
@@ -320,108 +307,6 @@ nb_store_clear_history (NbStore *store)
   save (store, "history.json");
 }
 
-static gboolean
-contains_fold (const char *hay, const char *needle_lower)
-{
-  g_autofree char *lower = g_utf8_strdown (hay ? hay : "", -1);
-  return strstr (lower, needle_lower) != NULL;
-}
-
-/* the URL without its scheme starts with the text: such a hit goes first */
-static gboolean
-url_starts (const NbEntry *e, const char *t)
-{
-  const char *sep = strstr (e->url, "://");
-  g_autofree char *lower = g_utf8_strdown (sep ? sep + 3 : e->url, -1);
-  return g_str_has_prefix (lower, t);
-}
-
-static const char *suggest_text;
-
-/* g_ptr_array_sort_values () hands the comparison the array's pointers themselves (NbEntry *), not pointers to them
- * as g_ptr_array_sort () does: dereferencing once more read a URL's text as a pointer and crashed at the first
- * keystroke with two hits */
-static int
-by_suggestion (gconstpointer a, gconstpointer b)
-{
-  const NbEntry *x = a, *y = b;
-  int sx = url_starts (x, suggest_text), sy = url_starts (y, suggest_text);
-
-  if (sx != sy)
-    return sy - sx;
-  return y->visits - x->visits;
-}
-
-GPtrArray *
-nb_store_suggest (NbStore *store, const char *text, guint limit)
-{
-  GPtrArray *hits = g_ptr_array_new ();
-  g_autofree char *stripped = g_strstrip (g_strdup (text));
-  g_autofree char *t = g_utf8_strdown (stripped, -1);
-
-  if (!*t)
-    return hits;
-  for (guint i = 0; i < store->history->len; i++) {
-    NbEntry *e = store->history->pdata[i];
-    if (contains_fold (e->url, t) || contains_fold (e->title, t))
-      g_ptr_array_add (hits, e);
-  }
-  suggest_text = t;
-  g_ptr_array_sort_values (hits, by_suggestion);   /* stable, as JS's sort */
-  suggest_text = NULL;
-  if (hits->len > limit)
-    g_ptr_array_set_size (hits, limit);
-  return hits;
-}
-
-static int
-by_visits (gconstpointer a, gconstpointer b)
-{
-  return ((const NbEntry *) b)->visits - ((const NbEntry *) a)->visits;   /* the entries themselves, as above */
-}
-
-GPtrArray *
-nb_store_top_sites (NbStore *store, guint limit)
-{
-  g_autoptr (GPtrArray) sorted = g_ptr_array_copy (store->history, NULL, NULL);
-  g_ptr_array_set_free_func (sorted, NULL);   /* the copy takes the history's free func: it would free the entries */
-  g_autoptr (GHashTable) seen = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, NULL);
-  GPtrArray *out = g_ptr_array_new ();
-
-  g_ptr_array_sort_values (sorted, by_visits);
-  for (guint i = 0; i < sorted->len && out->len < limit; i++) {
-    NbEntry *e = sorted->pdata[i];
-    char *host = nb_host (e->url);
-    if (g_hash_table_contains (seen, host)) {
-      g_free (host);
-      continue;
-    }
-    g_hash_table_add (seen, host);
-    g_ptr_array_add (out, e);
-  }
-  return out;
-}
-
-/* ---- bookmarks ---- */
-
-gboolean
-nb_store_is_bookmarked (NbStore *store, const char *url)
-{
-  return url && find_url (store->bookmarks, url) >= 0;
-}
-
-void
-nb_store_toggle_bookmark (NbStore *store, const char *url, const char *title)
-{
-  int at = find_url (store->bookmarks, url);
-
-  if (at >= 0)
-    g_ptr_array_remove_index (store->bookmarks, at);
-  else
-    g_ptr_array_insert (store->bookmarks, 0, entry_new (url, title, now_s (), 0));
-  save (store, "bookmarks.json");
-}
-
 /* ---- preferences ---- */
 
 gboolean
@@ -453,7 +338,7 @@ nb_store_set_filter_time (NbStore *store, double t)
 /* ---- favourites (Jelly) ---- */
 
 void
-nb_store_add_favorite (NbStore *store, const char *url, const char *title, const char *color)
+nb_store_add_favorite (NbStore *store, const char *url, const char *title)
 {
   int at = find_url (store->bookmarks, url);
 
@@ -461,14 +346,8 @@ nb_store_add_favorite (NbStore *store, const char *url, const char *title, const
     NbEntry *e = store->bookmarks->pdata[at];
     g_free (e->title);
     e->title = g_strdup (title ? title : "");
-    if (color) {
-      g_free (e->color);
-      e->color = g_strdup (color);
-    }
   } else {
-    NbEntry *e = entry_new (url, title, now_s (), 0);
-    e->color = g_strdup (color);
-    g_ptr_array_insert (store->bookmarks, 0, e);
+    g_ptr_array_insert (store->bookmarks, 0, entry_new (url, title, now_s (), 0));
   }
   save (store, "bookmarks.json");
 }

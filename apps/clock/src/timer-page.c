@@ -1,5 +1,4 @@
-/* TimerPage: see timer-page.h. Measured on the reference phone: a card 16 dp in from the sides and 8 dp under the
- * top of the tab. */
+/* TimerPage: see timer-page.h. */
 #include "timer-page.h"
 #include "clock-tab.h"
 #include "elapsed.h"
@@ -11,8 +10,6 @@
 #include <neo.h>
 #include <spongy-gtk.h>
 
-#define CARD_MARGIN  16         /* MaterialCardViewStyle: marginStart and marginEnd */
-#define CARD_GAP     8          /* ... marginTop, and timer_item's marginBottom */
 #define UPDATE_MS    20         /* TimeUpdateRunnable */
 #define CHANGE_MS    400        /* MEDIUM: the slide; each fade takes half of it */
 
@@ -126,13 +123,7 @@ sync_cards (TimerPage *self, GPtrArray *timers, gboolean *added, gboolean *remov
 
       card = g_hash_table_lookup (cards, GUINT_TO_POINTER (id));
       if (!card)
-        {
-          card = timer_card_new (id, FALSE);
-          gtk_widget_set_margin_start (card, CARD_MARGIN);
-          gtk_widget_set_margin_end (card, CARD_MARGIN);
-          gtk_widget_set_margin_top (card, CARD_GAP);
-          gtk_widget_set_margin_bottom (card, CARD_GAP);
-        }
+        card = timer_card_new (id, FALSE);
       gtk_box_append (GTK_BOX (self->list), card);
       g_array_append_val (self->ids, id);
     }
@@ -206,7 +197,7 @@ on_change (NeoAnim *anim, double value, gpointer data)
 static void
 change_view (TimerPage *self, gboolean to_list, gboolean down)
 {
-  int width = gtk_widget_get_width (GTK_WIDGET (self)) - 2 * CARD_MARGIN;
+  int width = gtk_widget_get_width (GTK_WIDGET (self)) - 2 * NEO_CARD_MARGIN;
 
   if (self->on_list == to_list || neo_anim_is_running (self->change))
     return;
@@ -299,7 +290,7 @@ timer_page_get_buttons (ClockTab *tab, ClockButton *buttons)
   if (timer_setup_has_input (TIMER_SETUP (self->setup)))
     buttons[CLOCK_FAB] = (ClockButton) { "clock-pause-play-symbolic", _("Start") };
   if (has_timers (self))
-    buttons[CLOCK_LEFT] = (ClockButton) { "clock-delete-symbolic", _("Cancel") };
+    buttons[CLOCK_LEFT] = (ClockButton) { NULL, _("Cancel") };
 }
 
 /* getFabTargetVisibility: the keypad counts as having a FAB when it has input or there are timers */
@@ -440,6 +431,7 @@ timer_page_init (TimerPage *self)
 
   self->list = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
   gtk_widget_set_valign (self->list, GTK_ALIGN_START);
+  gtk_widget_set_margin_bottom (self->list, NEO_MAIN_BUTTON_SPACE);
   self->scroller = spongy_scroll_view_new ();
   spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (self->scroller), self->list);
   gtk_widget_set_parent (self->scroller, GTK_WIDGET (self));

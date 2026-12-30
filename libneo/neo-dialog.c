@@ -24,6 +24,9 @@ struct _NeoDialog {
   GtkEventController *keys;   /* the window's, while the dialog is up */
   gboolean   closing;
   gboolean   flush;
+  GtkWidget *focus;             /* what had the focus before it, weak: gets it back */
+  NeoDialogAccept accept;       /* may refuse a button's response, or NULL */
+  gpointer accept_data;
 };
 
 G_DEFINE_FINAL_TYPE (NeoDialog, neo_dialog, GTK_TYPE_WIDGET)
@@ -121,6 +124,7 @@ neo_dialog_respond (NeoDialog *self, int response)
     return;
   self->closing = TRUE;
   g_object_ref (self);
+  neo_focus_restore (GTK_WIDGET (self), &self->focus);
   g_signal_emit (self, signals[RESPONSE], 0, response);
   /* popup_exit_material: alpha 1 -> 0 and translateY 0 -> -10 dp over 150 ms, standard_accelerate */
   neo_anim_start_cubic (self->anim, 1, 0, EXIT_MS, 0, 0.3f, 0, 1, 1);
@@ -133,6 +137,7 @@ neo_dialog_present (NeoDialog *self, GtkWidget *parent)
   GtkOverlay *overlay = neo_window_get_overlay (parent);
   GtkRoot *root = NULL;
   g_return_if_fail (overlay != NULL);
+  neo_focus_save (GTK_WIDGET (overlay), &self->focus);
   gtk_overlay_add_overlay (overlay, GTK_WIDGET (self));
   /* the scrim covers the whole window and takes every touch outside the card */
   gtk_overlay_set_measure_overlay (overlay, GTK_WIDGET (self), FALSE);
@@ -175,7 +180,10 @@ on_key (GtkEventControllerKey *keys, guint keyval, guint keycode, GdkModifierTyp
 static void
 on_button (NeoPressable *button, NeoDialog *self)
 {
-  neo_dialog_respond (self, GPOINTER_TO_INT (g_object_get_data (G_OBJECT (button), "neo-response")));
+  int response = GPOINTER_TO_INT (g_object_get_data (G_OBJECT (button), "neo-response"));
+
+  if (!self->accept || response == NEO_RESPONSE_CANCEL || self->accept (self, response, self->accept_data))
+    neo_dialog_respond (self, response);
 }
 
 /* ---- GObject --------------------------------------------------------------------------------------------------- */
@@ -186,6 +194,7 @@ neo_dialog_dispose (GObject *object)
   NeoDialog *self = NEO_DIALOG (object);
   detach_keys (self);
   g_clear_pointer (&self->anim, neo_anim_free);
+  g_clear_weak_pointer (&self->focus);
   g_clear_pointer (&self->card, gtk_widget_unparent);
   G_OBJECT_CLASS (neo_dialog_parent_class)->dispose (object);
 }
@@ -217,7 +226,9 @@ neo_dialog_init (NeoDialog *self)
 
   self->title = gtk_label_new (NULL);
   gtk_label_set_xalign (GTK_LABEL (self->title), 0);
+  /* a file's name is one long word: it breaks, and never widens the card past the window */
   gtk_label_set_wrap (GTK_LABEL (self->title), TRUE);
+  gtk_label_set_wrap_mode (GTK_LABEL (self->title), PANGO_WRAP_WORD_CHAR);
   gtk_widget_add_css_class (self->title, "neo-dialog-title");
   gtk_widget_set_visible (self->title, FALSE);
   gtk_box_append (GTK_BOX (self->card), self->title);
@@ -225,6 +236,7 @@ neo_dialog_init (NeoDialog *self)
   self->message = gtk_label_new (NULL);
   gtk_label_set_xalign (GTK_LABEL (self->message), 0);
   gtk_label_set_wrap (GTK_LABEL (self->message), TRUE);
+  gtk_label_set_wrap_mode (GTK_LABEL (self->message), PANGO_WRAP_WORD_CHAR);
   gtk_widget_add_css_class (self->message, "neo-dialog-message");
   gtk_widget_set_visible (self->message, FALSE);
   gtk_box_append (GTK_BOX (self->card), self->message);
@@ -278,11 +290,25 @@ GtkWidget *
 neo_dialog_add_button (NeoDialog *self, const char *label, int response)
 {
   GtkWidget *button = neo_text_button_new (label);
+  GtkLabel *text = GTK_LABEL (gtk_widget_get_first_child (button));
+
+  /* what a button does is read whole: words over two lines rather than cut, on one while there is room */
+  gtk_label_set_ellipsize (text, PANGO_ELLIPSIZE_NONE);
+  gtk_label_set_wrap (text, TRUE);
+  gtk_label_set_natural_wrap_mode (text, GTK_NATURAL_WRAP_NONE);
+  gtk_label_set_justify (text, GTK_JUSTIFY_CENTER);
   g_object_set_data (G_OBJECT (button), "neo-response", GINT_TO_POINTER (response));
   g_signal_connect (button, "clicked", G_CALLBACK (on_button), self);
   gtk_box_append (GTK_BOX (self->buttons), button);
   gtk_widget_set_visible (self->buttons, TRUE);
   return button;
+}
+
+void
+neo_dialog_set_accept (NeoDialog *self, NeoDialogAccept accept, gpointer data)
+{
+  self->accept = accept;
+  self->accept_data = data;
 }
 
 void

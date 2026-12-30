@@ -6,35 +6,15 @@
 #include "fm-util.h"
 
 #include <glib/gi18n.h>
-#include <spongy-gtk.h>
 
 NeoDialog *
 fm_dialog_new (const char *title, GtkWidget **content)
 {
-  NeoDialog *dialog = neo_dialog_new (NULL);
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  NeoDialog *dialog = neo_dialog_new (title);
 
-  gtk_widget_add_css_class (box, "fm-dialog-content");
-  if (title)
-    {
-      /* abc_alert_dialog_title_material: 18 dp above, 20 sp Medium, 24 dp in */
-      GtkWidget *label = fm_label (title, "fm-dialog-title", 20, FALSE);
-
-      gtk_box_append (GTK_BOX (box), label);
-    }
-  else
-    gtk_widget_add_css_class (box, "untitled");
-  neo_dialog_set_content (dialog, box);
-  *content = box;
+  *content = gtk_box_new (GTK_ORIENTATION_VERTICAL, 14);
+  neo_dialog_set_content (dialog, *content);
   return dialog;
-}
-
-GtkWidget *
-fm_dialog_add_button (NeoDialog *dialog, const char *label, int response)
-{
-  g_autofree char *caps = fm_caps (label);
-
-  return neo_dialog_add_button (dialog, caps, response);
 }
 
 GtkWidget *
@@ -42,8 +22,7 @@ fm_entry_new (const char *text)
 {
   GtkWidget *entry = gtk_entry_new ();
 
-  gtk_widget_add_css_class (entry, "neo-entry");
-  gtk_widget_add_css_class (entry, "fm-entry");
+  gtk_widget_add_css_class (entry, "neo-field");
   if (text)
     gtk_editable_set_text (GTK_EDITABLE (entry), text);
   gtk_widget_set_hexpand (entry, TRUE);
@@ -53,15 +32,9 @@ fm_entry_new (const char *text)
 GtkWidget *
 fm_form_row (const char *label, GtkWidget *field)
 {
-  GtkWidget *row = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *text = fm_label (label, "fm-form-label", 16, TRUE);
+  GtkWidget *row = gtk_box_new (GTK_ORIENTATION_VERTICAL, 4);
 
-  gtk_widget_add_css_class (row, "fm-form-row");
-  /* weight 3 of 10 of the 262 dp the card's padding leaves */
-  gtk_widget_set_size_request (text, 79, -1);
-  gtk_widget_set_valign (text, GTK_ALIGN_CENTER);
-  gtk_widget_set_hexpand (field, TRUE);
-  gtk_box_append (GTK_BOX (row), text);
+  gtk_box_append (GTK_BOX (row), fm_label (label, "neo-row-sub", FALSE));
   gtk_box_append (GTK_BOX (row), field);
   return row;
 }
@@ -69,7 +42,7 @@ fm_form_row (const char *label, GtkWidget *field)
 /* ---- the name field --------------------------------------------------------------------------------------------- */
 
 typedef struct {
-  GtkWidget *entry, *ok;
+  GtkWidget *entry;
   FmTextCheck check;
   FmTextDone done;
   gpointer data;
@@ -82,33 +55,26 @@ text_problem (TextDialog *text)
   return text->check ? text->check (gtk_editable_get_text (GTK_EDITABLE (text->entry)), text->data) : NULL;
 }
 
-/* a bad name turns the field red; why it is bad is told when OK is pressed */
+/* a bad name is in the alarm colour; why it is bad is told when OK is pressed */
 static void
 text_changed (GtkEditable *entry, TextDialog *text)
 {
   if (text_problem (text))
-    gtk_widget_add_css_class (text->entry, "fm-field-invalid");
+    gtk_widget_add_css_class (text->entry, "neo-danger");
   else
-    gtk_widget_remove_css_class (text->entry, "fm-field-invalid");
+    gtk_widget_remove_css_class (text->entry, "neo-danger");
 }
 
 /* OK takes only a good name; for a bad one a popup says why and the dialog stays */
-static void
-text_ok (NeoDialog *dialog)
+static gboolean
+accept_text (NeoDialog *dialog, int response, gpointer data)
 {
-  TextDialog *text = g_object_get_data (G_OBJECT (dialog), "fm-text");
-  const char *problem = text_problem (text);
+  TextDialog *text = data;
+  const char *problem = response == NEO_RESPONSE_OK ? text_problem (text) : NULL;
 
   if (problem)
     neo_dialog_alert (text->entry, problem, NULL);
-  else
-    neo_dialog_respond (dialog, NEO_RESPONSE_OK);
-}
-
-static void
-on_text_ok (NeoPressable *button, NeoDialog *dialog)
-{
-  text_ok (dialog);
+  return !problem;
 }
 
 static void
@@ -122,7 +88,8 @@ on_text_response (NeoDialog *dialog, int response, TextDialog *text)
 static void
 on_text_activate (GtkEntry *entry, NeoDialog *dialog)
 {
-  text_ok (dialog);
+  if (accept_text (dialog, NEO_RESPONSE_OK, g_object_get_data (G_OBJECT (dialog), "fm-text")))
+    neo_dialog_respond (dialog, NEO_RESPONSE_OK);
 }
 
 static gboolean
@@ -139,8 +106,7 @@ void
 fm_text_dialog (GtkWidget *parent, const char *title, const char *value, int select_end, FmTextCheck check,
                 FmTextDone done, gpointer data)
 {
-  GtkWidget *content;
-  NeoDialog *dialog = fm_dialog_new (title, &content);
+  NeoDialog *dialog = neo_dialog_new (title);
   TextDialog *text = g_new0 (TextDialog, 1);
 
   text->check = check;
@@ -148,12 +114,10 @@ fm_text_dialog (GtkWidget *parent, const char *title, const char *value, int sel
   text->data = data;
   text->select_end = select_end;
   text->entry = fm_entry_new (value);
-  gtk_widget_add_css_class (text->entry, "fm-name-entry");
-  gtk_box_append (GTK_BOX (content), text->entry);
-  fm_dialog_add_button (dialog, _("Cancel"), NEO_RESPONSE_CANCEL);
-  text->ok = fm_dialog_add_button (dialog, _("OK"), NEO_RESPONSE_OK);
-  g_signal_handlers_disconnect_matched (text->ok, G_SIGNAL_MATCH_DATA, 0, 0, NULL, NULL, dialog);
-  g_signal_connect (text->ok, "clicked", G_CALLBACK (on_text_ok), dialog);
+  neo_dialog_set_content (dialog, text->entry);
+  neo_dialog_add_button (dialog, _("Cancel"), NEO_RESPONSE_CANCEL);
+  neo_dialog_add_button (dialog, _("OK"), NEO_RESPONSE_OK);
+  neo_dialog_set_accept (dialog, accept_text, text);
   g_object_set_data_full (G_OBJECT (dialog), "fm-text", text, g_free);
   g_signal_connect (text->entry, "changed", G_CALLBACK (text_changed), text);
   g_signal_connect (text->entry, "activate", G_CALLBACK (on_text_activate), dialog);
@@ -178,17 +142,17 @@ on_confirm_response (NeoDialog *dialog, int response, Confirm *confirm)
 }
 
 void
-fm_confirm_dialog (GtkWidget *parent, const char *title, const char *message, FmConfirmDone done, gpointer data)
+fm_confirm_dialog (GtkWidget *parent, const char *title, const char *message, const char *yes, FmConfirmDone done,
+                   gpointer data)
 {
-  GtkWidget *content;
-  NeoDialog *dialog = fm_dialog_new (title, &content);
+  NeoDialog *dialog = neo_dialog_new (title);
   Confirm *confirm = g_new0 (Confirm, 1);
 
   confirm->done = done;
   confirm->data = data;
-  gtk_box_append (GTK_BOX (content), fm_label (message, "fm-dialog-message", 16, TRUE));
-  fm_dialog_add_button (dialog, _("Cancel"), NEO_RESPONSE_CANCEL);
-  fm_dialog_add_button (dialog, _("OK"), NEO_RESPONSE_OK);
+  neo_dialog_set_message (dialog, message);
+  neo_dialog_add_button (dialog, _("Cancel"), NEO_RESPONSE_CANCEL);
+  neo_dialog_add_button (dialog, yes, NEO_RESPONSE_OK);
   g_object_set_data_full (G_OBJECT (dialog), "fm-confirm", confirm, g_free);
   g_signal_connect (dialog, "response", G_CALLBACK (on_confirm_response), confirm);
   neo_dialog_present (dialog, parent);
@@ -203,7 +167,7 @@ typedef struct {
 } ListDialog;
 
 static void
-on_list_row (NeoPressable *row, NeoDialog *dialog)
+on_list_row (GtkWidget *row, gpointer dialog)
 {
   ListDialog *list = g_object_get_data (G_OBJECT (dialog), "fm-list");
 
@@ -221,48 +185,28 @@ void
 fm_list_dialog (GtkWidget *parent, const char *title, const FmListRow *rows, int n_rows, FmChosen chosen,
                 gpointer data)
 {
-  GtkWidget *content;
-  NeoDialog *dialog = fm_dialog_new (title, &content);
+  NeoDialog *dialog = neo_dialog_new (title);
+  GtkWidget *group = neo_dialog_add_list (dialog);
   ListDialog *list = g_new0 (ListDialog, 1);
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *scroll = spongy_scroll_view_new ();
-  GdkRGBA ripple = fm_rgba (FM_C_RIPPLE_CARD);
 
   list->chosen = chosen;
   list->data = data;
   list->index = -1;
-  gtk_widget_add_css_class (content, "fm-list-dialog");
   for (int i = 0; i < n_rows; i++)
     {
-      GtkWidget *line = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-      GtkWidget *icon;
-      GtkWidget *label = fm_label (rows[i].label, "fm-list-dialog-text", 16, FALSE);
-      GtkWidget *row;
+      GtkWidget *row = neo_row_new (group, fm_glyph_icon (rows[i].glyph), fm_glyph_tint (rows[i].glyph), rows[i].label,
+                                    NULL);
 
       if (rows[i].icon)
         {
-          icon = gtk_image_new_from_gicon (rows[i].icon);
-          gtk_image_set_pixel_size (GTK_IMAGE (icon), 32);
+          GtkWidget *icon = gtk_image_new_from_gicon (rows[i].icon);
+
+          gtk_image_set_pixel_size (GTK_IMAGE (icon), 40);
+          neo_row_set_leading (row, icon);
         }
-      else
-        icon = fm_icon_new (rows[i].glyph, 32);
-      gtk_widget_add_css_class (icon, "fm-list-dialog-icon");
-      gtk_widget_set_valign (icon, GTK_ALIGN_CENTER);
-      gtk_widget_set_valign (label, GTK_ALIGN_CENTER);
-      gtk_widget_set_hexpand (label, TRUE);
-      gtk_box_append (GTK_BOX (line), icon);
-      gtk_box_append (GTK_BOX (line), label);
-      row = neo_pressable_new (line);
-      gtk_widget_add_css_class (row, "fm-list-dialog-row");
-      neo_pressable_set_ripple (NEO_PRESSABLE (row), NEO_RIPPLE_BOUNDED, 0);
-      neo_pressable_set_ripple_color (NEO_PRESSABLE (row), &ripple);
       g_object_set_data (G_OBJECT (row), "fm-index", GINT_TO_POINTER (i));
-      g_signal_connect (row, "clicked", G_CALLBACK (on_list_row), dialog);
-      gtk_box_append (GTK_BOX (box), row);
+      neo_row_on_activate (row, on_list_row, dialog);
     }
-  spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (scroll), box);
-  gtk_widget_set_vexpand (scroll, TRUE);
-  gtk_box_append (GTK_BOX (content), scroll);
   g_object_set_data_full (G_OBJECT (dialog), "fm-list", list, g_free);
   g_signal_connect (dialog, "response", G_CALLBACK (on_list_response), list);
   neo_dialog_present (dialog, parent);
@@ -342,16 +286,11 @@ count_items (GPtrArray *items, GtkWidget *owner, Counted counted, gpointer data)
 
 /* ---- Properties --------------------------------------------------------------------------------------------------- */
 
+/* what it is, and its value under it (returned) */
 static GtkWidget *
-property_row (GtkWidget *content, const char *label, const char *value)
+property_row (GtkWidget *list, const char *label, const char *value)
 {
-  GtkWidget *text = fm_label (value, "fm-property-value", 14, TRUE);
-
-  gtk_box_append (GTK_BOX (content), fm_form_row (label, text));
-  gtk_widget_remove_css_class (gtk_widget_get_prev_sibling (text), "fm-form-label");
-  gtk_widget_add_css_class (gtk_widget_get_prev_sibling (text), "fm-property-label");
-  neo_label_set_font_padding (gtk_widget_get_prev_sibling (text), 14);
-  return text;
+  return neo_row_get_sub (neo_row_new (list, NULL, NULL, label, value));
 }
 
 typedef struct {
@@ -381,8 +320,8 @@ on_properties_counted (const FmCount *count, gpointer data)
 void
 fm_properties_dialog (GtkWidget *parent, GPtrArray *items)
 {
-  GtkWidget *content;
-  NeoDialog *dialog = fm_dialog_new (_("Properties"), &content);
+  NeoDialog *dialog = neo_dialog_new (_("Properties"));
+  GtkWidget *content = neo_dialog_add_list (dialog);
   Properties *properties = g_new0 (Properties, 1);
   FmItem *first = items->pdata[0];
   guint folders = 0;
@@ -394,7 +333,6 @@ fm_properties_dialog (GtkWidget *parent, GPtrArray *items)
         folders++;
         any_folder = TRUE;
       }
-  gtk_widget_add_css_class (content, "fm-properties");
   if (items->len == 1)
     {
       g_autofree char *type = NULL;
@@ -441,7 +379,7 @@ fm_properties_dialog (GtkWidget *parent, GPtrArray *items)
     }
   if (properties->contents)
     g_object_set_data (G_OBJECT (properties->contents), "fm-top", GUINT_TO_POINTER (folders));
-  fm_dialog_add_button (dialog, _("OK"), NEO_RESPONSE_OK);
+  neo_dialog_add_button (dialog, _("OK"), NEO_RESPONSE_OK);
   g_object_set_data_full (G_OBJECT (dialog), "fm-properties", properties, g_free);
   if (properties->size)
     count_items (items, GTK_WIDGET (dialog), on_properties_counted, properties);
@@ -452,8 +390,7 @@ fm_properties_dialog (GtkWidget *parent, GPtrArray *items)
 
 typedef struct {
   GSettings *settings;
-  GtkWidget *types[2];          /* List, Grid */
-  GtkWidget *sorts[FM_SORT_TYPE_DOWN + 1];
+  GtkWidget *type, *sort;       /* the choices: List, Grid; the orders from FM_SORT_NAME_UP on */
   GtkWidget *hidden, *thumbnails;
 } View;
 
@@ -467,102 +404,41 @@ view_free (gpointer data)
 }
 
 static void
-on_sort_toggled (GtkWidget *check, GParamSpec *pspec, View *view)
-{
-  if (!fm_check_get_active (check))
-    return;
-  for (int i = FM_SORT_NAME_UP; i <= FM_SORT_TYPE_DOWN; i++)
-    if (view->sorts[i] && fm_check_row_get_check (view->sorts[i]) != check)
-      fm_check_set_active (fm_check_row_get_check (view->sorts[i]), FALSE);
-}
-
-static void
-on_type_toggled (GtkWidget *check, GParamSpec *pspec, View *view)
-{
-  if (!fm_check_get_active (check))
-    return;
-  for (guint i = 0; i < G_N_ELEMENTS (view->types); i++)
-    if (fm_check_row_get_check (view->types[i]) != check)
-      fm_check_set_active (fm_check_row_get_check (view->types[i]), FALSE);
-}
-
-/* a radio row with the theme's view-list or view-grid glyph between the radio and the label (preference_view_type) */
-static GtkWidget *
-view_type_row (const char *label, const char *icon_name, const char *description, gboolean active)
-{
-  GtkWidget *row = fm_check_row (label, TRUE, active);
-  GtkWidget *image = gtk_image_new_from_icon_name (icon_name);
-
-  gtk_image_set_pixel_size (GTK_IMAGE (image), 20);
-  gtk_widget_add_css_class (image, "fm-view-type-icon");
-  gtk_widget_set_valign (image, GTK_ALIGN_CENTER);
-  gtk_box_insert_child_after (GTK_BOX (neo_pressable_get_child (NEO_PRESSABLE (row))), image,
-                              fm_check_row_get_check (row));
-  gtk_accessible_update_property (GTK_ACCESSIBLE (row), GTK_ACCESSIBLE_PROPERTY_LABEL, description, -1);
-  return row;
-}
-
-static void
 on_view_response (NeoDialog *dialog, int response, View *view)
 {
   if (response != NEO_RESPONSE_OK)
     return;
-  g_settings_set_string (view->settings, "view-type",
-                         fm_check_get_active (fm_check_row_get_check (view->types[1])) ? "grid" : "list");
-  for (int i = FM_SORT_NAME_UP; i <= FM_SORT_TYPE_DOWN; i++)
-    if (fm_check_get_active (fm_check_row_get_check (view->sorts[i])))
-      g_settings_set_string (view->settings, "sort-order", fm_sort_to_string (i));
-  g_settings_set_boolean (view->settings, "show-hidden", fm_check_get_active (fm_check_row_get_check (view->hidden)));
-  g_settings_set_boolean (view->settings, "show-thumbnails",
-                          fm_check_get_active (fm_check_row_get_check (view->thumbnails)));
+  g_settings_set_string (view->settings, "view-type", fm_choice_get (view->type) == 1 ? "grid" : "list");
+  g_settings_set_string (view->settings, "sort-order",
+                         fm_sort_to_string (FM_SORT_NAME_UP + fm_choice_get (view->sort)));
+  g_settings_set_boolean (view->settings, "show-hidden", gtk_switch_get_active (GTK_SWITCH (view->hidden)));
+  g_settings_set_boolean (view->settings, "show-thumbnails", gtk_switch_get_active (GTK_SWITCH (view->thumbnails)));
 }
 
 void
 fm_view_dialog (GtkWidget *parent, GSettings *settings)
 {
-  static const char *const names[] = {
-    NULL, N_("Name ▲"), N_("Name ▼"), N_("Size ▲"), N_("Size ▼"), N_("Date ▲"), N_("Date ▼"), N_("Type ▲"),
-    N_("Type ▼"),
-  };
+  const char *types[] = { _("List"), _("Grid") };
+  const char *orders[] = { _("Name ▲"), _("Name ▼"), _("Size ▲"), _("Size ▼"), _("Date ▲"), _("Date ▼"), _("Type ▲"),
+                           _("Type ▼") };
   GtkWidget *content;
   NeoDialog *dialog = fm_dialog_new (_("View"), &content);
   View *view = g_new0 (View, 1);
-  GtkWidget *grid = gtk_grid_new (), *types = gtk_grid_new ();
   g_autofree char *current = g_settings_get_string (settings, "sort-order");
   g_autofree char *type = g_settings_get_string (settings, "view-type");
-  gboolean tiles = !g_strcmp0 (type, "grid");
-  FmSort sort = fm_sort_from_string (current);
 
   view->settings = g_object_ref (settings);
-  /* File Manager+'s view_type: the radios side by side, each with its glyph */
-  view->types[0] = view_type_row (_("List"), "view-list-symbolic", _("List view"), !tiles);
-  view->types[1] = view_type_row (_("Grid"), "view-grid-symbolic", _("Grid view"), tiles);
-  gtk_grid_set_column_homogeneous (GTK_GRID (types), TRUE);
-  for (guint i = 0; i < G_N_ELEMENTS (view->types); i++)
-    {
-      g_signal_connect (fm_check_row_get_check (view->types[i]), "notify::active", G_CALLBACK (on_type_toggled),
-                        view);
-      gtk_grid_attach (GTK_GRID (types), view->types[i], (int) i, 0, 1, 1);
-    }
-  gtk_widget_add_css_class (types, "fm-view-types");
-  gtk_box_append (GTK_BOX (content), types);
-  gtk_box_append (GTK_BOX (content), fm_label (_("Sort By"), "fm-dialog-subtitle", 14, FALSE));
-  gtk_grid_set_column_homogeneous (GTK_GRID (grid), TRUE);
-  for (int i = FM_SORT_NAME_UP; i <= FM_SORT_TYPE_DOWN; i++)
-    {
-      view->sorts[i] = fm_check_row (_(names[i]), TRUE, i == (int) sort);
-      g_signal_connect (fm_check_row_get_check (view->sorts[i]), "notify::active", G_CALLBACK (on_sort_toggled),
-                        view);
-      gtk_grid_attach (GTK_GRID (grid), view->sorts[i], (i - 1) % 2, (i - 1) / 2, 1, 1);
-    }
-  gtk_box_append (GTK_BOX (content), grid);
-  view->hidden = fm_check_row (_("Show hidden files"), FALSE, g_settings_get_boolean (settings, "show-hidden"));
-  view->thumbnails = fm_check_row (_("Show thumbnails"), FALSE, g_settings_get_boolean (settings, "show-thumbnails"));
-  gtk_widget_add_css_class (view->hidden, "fm-view-first-check");
-  gtk_box_append (GTK_BOX (content), view->hidden);
-  gtk_box_append (GTK_BOX (content), view->thumbnails);
-  fm_dialog_add_button (dialog, _("Cancel"), NEO_RESPONSE_CANCEL);
-  fm_dialog_add_button (dialog, _("OK"), NEO_RESPONSE_OK);
+  view->type = fm_choice_new (types, G_N_ELEMENTS (types), 2, !g_strcmp0 (type, "grid"));
+  view->sort = fm_choice_new (orders, G_N_ELEMENTS (orders), 2, (int) fm_sort_from_string (current) - FM_SORT_NAME_UP);
+  gtk_box_append (GTK_BOX (content), view->type);
+  gtk_box_append (GTK_BOX (content), fm_form_row (_("Sort by"), view->sort));
+  gtk_box_append (GTK_BOX (content), fm_switch_row (_("Show hidden files"),
+                                                    g_settings_get_boolean (settings, "show-hidden"), &view->hidden));
+  gtk_box_append (GTK_BOX (content), fm_switch_row (_("Show thumbnails"),
+                                                    g_settings_get_boolean (settings, "show-thumbnails"),
+                                                    &view->thumbnails));
+  neo_dialog_add_button (dialog, _("Cancel"), NEO_RESPONSE_CANCEL);
+  neo_dialog_add_button (dialog, _("OK"), NEO_RESPONSE_OK);
   g_object_set_data_full (G_OBJECT (dialog), "fm-view", view, view_free);
   g_signal_connect (dialog, "response", G_CALLBACK (on_view_response), view);
   neo_dialog_present (dialog, parent);
@@ -572,7 +448,8 @@ fm_view_dialog (GtkWidget *parent, GSettings *settings)
 
 typedef struct {
   GPtrArray *items;
-  GtkWidget *message, *count, *permanent;
+  GtkWidget *message, *count;
+  GtkWidget *permanent;         /* the switch, or NULL: there is no Recycle Bin for them */
   FmDeleteDone done;
   gpointer data;
 } Delete;
@@ -589,7 +466,7 @@ delete_free (gpointer data)
 static void
 delete_message (Delete *del)
 {
-  gboolean permanently = !del->permanent || fm_check_get_active (fm_check_row_get_check (del->permanent));
+  gboolean permanently = !del->permanent || gtk_switch_get_active (GTK_SWITCH (del->permanent));
   g_autofree char *text = NULL;
 
   if (del->items->len == 1)
@@ -608,7 +485,7 @@ delete_message (Delete *del)
 }
 
 static void
-on_permanent_toggled (GtkWidget *check, GParamSpec *pspec, Delete *del)
+on_permanent_toggled (GtkSwitch *permanent, GParamSpec *pspec, Delete *del)
 {
   delete_message (del);
 }
@@ -627,7 +504,7 @@ on_delete_counted (const FmCount *count, gpointer data)
 static void
 on_delete_response (NeoDialog *dialog, int response, Delete *del)
 {
-  gboolean permanently = !del->permanent || fm_check_get_active (fm_check_row_get_check (del->permanent));
+  gboolean permanently = !del->permanent || gtk_switch_get_active (GTK_SWITCH (del->permanent));
 
   del->done (response == NEO_RESPONSE_OK, permanently, del->data);
 }
@@ -643,22 +520,19 @@ fm_delete_dialog (GtkWidget *parent, GPtrArray *items, gboolean can_trash, gbool
   del->items = g_ptr_array_ref (items);
   del->done = done;
   del->data = data;
-  del->message = fm_label (NULL, "fm-dialog-message", 16, TRUE);
-  del->count = fm_label (NULL, "fm-dialog-count", 14, TRUE);
+  del->message = fm_label (NULL, "neo-dialog-message", TRUE);
+  del->count = fm_label (NULL, "neo-row-sub", TRUE);
   gtk_widget_set_visible (del->count, FALSE);
   gtk_box_append (GTK_BOX (content), del->message);
   gtk_box_append (GTK_BOX (content), del->count);
   if (can_trash)
     {
-      del->permanent = fm_check_row (_("Permanently delete"), FALSE, !use_trash);
-      gtk_widget_add_css_class (del->permanent, "fm-delete-check");
-      g_signal_connect (fm_check_row_get_check (del->permanent), "notify::active",
-                        G_CALLBACK (on_permanent_toggled), del);
-      gtk_box_append (GTK_BOX (content), del->permanent);
+      gtk_box_append (GTK_BOX (content), fm_switch_row (_("Permanently delete"), !use_trash, &del->permanent));
+      g_signal_connect (del->permanent, "notify::active", G_CALLBACK (on_permanent_toggled), del);
     }
   delete_message (del);
-  fm_dialog_add_button (dialog, _("Cancel"), NEO_RESPONSE_CANCEL);
-  fm_dialog_add_button (dialog, _("OK"), NEO_RESPONSE_OK);
+  neo_dialog_add_button (dialog, _("Cancel"), NEO_RESPONSE_CANCEL);
+  neo_dialog_add_button (dialog, _("Delete"), NEO_RESPONSE_OK);
   g_object_set_data_full (G_OBJECT (dialog), "fm-delete", del, delete_free);
   g_signal_connect (dialog, "response", G_CALLBACK (on_delete_response), del);
   count_items (items, GTK_WIDGET (dialog), on_delete_counted, del);

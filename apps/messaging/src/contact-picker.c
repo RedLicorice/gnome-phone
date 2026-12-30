@@ -1,24 +1,14 @@
 /* The contact picker (contact-picker.h). */
 #include "contact-picker.h"
-#include "msg-action-bar.h"
 #include "msg-avatar.h"
-#include "msg-image.h"
+#include "msg-ui.h"
 #include "phone-number.h"
 
 #include <glib/gi18n.h>
 #include <neo.h>
 #include <spongy-gtk.h>
 
-/* contact_list_item_view.xml, dimens.xml */
-#define ROW_PAD_VERTICAL 8
-#define ROW_PAD_START 16
-#define HEADER_WIDTH 56         /* the alphabet header's column (All contacts) */
-#define AVATAR 42
-#define TEXT_PAD_START 12
-#define TEXT_PAD_END 24
-#define NAME_PAD_BOTTOM 4
-#define LABEL_PAD_START 12
-#define TAB_HEIGHT 56
+#define LETTERS 44              /* the section letters' column, beside the card, as in Contacts */
 #define FREQUENTS 20            /* how many Frequents shows */
 
 struct _ContactPicker {
@@ -26,9 +16,9 @@ struct _ContactPicker {
   SmsClient *client;
   Contacts *contacts;
 
-  GtkWidget *box, *bar, *field, *dialpad_action, *clear_action;
-  GtkWidget *tabs, *tab_labels[2], *underlines[2];
-  GtkWidget *pages, *frequents, *frequents_empty, *all, *results, *results_page;
+  GtkWidget *box, *field, *dialpad_action;
+  GtkWidget *tabs, *pages;
+  GtkWidget *frequents, *frequents_empty, *all, *all_empty, *results, *results_empty;
   guint tab;
   gboolean phone_input;
 };
@@ -66,29 +56,24 @@ text_label (const char *text, const char *css_class)
   return label;
 }
 
-/* one of a contact's numbers: with the avatar and the name on its first, only the number on the others. @letter:
- * the All contacts list's header column, the letter shown on a letter's first contact ("" for the others), or NULL
- * for a list without the column. @contact NULL: a typed number, the avatar and the number only */
-static GtkWidget *
-make_row (ContactPicker *self, const Contact *contact, const char *number, const char *label, gboolean first,
-          const char *letter)
+/* adds one of a contact's numbers to @list, a slice of its card: with the avatar and the name on the contact's @first,
+ * only the number on the others. @letter: the All contacts list's column beside the card, the letter shown on a letter's
+ * first contact ("" for the others), or NULL for a list without the column. @contact NULL: a typed number, the avatar and
+ * the number only */
+static void
+add_row (ContactPicker *self, GtkWidget *list, const Contact *contact, const char *number, const char *label,
+         gboolean first, const char *letter)
 {
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *avatar = msg_avatar_new (AVATAR);
-  GtkWidget *column = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  GtkWidget *before = gtk_widget_get_last_child (list);
   GtkWidget *line = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
+  GtkWidget *slice = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 18);
+  GtkWidget *avatar = msg_avatar_new (MSG_AVATAR_ROW);
+  GtkWidget *column = gtk_box_new (GTK_ORIENTATION_VERTICAL, 2);
   g_autofree char *formatted = phone_number_format (number, country (self));
-  GtkWidget *detail, *row;
+  g_autofree char *detail = label ? g_strdup_printf ("%s  %s", label, formatted) : g_strdup (formatted);
+  GtkWidget *row;
 
-  if (letter)
-    {
-      GtkWidget *header = gtk_label_new (letter);
-
-      gtk_widget_set_size_request (header, HEADER_WIDTH, -1);
-      gtk_widget_set_valign (header, GTK_ALIGN_CENTER);
-      gtk_widget_add_css_class (header, "msg-picker-letter");
-      gtk_box_append (GTK_BOX (box), header);
-    }
   if (contact)
     msg_avatar_set_person (MSG_AVATAR (avatar), contact->name_primary, contact->uid, contact->photo);
   else
@@ -97,41 +82,48 @@ make_row (ContactPicker *self, const Contact *contact, const char *number, const
   gtk_widget_set_opacity (avatar, first ? 1 : 0);
   gtk_widget_set_valign (avatar, GTK_ALIGN_CENTER);
   gtk_box_append (GTK_BOX (box), avatar);
-
-  if (contact && first)
-    {
-      GtkWidget *name = text_label (contact->name, "msg-picker-name");
-
-      gtk_widget_set_margin_bottom (name, NAME_PAD_BOTTOM);
-      gtk_box_append (GTK_BOX (column), name);
-    }
-  /* contact_details takes the width (layout_weight 1), so the type sits at the row's end */
-  detail = text_label (formatted, "msg-picker-number");
-  gtk_widget_set_hexpand (detail, TRUE);
-  gtk_box_append (GTK_BOX (line), detail);
-  if (label)
-    {
-      GtkWidget *type = text_label (label, "msg-picker-type");
-
-      gtk_widget_set_margin_start (type, LABEL_PAD_START);
-      gtk_box_append (GTK_BOX (line), type);
-    }
-  gtk_box_append (GTK_BOX (column), line);
+  if (first)
+    gtk_box_append (GTK_BOX (column), text_label (contact ? contact->name : formatted, "neo-row-title"));
+  if (contact)
+    gtk_box_append (GTK_BOX (column), text_label (detail, "neo-row-sub"));
   gtk_widget_set_valign (column, GTK_ALIGN_CENTER);
   gtk_widget_set_hexpand (column, TRUE);
-  gtk_widget_set_margin_start (column, TEXT_PAD_START);
-  gtk_widget_set_margin_end (column, TEXT_PAD_END);
   gtk_box_append (GTK_BOX (box), column);
-  gtk_widget_set_margin_start (box, ROW_PAD_START);
-  gtk_widget_set_margin_top (box, ROW_PAD_VERTICAL);
-  gtk_widget_set_margin_bottom (box, ROW_PAD_VERTICAL);
-
+  gtk_widget_add_css_class (box, "neo-row");
   row = neo_pressable_new (box);
   g_object_set_data_full (G_OBJECT (row), "number", g_strdup (number), g_free);
   gtk_accessible_update_property (GTK_ACCESSIBLE (row), GTK_ACCESSIBLE_PROPERTY_LABEL,
                                   contact ? contact->name : formatted, -1);
   g_signal_connect (row, "clicked", G_CALLBACK (on_row_clicked), self);
-  return row;
+
+  /* the card's top on the first slice, its foot on the last one so far */
+  gtk_widget_add_css_class (slice, "neo-li");
+  gtk_widget_add_css_class (slice, "neo-li-last");
+  gtk_widget_set_overflow (slice, GTK_OVERFLOW_HIDDEN);
+  if (before)
+    {
+      gtk_widget_remove_css_class (gtk_widget_get_last_child (before), "neo-li-last");
+      gtk_box_append (GTK_BOX (slice), gtk_separator_new (GTK_ORIENTATION_HORIZONTAL));
+    }
+  else
+    gtk_widget_add_css_class (slice, "neo-li-first");
+  gtk_box_append (GTK_BOX (slice), row);
+  gtk_widget_set_hexpand (slice, TRUE);
+  if (letter)
+    {
+      GtkWidget *header = gtk_label_new (letter);
+
+      gtk_widget_set_size_request (header, LETTERS, -1);
+      gtk_widget_add_css_class (header, "neo-accent");
+      gtk_widget_add_css_class (header, "msg-letter");
+      gtk_box_append (GTK_BOX (line), header);
+    }
+  else
+    gtk_widget_set_margin_start (slice, NEO_CARD_MARGIN);
+  gtk_widget_set_margin_end (slice, NEO_CARD_MARGIN);
+  gtk_box_append (GTK_BOX (line), slice);
+  g_object_set_data (G_OBJECT (line), "row", row);
+  gtk_box_append (GTK_BOX (list), line);
 }
 
 static void
@@ -161,8 +153,7 @@ append_contact (ContactPicker *self, GtkWidget *list, const Contact *contact, co
           if (!strstr (digits, only_matching))
             continue;
         }
-      gtk_box_append (GTK_BOX (list), make_row (self, contact, number->number, number->label, first,
-                                                letter ? (first ? letter : "") : NULL));
+      add_row (self, list, contact, number->number, number->label, first, letter ? (first ? letter : "") : NULL);
       first = FALSE;
     }
 }
@@ -200,6 +191,7 @@ fill_all (ContactPicker *self)
       g_free (previous);
       previous = g_steal_pointer (&letter);
     }
+  gtk_widget_set_visible (self->all_empty, !gtk_widget_get_first_child (self->all));
 }
 
 /* the contacts written with most (Bugle's are the contacts provider's "frequently contacted"; here the messages say
@@ -218,9 +210,8 @@ fill_frequents (ContactPicker *self)
 
       if (!contact)
         continue;
-      gtk_box_append (GTK_BOX (self->frequents),
-                      make_row (self, contact, frequent[i], contact_number_label (contact, frequent[i], country (self)),
-                                TRUE, NULL));
+      add_row (self, self->frequents, contact, frequent[i],
+               contact_number_label (contact, frequent[i], country (self)), TRUE, NULL);
       shown++;
     }
   gtk_widget_set_visible (self->frequents_empty, shown == 0);
@@ -290,7 +281,7 @@ fill_results (ContactPicker *self, const char *query)
   clear (self->results);
   /* the number typed, picked as it is */
   if (numeric)
-    gtk_box_append (GTK_BOX (self->results), make_row (self, NULL, digits, NULL, TRUE, NULL));
+    add_row (self, self->results, NULL, digits, NULL, TRUE, NULL);
   for (guint i = 0; contacts && i < contacts->len; i++)
     {
       const Contact *contact = contacts->pdata[i];
@@ -300,85 +291,41 @@ fill_results (ContactPicker *self, const char *query)
       else if (numeric)
         append_contact (self, self->results, contact, NULL, digits);
     }
+  gtk_widget_set_visible (self->results_empty, !gtk_widget_get_first_child (self->results));
 }
 
-/* --- the tabs (§3.2) */
+/* --- the two lists (§3.2): Frequents and All contacts, a chip each */
 
 static void
-select_tab (ContactPicker *self, guint tab)
-{
-  self->tab = tab;
-  for (guint i = 0; i < 2; i++)
-    {
-      if (i == tab)
-        gtk_widget_add_css_class (self->tab_labels[i], "selected");
-      else
-        gtk_widget_remove_css_class (self->tab_labels[i], "selected");
-      gtk_widget_set_visible (self->underlines[i], i == tab);
-    }
-  gtk_stack_set_visible_child_name (GTK_STACK (self->pages), tab == 0 ? "frequents" : "all");
-}
-
-static void
-on_tab_clicked (GtkWidget *tab, gpointer data)
+on_tab_toggled (GtkToggleButton *chip, gpointer data)
 {
   ContactPicker *self = data;
 
-  select_tab (self, GPOINTER_TO_UINT (g_object_get_data (G_OBJECT (tab), "tab")));
+  if (!gtk_toggle_button_get_active (chip))
+    return;
+  self->tab = GPOINTER_TO_UINT (g_object_get_data (G_OBJECT (chip), "tab"));
+  gtk_stack_set_visible_child_name (GTK_STACK (self->pages), self->tab == 0 ? "frequents" : "all");
 }
 
-/* the two tabs, the selected one's 2 dp white underline under it (the strip's indicator, which follows the pager
- * as it is swiped; the pages here only change by a tap) */
 static GtkWidget *
 make_tabs (ContactPicker *self)
 {
-  GtkWidget *row = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  const char *titles[] = { N_("FREQUENTS"), N_("ALL CONTACTS") };
+  GtkWidget *row = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
+  const char *titles[] = { N_("Frequents"), N_("All contacts") };
 
-  gtk_box_set_homogeneous (GTK_BOX (row), TRUE);
-  for (guint i = 0; i < 2; i++)
+  for (guint i = 0; i < G_N_ELEMENTS (titles); i++)
     {
-      GtkWidget *label = gtk_label_new (_(titles[i]));
-      GtkWidget *cell = gtk_overlay_new ();
-      GtkWidget *tab;
-      GdkRGBA ripple;
+      GtkWidget *chip = msg_chip_new (row, _(titles[i]));
 
-      gtk_widget_add_css_class (label, "msg-picker-tab");
-      gtk_widget_set_margin_start (label, 10);
-      gtk_widget_set_margin_end (label, 10);
-      self->tab_labels[i] = label;
-      gtk_overlay_set_child (GTK_OVERLAY (cell), label);
-      self->underlines[i] = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-      gtk_widget_set_size_request (self->underlines[i], -1, 2);
-      gtk_widget_set_valign (self->underlines[i], GTK_ALIGN_END);
-      gtk_widget_add_css_class (self->underlines[i], "msg-picker-underline");
-      gtk_overlay_add_overlay (GTK_OVERLAY (cell), self->underlines[i]);
-      tab = neo_pressable_new (cell);
-      gtk_widget_set_size_request (tab, -1, TAB_HEIGHT);
-      gdk_rgba_parse (&ripple, "#ddffffff");
-      ripple.alpha = 0.24;
-      neo_pressable_set_ripple_color (NEO_PRESSABLE (tab), &ripple);
-      g_object_set_data (G_OBJECT (tab), "tab", GUINT_TO_POINTER (i));
-      gtk_accessible_update_property (GTK_ACCESSIBLE (tab), GTK_ACCESSIBLE_PROPERTY_LABEL, _(titles[i]), -1);
-      g_signal_connect (tab, "clicked", G_CALLBACK (on_tab_clicked), self);
-      gtk_box_append (GTK_BOX (row), tab);
+      g_object_set_data (G_OBJECT (chip), "tab", GUINT_TO_POINTER (i));
+      gtk_toggle_button_set_active (GTK_TOGGLE_BUTTON (chip), i == 0);
+      g_signal_connect (chip, "toggled", G_CALLBACK (on_tab_toggled), self);
     }
-  gtk_widget_add_css_class (row, "msg-picker-tabs");
+  gtk_widget_add_css_class (row, "msg-chips");
   return row;
 }
 
 /* --- the field (§3.1) */
-
-static void
-update_field_actions (ContactPicker *self)
-{
-  const char *text = gtk_editable_get_text (GTK_EDITABLE (self->field));
-  gboolean typed = *text != '\0';
-
-  /* the dialpad toggle while it is empty, the X once there is text */
-  gtk_widget_set_visible (self->dialpad_action, !typed);
-  gtk_widget_set_visible (self->clear_action, typed);
-}
 
 static void
 on_field_changed (GtkEditable *field, gpointer data)
@@ -387,7 +334,8 @@ on_field_changed (GtkEditable *field, gpointer data)
   const char *text = gtk_editable_get_text (field);
   g_autofree char *stripped = g_strstrip (g_strdup (text));
 
-  update_field_actions (self);
+  /* the dialpad toggle while it is empty; the search's own X once there is text */
+  gtk_widget_set_visible (self->dialpad_action, !*text);
   gtk_widget_set_visible (self->tabs, !*stripped);
   gtk_stack_set_visible_child_name (GTK_STACK (self->pages), *stripped ? "results"
                                                             : self->tab == 0 ? "frequents" : "all");
@@ -402,13 +350,15 @@ on_field_activate (GtkText *field, gpointer data)
   ContactPicker *self = data;
   GtkWidget *first = gtk_widget_get_first_child (self->results);
 
-  if (first && gtk_widget_get_visible (self->results_page))
-    g_signal_emit (self, signals[PICKED], 0, g_object_get_data (G_OBJECT (first), "number"));
+  if (first && g_str_equal (gtk_stack_get_visible_child_name (GTK_STACK (self->pages)), "results"))
+    on_row_clicked (g_object_get_data (G_OBJECT (first), "row"), self);
 }
 
 static void
-on_dialpad_toggle (ContactPicker *self)
+on_dialpad_toggle (GtkWidget *button, gpointer data)
 {
+  ContactPicker *self = data;
+
   /* the IME between letters and the phone pad (TYPE_CLASS_TEXT / TYPE_CLASS_PHONE) */
   self->phone_input = !self->phone_input;
   gtk_text_set_input_purpose (GTK_TEXT (self->field), self->phone_input ? GTK_INPUT_PURPOSE_PHONE
@@ -417,16 +367,9 @@ on_dialpad_toggle (ContactPicker *self)
 }
 
 static void
-on_clear (ContactPicker *self)
+on_back (GtkWidget *button, gpointer data)
 {
-  gtk_editable_set_text (GTK_EDITABLE (self->field), "");
-  gtk_widget_grab_focus (self->field);
-}
-
-static void
-on_back (ContactPicker *self)
-{
-  g_signal_emit (self, signals[CLOSED], 0);
+  g_signal_emit (data, signals[CLOSED], 0);
 }
 
 static void
@@ -444,31 +387,22 @@ on_contacts_changed (Contacts *contacts, gpointer data)
 
 /* --- the page */
 
+/* a page of the stack: a list that scrolls, and what shows in its place while it has nothing */
 static GtkWidget *
-scrolled (GtkWidget *list)
+add_page (ContactPicker *self, const char *name, GtkWidget **empty)
 {
-  GtkWidget *inner = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *scroll = spongy_scroll_view_new ();
+  GtkWidget *page = gtk_overlay_new (), *scroll = spongy_scroll_view_new ();
+  GtkWidget *list = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
 
-  gtk_box_append (GTK_BOX (inner), list);
-  spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (scroll), inner);
-  gtk_widget_set_vexpand (scroll, TRUE);
-  return scroll;
-}
-
-static GtkWidget *
-make_frequents_empty (void)
-{
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  /* ic_oobe_freq_list (506 × 311 px), the picture alone */
-  GtkWidget *image = msg_image_new ("/de/yesman/Messaging/images/ic_oobe_freq_list.png", 169, 104);
-
-  gtk_widget_set_halign (image, GTK_ALIGN_CENTER);
-  gtk_box_append (GTK_BOX (box), image);
-  gtk_widget_set_valign (box, GTK_ALIGN_CENTER);
-  gtk_widget_set_vexpand (box, TRUE);
-  gtk_widget_set_can_target (box, FALSE);
-  return box;
+  gtk_widget_add_css_class (list, "msg-people");
+  spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (scroll), list);
+  gtk_overlay_set_child (GTK_OVERLAY (page), scroll);
+  *empty = neo_empty_new ("messaging-person-symbolic", _("No contacts found"), NULL, NULL, NULL);
+  gtk_widget_set_can_target (*empty, FALSE);
+  gtk_widget_set_visible (*empty, FALSE);
+  gtk_overlay_add_overlay (GTK_OVERLAY (page), *empty);
+  gtk_stack_add_named (GTK_STACK (self->pages), page, name);
+  return list;
 }
 
 static void
@@ -514,57 +448,36 @@ GtkWidget *
 contact_picker_new (SmsClient *client, Contacts *contacts)
 {
   ContactPicker *self = g_object_new (MSG_TYPE_CONTACT_PICKER, NULL);
-  GtkWidget *frequents_page = gtk_overlay_new ();
+  GtkWidget *search;
 
   self->client = g_object_ref (client);
   self->contacts = g_object_ref (contacts);
   self->box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
   gtk_widget_set_parent (self->box, GTK_WIDGET (self));
-  gtk_widget_add_css_class (self->box, "msg-page");
+  gtk_widget_add_css_class (self->box, "neo-ground");
 
-  /* the Toolbar: the back arrow, "To", the dialpad toggle or the X */
-  self->bar = msg_action_bar_new (TRUE, "");
-  g_signal_connect_swapped (msg_action_bar_get_up (self->bar), "clicked", G_CALLBACK (on_back), self);
-  self->field = gtk_text_new ();
-  gtk_text_set_placeholder_text (GTK_TEXT (self->field), _("To"));
+  /* in the bar's place: Back, "To", the dialpad toggle or the X */
+  search = neo_search_new (_("To"), G_CALLBACK (on_back), self, &self->field);
   gtk_text_set_input_hints (GTK_TEXT (self->field), GTK_INPUT_HINT_NO_SPELLCHECK);
-  gtk_widget_set_valign (self->field, GTK_ALIGN_CENTER);
-  /* the text at the Toolbar's 72 dp inset: 56 for the arrow, 12 here and the field's own 4 */
-  gtk_widget_set_margin_start (self->field, 12);
-  gtk_widget_add_css_class (self->field, "msg-picker-field");
-  gtk_accessible_update_property (GTK_ACCESSIBLE (self->field), GTK_ACCESSIBLE_PROPERTY_LABEL, _("To"), -1);
   g_signal_connect (self->field, "changed", G_CALLBACK (on_field_changed), self);
   g_signal_connect (self->field, "activate", G_CALLBACK (on_field_activate), self);
-  msg_action_bar_set_custom (self->bar, self->field);
-  self->dialpad_action = msg_action_bar_add_action (self->bar, "messaging-dialpad-symbolic",
-                                                    _("Switch between entering text and numbers"));
-  g_signal_connect_swapped (self->dialpad_action, "clicked", G_CALLBACK (on_dialpad_toggle), self);
-  self->clear_action = msg_action_bar_add_action (self->bar, "messaging-cancel-symbolic", _("Clear text"));
-  g_signal_connect_swapped (self->clear_action, "clicked", G_CALLBACK (on_clear), self);
-  gtk_box_append (GTK_BOX (self->box), self->bar);
-
-  self->tabs = make_tabs (self);
-  gtk_box_append (GTK_BOX (self->box), self->tabs);
+  self->dialpad_action = msg_header_add_button (search, "messaging-dialpad-symbolic",
+                                                _("Switch between entering text and numbers"));
+  g_signal_connect (self->dialpad_action, "clicked", G_CALLBACK (on_dialpad_toggle), self);
+  gtk_box_append (GTK_BOX (self->box), search);
 
   self->pages = gtk_stack_new ();
   gtk_stack_set_transition_type (GTK_STACK (self->pages), GTK_STACK_TRANSITION_TYPE_NONE);
-  self->frequents = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_overlay_set_child (GTK_OVERLAY (frequents_page), scrolled (self->frequents));
-  self->frequents_empty = make_frequents_empty ();
-  gtk_overlay_add_overlay (GTK_OVERLAY (frequents_page), self->frequents_empty);
-  gtk_stack_add_named (GTK_STACK (self->pages), frequents_page, "frequents");
-  self->all = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_stack_add_named (GTK_STACK (self->pages), scrolled (self->all), "all");
-  self->results = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  self->results_page = scrolled (self->results);
-  gtk_stack_add_named (GTK_STACK (self->pages), self->results_page, "results");
+  self->frequents = add_page (self, "frequents", &self->frequents_empty);
+  self->all = add_page (self, "all", &self->all_empty);
+  self->results = add_page (self, "results", &self->results_empty);
+  self->tabs = make_tabs (self);
+  gtk_box_append (GTK_BOX (self->box), self->tabs);
   gtk_widget_set_vexpand (self->pages, TRUE);
   gtk_box_append (GTK_BOX (self->box), self->pages);
 
   g_signal_connect (contacts, "changed", G_CALLBACK (on_contacts_changed), self);
   fill_frequents (self);
   fill_all (self);
-  select_tab (self, 0);
-  update_field_actions (self);
   return GTK_WIDGET (self);
 }

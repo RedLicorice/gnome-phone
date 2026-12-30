@@ -1,37 +1,27 @@
-/* CityPicker: see city-picker.h. Measured on still:clock-cities: the bar y 116…308 px with Up 0…168, the search icon
- * 816…960 and ⋮ 960…1080; rows of 168 px, 0…1056 wide; the index 0…222, the check box 222…366 (an 18 dp square, 2
- * dp outline), the name from 366, the time ending at 1032; the fast-scroll track at 1056…1080. */
+/* CityPicker: see city-picker.h. */
 #include "city-picker.h"
 #include "cities.h"
-#include "clock-bar.h"
-#include "clock-popup-menu.h"
 
 #include <glib/gi18n.h>
-#include <math.h>
 #include <neo.h>
 #include <spongy-gtk.h>
 
-#define ROW_HEIGHT    56        /* cities_list_item_height */
-#define INDEX_WIDTH   74        /* the index TextView: 74 dip */
-#define CHECK_SIZE    48        /* the CheckBox's touch box */
-#define SCROLLBAR     8         /* the fast-scroll track, inside the list (scrollbarStyle insideInset) */
-#define THUMB         48        /* the fast-scroll thumb's height */
-#define SHADOW_MS     200       /* DropShadowController */
+#define LETTER_WIDTH  40        /* the index before a name: a letter, as wide as a badge */
+#define OFFSET_WIDTH  52        /* ... or a GMT offset over two lines */
+#define CHECK_SIZE    24        /* neo_check_append's */
 
 typedef struct
 {
   City *city;
-  GtkWidget *widget, *index, *check, *mark, *time;
+  GtkWidget *widget, *index, *check;
 } Row;
 
 struct _CityPicker
 {
   GtkWidget parent;
   GSettings *settings;
-  GtkWidget *box, *bar, *search_button, *search, *entry, *clear;
-  GtkWidget *scroller, *list, *header, *shadow, *track, *thumb;
-  NeoAnim *shadow_anim;
-  gboolean shadow_shown;
+  GtkWidget *box, *bar, *search, *entry;
+  GtkWidget *scroller, *chosen, *others, *thumb;        /* the cards of the chosen cities and of the others */
   GHashTable *rows;             /* City * → Row * */
   GPtrArray *original;          /* the cities chosen when the page opened, by name (getSelectedCities at onResume) */
   GPtrArray *checked;           /* the choice as it is being made, in the order it was made */
@@ -70,7 +60,7 @@ show_time (Row *row)
     text = g_strdup_printf ("%02d:%02d", hour, minute);
   else
     text = g_strdup_printf ("%d:%02d %s", hour % 12 ? hour % 12 : 12, minute, hour < 12 ? "AM" : "PM");
-  gtk_label_set_text (GTK_LABEL (row->time), text);
+  neo_row_set_sub (row->widget, text);
 }
 
 static void
@@ -78,24 +68,54 @@ show_checked (CityPicker *self, Row *row)
 {
   gboolean checked = g_ptr_array_find (self->checked, row->city, NULL);
 
-  if (checked)
-    gtk_widget_add_css_class (row->mark, "checked");
-  else
-    gtk_widget_remove_css_class (row->mark, "checked");
-  gtk_widget_set_visible (gtk_widget_get_first_child (row->mark), checked);
+  gtk_widget_queue_draw (row->check);
   gtk_accessible_update_state (GTK_ACCESSIBLE (row->widget), GTK_ACCESSIBLE_STATE_CHECKED,
                                checked ? GTK_ACCESSIBLE_TRISTATE_TRUE : GTK_ACCESSIBLE_TRISTATE_FALSE, -1);
 }
 
-/* the row toggles its check box (CityAdapter.onClick); the box itself is not clickable */
 static void
-on_row (NeoPressable *widget, CityPicker *self)
+on_row (GtkWidget *widget, gpointer data)
 {
+  CityPicker *self = data;
   Row *row = g_object_get_data (G_OBJECT (widget), "city-row");
 
   if (!g_ptr_array_remove (self->checked, row->city))
     g_ptr_array_add (self->checked, row->city);
   show_checked (self, row);
+}
+
+/* the mark at a row's end */
+#define CITY_TYPE_CHECK (city_check_get_type ())
+G_DECLARE_FINAL_TYPE (CityCheck, city_check, CITY, CHECK, GtkWidget)
+
+struct _CityCheck
+{
+  GtkWidget parent;
+  CityPicker *picker;
+  City *city;
+};
+
+G_DEFINE_FINAL_TYPE (CityCheck, city_check, GTK_TYPE_WIDGET)
+
+static void
+city_check_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
+{
+  CityCheck *self = CITY_CHECK (widget);
+
+  neo_check_append (snapshot, widget, gtk_widget_get_width (widget) / 2.0, gtk_widget_get_height (widget) / 2.0,
+                    g_ptr_array_find (self->picker->checked, self->city, NULL));
+}
+
+static void
+city_check_class_init (CityCheckClass *klass)
+{
+  GTK_WIDGET_CLASS (klass)->snapshot = city_check_snapshot;
+}
+
+static void
+city_check_init (CityCheck *self)
+{
+  gtk_widget_set_size_request (GTK_WIDGET (self), CHECK_SIZE, CHECK_SIZE);
 }
 
 static void
@@ -111,68 +131,27 @@ static Row *
 make_row (CityPicker *self, City *city)
 {
   Row *row = g_new0 (Row, 1);
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *name = gtk_label_new (city->name);
-  GtkWidget *tick = gtk_image_new_from_icon_name ("clock-check-symbolic");
+  CityCheck *check = g_object_new (CITY_TYPE_CHECK, NULL);
 
   row->city = city;
-  /* the index: 74 dp wide, centred both ways, bold white; its text and size are set by the sort. A GMT offset wider
-   * than that ("GMT -10:00") wraps onto two lines as the TextView's does: the label asks for no width of its own
-   * (max-width-chars 1), so the 74 dp it is given is the width it wraps to */
+  row->widget = g_object_ref (neo_row_new (self->others, NULL, NULL, city->name, NULL));
+  gtk_label_set_lines (GTK_LABEL (neo_row_get_title (row->widget)), 2);
+  neo_row_on_activate (row->widget, on_row, self);
+  g_object_set_data (G_OBJECT (row->widget), "city-row", row);
+
+  /* the index: a GMT offset ("GMT -10:00") wraps, the label asking for no width of its own */
   row->index = gtk_label_new (NULL);
-  gtk_widget_set_size_request (row->index, INDEX_WIDTH, -1);
   gtk_label_set_wrap (GTK_LABEL (row->index), TRUE);
   gtk_label_set_max_width_chars (GTK_LABEL (row->index), 1);
   gtk_label_set_justify (GTK_LABEL (row->index), GTK_JUSTIFY_CENTER);
-  gtk_widget_add_css_class (row->index, "city-index");
-  gtk_box_append (GTK_BOX (box), row->index);
+  neo_row_set_leading (row->widget, row->index);
 
-  /* the check box: an 18 dp square in its 48 dp box, outlined in colorControlNormal, or filled with colorPrimary
-   * round a check in colorOnPrimary (MaterialCheckBox) */
-  row->mark = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  gtk_widget_add_css_class (row->mark, "city-check");
-  gtk_widget_set_halign (row->mark, GTK_ALIGN_CENTER);
-  gtk_widget_set_valign (row->mark, GTK_ALIGN_CENTER);
-  gtk_image_set_pixel_size (GTK_IMAGE (tick), 14);
-  gtk_box_append (GTK_BOX (row->mark), tick);
-  /* the 48 dp box keeps its width: a child that expands would make it expand too (GTK passes hexpand up), and the
-   * row's spare width would then go to it as well as to the name */
-  row->check = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  gtk_widget_set_size_request (row->check, CHECK_SIZE, CHECK_SIZE);
-  gtk_widget_set_valign (row->check, GTK_ALIGN_CENTER);
-  gtk_widget_set_hexpand (row->check, FALSE);
-  gtk_widget_set_hexpand (row->mark, TRUE);
-  gtk_box_append (GTK_BOX (row->check), row->mark);
-  gtk_box_append (GTK_BOX (box), row->check);
-
-  /* the name: PrimaryLabelTextAppearance, 16 dp in, 10 dp before the time, one line */
-  gtk_label_set_xalign (GTK_LABEL (name), 0);
-  gtk_label_set_ellipsize (GTK_LABEL (name), PANGO_ELLIPSIZE_END);
-  gtk_label_set_single_line_mode (GTK_LABEL (name), TRUE);
-  gtk_widget_set_hexpand (name, TRUE);
-  gtk_widget_set_valign (name, GTK_ALIGN_CENTER);
-  gtk_widget_set_margin_start (name, 16);
-  gtk_widget_set_margin_end (name, 10);
-  gtk_widget_add_css_class (name, "primary-label");
-  neo_label_set_font_padding (name, 14);
-  gtk_box_append (GTK_BOX (box), name);
-
-  /* the time: SecondaryLabelTextAppearance, 8 dp from the end */
-  row->time = gtk_label_new (NULL);
-  gtk_widget_set_valign (row->time, GTK_ALIGN_CENTER);
-  gtk_widget_set_margin_end (row->time, 8);
-  gtk_widget_add_css_class (row->time, "secondary-label");
-  neo_label_set_font_padding (row->time, 14);
-  gtk_box_append (GTK_BOX (box), row->time);
-
-  row->widget = g_object_ref_sink (neo_pressable_new (box));
-  gtk_widget_set_size_request (row->widget, -1, ROW_HEIGHT);
-  neo_pressable_set_ripple (NEO_PRESSABLE (row->widget), NEO_RIPPLE_BOUNDED, 0);
-  gtk_accessible_update_property (GTK_ACCESSIBLE (row->widget), GTK_ACCESSIBLE_PROPERTY_LABEL, city->name,
-                                  -1);
-  g_object_set_data (G_OBJECT (row->widget), "city-row", row);
-  g_signal_connect (row->widget, "clicked", G_CALLBACK (on_row), self);
+  check->picker = self;
+  check->city = city;
+  row->check = GTK_WIDGET (check);
+  neo_row_add_suffix (row->widget, row->check);
   show_time (row);
+  gtk_list_box_remove (GTK_LIST_BOX (self->others), row->widget);
   return row;
 }
 
@@ -191,78 +170,65 @@ get_row (CityPicker *self, City *city)
 
 /* --- the list (CityAdapter) */
 
-/* the index of a row (getView): the section's letter at 24 sp by name, its GMT offset at 14 sp by time */
+/* the index of a row: the section's letter by name, its GMT offset by time; an empty one keeps its width */
 static void
 show_index (Row *row, CitySort sort, gboolean shown)
 {
   g_autofree char *text = NULL;
 
-  gtk_widget_remove_css_class (row->index, "letter");
-  gtk_widget_remove_css_class (row->index, "offset");
-  if (!shown)
-    {
-      /* INVISIBLE: it keeps its width */
-      gtk_label_set_text (GTK_LABEL (row->index), "");
-      return;
-    }
-  if (sort == CITY_SORT_NAME)
+  if (shown && sort == CITY_SORT_NAME)
     text = g_strdup (row->city->index);
-  else
+  else if (shown)
     text = clock_zone_gmt_label (row->city->tz, g_get_real_time () / G_USEC_PER_SEC);
-  gtk_label_set_text (GTK_LABEL (row->index), text);
-  gtk_widget_add_css_class (row->index, sort == CITY_SORT_NAME ? "letter" : "offset");
-  /* Android centres the text with its font padding (the font's yMax and yMin), which sits it lower than GTK's
-   * ascent-and-descent box does: 2 dp at 24 sp on still:clock-cities, so about 1 dp at 14 sp */
-  gtk_widget_set_margin_top (row->index, sort == CITY_SORT_NAME ? 4 : 2);
+  gtk_label_set_text (GTK_LABEL (row->index), text ? text : "");
+  gtk_widget_set_css_classes (row->index, (const char *[]) { sort == CITY_SORT_NAME ? "city-letter" : "neo-row-sub",
+                                                             "neo-accent", NULL });
+  gtk_widget_set_size_request (row->index, sort == CITY_SORT_NAME ? LETTER_WIDTH : OFFSET_WIDTH, -1);
 }
 
-/* refresh and filter: the rows in their order now. Not searching: "Selected Cities" and the cities chosen when the
- * page opened, then every other city, each section's first row with its index. Searching: only the cities that were
- * not chosen when it opened, whose names start with the query, with no indexes. */
+/* @cities as the rows of @group, each section's first row with its index */
+static void
+fill (CityPicker *self, GtkWidget *group, GPtrArray *cities)
+{
+  CitySort sort = get_sort (self);
+  City *prior = NULL;
+
+  gtk_list_box_remove_all (GTK_LIST_BOX (group));
+  for (guint i = 0; i < cities->len; i++)
+    {
+      Row *row = get_row (self, cities->pdata[i]);
+
+      show_index (row, sort, !prior || cities_compare_index (prior, row->city, sort) != 0);
+      show_checked (self, row);
+      gtk_list_box_append (GTK_LIST_BOX (group), row->widget);
+      prior = row->city;
+    }
+}
+
+/* refresh and filter: the rows in their order now. Not searching: the cities chosen when the page opened, then every
+ * other. Searching: only the cities that were not chosen when it opened, whose names start with the query. */
 static void
 show_list (CityPicker *self)
 {
   GPtrArray *all = cities_get_all ();
-  g_autoptr(GPtrArray) others = g_ptr_array_new ();
-  CitySort sort = get_sort (self);
-  GtkWidget *child;
-  City *prior = NULL;
-
-  while ((child = gtk_widget_get_first_child (self->list)))
-    gtk_box_remove (GTK_BOX (self->list), child);
+  g_autoptr(GPtrArray) others = g_ptr_array_new (), none = g_ptr_array_new ();
+  gboolean chosen = !filtering (self) && self->original->len;
 
   for (guint i = 0; i < all->len; i++)
     if (!g_ptr_array_find (self->original, all->pdata[i], NULL)
         && (!filtering (self) || cities_matches (all->pdata[i], self->query)))
       g_ptr_array_add (others, all->pdata[i]);
-  cities_sort (others, sort);
+  cities_sort (others, get_sort (self));
 
-  if (!filtering (self))
-    {
-      if (self->original->len)
-        gtk_box_append (GTK_BOX (self->list), self->header);
-      for (guint i = 0; i < self->original->len; i++)
-        {
-          Row *row = get_row (self, self->original->pdata[i]);
-
-          show_index (row, sort, FALSE);
-          show_checked (self, row);
-          gtk_box_append (GTK_BOX (self->list), row->widget);
-        }
-    }
-  for (guint i = 0; i < others->len; i++)
-    {
-      Row *row = get_row (self, others->pdata[i]);
-      /* getShowIndex: the first one after the chosen ones, then each that sorts apart from the one before it */
-      gboolean index = !filtering (self) && (!prior || cities_compare_index (prior, row->city, sort) != 0);
-
-      show_index (row, sort, index);
-      show_checked (self, row);
-      gtk_box_append (GTK_BOX (self->list), row->widget);
-      prior = row->city;
-    }
+  /* emptied first: a row moves from one card to the other when the choice is read again */
+  fill (self, self->others, none);
+  fill (self, self->chosen, chosen ? self->original : none);
+  fill (self, self->others, others);
+  gtk_widget_set_visible (self->chosen, chosen);
+  gtk_widget_set_visible (neo_group_get_title (self->chosen), chosen);
+  gtk_widget_set_visible (self->others, others->len > 0);
   /* updateFastScrolling: no fast scroll while searching */
-  gtk_widget_set_visible (self->track, !filtering (self));
+  gtk_widget_set_visible (self->thumb, !filtering (self));
 }
 
 /* onResume: the choice as saved, and the list from it */
@@ -327,7 +293,7 @@ on_tick (gpointer data)
   return G_SOURCE_REMOVE;
 }
 
-/* --- searching (SearchMenuItemController: a SearchView in the bar) */
+/* --- searching, in the bar's place */
 
 static void
 on_query (GtkEditable *entry, CityPicker *self)
@@ -337,7 +303,6 @@ on_query (GtkEditable *entry, CityPicker *self)
   /* isFiltering: the trimmed query; filter: the query upper-cased without " -.'" */
   g_free (self->query);
   self->query = *trimmed ? cities_search_key (gtk_editable_get_text (entry)) : g_strdup ("");
-  gtk_widget_set_visible (self->clear, *gtk_editable_get_text (entry) != '\0');
   show_list (self);
   spongy_scroll_view_scroll_to (SPONGY_SCROLL_VIEW (self->scroller), 0);
 }
@@ -345,23 +310,17 @@ on_query (GtkEditable *entry, CityPicker *self)
 static void
 on_search (NeoPressable *button, CityPicker *self)
 {
-  gtk_widget_set_visible (self->search_button, FALSE);
+  gtk_widget_set_visible (self->bar, FALSE);
   gtk_widget_set_visible (self->search, TRUE);
   gtk_widget_grab_focus (self->entry);
 }
 
-/* the SearchView's close button: clears the query, or with none closes the field */
 static void
-on_clear (NeoPressable *button, CityPicker *self)
+on_search_back (NeoPressable *button, CityPicker *self)
 {
-  if (*gtk_editable_get_text (GTK_EDITABLE (self->entry)))
-    {
-      gtk_editable_set_text (GTK_EDITABLE (self->entry), "");
-      gtk_widget_grab_focus (self->entry);
-      return;
-    }
+  gtk_editable_set_text (GTK_EDITABLE (self->entry), "");
   gtk_widget_set_visible (self->search, FALSE);
-  gtk_widget_set_visible (self->search_button, TRUE);
+  gtk_widget_set_visible (self->bar, TRUE);
 }
 
 /* --- the menu */
@@ -385,13 +344,12 @@ on_settings (gpointer data)
 static void
 on_overflow (NeoPressable *button, CityPicker *self)
 {
-  ClockPopupMenu *menu = clock_popup_menu_new ();
+  NeoMenu *menu = neo_menu_new ();
 
   /* onPrepareOptionsItem: the item names the order it switches to */
-  clock_popup_menu_append (menu, get_sort (self) == CITY_SORT_NAME ? _("Sort by time") : _("Sort by name"), on_sort,
-                           self);
-  clock_popup_menu_append (menu, _("Settings"), on_settings, self);
-  clock_popup_menu_present (menu, GTK_WIDGET (button));
+  neo_menu_append (menu, get_sort (self) == CITY_SORT_NAME ? _("Sort by time") : _("Sort by name"), on_sort, self);
+  neo_menu_append (menu, _("Settings"), on_settings, self);
+  neo_menu_present (menu, GTK_WIDGET (button), NEO_MENU_END);
 }
 
 static void
@@ -400,62 +358,184 @@ on_up (NeoPressable *button, CityPicker *self)
   g_signal_emit (self, signals[CLOSED], 0);
 }
 
-/* --- the drop shadow and the fast-scroll thumb follow the scrolling */
+/* --- the fast scroller: a thumb in the margin at the cards' end while the list moves, and a finger on it takes the
+ * list to the same part of its length, with the letter it is at */
 
-static void
-on_shadow (NeoAnim *anim, double value, gpointer data)
+#define CITY_TYPE_THUMB (city_thumb_get_type ())
+G_DECLARE_FINAL_TYPE (CityThumb, city_thumb, CITY, THUMB, GtkWidget)
+
+#define THUMB_WIDTH   24        /* where a finger takes it */
+#define THUMB_SLOP    8         /* ... and how far over and under it */
+#define FADE_IN_MS    150
+#define FADE_OUT_MS   300
+#define STILL_MS      1500      /* it goes when the list has been still this long */
+
+struct _CityThumb
 {
-  CityPicker *self = data;
+  GtkWidget parent;
+  CityPicker *picker;
+  NeoAnim *fade;
+  PangoLayout *section;
+  double grab;                  /* where in the thumb the finger is */
+  gboolean held;
+  guint hide;
+};
 
-  gtk_widget_set_opacity (self->shadow, value);
+G_DEFINE_FINAL_TYPE (CityThumb, city_thumb, GTK_TYPE_WIDGET)
+
+static double
+thumb_room (CityThumb *self)
+{
+  return MAX (gtk_widget_get_height (GTK_WIDGET (self)) - NEO_FAST_SCROLLER_THUMB, 1);
+}
+
+static double
+scroll_range (GtkAdjustment *adjustment)
+{
+  return gtk_adjustment_get_upper (adjustment) - gtk_adjustment_get_page_size (adjustment);
+}
+
+static double
+thumb_top (CityThumb *self)
+{
+  GtkAdjustment *adjustment = spongy_scroll_view_get_vadjustment (SPONGY_SCROLL_VIEW (self->picker->scroller));
+  double range = scroll_range (adjustment);
+
+  return range > 0 ? CLAMP (gtk_adjustment_get_value (adjustment) / range, 0, 1) * thumb_room (self) : 0;
+}
+
+/* the letter of the row at the top of the view; none by time */
+static void
+show_section (CityThumb *self)
+{
+  graphene_point_t top;
+  GtkListBoxRow *row = NULL;
+
+  if (get_sort (self->picker) == CITY_SORT_NAME
+      && gtk_widget_compute_point (self->picker->scroller, self->picker->others, &GRAPHENE_POINT_INIT (0, 0), &top))
+    row = gtk_list_box_get_row_at_y (GTK_LIST_BOX (self->picker->others), (int) top.y);
+  pango_layout_set_text (self->section,
+                         row ? ((Row *) g_object_get_data (G_OBJECT (row), "city-row"))->city->index : "", -1);
 }
 
 static void
-on_scrolled (GtkAdjustment *adjustment, CityPicker *self)
+city_thumb_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
 {
-  double value = gtk_adjustment_get_value (adjustment);
-  double range = gtk_adjustment_get_upper (adjustment) - gtk_adjustment_get_page_size (adjustment);
-  gboolean shown = value > 0;
-  int height = gtk_widget_get_height (self->track);
+  CityThumb *self = CITY_THUMB (widget);
+  gboolean section = *pango_layout_get_text (self->section) != '\0';
 
-  /* DropShadowController: in once the list leaves its top, out when it is back */
-  if (shown != self->shadow_shown)
-    {
-      self->shadow_shown = shown;
-      neo_anim_start (self->shadow_anim, gtk_widget_get_opacity (self->shadow), shown, SHADOW_MS, 0,
-                      SPONGY_ACCELERATE_DECELERATE);
-    }
-  gtk_widget_set_margin_top (self->thumb, range > 0 ? (int) round (CLAMP (value / range, 0, 1) * MAX (height - THUMB, 0))
-                                                     : 0);
+  neo_fast_scroller_append (snapshot, widget, thumb_top (self), self->held, section ? self->section : NULL);
 }
 
-/* fast scroll: a finger on the track takes the list to the same fraction of its length */
-static void
-drag_to (CityPicker *self, double y)
+/* only the thumb takes a finger: what is beside it is the list's */
+static gboolean
+city_thumb_contains (GtkWidget *widget, double x, double y)
 {
-  GtkAdjustment *adjustment = spongy_scroll_view_get_vadjustment (SPONGY_SCROLL_VIEW (self->scroller));
-  double range = gtk_adjustment_get_upper (adjustment) - gtk_adjustment_get_page_size (adjustment);
-  int height = gtk_widget_get_height (self->track);
+  CityThumb *self = CITY_THUMB (widget);
+  double top = thumb_top (self);
 
-  if (height > THUMB && range > 0)
-    spongy_scroll_view_scroll_to (SPONGY_SCROLL_VIEW (self->scroller),
-                                  CLAMP ((y - THUMB / 2.0) / (height - THUMB), 0, 1) * range);
+  return gtk_widget_get_opacity (widget) > 0 && x >= 0 && x <= gtk_widget_get_width (widget)
+         && y >= top - THUMB_SLOP && y <= top + NEO_FAST_SCROLLER_THUMB + THUMB_SLOP;
 }
 
 static void
-on_drag_begin (GtkGestureDrag *drag, double x, double y, CityPicker *self)
+on_fade (NeoAnim *anim, double value, gpointer data)
+{
+  gtk_widget_set_opacity (data, value);
+}
+
+static gboolean
+on_still (gpointer data)
+{
+  CityThumb *self = data;
+
+  self->hide = 0;
+  if (!self->held)
+    neo_anim_start (self->fade, gtk_widget_get_opacity (data), 0, FADE_OUT_MS, 0, SPONGY_LINEAR);
+  return G_SOURCE_REMOVE;
+}
+
+static void
+show_thumb (CityThumb *self)
+{
+  if (!self->hide && !self->held)
+    neo_anim_start (self->fade, gtk_widget_get_opacity (GTK_WIDGET (self)), 1, FADE_IN_MS, 0, SPONGY_LINEAR);
+  g_clear_handle_id (&self->hide, g_source_remove);
+  self->hide = g_timeout_add (STILL_MS, on_still, self);
+  gtk_widget_queue_draw (GTK_WIDGET (self));
+}
+
+static void
+on_scrolled (GtkAdjustment *adjustment, CityThumb *self)
+{
+  if (scroll_range (adjustment) > 0)
+    show_thumb (self);
+}
+
+static void
+on_drag_begin (GtkGestureDrag *drag, double x, double y, CityThumb *self)
 {
   gtk_gesture_set_state (GTK_GESTURE (drag), GTK_EVENT_SEQUENCE_CLAIMED);
-  drag_to (self, y);
+  self->grab = y - thumb_top (self);
+  show_thumb (self);
+  self->held = TRUE;
+  show_section (self);
 }
 
 static void
-on_drag_update (GtkGestureDrag *drag, double dx, double dy, CityPicker *self)
+on_drag_update (GtkGestureDrag *drag, double dx, double dy, CityThumb *self)
 {
+  GtkAdjustment *adjustment = spongy_scroll_view_get_vadjustment (SPONGY_SCROLL_VIEW (self->picker->scroller));
   double x, y;
 
   gtk_gesture_drag_get_start_point (drag, &x, &y);
-  drag_to (self, y + dy);
+  spongy_scroll_view_scroll_to (SPONGY_SCROLL_VIEW (self->picker->scroller),
+                                CLAMP ((y + dy - self->grab) / thumb_room (self), 0, 1) * scroll_range (adjustment));
+  show_section (self);
+}
+
+static void
+on_drag_end (GtkGestureDrag *drag, double dx, double dy, CityThumb *self)
+{
+  self->held = FALSE;
+  show_thumb (self);
+}
+
+static void
+city_thumb_dispose (GObject *object)
+{
+  CityThumb *self = CITY_THUMB (object);
+
+  g_clear_handle_id (&self->hide, g_source_remove);
+  g_clear_pointer (&self->fade, neo_anim_free);
+  g_clear_object (&self->section);
+  G_OBJECT_CLASS (city_thumb_parent_class)->dispose (object);
+}
+
+static void
+city_thumb_class_init (CityThumbClass *klass)
+{
+  G_OBJECT_CLASS (klass)->dispose = city_thumb_dispose;
+  GTK_WIDGET_CLASS (klass)->snapshot = city_thumb_snapshot;
+  GTK_WIDGET_CLASS (klass)->contains = city_thumb_contains;
+}
+
+static void
+city_thumb_init (CityThumb *self)
+{
+  GtkWidget *widget = GTK_WIDGET (self);
+  GtkGesture *drag = gtk_gesture_drag_new ();
+
+  gtk_widget_set_size_request (widget, THUMB_WIDTH, -1);
+  gtk_widget_set_halign (widget, GTK_ALIGN_END);
+  gtk_widget_set_opacity (widget, 0);
+  self->fade = neo_anim_new (widget, on_fade, self);
+  self->section = gtk_widget_create_pango_layout (widget, NULL);
+  neo_layout_set_font (self->section, 44, 600);
+  g_signal_connect (drag, "drag-begin", G_CALLBACK (on_drag_begin), self);
+  g_signal_connect (drag, "drag-update", G_CALLBACK (on_drag_update), self);
+  g_signal_connect (drag, "drag-end", G_CALLBACK (on_drag_end), self);
+  gtk_widget_add_controller (widget, GTK_EVENT_CONTROLLER (drag));
 }
 
 /* --- the widget */
@@ -488,10 +568,8 @@ city_picker_dispose (GObject *object)
   CityPicker *self = CLOCK_CITY_PICKER (object);
 
   g_clear_handle_id (&self->tick, g_source_remove);
-  g_clear_pointer (&self->shadow_anim, neo_anim_free);
   g_clear_pointer (&self->box, gtk_widget_unparent);
   g_clear_pointer (&self->rows, g_hash_table_unref);
-  g_clear_object (&self->header);
   g_clear_object (&self->settings);
   G_OBJECT_CLASS (city_picker_parent_class)->dispose (object);
 }
@@ -528,94 +606,45 @@ static void
 city_picker_init (CityPicker *self)
 {
   GtkWidget *overlay = gtk_overlay_new ();
-  GtkWidget *more, *close;
-  GtkGesture *drag = gtk_gesture_drag_new ();
+  GtkWidget *list = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  GtkWidget *search = neo_icon_button_new ("system-search-symbolic"), *more = neo_icon_button_new ("view-more-symbolic");
+  GtkAdjustment *adjustment;
 
   self->rows = g_hash_table_new_full (g_direct_hash, g_direct_equal, NULL, row_free);
   self->original = g_ptr_array_new ();
   self->checked = g_ptr_array_new ();
   self->query = g_strdup ("");
   self->box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_add_css_class (self->box, "city-picker");
+  gtk_widget_add_css_class (self->box, "neo-ground");
   gtk_widget_set_parent (self->box, GTK_WIDGET (self));
 
-  /* the action bar: Up, no title, then the search and ⋮ (48 and 40 dp, still:clock-cities) */
-  self->bar = clock_bar_new (NULL);
-  gtk_widget_add_css_class (self->bar, "cities");
-  /* this activity's bar centres its Up arrow on the 64 dp (y 72…119 px on still:clock-cities, where Settings has it
-   * at 60…107) */
-  gtk_widget_set_valign (clock_bar_get_up (self->bar), GTK_ALIGN_CENTER);
-  g_signal_connect (clock_bar_get_up (self->bar), "clicked", G_CALLBACK (on_up), self);
-  self->search_button = clock_bar_add_icon (self->bar, "clock-search-symbolic", 48, _("Search"));
-  g_signal_connect (self->search_button, "clicked", G_CALLBACK (on_search), self);
-  /* the overflow button: 36 dp (abc_action_button_min_width_overflow_material), 4 dp from the edge */
-  more = clock_bar_add_icon (self->bar, "clock-more-symbolic", 36, _("More options"));
-  gtk_widget_set_margin_end (more, 4);
+  self->bar = neo_header_new (_("Cities"), FALSE);
+  neo_header_add_back (self->bar, G_CALLBACK (on_up), self);
+  gtk_accessible_update_property (GTK_ACCESSIBLE (search), GTK_ACCESSIBLE_PROPERTY_LABEL, _("Search"), -1);
+  g_signal_connect (search, "clicked", G_CALLBACK (on_search), self);
+  gtk_box_append (GTK_BOX (self->bar), search);
+  gtk_accessible_update_property (GTK_ACCESSIBLE (more), GTK_ACCESSIBLE_PROPERTY_LABEL, _("More options"), -1);
   g_signal_connect (more, "clicked", G_CALLBACK (on_overflow), self);
-
-  /* the SearchView, expanded: the query field (capital words, as CapWords asks) and its close button */
-  self->search = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  self->entry = gtk_text_new ();
-  gtk_text_set_placeholder_text (GTK_TEXT (self->entry), _("Search…"));
-  gtk_text_set_input_hints (GTK_TEXT (self->entry), GTK_INPUT_HINT_UPPERCASE_WORDS | GTK_INPUT_HINT_NO_SPELLCHECK);
-  gtk_widget_set_hexpand (self->entry, TRUE);
-  gtk_widget_set_valign (self->entry, GTK_ALIGN_CENTER);
-  gtk_widget_add_css_class (self->entry, "city-search");
-  g_signal_connect (self->entry, "changed", G_CALLBACK (on_query), self);
-  gtk_box_append (GTK_BOX (self->search), self->entry);
-  close = gtk_image_new_from_icon_name ("clock-close-symbolic");
-  gtk_image_set_pixel_size (GTK_IMAGE (close), 24);
-  self->clear = neo_pressable_new (close);
-  gtk_widget_set_size_request (self->clear, 48, 48);
-  gtk_widget_set_valign (self->clear, GTK_ALIGN_CENTER);
-  neo_pressable_set_ripple (NEO_PRESSABLE (self->clear), NEO_RIPPLE_CIRCLE, 20);
-  gtk_widget_add_css_class (self->clear, "clock-bar-icon");
-  gtk_accessible_update_property (GTK_ACCESSIBLE (self->clear), GTK_ACCESSIBLE_PROPERTY_LABEL, _("Clear query"),
-                                  -1);
-  g_signal_connect (self->clear, "clicked", G_CALLBACK (on_clear), self);
-  gtk_box_append (GTK_BOX (self->search), self->clear);
-  gtk_widget_set_visible (self->search, FALSE);
-  clock_bar_set_custom (self->bar, self->search);
+  gtk_box_append (GTK_BOX (self->bar), more);
   gtk_box_append (GTK_BOX (self->box), self->bar);
 
-  /* the list, the fast-scroll track at its end, and the drop shadow along its top */
-  self->list = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_set_margin_end (self->list, SCROLLBAR);
-  self->header = g_object_ref_sink (gtk_label_new (_("Selected Cities")));
-  gtk_label_set_xalign (GTK_LABEL (self->header), 0);
-  gtk_widget_add_css_class (self->header, "city-header");
-  neo_label_set_font_padding (self->header, 20);
+  self->search = neo_search_new (_("Search cities"), G_CALLBACK (on_search_back), self, &self->entry);
+  gtk_text_set_input_hints (GTK_TEXT (self->entry), GTK_INPUT_HINT_UPPERCASE_WORDS | GTK_INPUT_HINT_NO_SPELLCHECK);
+  g_signal_connect (self->entry, "changed", G_CALLBACK (on_query), self);
+  gtk_widget_set_visible (self->search, FALSE);
+  gtk_box_append (GTK_BOX (self->box), self->search);
+
+  gtk_widget_add_css_class (list, "neo-column");
+  self->chosen = neo_group_new (list, _("Selected cities"));
+  self->others = neo_group_new (list, NULL);
   self->scroller = spongy_scroll_view_new ();
-  gtk_widget_set_vexpand (self->scroller, TRUE);
-  spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (self->scroller), self->list);
-  g_signal_connect (spongy_scroll_view_get_vadjustment (SPONGY_SCROLL_VIEW (self->scroller)), "value-changed",
-                    G_CALLBACK (on_scrolled), self);
-  g_signal_connect (spongy_scroll_view_get_vadjustment (SPONGY_SCROLL_VIEW (self->scroller)), "changed",
-                    G_CALLBACK (on_scrolled), self);
+  spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (self->scroller), list);
   gtk_overlay_set_child (GTK_OVERLAY (overlay), self->scroller);
-
-  self->track = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_set_size_request (self->track, SCROLLBAR, -1);
-  gtk_widget_set_halign (self->track, GTK_ALIGN_END);
-  gtk_widget_add_css_class (self->track, "city-fast-track");
-  self->thumb = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_set_size_request (self->thumb, SCROLLBAR, THUMB);
-  gtk_widget_set_valign (self->thumb, GTK_ALIGN_START);
-  gtk_widget_set_vexpand (self->thumb, TRUE);
-  gtk_widget_add_css_class (self->thumb, "city-fast-thumb");
-  gtk_box_append (GTK_BOX (self->track), self->thumb);
-  g_signal_connect (drag, "drag-begin", G_CALLBACK (on_drag_begin), self);
-  g_signal_connect (drag, "drag-update", G_CALLBACK (on_drag_update), self);
-  gtk_widget_add_controller (self->track, GTK_EVENT_CONTROLLER (drag));
-  gtk_overlay_add_overlay (GTK_OVERLAY (overlay), self->track);
-
-  self->shadow = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_set_valign (self->shadow, GTK_ALIGN_START);
-  gtk_widget_set_can_target (self->shadow, FALSE);
-  gtk_widget_add_css_class (self->shadow, "city-drop-shadow");
-  gtk_widget_set_opacity (self->shadow, 0);
-  self->shadow_anim = neo_anim_new (self->shadow, on_shadow, self);
-  gtk_overlay_add_overlay (GTK_OVERLAY (overlay), self->shadow);
+  self->thumb = g_object_new (CITY_TYPE_THUMB, NULL);
+  CITY_THUMB (self->thumb)->picker = self;
+  gtk_overlay_add_overlay (GTK_OVERLAY (overlay), self->thumb);
+  adjustment = spongy_scroll_view_get_vadjustment (SPONGY_SCROLL_VIEW (self->scroller));
+  g_signal_connect_object (adjustment, "value-changed", G_CALLBACK (on_scrolled), self->thumb, 0);
   gtk_widget_set_vexpand (overlay, TRUE);
   gtk_box_append (GTK_BOX (self->box), overlay);
 }

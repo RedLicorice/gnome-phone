@@ -8,8 +8,6 @@
 #include "dialer-settings.h"
 #include "dialpad-sheet.h"
 #include "favorites-page.h"
-#include "nav-bar.h"
-#include "popup-menu.h"
 #include "recents-page.h"
 #include "search-bar.h"
 #include "search-page.h"
@@ -17,9 +15,6 @@
 #include <glib/gi18n.h>
 #include <neo.h>
 
-#define FAB_SIZE        56      /* a normal Material FAB */
-#define FAB_MARGIN      16
-#define FAB_COLOR       0xb8ebf3        /* dialer_theme_color_light: the FAB opts out of force dark */
 #define SEEN_AFTER_MS   3000    /* viewedCallLogTabPastTimeThreshold */
 
 enum { TAB_FAVORITES, TAB_RECENTS, TAB_CONTACTS, N_TABS };
@@ -63,7 +58,7 @@ shell_of (GtkWidget *window)
 static void
 update_badge (Shell *shell)
 {
-  dialer_nav_bar_set_count (DIALER_NAV_BAR (shell->nav), TAB_RECENTS,
+  neo_nav_bar_set_count (NEO_NAV_BAR (shell->nav), TAB_RECENTS,
                             calls_client_get_missed_count (calls_client_get ()));
 }
 
@@ -107,14 +102,14 @@ show_tab (Shell *shell, int tab)
   shell->tab = tab;
   /* a plain show and hide: no transition, and each list keeps where it was scrolled to */
   gtk_stack_set_visible_child (GTK_STACK (shell->stack), shell->pages[tab]);
-  dialer_nav_bar_set_selected (DIALER_NAV_BAR (shell->nav), tab);
+  neo_nav_bar_set_selected (NEO_NAV_BAR (shell->nav), tab);
   g_settings_set_enum (shell->settings, "selected-tab", tab);
   if (gtk_window_is_active (GTK_WINDOW (shell->window)))
     start_tab_timer (shell);
 }
 
 static void
-on_tab_selected (DialerNavBar *nav, int index, Shell *shell)
+on_tab_selected (NeoNavBar *nav, int index, Shell *shell)
 {
   show_tab (shell, index);
 }
@@ -376,12 +371,12 @@ on_settings (gpointer data)
 static void
 on_menu_clicked (Shell *shell)
 {
-  DialerPopupMenu *menu = dialer_popup_menu_new ();
+  NeoMenu *menu = neo_menu_new ();
 
-  dialer_popup_menu_append (menu, _("Call history"), on_call_history, shell);
-  dialer_popup_menu_append (menu, _("Settings"), on_settings, shell);
-  dialer_popup_menu_present (menu, dialer_search_bar_get_menu_button (DIALER_SEARCH_BAR (shell->search_bar)),
-                             POPUP_MENU_END);
+  neo_menu_append (menu, _("Call history"), on_call_history, shell);
+  neo_menu_append (menu, _("Settings"), on_settings, shell);
+  neo_menu_present (menu, dialer_search_bar_get_menu_button (DIALER_SEARCH_BAR (shell->search_bar)),
+                             NEO_MENU_END);
 }
 
 /* onBackPressed: Call history or Settings goes first, then the dialpad with digits; otherwise the search closes,
@@ -407,28 +402,12 @@ on_close_request (GtkWindow *window, Shell *shell)
   return FALSE;
 }
 
-static GtkWidget *
-make_fab (Shell *shell)
+static void
+add_tab (Shell *shell, const char *icon, const char *selected_icon, const char *label)
 {
-  GtkWidget *icon = gtk_image_new_from_icon_name ("dialer-dialpad-symbolic");
-  GdkRGBA fill = { ((FAB_COLOR >> 16) & 0xff) / 255.0, ((FAB_COLOR >> 8) & 0xff) / 255.0, (FAB_COLOR & 0xff) / 255.0,
-                   1 };
-  GtkWidget *fab;
+  NeoNavBar *nav = NEO_NAV_BAR (shell->nav);
 
-  /* dialer_fab_icon_color, black */
-  gtk_image_set_pixel_size (GTK_IMAGE (icon), 24);
-  gtk_widget_add_css_class (icon, "dial-icon");
-  fab = neo_pressable_new (icon);
-  gtk_widget_set_size_request (fab, FAB_SIZE, FAB_SIZE);
-  neo_pressable_set_fill (NEO_PRESSABLE (fab), &fill, TRUE);
-  neo_pressable_set_ripple (NEO_PRESSABLE (fab), NEO_RIPPLE_CIRCLE, FAB_SIZE / 2.0);
-  gtk_widget_set_halign (fab, GTK_ALIGN_END);
-  gtk_widget_set_valign (fab, GTK_ALIGN_END);
-  gtk_widget_set_margin_end (fab, FAB_MARGIN);
-  gtk_widget_set_margin_bottom (fab, FAB_MARGIN);
-  gtk_accessible_update_property (GTK_ACCESSIBLE (fab), GTK_ACCESSIBLE_PROPERTY_LABEL, _("key pad"), -1);
-  g_signal_connect_swapped (fab, "clicked", G_CALLBACK (on_fab_clicked), shell);
-  return fab;
+  neo_nav_bar_set_selected_icon (nav, neo_nav_bar_append (nav, icon, label), selected_icon);
 }
 
 GtkWidget *
@@ -447,7 +426,6 @@ dialer_window_new (GtkApplication *app, GSettings *settings)
   g_object_set_data_full (G_OBJECT (window), "dialer-shell", shell, shell_free);
   gtk_window_set_title (GTK_WINDOW (window), _("Phone"));
   gtk_widget_add_css_class (window, "dialer");
-  gtk_widget_add_css_class (page, "dialer-page");
   neo_window_set_content (GTK_WINDOW (window), page);
   overlay = neo_window_get_overlay (window);
   shell->snackbar = NEO_SNACKBAR (neo_snackbar_new ());
@@ -482,18 +460,16 @@ dialer_window_new (GtkApplication *app, GSettings *settings)
   g_signal_connect_swapped (shell->search, "call-placed", G_CALLBACK (on_search_call_placed), shell);
   g_signal_connect_swapped (shell->search, "touched", G_CALLBACK (on_search_touched), shell);
   gtk_overlay_set_child (GTK_OVERLAY (content), shell->stack);
-  shell->fab = make_fab (shell);
+  shell->fab = neo_main_button_new ("dialer-dialpad-symbolic", _("key pad"));
+  g_signal_connect_swapped (shell->fab, "clicked", G_CALLBACK (on_fab_clicked), shell);
   shell->fab_shown = TRUE;
   gtk_overlay_add_overlay (GTK_OVERLAY (content), shell->fab);
   gtk_box_append (GTK_BOX (page), content);
 
-  shell->nav = dialer_nav_bar_new ();
-  dialer_nav_bar_append (DIALER_NAV_BAR (shell->nav), "dialer-star-outline-symbolic", "dialer-star-symbolic",
-                         C_("tab_title_speed_dial", "Favorites"));
-  dialer_nav_bar_append (DIALER_NAV_BAR (shell->nav), "dialer-access-time-symbolic", "dialer-clock-filled-symbolic",
-                         C_("tab_title_call_history", "Recents"));
-  dialer_nav_bar_append (DIALER_NAV_BAR (shell->nav), "dialer-people-outline-symbolic", "dialer-people-symbolic",
-                         C_("tab_all_contacts", "Contacts"));
+  shell->nav = neo_nav_bar_new ();
+  add_tab (shell, "dialer-star-outline-symbolic", "dialer-star-symbolic", C_("tab_title_speed_dial", "Favorites"));
+  add_tab (shell, "dialer-access-time-symbolic", "dialer-clock-filled-symbolic", C_("tab_title_call_history", "Recents"));
+  add_tab (shell, "dialer-people-outline-symbolic", "dialer-people-symbolic", C_("tab_all_contacts", "Contacts"));
   gtk_box_append (GTK_BOX (page), shell->nav);
   g_signal_connect (shell->nav, "selected", G_CALLBACK (on_tab_selected), shell);
 
@@ -514,7 +490,7 @@ dialer_window_new (GtkApplication *app, GSettings *settings)
   if (shell->tab < 0 || shell->tab >= N_TABS)
     shell->tab = TAB_FAVORITES;
   gtk_stack_set_visible_child (GTK_STACK (shell->stack), shell->pages[shell->tab]);
-  dialer_nav_bar_set_selected (DIALER_NAV_BAR (shell->nav), shell->tab);
+  neo_nav_bar_set_selected (NEO_NAV_BAR (shell->nav), shell->tab);
   update_badge (shell);
   return window;
 }

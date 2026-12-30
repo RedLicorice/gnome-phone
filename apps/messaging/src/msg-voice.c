@@ -3,6 +3,7 @@
 #include "msg-voice.h"
 
 #include <gst/gst.h>
+#include <neo.h>
 
 #include "msg-agent-output.h"
 
@@ -97,8 +98,8 @@ draw_wave (GtkDrawingArea *area, cairo_t *cr, int width, int height, gpointer da
 static void
 set_icon (Voice *voice, gboolean playing)
 {
-  gtk_button_set_icon_name (GTK_BUTTON (voice->button),
-                            playing ? "media-playback-pause-symbolic" : "media-playback-start-symbolic");
+  gtk_image_set_from_icon_name (GTK_IMAGE (voice->button),
+                                playing ? "media-playback-pause-symbolic" : "media-playback-start-symbolic");
 }
 
 static gboolean
@@ -249,22 +250,18 @@ msg_voice_new (const SmsPart *part, GCallback fetch)
   voice->waveform = part->waveform ? g_bytes_ref (part->waveform) : NULL;
   voice->fetch = fetch;
   voice->box = box;
-  voice->button = gtk_button_new_from_icon_name ("media-playback-start-symbolic");
-  gtk_widget_add_css_class (voice->button, "msg-voice-play");
-  /* the bubble's tap plays and pauses (msg_voice_toggle): the button only shows which */
-  gtk_widget_set_can_target (voice->button, FALSE);
-  gtk_widget_set_valign (voice->button, GTK_ALIGN_CENTER);
+  /* the bubble's tap plays and pauses (msg_voice_toggle): the badge only shows which */
+  voice->button = neo_badge_new ("media-playback-start-symbolic", "grey");
   voice->wave = gtk_drawing_area_new ();
   gtk_widget_add_css_class (voice->wave, "msg-voice-wave");
   gtk_widget_set_hexpand (voice->wave, TRUE);
   gtk_drawing_area_set_draw_func (GTK_DRAWING_AREA (voice->wave), draw_wave, voice, NULL);
   voice->time = gtk_label_new (NULL);
-  gtk_widget_add_css_class (voice->time, "msg-voice-time");
+  gtk_widget_add_css_class (voice->time, "msg-status");
   show_time (voice);
   gtk_box_append (GTK_BOX (box), voice->button);
   gtk_box_append (GTK_BOX (box), voice->wave);
   gtk_box_append (GTK_BOX (box), voice->time);
-  gtk_widget_add_css_class (box, "msg-voice");
   g_object_set_data_full (G_OBJECT (box), "msg-voice", voice, (GDestroyNotify) voice_free);
   return box;
 }

@@ -39,10 +39,9 @@ i18n.merge_file(input: 'data/de.yesman.Camera.desktop.in', output: 'de.yesman.Ca
                 po_dir: 'po', install: true, install_dir: datadir / 'applications')
 install_data('data/de.yesman.Camera.svg', install_dir: datadir / 'icons/hicolor/scalable/apps')
 install_data('data/de.yesman.Camera.gschema.xml', install_dir: datadir / 'glib-2.0/schemas')
-# Aperture's camera sounds (AOSP frameworks/base data/sounds, Apache-2.0) and Droid Sans Mono (Apache-2.0)
+# Aperture's camera sounds (AOSP frameworks/base data/sounds, Apache-2.0)
 install_data('data/sounds/camera_click.ogg', 'data/sounds/VideoRecord.ogg', 'data/sounds/VideoStop.ogg',
              install_dir: pkgdatadir / 'sounds')
-install_data('data/fonts/DroidSansMono.ttf', install_dir: pkgdatadir / 'fonts')
 gnome.post_install(glib_compile_schemas: true, gtk_update_icon_cache: true, update_desktop_database: true)
 
 # the QR classifier, without GTK's display

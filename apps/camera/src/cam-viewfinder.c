@@ -114,7 +114,7 @@ draw_grid (CamViewfinder *self, GtkSnapshot *snapshot)
   graphene_rect_t r;
   int size = self->grid == CAM_GRID_4X4 ? 4 : 3;
   double unit = self->grid == CAM_GRID_GOLDEN ? 2 + CAM_GOLDEN_RATIO : size;
-  GdkRGBA color = CAM_CA (CAM_C_GRID);
+  GdkRGBA color = CAM_WHITE (CAM_A_LINE);
   /* Paint strokeWidth 2: device pixels */
   double px = 2.0 / neo_device_scale (GTK_WIDGET (self));
 
@@ -142,7 +142,7 @@ draw_leveler (CamViewfinder *self, GtkSnapshot *snapshot)
   gboolean landscape = (o >= 45 && o < 135) || (o >= 225 && o < 315);
   double xl = m * (landscape ? CAM_LEVEL_BASE_Y_FRAC : CAM_LEVEL_BASE_X_FRAC);
   double yl = m * (landscape ? CAM_LEVEL_BASE_X_FRAC : CAM_LEVEL_BASE_Y_FRAC);
-  GdkRGBA base = level ? CAM_C (CAM_C_YELLOW) : CAM_CA (CAM_C_GRID), plain = CAM_CA (CAM_C_GRID);
+  GdkRGBA plain = CAM_WHITE (CAM_A_LINE), base = level ? CAM_YELLOW : plain;
 
   if (!self->leveler || isnan (o))
     return;
@@ -162,7 +162,7 @@ cam_viewfinder_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
 {
   CamViewfinder *self = CAM_VIEWFINDER (widget);
   graphene_rect_t box = GRAPHENE_RECT_INIT (0, 0, gtk_widget_get_width (widget), gtk_widget_get_height (widget));
-  GdkRGBA black = CAM_C (0);
+  GdkRGBA black = CAM_BLACK (1);
 
   gtk_snapshot_append_color (snapshot, &black, &box);
   gtk_snapshot_push_clip (snapshot, &box);
@@ -186,15 +186,17 @@ cam_viewfinder_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
       g_autoptr(GskPathBuilder) builder = gsk_path_builder_new ();
       g_autoptr(GskPath) path = NULL;
       g_autoptr(GskStroke) stroke = gsk_stroke_new (1);
-      GdkRGBA white = CAM_C (0xFFFFFF);
+      GdkRGBA ink = CAM_WHITE (1), halo = CAM_BLACK (0.6f);
 
       /* camera_focus_circle: a 1 dp white oval stroke inside the 75 dp view, less its padding. Over it, once the
        * search is over: yellow for a lens that found its peak, red for one that did not */
       if (!self->focusing)
-        white = self->focus_ok ? CAM_C (CAM_C_YELLOW) : CAM_C (CAM_C_REC_RED);
+        ink = self->focus_ok ? CAM_YELLOW : CAM_RED;
       gsk_path_builder_add_circle (builder, &GRAPHENE_POINT_INIT (self->focus_x, self->focus_y), r - 0.5);
       path = gsk_path_builder_to_path (builder);
-      gtk_snapshot_append_stroke (snapshot, path, stroke, &white);
+      /* a dark halo: the ring shows on a bright picture too */
+      gtk_snapshot_push_shadow (snapshot, &(GskShadow) { halo, 0, 0, 2 }, 1);
+      gtk_snapshot_append_stroke (snapshot, path, stroke, &ink);
       if (self->focusing)
         {
           /* the search is running: a quarter of a circle goes round the ring */
@@ -213,15 +215,15 @@ cam_viewfinder_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
                 gsk_path_builder_line_to (arc, x, y);
             }
           arc_path = gsk_path_builder_to_path (arc);
-          gtk_snapshot_append_stroke (snapshot, arc_path, thick, &white);
+          gtk_snapshot_append_stroke (snapshot, arc_path, thick, &ink);
         }
+      gtk_snapshot_pop (snapshot);
     }
   if (self->blink > 0 && self->blink < 1)
     {
       /* ValueAnimator.ofInt (0, 255, 0): up and down over the one 300 ms AD run */
-      GdkRGBA shade = CAM_C (0);
+      GdkRGBA shade = CAM_BLACK (1 - fabs (2 * self->blink - 1));
 
-      shade.alpha = 1 - fabs (2 * self->blink - 1);
       gtk_snapshot_append_color (snapshot, &shade, &box);
     }
   gtk_snapshot_pop (snapshot);

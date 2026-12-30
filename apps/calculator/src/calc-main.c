@@ -16,22 +16,9 @@
 static GSettings *settings;
 
 static void
-load_style (void)
-{
-  GtkCssProvider *provider = gtk_css_provider_new ();
-
-  gtk_css_provider_load_from_resource (provider, "/de/yesman/Calculator/calculator.css");
-  /* over libneo's, which is at APPLICATION priority too: the later provider wins at equal priority */
-  gtk_style_context_add_provider_for_display (gdk_display_get_default (), GTK_STYLE_PROVIDER (provider),
-                                              GTK_STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
-  g_object_unref (provider);
-}
-
-static void
 on_startup (GApplication *app, gpointer data)
 {
   neo_init ();
-  load_style ();
   /* the formula's and the results' drags count in dp, which are the logical pixels here: spongy's density is
    * logical pixels per dp (a SpongyScrollView sets it from the monitor once it shows, the history's) */
   spongy_set_density (1.0);

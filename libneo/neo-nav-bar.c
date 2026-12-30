@@ -12,6 +12,9 @@
 #define ICON           24
 #define LABEL_TOP      48
 #define INDICATOR_MS   500    /* MDC NavigationBarItemView: motionDurationLong2, emphasized */
+#define COUNT_MIN      18     /* the count's badge, over the pill's top end corner */
+#define COUNT_PAD      5
+#define COUNT_SIZE     11
 /* the rail (Material 3's NavigationRail, a landscape window): the same items stacked down the start edge in a column
  * BAR_H wide; a row is the indicator and the label under it (M3 rail: 56 dp destinations, 4 dp from the indicator to
  * the label), so a phone's landscape height holds four of them under an app bar */
@@ -22,6 +25,8 @@
 
 typedef struct {
   GtkWidget *icon, *label;
+  char      *icon_name, *selected_icon_name;
+  guint      count;            /* what is new there; 0: no badge */
   double     shown;            /* the pill: 0 hidden .. 1 shown */
   NeoAnim   *indicator;
   NeoRipple  ripple;
@@ -49,6 +54,8 @@ item_free (gpointer data)
   neo_ripple_clear (&item->ripple);
   gtk_widget_unparent (item->icon);
   gtk_widget_unparent (item->label);
+  g_free (item->icon_name);
+  g_free (item->selected_icon_name);
   g_free (item);
 }
 
@@ -109,15 +116,64 @@ neo_nav_bar_size_allocate (GtkWidget *widget, int width, int height, int baselin
   }
 }
 
+/* what is on: gold glass in the glass looks (.neo-on), the accent's soft fill in the others */
+static void
+snapshot_pill (GtkSnapshot *snapshot, const GskRoundedRect *pill, double alpha)
+{
+  if (neo_theme_is_glass ()) {
+    neo_glass_append (snapshot, pill, alpha);
+    return;
+  }
+  GdkRGBA fill = neo_color (neo_theme_is_stock () ? NEO_SECONDARY_CONTAINER : NEO_PRIMARY);
+  if (!neo_theme_is_stock ())
+    fill.alpha = 0.18f;
+  fill.alpha *= alpha;
+  gtk_snapshot_push_rounded_clip (snapshot, pill);
+  gtk_snapshot_append_color (snapshot, &fill, &pill->bounds);
+  gtk_snapshot_pop (snapshot);
+  if (neo_theme_is_renaissance ()) {
+    GdkRGBA rule = neo_color (NEO_PRIMARY);
+    rule.alpha = 0.60f * alpha;
+    gtk_snapshot_append_border (snapshot, pill, (float[4]) { 1, 1, 1, 1 }, (GdkRGBA[4]) { rule, rule, rule, rule });
+  }
+}
+
+/* a count over the pill's top end corner, in the alarm colour: what waits in that tab */
+static void
+snapshot_count (NeoNavBar *self, Item *item, GtkSnapshot *snapshot, const graphene_rect_t *pill)
+{
+  g_autofree char *text = item->count > 99 ? g_strdup ("99+") : g_strdup_printf ("%u", item->count);
+  g_autoptr(PangoLayout) layout = gtk_widget_create_pango_layout (GTK_WIDGET (self), text);
+  GdkRGBA fill = neo_color (NEO_ERROR), ink = { 0, 0, 0, 0.87f };
+  int w, h;
+
+  if (0.299 * fill.red + 0.587 * fill.green + 0.114 * fill.blue < 0.5)
+    ink = (GdkRGBA) { 1, 1, 1, 1 };
+  neo_layout_set_font (layout, COUNT_SIZE, 700);
+  pango_layout_get_pixel_size (layout, &w, &h);
+  double size = MAX (COUNT_MIN, h), width = MAX (size, w + 2 * COUNT_PAD);
+  graphene_rect_t box = GRAPHENE_RECT_INIT (pill->origin.x + PILL_W - 26, pill->origin.y - 4, width, size);
+  GskRoundedRect rounded;
+  gsk_rounded_rect_init_from_rect (&rounded, &box, size / 2);
+  gtk_snapshot_push_rounded_clip (snapshot, &rounded);
+  gtk_snapshot_append_color (snapshot, &fill, &box);
+  gtk_snapshot_pop (snapshot);
+  gtk_snapshot_save (snapshot);
+  gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT (box.origin.x + (width - w) / 2, box.origin.y + (size - h) / 2));
+  gtk_snapshot_append_layout (snapshot, layout, &ink);
+  gtk_snapshot_restore (snapshot);
+}
+
 static void
 neo_nav_bar_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
 {
   NeoNavBar *self = NEO_NAV_BAR (widget);
-  GdkRGBA bar = neo_color (NEO_SURFACE_CONTAINER_HIGHEST);
-  gtk_snapshot_append_color (snapshot, &bar,
-                             &GRAPHENE_RECT_INIT (0, 0, gtk_widget_get_width (widget), gtk_widget_get_height (widget)));
+  /* the window's own ground under a hairline: the bar is a part of the page, not a block over it */
+  GdkRGBA grey = { 0.5f, 0.5f, 0.5f, 1 }, line = neo_theme_map_line (&grey);
+  double w = gtk_widget_get_width (widget), h = gtk_widget_get_height (widget);
+  graphene_rect_t edge = self->rail ? GRAPHENE_RECT_INIT (w - 1, 0, 1, h) : GRAPHENE_RECT_INIT (0, 0, w, 1);
+  gtk_snapshot_append_color (snapshot, &line, &edge);
 
-  GdkRGBA pill = neo_color (NEO_SECONDARY_CONTAINER);
   for (guint i = 0; i < self->items->len; i++) {
     Item *item = g_ptr_array_index (self->items, i);
     graphene_rect_t rect = pill_rect (self, i);
@@ -129,11 +185,7 @@ neo_nav_bar_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
       r.origin.x += (PILL_W - r.size.width) / 2;
       GskRoundedRect rounded;
       gsk_rounded_rect_init_from_rect (&rounded, &r, PILL_H / 2.0);
-      GdkRGBA c = pill;
-      c.alpha = MIN (1, item->shown * 5);
-      gtk_snapshot_push_rounded_clip (snapshot, &rounded);
-      gtk_snapshot_append_color (snapshot, &c, &r);
-      gtk_snapshot_pop (snapshot);
+      snapshot_pill (snapshot, &rounded, MIN (1, item->shown * 5));
     }
     /* the ripple plays in the pill's shape (M3 navigation items have their state layer on the indicator) */
     if (neo_ripple_is_active (&item->ripple)) {
@@ -146,6 +198,8 @@ neo_nav_bar_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
     }
     gtk_widget_snapshot_child (widget, item->icon, snapshot);
     gtk_widget_snapshot_child (widget, item->label, snapshot);
+    if (item->count)
+      snapshot_count (self, item, snapshot, &rect);
   }
 }
 
@@ -172,6 +226,8 @@ select_item (NeoNavBar *self, int index, gboolean animate)
       gtk_widget_remove_css_class (item->icon, "selected");
       gtk_widget_remove_css_class (item->label, "selected");
     }
+    gtk_image_set_from_icon_name (GTK_IMAGE (item->icon),
+                                  on && item->selected_icon_name ? item->selected_icon_name : item->icon_name);
     if (animate && on && (int) i != self->selected)
       neo_anim_start (item->indicator, item->shown, 1, INDICATOR_MS, 0, SPONGY_EMPHASIZED);
     else if (!animate || !on) {
@@ -249,6 +305,7 @@ neo_nav_bar_class_init (NeoNavBarClass *klass)
   widget_class->size_allocate = neo_nav_bar_size_allocate;
   widget_class->snapshot = neo_nav_bar_snapshot;
   gtk_widget_class_set_css_name (widget_class, "neo-nav-bar");
+  gtk_widget_class_set_accessible_role (widget_class, GTK_ACCESSIBLE_ROLE_TAB_LIST);
 
   signals[SELECTED] = g_signal_new ("selected", G_TYPE_FROM_CLASS (klass), G_SIGNAL_RUN_LAST, 0,
                                     NULL, NULL, NULL, G_TYPE_NONE, 1, G_TYPE_INT);
@@ -280,6 +337,7 @@ neo_nav_bar_append (NeoNavBar *self, const char *icon_name, const char *label)
 {
   Item *item = g_new0 (Item, 1);
   item->bar = self;
+  item->icon_name = g_strdup (icon_name);
   item->icon = gtk_image_new_from_icon_name (icon_name);
   gtk_image_set_pixel_size (GTK_IMAGE (item->icon), ICON);
   gtk_widget_add_css_class (item->icon, "neo-nav-item");
@@ -321,4 +379,24 @@ neo_nav_bar_set_rail (NeoNavBar *self, gboolean rail)
   else
     gtk_widget_remove_css_class (GTK_WIDGET (self), "neo-nav-rail");
   gtk_widget_queue_resize (GTK_WIDGET (self));
+}
+
+void
+neo_nav_bar_set_selected_icon (NeoNavBar *self, int index, const char *icon_name)
+{
+  Item *item = g_ptr_array_index (self->items, index);
+  g_free (item->selected_icon_name);
+  item->selected_icon_name = g_strdup (icon_name);
+  if (index == self->selected)
+    gtk_image_set_from_icon_name (GTK_IMAGE (item->icon), icon_name);
+}
+
+void
+neo_nav_bar_set_count (NeoNavBar *self, int index, guint count)
+{
+  Item *item = g_ptr_array_index (self->items, index);
+  if (item->count == count)
+    return;
+  item->count = count;
+  gtk_widget_queue_draw (GTK_WIDGET (self));
 }

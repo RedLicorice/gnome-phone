@@ -1,17 +1,15 @@
-/* A contact's round picture: the photo cut to a circle, or the Dialer's letter tile (LetterTileDrawable, spec §10).
- *
- * The tile is a disc in one of twelve colours, chosen from the contact's lookup key the way Android does
- * (String.hashCode), so a contact keeps its colour on every screen. A contact's tile shows the first letter of
- * the name; someone who is not a contact gets the person glyph instead, on a colour chosen from the number. */
+/* A contact's round picture, as every Neo app draws it (libneo's neo_avatar_append): the photo cut to a circle, or a badge
+ * in the tint of the contact's name with its first letter. Someone who is no contact gets the person glyph, in a tint chosen
+ * from the number. Here also: the photos, decoded off the UI thread for the lists. */
 #pragma once
 
 #include <gtk/gtk.h>
 
 G_BEGIN_DECLS
 
-/* Draws the avatar centred at (cx, cy). @identifier picks the colour (a contact's uid, else the name or number
- * shown; "" or NULL gives the default grey). @letter_from: the name whose first letter shows, NULL for the person
- * glyph. @photo, if not NULL, is drawn instead of the tile. */
+/* Draws the avatar centred at (cx, cy). @letter_from: the contact's name, whose first letter shows and which picks the
+ * tint; NULL for the person glyph, the tint then from @identifier (the number shown; "" or NULL is grey). @photo, if not
+ * NULL, is drawn instead. */
 void avatar_snapshot (GtkSnapshot *snapshot, GtkWidget *widget, double cx, double cy, double diameter,
                       const char *identifier, const char *letter_from, GdkTexture *photo);
 

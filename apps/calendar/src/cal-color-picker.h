@@ -1,10 +1,7 @@
-/* Etar's colour picker (com.android.calendar.colorpicker: ColorPickerDialog over ColorPickerPalette): a calendar's
- * colour (CalendarColorPickerDialogX, "Calendar Color") and an event's (EventColorPickerDialog, "Event Color", with
- * "Set to default calendar color").
+/* The colour picker: a calendar's colour, and an event's (with "Default", the calendar's own).
  *
- * The colours go in as they are stored (0xRRGGBB, a calendar's or an event's raw colour). The dialog shows them as
- * Etar does: each as its display colour (Utils.getDisplayColorFromColor, cal_display_color with the "Use real event
- * colors" setting), sorted by HsvColorComparator (hue, then saturation, then value, highest first); the swatch whose
+ * The colours go in as they are stored (0xRRGGBB). The dialog shows each as its display colour (cal_display_color with
+ * the "Use real event colors" setting), sorted by hue, then saturation, then value, highest first; the swatch whose
  * display colour is @current's is checked. The colour chosen comes back raw. */
 #pragma once
 
@@ -18,8 +15,7 @@ typedef void (*CalColorChosen) (guint32 rgb, gpointer data);
 /* the swatches of @colors under @title, @current checked; a tap on one chooses it and closes */
 void cal_color_picker_show       (GtkWidget *parent, const char *title, const guint32 *colors, int n_colors,
                                   guint32 current, CalColorChosen chosen, gpointer data);
-/* EventColorPickerDialog: "Event Color", and the neutral "Set to default calendar color", which chooses
- * @calendar_color */
+/* an event's: with "Default", which chooses @calendar_color */
 void cal_event_color_picker_show (GtkWidget *parent, const guint32 *colors, int n_colors, guint32 current,
                                   guint32 calendar_color, CalColorChosen chosen, gpointer data);
 

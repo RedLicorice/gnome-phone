@@ -878,6 +878,10 @@ msgstr "BLOCCA"
 msgid "UNBLOCK"
 msgstr "SBLOCCA"
 
+#: src/recents-page.c:1227
+msgid "No missed calls"
+msgstr "Nessuna chiamata persa"
+
 #: src/recents-page.c:1267
 msgid "You have no missed calls."
 msgstr "Non hai chiamate perse."

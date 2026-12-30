@@ -1,7 +1,6 @@
 /* The search results: see search-page.h. The rules are SearchContactsCursorLoader's (regular search, CP2's phone
  * filter), SmartDialNameMatcher's and DialerDatabaseHelper's (smart dial), QueryBoldingUtil's (what is bold) and
- * NewSearchFragment's (the action rows); the geometry is search_contact_row.xml's, header_layout.xml's and
- * search_action_layout.xml's, measured on still:dialer-search-ma and still:dialer-dialpad-typed (spec §4). */
+ * NewSearchFragment's (the action rows). The rows are libneo's (neo-parts.h). */
 #include "search-page.h"
 #include "avatar.h"
 #include "calls-client.h"
@@ -12,23 +11,14 @@
 #include "dialer-window.h"
 
 #include <glib/gi18n.h>
+#include <neo.h>
 #include <spongy-gtk.h>
 #include <string.h>
 
 #define DEBOUNCE_MS     300     /* NETWORK_SEARCH_DELAY_MILLIS */
 #define SMART_DIAL_MAX  20      /* MAX_ENTRIES */
-#define HEADER_HEIGHT   48
-#define HEADER_SIDE     16
-#define HEADER_BOTTOM   2
-#define ROW_HEIGHT      56      /* search_row_height */
-#define PHOTO           40      /* the 56 dp badge less its 8 dp padding */
-#define PHOTO_START     8
-#define TEXT_START      64      /* past the badge, and the column's 8 dp margin */
-#define ACTION_HEIGHT   48
-#define ACTION_ICON_BOX 48
-#define ACTION_START    8
-#define ACTION_TEXT     72
-#define BOLD            1000    /* StyleSpan(BOLD) on GSF 700: capped */
+#define PHOTO           40
+#define BOLD            900     /* what matched, in a row's 600 title and 500 second line */
 
 /* ---- text: folding, and the keypad's letters ---------------------------------------------------------------- */
 
@@ -506,106 +496,62 @@ on_dialed (guint id, const GError *error, gpointer data)
 }
 
 static void
-on_row_clicked (GtkWidget *row, SearchPage *self)
+on_row_clicked (GtkWidget *row, gpointer data)
 {
+  SearchPage *self = data;
+
   calls_client_dial (calls_client_get (), g_object_get_data (G_OBJECT (row), "search-number"), on_dialed,
                      g_object_ref (self));
 }
 
-static GtkWidget *
-header_row (void)
-{
-  GtkWidget *label = gtk_label_new (_("All contacts"));
-
-  gtk_label_set_xalign (GTK_LABEL (label), 0);
-  gtk_label_set_ellipsize (GTK_LABEL (label), PANGO_ELLIPSIZE_END);
-  gtk_widget_set_size_request (label, -1, HEADER_HEIGHT);
-  gtk_widget_set_margin_start (label, HEADER_SIDE);
-  gtk_widget_set_margin_end (label, HEADER_SIDE);
-  gtk_widget_set_margin_bottom (label, HEADER_BOTTOM);
-  gtk_widget_add_css_class (label, "dialer-secondary-text");
-  neo_label_set_font_padding (label, 14);
-  return label;
-}
-
-static GtkWidget *
-contact_row (SearchPage *self, const Result *result)
+static void
+add_contact (SearchPage *self, GtkWidget *group, const Result *result)
 {
   const Contact *contact = result->contact;
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *avatar = dialer_avatar_new (PHOTO);
-  GtkWidget *texts = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *name = gtk_label_new (contact->name);
-  g_autofree char *secondary_text = NULL;
-  GtkWidget *secondary;
+  GtkWidget *avatar = dialer_avatar_new (PHOTO), *row;
+  g_autofree char *secondary = NULL;
   g_autoptr(PangoAttrList) name_attrs = bold_attributes ((Span *) result->name_bold->data, result->name_bold->len);
-  PangoAttrList *number_attrs;
-  GtkWidget *row;
   guint prefix = 0;
-
-  gtk_widget_set_size_request (box, -1, ROW_HEIGHT);
-  /* a second number of the same contact: the picture keeps its room, unseen, and the name is gone */
-  dialer_avatar_set (DIALER_AVATAR (avatar), contact->uid, contact->name, contact->photo);
-  gtk_widget_set_margin_start (avatar, PHOTO_START);
-  gtk_widget_set_valign (avatar, GTK_ALIGN_CENTER);
-  gtk_widget_set_opacity (avatar, result->first ? 1 : 0);
-  gtk_box_append (GTK_BOX (box), avatar);
-
-  gtk_widget_set_margin_start (texts, TEXT_START - PHOTO_START - PHOTO);
-  gtk_widget_set_margin_end (texts, 8);
-  gtk_widget_set_valign (texts, GTK_ALIGN_CENTER);
-  gtk_widget_set_hexpand (texts, TRUE);
-  gtk_label_set_xalign (GTK_LABEL (name), 0);
-  gtk_label_set_ellipsize (GTK_LABEL (name), PANGO_ELLIPSIZE_END);
-  gtk_label_set_attributes (GTK_LABEL (name), name_attrs);
-  gtk_widget_add_css_class (name, "dialer-primary-text");
-  neo_label_set_font_padding (name, 16);
-  gtk_widget_set_visible (name, result->first);
-  gtk_box_append (GTK_BOX (texts), name);
 
   /* "<kind> <number>"; the number alone without a kind, and always in dialpad search */
   if (!self->dialpad && result->number->label && *result->number->label)
     {
-      secondary_text = g_strdup_printf (_("%1$s %2$s"), result->number->label, result->number->number);
-      prefix = strlen (secondary_text) - strlen (result->number->number);
+      secondary = g_strdup_printf (_("%1$s %2$s"), result->number->label, result->number->number);
+      prefix = strlen (secondary) - strlen (result->number->number);
     }
   else
-    secondary_text = g_strdup (result->number->number);
-  secondary = gtk_label_new (secondary_text);
+    secondary = g_strdup (result->number->number);
+  row = neo_row_new (group, NULL, NULL, contact->name, secondary);
+  gtk_label_set_attributes (GTK_LABEL (neo_row_get_title (row)), name_attrs);
   if (result->number_bold.end > result->number_bold.start)
     {
       Span span = { result->number_bold.start + prefix, result->number_bold.end + prefix };
+      g_autoptr(PangoAttrList) number_attrs = bold_attributes (&span, 1);
 
-      number_attrs = bold_attributes (&span, 1);
-      gtk_label_set_attributes (GTK_LABEL (secondary), number_attrs);
-      pango_attr_list_unref (number_attrs);
+      gtk_label_set_attributes (GTK_LABEL (neo_row_get_sub (row)), number_attrs);
     }
-  gtk_label_set_xalign (GTK_LABEL (secondary), 0);
-  gtk_label_set_ellipsize (GTK_LABEL (secondary), PANGO_ELLIPSIZE_END);
-  gtk_widget_add_css_class (secondary, "dialer-secondary-text");
-  neo_label_set_font_padding (secondary, 14);
-  gtk_box_append (GTK_BOX (texts), secondary);
-  gtk_box_append (GTK_BOX (box), texts);
-
-  row = neo_pressable_new (box);
-  neo_pressable_set_ripple (NEO_PRESSABLE (row), NEO_RIPPLE_BOUNDED, 0);
-  neo_pressable_set_ripple_color (NEO_PRESSABLE (row), &(GdkRGBA) { 1, 1, 1, 0.06 });
+  /* a second number of the same contact: the picture keeps its room, unseen, and the name is gone */
+  dialer_avatar_set (DIALER_AVATAR (avatar), contact->uid, contact->name, contact->photo);
+  gtk_widget_set_opacity (avatar, result->first ? 1 : 0);
+  gtk_widget_set_visible (neo_row_get_title (row), result->first);
+  neo_row_set_leading (row, avatar);
   g_object_set_data_full (G_OBJECT (row), "search-number", g_strdup (result->number->number), g_free);
-  g_signal_connect (row, "clicked", G_CALLBACK (on_row_clicked), self);
-  return row;
+  neo_row_on_activate (row, on_row_clicked, self);
 }
 
 static void
-on_call_action (GtkWidget *row, SearchPage *self)
+on_call_action (GtkWidget *row, gpointer data)
 {
+  SearchPage *self = data;
   g_autofree char *number = phone_number_normalize (self->query);
 
   calls_client_dial (calls_client_get (), number, on_dialed, g_object_ref (self));
 }
 
 static void
-on_sms_action (GtkWidget *row, SearchPage *self)
+on_sms_action (GtkWidget *row, gpointer data)
 {
+  SearchPage *self = data;
   g_autofree char *number = phone_number_normalize (self->query);
   g_autofree char *uri = g_strconcat ("sms:", number, NULL);
   g_autoptr(GError) error = NULL;
@@ -617,45 +563,15 @@ on_sms_action (GtkWidget *row, SearchPage *self)
 /* "Create new contact" (IntentUtil.getNewContactIntent) and "Add to a contact" (getAddToExistingContactIntent): the
  * dialpad's digits as they were typed, to the Contacts app */
 static void
-on_create_contact_action (GtkWidget *row, SearchPage *self)
+on_create_contact_action (GtkWidget *row, gpointer data)
 {
-  contacts_app_insert (GTK_WIDGET (self), self->query);
+  contacts_app_insert (row, ((SearchPage *) data)->query);
 }
 
 static void
-on_add_to_contact_action (GtkWidget *row, SearchPage *self)
+on_add_to_contact_action (GtkWidget *row, gpointer data)
 {
-  contacts_app_insert_or_edit (GTK_WIDGET (self), self->query);
-}
-
-static GtkWidget *
-action_row (SearchPage *self, const char *icon_name, const char *text, GCallback callback)
-{
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *icon = gtk_image_new_from_icon_name (icon_name);
-  GtkWidget *label = gtk_label_new (text);
-  GtkWidget *row;
-
-  gtk_widget_set_size_request (box, -1, ACTION_HEIGHT);
-  gtk_image_set_pixel_size (GTK_IMAGE (icon), 24);
-  gtk_widget_set_size_request (icon, ACTION_ICON_BOX, ACTION_ICON_BOX);
-  gtk_widget_set_margin_start (icon, ACTION_START);
-  gtk_widget_add_css_class (icon, "dialer-icon");
-  gtk_box_append (GTK_BOX (box), icon);
-  gtk_label_set_xalign (GTK_LABEL (label), 0);
-  gtk_label_set_ellipsize (GTK_LABEL (label), PANGO_ELLIPSIZE_END);
-  gtk_widget_set_hexpand (label, TRUE);
-  gtk_widget_set_valign (label, GTK_ALIGN_CENTER);
-  gtk_widget_set_margin_start (label, ACTION_TEXT - ACTION_START - ACTION_ICON_BOX);
-  gtk_widget_set_margin_end (label, 16);
-  gtk_widget_add_css_class (label, "dialer-primary-text");
-  neo_label_set_font_padding (label, 16);
-  gtk_box_append (GTK_BOX (box), label);
-  row = neo_pressable_new (box);
-  neo_pressable_set_ripple (NEO_PRESSABLE (row), NEO_RIPPLE_BOUNDED, 0);
-  neo_pressable_set_ripple_color (NEO_PRESSABLE (row), &(GdkRGBA) { 1, 1, 1, 0.06 });
-  g_signal_connect (row, "clicked", callback, self);
-  return row;
+  contacts_app_insert_or_edit (row, ((SearchPage *) data)->query);
 }
 
 /* NewSearchFragment.getActions: nothing for 0 or 1 characters; for a number typed in the search bar, call it or
@@ -665,29 +581,28 @@ static void
 add_actions (SearchPage *self)
 {
   g_autoptr(GAppInfo) sms = g_app_info_get_default_for_uri_scheme ("sms");
+  gboolean create = self->dialpad && contacts_app_installed ();
+  GtkWidget *group;
 
-  if (g_utf8_strlen (self->query, -1) < 2)
+  if (g_utf8_strlen (self->query, -1) < 2 || (!self->dialpad && !is_global_number (self->query)) || (!create && self->dialpad && !sms))
     return;
-  if (self->dialpad && contacts_app_installed ())
+  group = neo_group_new (self->list, NULL);
+  if (create)
     {
-      gtk_box_append (GTK_BOX (self->list), action_row (self, "dialer-person-add-symbolic", _("Create new contact"),
-                                                         G_CALLBACK (on_create_contact_action)));
-      gtk_box_append (GTK_BOX (self->list), action_row (self, "dialer-person-add-symbolic", _("Add to a contact"),
-                                                         G_CALLBACK (on_add_to_contact_action)));
+      neo_row_on_activate (neo_row_new (group, "dialer-person-add-symbolic", "blue", _("Create new contact"), NULL),
+                           on_create_contact_action, self);
+      neo_row_on_activate (neo_row_new (group, "dialer-person-add-symbolic", "violet", _("Add to a contact"), NULL),
+                           on_add_to_contact_action, self);
     }
   if (!self->dialpad)
     {
-      g_autofree char *call = NULL;
+      g_autofree char *call = g_strdup_printf (_("Call %s"), self->query);
 
-      if (!is_global_number (self->query))
-        return;
-      call = g_strdup_printf (_("Call %s"), self->query);
-      gtk_box_append (GTK_BOX (self->list), action_row (self, "dialer-phone-symbolic", call,
-                                                         G_CALLBACK (on_call_action)));
+      neo_row_on_activate (neo_row_new (group, "dialer-phone-symbolic", "green", call, NULL), on_call_action, self);
     }
   if (sms)
-    gtk_box_append (GTK_BOX (self->list), action_row (self, "dialer-message-symbolic", _("Send SMS"),
-                                                       G_CALLBACK (on_sms_action)));
+    neo_row_on_activate (neo_row_new (group, "dialer-message-symbolic", "orange", _("Send SMS"), NULL), on_sms_action,
+                         self);
 }
 
 static void
@@ -711,9 +626,12 @@ run_search (gpointer data)
     return G_SOURCE_REMOVE;
   results = self->dialpad ? smart_dial_results (self) : regular_results (self);
   if (results->len)
-    gtk_box_append (GTK_BOX (self->list), header_row ());
-  for (guint i = 0; i < results->len; i++)
-    gtk_box_append (GTK_BOX (self->list), contact_row (self, results->pdata[i]));
+    {
+      GtkWidget *group = neo_group_new (self->list, _("All contacts"));
+
+      for (guint i = 0; i < results->len; i++)
+        add_contact (self, group, results->pdata[i]);
+    }
   add_actions (self);
   spongy_scroll_view_scroll_to (SPONGY_SCROLL_VIEW (self->scroller), 0);
   return G_SOURCE_REMOVE;
@@ -786,6 +704,7 @@ search_page_init (SearchPage *self)
 
   self->query = g_strdup ("");
   self->list = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  gtk_widget_add_css_class (self->list, "neo-column");
   gtk_widget_set_valign (self->list, GTK_ALIGN_START);
   self->scroller = spongy_scroll_view_new ();
   spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (self->scroller), self->list);

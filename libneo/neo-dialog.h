@@ -32,6 +32,9 @@ void       neo_dialog_set_message  (NeoDialog *self, const char *message);
 void       neo_dialog_set_content  (NeoDialog *self, GtkWidget *content);
 /* buttons are added from the start: Android puts the negative one before the positive one */
 GtkWidget *neo_dialog_add_button   (NeoDialog *self, const char *label, int response);
+/* asked before a button's `response` is taken: FALSE keeps the dialog open (a name that is taken: `accept` says so) */
+typedef gboolean (*NeoDialogAccept) (NeoDialog *self, int response, gpointer data);
+void       neo_dialog_set_accept   (NeoDialog *self, NeoDialogAccept accept, gpointer data);
 /* the card's own padding off (the time picker draws its header to the edges) */
 void       neo_dialog_set_flush    (NeoDialog *self, gboolean flush);
 /* shows it over the window `parent` is in */

@@ -1,10 +1,8 @@
 /* Settings (ct-settings.h, spec §5.2 to §5.4).
  *
  * The rows, in preference_display_options.xml's order: My info, Accounts, Default account for new contacts,
- * Contacts to display, Sort by, Name format, Phonetic name, Import, Export, About Contacts. Each is a framework
- * preference row: 16 dp in, 16 dp above and below the text, the title 16 sp #dbdbdb and the summary 14 sp #959595.
- * About Contacts takes the screen's place under the same toolbar (a fragment of the same activity); "Contacts to
- * display" and "Customize view" are activities of their own, so pages here.
+ * Contacts to display, Sort by, Name format, Phonetic name, Import, Export, About Contacts. "Contacts to
+ * display", "Customize view" and About Contacts are pages of their own.
  *
  * Left out, for want of anything to back them:
  *  - Blocked numbers: the screen is the Dialer's (TelecomManager's MANAGE_BLOCKED_NUMBERS) and the Dialer has no
@@ -25,57 +23,19 @@
 #include <gio/gdesktopappinfo.h>
 #include <glib/gi18n.h>
 #include <neo.h>
-#include <spongy-gtk.h>
 #include <string.h>
 
 #ifndef CT_VERSION
 #define CT_VERSION "1.0"
 #endif
 
-/* ===== a preference row (preference_material.xml) =============================================================== */
-
-GtkWidget *
-ct_pref_row (const char *title, const char *summary, GtkWidget **summary_label, GCallback clicked, gpointer data)
-{
-  GtkWidget *lines = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *row = neo_pressable_new (lines);
-  GtkWidget *label = ct_label (summary ? summary : "", "ct-pref-summary", 14);
-  GdkRGBA ripple = ct_rgba (CT_RIPPLE_APPCOMPAT);
-
-  gtk_widget_add_css_class (lines, "ct-pref-lines");
-  gtk_box_append (GTK_BOX (lines), ct_label (title, "ct-pref-title", 16));
-  gtk_label_set_wrap (GTK_LABEL (label), TRUE);
-  gtk_label_set_lines (GTK_LABEL (label), 10);
-  gtk_widget_set_visible (label, summary && *summary);
-  gtk_box_append (GTK_BOX (lines), label);
-  gtk_widget_add_css_class (row, "ct-pref-row");
-  neo_pressable_set_ripple (NEO_PRESSABLE (row), NEO_RIPPLE_BOUNDED, 0);
-  neo_pressable_set_ripple_color (NEO_PRESSABLE (row), &ripple);
-  if (clicked)
-    g_signal_connect (row, "clicked", clicked, data);
-  else
-    gtk_widget_set_can_target (row, FALSE);
-  if (summary_label)
-    *summary_label = label;
-  return row;
-}
-
-void
-ct_pref_set_summary (GtkWidget *label, const char *text)
-{
-  gtk_label_set_label (GTK_LABEL (label), text ? text : "");
-  gtk_widget_set_visible (label, text && *text);
-}
-
 /* ===== the Settings screen ===================================================================================== */
 
 typedef struct {
-  GtkWidget *page, *window, *title;
+  GtkWidget *page, *window;
   CtStore *store;
   GSettings *settings;
-  GtkWidget *main_rows, *about_rows;
-  GtkWidget *my_info, *my_info_summary, *default_summary, *filter_summary, *sort_summary, *format_summary;
-  GtkWidget *phonetic_summary, *default_row, *export_row;
+  GtkWidget *my_info, *default_account, *filter, *sort, *format, *phonetic, *export;    /* the rows */
 } Settings;
 
 static void
@@ -116,19 +76,19 @@ update (Settings *s)
     {
       g_autofree char *name = ct_contact_display_name (profile, ct_display_order (s->settings));
 
-      ct_pref_set_summary (s->my_info_summary, *name ? name : _("(No name)"));
+      neo_row_set_sub (s->my_info, *name ? name : _("(No name)"));
     }
   else
-    ct_pref_set_summary (s->my_info_summary, _("Set up your profile"));
+    neo_row_set_sub (s->my_info, _("Set up your profile"));
   gtk_widget_set_visible (s->my_info, ct_store_can_have_profile (s->store));
-  ct_pref_set_summary (s->default_summary, book ? ct_book_label (book) : NULL);
-  ct_pref_set_summary (s->filter_summary, g_str_equal (filter, "custom") ? _("Customized view") : _("All contacts"));
-  ct_pref_set_summary (s->sort_summary, ct_sort_order (s->settings) == CT_ORDER_PRIMARY ? _("First name") : _("Last name"));
-  ct_pref_set_summary (s->format_summary, ct_display_order (s->settings) == CT_ORDER_PRIMARY ? _("First name first")
+  neo_row_set_sub (s->default_account, book ? ct_book_label (book) : NULL);
+  neo_row_set_sub (s->filter, g_str_equal (filter, "custom") ? _("Customized view") : _("All contacts"));
+  neo_row_set_sub (s->sort, ct_sort_order (s->settings) == CT_ORDER_PRIMARY ? _("First name") : _("Last name"));
+  neo_row_set_sub (s->format, ct_display_order (s->settings) == CT_ORDER_PRIMARY ? _("First name first")
                                                                                     : _("Last name first"));
-  ct_pref_set_summary (s->phonetic_summary, g_str_equal (phonetic, "always") ? _("Always show") : _("Hide if empty"));
+  neo_row_set_sub (s->phonetic, g_str_equal (phonetic, "always") ? _("Always show") : _("Hide if empty"));
   /* Export is removed when there are no contacts to export (removeUnsupportedPreferences) */
-  gtk_widget_set_visible (s->export_row, ct_store_count (s->store) > 0);
+  gtk_widget_set_visible (s->export, ct_store_count (s->store) > 0);
 }
 
 static void
@@ -144,8 +104,10 @@ on_settings_changed (GSettings *settings, const char *key, Settings *s)
 }
 
 static void
-on_my_info (NeoPressable *row, Settings *s)
+on_my_info (GtkWidget *row, gpointer data)
 {
+  Settings *s = data;
+
   if (ct_store_get_profile (s->store))
     ct_window_show_contact (s->window, CT_PROFILE_UID);
   else
@@ -154,7 +116,7 @@ on_my_info (NeoPressable *row, Settings *s)
 
 /* GNOME Settings' Online Accounts panel, through its "launch-panel" action (as GNOME Shell opens its panels) */
 static void
-on_accounts (NeoPressable *row, Settings *s)
+on_accounts (GtkWidget *row, gpointer data)
 {
   GDBusConnection *bus = g_application_get_dbus_connection (g_application_get_default ());
   GVariantBuilder args;
@@ -189,8 +151,9 @@ on_default_chosen (int response, gpointer data)
 
 /* Android hands this to the system's account picker; here it is the same radio list over EDS's writable books */
 static void
-on_default_account (NeoPressable *row, Settings *s)
+on_default_account (GtkWidget *row, gpointer data)
 {
+  Settings *s = data;
   g_autoptr(GPtrArray) books = writable_books (s->store);
   const char *current = ct_store_default_book (s->store);
   const char *labels[32];
@@ -207,7 +170,7 @@ on_default_account (NeoPressable *row, Settings *s)
 }
 
 static void
-on_filter (NeoPressable *row, Settings *s);
+on_filter (GtkWidget *row, gpointer data);
 
 typedef struct {
   Settings *settings;
@@ -242,21 +205,27 @@ choose (Settings *s, const char *title, const char *key, const char *value0, con
 }
 
 static void
-on_sort (NeoPressable *row, Settings *s)
+on_sort (GtkWidget *row, gpointer data)
 {
+  Settings *s = data;
+
   choose (s, _("Sort by"), "sort-order", "first-name", _("First name"), "last-name", _("Last name"));
 }
 
 static void
-on_format (NeoPressable *row, Settings *s)
+on_format (GtkWidget *row, gpointer data)
 {
+  Settings *s = data;
+
   choose (s, _("Name format"), "display-order", "first-name-first", _("First name first"), "last-name-first",
           _("Last name first"));
 }
 
 static void
-on_phonetic (NeoPressable *row, Settings *s)
+on_phonetic (GtkWidget *row, gpointer data)
 {
+  Settings *s = data;
+
   choose (s, _("Phonetic name"), "phonetic-name", "always", _("Always show"), "hide-if-empty", _("Hide if empty"));
 }
 
@@ -331,7 +300,7 @@ on_import_source (int response, gpointer data)
 
       for (guint i = 0; i < n; i++)
         labels[i] = ct_book_label (books->pdata[i]);
-      ct_list_dialog (s->page, CT_DIALOG_APPCOMPAT, _("Save imported contacts to:"), labels, (int) n, FALSE,
+      ct_list_dialog (s->page, _("Save imported contacts to:"), labels, (int) n, FALSE,
                       on_import_account, s);
       return;
     }
@@ -339,11 +308,12 @@ on_import_source (int response, gpointer data)
 }
 
 static void
-on_import (NeoPressable *row, Settings *s)
+on_import (GtkWidget *row, gpointer data)
 {
+  Settings *s = data;
   const char *labels[] = { _(".vcf file") };
 
-  ct_list_dialog (s->page, CT_DIALOG_FRAMEWORK, _("Import contacts from"), labels, 1, TRUE, on_import_source, s);
+  ct_list_dialog (s->page, _("Import contacts from"), labels, 1, TRUE, on_import_source, s);
 }
 
 /* --- export (§5.4.5) */
@@ -364,38 +334,32 @@ on_export_chosen (int response, gpointer data)
 }
 
 static void
-on_export (NeoPressable *row, Settings *s)
-{
-  const char *labels[] = { _("Export to .vcf file") };
-
-  ct_list_dialog (s->page, CT_DIALOG_APPCOMPAT, _("Export contacts"), labels, 1, FALSE, on_export_chosen, s);
-}
-
-/* --- About Contacts: the rows in the screen's place, the title "About Contacts" (showAboutFragment) */
-
-static void
-show_about (Settings *s, gboolean about)
-{
-  gtk_widget_set_visible (s->main_rows, !about);
-  gtk_widget_set_visible (s->about_rows, about);
-  gtk_label_set_label (GTK_LABEL (s->title), about ? _("About Contacts") : _("Settings"));
-}
-
-static void
-on_about (NeoPressable *row, Settings *s)
-{
-  show_about (s, TRUE);
-}
-
-static gboolean
-on_back (CtPage *page, gpointer data)
+on_export (GtkWidget *row, gpointer data)
 {
   Settings *s = data;
+  const char *labels[] = { _("Export to .vcf file") };
 
-  if (!gtk_widget_get_visible (s->about_rows))
-    return FALSE;
-  show_about (s, FALSE);
-  return TRUE;
+  ct_list_dialog (s->page, _("Export contacts"), labels, 1, FALSE, on_export_chosen, s);
+}
+
+static void
+on_about (GtkWidget *row, gpointer data)
+{
+  Settings *s = data;
+  GtkWidget *page = ct_page_new (s->window);
+  GtkWidget *group = neo_group_new (ct_page_column (CT_PAGE (page), _("About Contacts"), NULL), NULL);
+
+  neo_row_new (group, "help-about-symbolic", "blue", _("Build version"), CT_VERSION);
+  ct_window_push (s->window, page);
+}
+
+static GtkWidget *
+add_row (Settings *s, GtkWidget *group, const char *icon, const char *tint, const char *title, NeoRowActivate activate)
+{
+  GtkWidget *row = neo_row_new (group, icon, tint, title, NULL);
+
+  neo_row_on_activate (row, activate, s);
+  return row;
 }
 
 GtkWidget *
@@ -403,56 +367,34 @@ ct_settings_new (GtkWidget *window)
 {
   Settings *s = g_new0 (Settings, 1);
   GtkWidget *page = ct_page_new (window);
-  GtkWidget *scroll = spongy_scroll_view_new ();
-  GtkWidget *content = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *overlay = gtk_overlay_new ();
-  GtkWidget *shadow = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *rows;
+  GtkWidget *content = ct_page_column (CT_PAGE (page), _("Settings"), NULL);
+  GtkWidget *group;
 
   s->page = page;
   s->window = window;
   s->store = g_object_ref (ct_window_get_store (window));
   s->settings = g_object_ref (ct_window_get_settings (window));
   g_object_set_data_full (G_OBJECT (page), "ct-settings", s, settings_free);
-  gtk_widget_add_css_class (page, "ct-settings");
-  ct_page_set_back_handler (CT_PAGE (page), on_back, s);
-  gtk_box_append (GTK_BOX (page), ct_page_toolbar (CT_PAGE (page), NULL, "ct-arrow-back-symbolic", _("Back"),
-                                                   _("Settings"), NULL, &s->title));
 
-  rows = s->main_rows = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  s->my_info = ct_pref_row (_("My info"), NULL, &s->my_info_summary, G_CALLBACK (on_my_info), s);
-  gtk_box_append (GTK_BOX (rows), s->my_info);
+  group = neo_group_new (content, NULL);
+  s->my_info = add_row (s, group, "ct-person-symbolic", "yellow", _("My info"), on_my_info);
   if (have_gnome_settings ())
-    gtk_box_append (GTK_BOX (rows), ct_pref_row (_("Accounts"), NULL, NULL, G_CALLBACK (on_accounts), s));
-  s->default_row = ct_pref_row (_("Default account for new contacts"), NULL, &s->default_summary,
-                             G_CALLBACK (on_default_account), s);
-  gtk_box_append (GTK_BOX (rows), s->default_row);
-  gtk_box_append (GTK_BOX (rows), ct_pref_row (_("Contacts to display"), NULL, &s->filter_summary,
-                                            G_CALLBACK (on_filter), s));
-  gtk_box_append (GTK_BOX (rows), ct_pref_row (_("Sort by"), NULL, &s->sort_summary, G_CALLBACK (on_sort), s));
-  gtk_box_append (GTK_BOX (rows), ct_pref_row (_("Name format"), NULL, &s->format_summary, G_CALLBACK (on_format), s));
-  gtk_box_append (GTK_BOX (rows), ct_pref_row (_("Phonetic name"), NULL, &s->phonetic_summary,
-                                            G_CALLBACK (on_phonetic), s));
-  gtk_box_append (GTK_BOX (rows), ct_pref_row (_("Import"), NULL, NULL, G_CALLBACK (on_import), s));
-  s->export_row = ct_pref_row (_("Export"), NULL, NULL, G_CALLBACK (on_export), s);
-  gtk_box_append (GTK_BOX (rows), s->export_row);
-  gtk_box_append (GTK_BOX (rows), ct_pref_row (_("About Contacts"), NULL, NULL, G_CALLBACK (on_about), s));
-  gtk_box_append (GTK_BOX (content), rows);
+    add_row (s, group, "ct-account-circle-symbolic", "blue", _("Accounts"), on_accounts);
+  s->default_account = add_row (s, group, "ct-smartphone-symbolic", "purple", _("Default account for new contacts"),
+                                on_default_account);
 
-  s->about_rows = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_box_append (GTK_BOX (s->about_rows), ct_pref_row (_("Build version"), CT_VERSION, NULL, NULL, NULL));
-  gtk_widget_set_visible (s->about_rows, FALSE);
-  gtk_box_append (GTK_BOX (content), s->about_rows);
+  group = neo_group_new (content, NULL);
+  s->filter = add_row (s, group, "ct-label-symbolic", "orange", _("Contacts to display"), on_filter);
+  s->sort = add_row (s, group, "view-sort-ascending-symbolic", "green", _("Sort by"), on_sort);
+  s->format = add_row (s, group, "ct-create-symbolic", "blue", _("Name format"), on_format);
+  s->phonetic = add_row (s, group, "ct-insert-comment-symbolic", "purple", _("Phonetic name"), on_phonetic);
 
-  spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (scroll), content);
-  gtk_overlay_set_child (GTK_OVERLAY (overlay), scroll);
-  gtk_widget_add_css_class (shadow, "ct-toolbar-shadow");
-  gtk_widget_add_css_class (shadow, "settings");
-  gtk_widget_set_valign (shadow, GTK_ALIGN_START);
-  gtk_widget_set_can_target (shadow, FALSE);
-  gtk_overlay_add_overlay (GTK_OVERLAY (overlay), shadow);
-  gtk_widget_set_vexpand (overlay, TRUE);
-  gtk_box_append (GTK_BOX (page), overlay);
+  group = neo_group_new (content, NULL);
+  add_row (s, group, "document-open-symbolic", "green", _("Import"), on_import);
+  s->export = add_row (s, group, "document-save-symbolic", "orange", _("Export"), on_export);
+
+  group = neo_group_new (content, NULL);
+  add_row (s, group, "help-about-symbolic", "grey", _("About Contacts"), on_about);
 
   g_signal_connect (s->store, "changed", G_CALLBACK (on_store_changed), s);
   g_signal_connect (s->store, "books-changed", G_CALLBACK (on_store_changed), s);
@@ -464,44 +406,10 @@ ct_settings_new (GtkWidget *window)
 
 /* ===== "Contacts to display" (AccountFilterActivity, §5.3.1) and "Customize view" (§5.3.2) ====================== */
 
-/* a filter row: the text 16 dp in (#e2e3e3), a radio or a checkbox at the end 16 dp in */
-static GtkWidget *
-filter_row (const char *text, GtkWidget *mark, GCallback clicked, gpointer data)
-{
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *row = neo_pressable_new (box);
-  GtkWidget *label = ct_label (text, "ct-filter-text", 16);
-  GdkRGBA ripple = ct_rgba (CT_RIPPLE_FRAMEWORK);
-
-  gtk_label_set_ellipsize (GTK_LABEL (label), PANGO_ELLIPSIZE_END);
-  gtk_widget_set_hexpand (label, TRUE);
-  gtk_widget_set_valign (label, GTK_ALIGN_CENTER);
-  gtk_box_append (GTK_BOX (box), label);
-  gtk_widget_set_valign (mark, GTK_ALIGN_CENTER);
-  gtk_box_append (GTK_BOX (box), mark);
-  gtk_widget_add_css_class (row, "ct-filter-row");
-  neo_pressable_set_ripple (NEO_PRESSABLE (row), NEO_RIPPLE_BOUNDED, 0);
-  neo_pressable_set_ripple_color (NEO_PRESSABLE (row), &ripple);
-  g_signal_connect (row, "clicked", clicked, data);
-  return row;
-}
-
-static GtkWidget *
-radio_new (gboolean on)
-{
-  GtkWidget *radio = gtk_image_new_from_icon_name (on ? "ct-radio-on-symbolic" : "ct-radio-off-symbolic");
-
-  gtk_image_set_pixel_size (GTK_IMAGE (radio), 24);
-  gtk_widget_add_css_class (radio, on ? "ct-radio-on" : "ct-radio-off");
-  gtk_widget_add_css_class (radio, "ct-filter-radio");
-  return radio;
-}
-
 typedef struct {
   GtkWidget *page, *window;
   CtStore *store;
   GSettings *settings;
-  GtkWidget *rows;
   GHashTable *shown;            /* book uid → book uid: the books ticked */
   char *initial;
 } Customize;
@@ -532,14 +440,14 @@ customize_state (Customize *c)
 }
 
 static void
-on_book_toggled (NeoPressable *row, Customize *c)
+on_book_toggled (GtkSwitch *control, GParamSpec *pspec, Customize *c)
 {
-  const char *uid = g_object_get_data (G_OBJECT (row), "ct-book");
-  GtkWidget *check = g_object_get_data (G_OBJECT (row), "ct-check");
+  const char *uid = g_object_get_data (G_OBJECT (control), "ct-book");
 
-  if (!g_hash_table_remove (c->shown, uid))
+  if (gtk_switch_get_active (control))
     g_hash_table_add (c->shown, g_strdup (uid));
-  ct_check_set_active (check, g_hash_table_contains (c->shown, uid));
+  else
+    g_hash_table_remove (c->shown, uid);
 }
 
 /* Save: the unticked books are hidden, the filter is "custom" (and the filter screen closes with it) */
@@ -582,15 +490,16 @@ on_customize_back (CtPage *page, gpointer data)
   return TRUE;
 }
 
-/* one row per address book with its checkbox: EDS has no groups inside a book, so a book is shown or not as a
+/* one row per address book with its switch: EDS has no groups inside a book, so a book is shown or not as a
  * whole (an account's "All contacts" row of Android's) */
 static GtkWidget *
 customize_new (GtkWidget *window, GtkWidget *filter_page)
 {
   Customize *c = g_new0 (Customize, 1);
   GtkWidget *page = ct_page_new (window);
-  GtkWidget *scroll = spongy_scroll_view_new ();
-  GtkWidget *actions, *save;
+  GtkWidget *header, *content = ct_page_column (CT_PAGE (page), _("Customize view"), &header);
+  GtkWidget *group = neo_group_new (content, NULL);
+  GtkWidget *save = neo_text_button_new (_("Save"));
   GPtrArray *books;
   g_auto(GStrv) hidden = NULL;
 
@@ -602,41 +511,29 @@ customize_new (GtkWidget *window, GtkWidget *filter_page)
   g_object_set_data_full (G_OBJECT (page), "ct-customize", c, customize_free);
   g_object_set_data (G_OBJECT (page), "ct-filter-page", filter_page);
   ct_page_set_back_handler (CT_PAGE (page), on_customize_back, c);
-  gtk_widget_add_css_class (page, "ct-filter");
-  gtk_box_append (GTK_BOX (page), ct_page_toolbar (CT_PAGE (page), NULL, "ct-arrow-back-symbolic", _("Back"),
-                                                   _("Customize view"), &actions, NULL));
-  save = ct_text_button (_("Save"), "ct-toolbar-text-action");
   gtk_widget_set_valign (save, GTK_ALIGN_CENTER);
   g_signal_connect (save, "clicked", G_CALLBACK (on_customize_save), c);
-  gtk_box_append (GTK_BOX (actions), save);
+  gtk_box_append (GTK_BOX (header), save);
 
-  c->rows = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
   hidden = g_settings_get_strv (c->settings, "hidden-books");
   books = ct_store_get_books (c->store);
   for (guint i = 0; i < books->len; i++)
     {
       CtBook *book = books->pdata[i];
       gboolean shown = !g_strv_contains ((const char *const *) hidden, book->uid);
-      GtkWidget *check = ct_check_new (CT_C_CHECK_ON, CT_C_CHECK_OFF);
-      GtkWidget *row = filter_row (ct_book_label (book), check, G_CALLBACK (on_book_toggled), c);
+      GtkWidget *control = neo_row_new_switch (group, ct_book_label (book), NULL, shown, NULL);
 
-      ct_check_set_active (check, shown);
       if (shown)
         g_hash_table_add (c->shown, g_strdup (book->uid));
-      g_object_set_data_full (G_OBJECT (row), "ct-book", g_strdup (book->uid), g_free);
-      g_object_set_data (G_OBJECT (row), "ct-check", check);
-      gtk_widget_add_css_class (row, "custom");
-      gtk_box_append (GTK_BOX (c->rows), row);
+      g_object_set_data_full (G_OBJECT (control), "ct-book", g_strdup (book->uid), g_free);
+      g_signal_connect (control, "notify::active", G_CALLBACK (on_book_toggled), c);
     }
   c->initial = customize_state (c);
-  spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (scroll), c->rows);
-  gtk_widget_set_vexpand (scroll, TRUE);
-  gtk_box_append (GTK_BOX (page), scroll);
   return page;
 }
 
 static void
-on_filter_all (NeoPressable *row, GtkWidget *page)
+on_filter_all (GtkWidget *row, gpointer page)
 {
   GtkWidget *window = ct_page_get_window (CT_PAGE (page));
 
@@ -645,7 +542,7 @@ on_filter_all (NeoPressable *row, GtkWidget *page)
 }
 
 static void
-on_filter_customize (NeoPressable *row, GtkWidget *page)
+on_filter_customize (GtkWidget *row, gpointer page)
 {
   GtkWidget *window = ct_page_get_window (CT_PAGE (page));
 
@@ -653,28 +550,16 @@ on_filter_customize (NeoPressable *row, GtkWidget *page)
 }
 
 static void
-on_filter (NeoPressable *row, Settings *s)
+on_filter (GtkWidget *row, gpointer data)
 {
+  Settings *s = data;
   GtkWidget *page = ct_page_new (s->window);
-  GtkWidget *rows = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  GtkWidget *group = neo_group_new (ct_page_column (CT_PAGE (page), _("Contacts to display"), NULL), NULL);
   g_autofree char *filter = g_settings_get_string (s->settings, "contacts-to-display");
   gboolean custom = g_str_equal (filter, "custom");
-  GtkWidget *divider = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *spacer = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
 
-  gtk_widget_add_css_class (page, "ct-filter");
-  gtk_box_append (GTK_BOX (page), ct_page_toolbar (CT_PAGE (page), NULL, "ct-arrow-back-symbolic", _("Back"),
-                                                   _("Contacts to display"), NULL, NULL));
-  gtk_box_append (GTK_BOX (rows), filter_row (_("All contacts"), radio_new (!custom), G_CALLBACK (on_filter_all),
-                                              page));
-  gtk_box_append (GTK_BOX (rows), filter_row (_("Customize"), radio_new (custom), G_CALLBACK (on_filter_customize),
-                                              page));
-  gtk_box_append (GTK_BOX (page), rows);
-  gtk_widget_set_vexpand (spacer, TRUE);
-  gtk_box_append (GTK_BOX (page), spacer);
-  /* the list's bottom divider (contact_list_filter.xml) */
-  gtk_widget_add_css_class (divider, "ct-filter-divider");
-  gtk_box_append (GTK_BOX (page), divider);
+  neo_row_on_activate (neo_row_new_choice (group, _("All contacts"), !custom), on_filter_all, page);
+  neo_row_on_activate (neo_row_new_choice (group, _("Customize"), custom), on_filter_customize, page);
   ct_window_push (s->window, page);
 }
 

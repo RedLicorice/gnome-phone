@@ -70,13 +70,7 @@
 #define GSF_PAD_TOP(size)       ((size) * 278 / 2000.0)
 #define GSF_PAD_BOTTOM(size)    ((size) * 33 / 2000.0)
 
-/* colours: the InCallUI theme is dark and is drawn raw (no force dark; spec §8.1) */
-#define BACKGROUND      0x181c1d        /* incall_background_gradient_*, night */
-#define TEXT_SECONDARY  (0xdd / 255.0)  /* textColorSecondary #DDFFFFFF: white at this alpha */
-#define CALL_GREEN      0x3ee0a0        /* dialer_call_green, night: the icon until the first touch */
-#define ANSWER_ICON     0x00c853        /* incoming_answer_icon */
-#define ACCEPT_COLOR    0x00c853        /* call_accept_background */
-#define HANGUP_COLOR    0xdf0000        /* call_hangup_background */
+#define TEXT_SECONDARY  0.87    /* the lines beside the name, in the ink */
 
 /* ---- the tween engine ----------------------------------------------------------------------------------------- */
 
@@ -182,12 +176,6 @@ struct _AnswerView
 };
 
 G_DEFINE_FINAL_TYPE (AnswerView, answer_view, GTK_TYPE_WIDGET)
-
-static GdkRGBA
-rgb (guint32 value, double alpha)
-{
-  return (GdkRGBA) { ((value >> 16) & 0xff) / 255.0, ((value >> 8) & 0xff) / 255.0, (value & 0xff) / 255.0, alpha };
-}
 
 /* android.view.animation.BounceInterpolator */
 static double
@@ -335,16 +323,11 @@ run_tweens (AnswerView *self, gint64 now)
 /* ---- text ----------------------------------------------------------------------------------------------------- */
 
 static PangoLayout *
-new_layout (AnswerView *self, const char *family, double size, int weight, gboolean italic)
+new_layout (AnswerView *self, double size, int weight)
 {
   PangoLayout *layout = gtk_widget_create_pango_layout (GTK_WIDGET (self), NULL);
-  g_autoptr(PangoFontDescription) font = pango_font_description_from_string (family);
 
-  pango_font_description_set_absolute_size (font, size * PANGO_SCALE);
-  pango_font_description_set_weight (font, weight);
-  if (italic)
-    pango_font_description_set_style (font, PANGO_STYLE_ITALIC);
-  pango_layout_set_font_description (layout, font);
+  neo_layout_set_font (layout, size, weight);
   return layout;
 }
 
@@ -386,20 +369,17 @@ single_line (PangoLayout *layout, double width)
 static void
 fit_name (AnswerView *self, double width)
 {
-  g_autoptr(PangoFontDescription) font = pango_font_description_copy (pango_layout_get_font_description (self->name));
   double size;
 
   pango_layout_set_width (self->name, -1);
   pango_layout_set_ellipsize (self->name, PANGO_ELLIPSIZE_NONE);
   for (size = NAME_SIZE; size > NAME_MIN_SIZE; size--)
     {
-      pango_font_description_set_absolute_size (font, size * PANGO_SCALE);
-      pango_layout_set_font_description (self->name, font);
+      neo_layout_set_font (self->name, size, 600);
       if (layout_width (self->name) <= width)
         break;
     }
-  pango_font_description_set_absolute_size (font, size * PANGO_SCALE);
-  pango_layout_set_font_description (self->name, font);
+  neo_layout_set_font (self->name, size, 600);
   single_line (self->name, width);
   self->name_size = size;
 }
@@ -416,11 +396,13 @@ hint_lines (PangoLayout *layout, double width)
 static void
 draw_layout (GtkSnapshot *snapshot, PangoLayout *layout, double x, double y, double alpha)
 {
+  GdkRGBA ink = neo_color_alpha (NEO_ON_SURFACE, alpha);
+
   if (alpha <= 0)
     return;
   gtk_snapshot_save (snapshot);
   gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT (x, y));
-  gtk_snapshot_append_layout (snapshot, layout, &(GdkRGBA) { 1, 1, 1, alpha });
+  gtk_snapshot_append_layout (snapshot, layout, &ink);
   gtk_snapshot_restore (snapshot);
 }
 
@@ -502,7 +484,7 @@ reset_touch_state (AnswerView *self)
   tween (self, &self->puck_sy, NAN, 1, 0, 300, EASE_ACCELERATE_DECELERATE, GROUP_PROPERTY);
   tween (self, &self->bg_scale, NAN, 1, 0, 300, EASE_ACCELERATE_DECELERATE, GROUP_PROPERTY);
   self->puck_progress = 0;
-  self->icon_tint = rgb (ANSWER_ICON, 1);
+  self->icon_tint = neo_tint_color ("green");
   tween (self, &self->icon_rotation, NAN, 0, 0, 300, EASE_ACCELERATE_DECELERATE, GROUP_PROPERTY);
   reset_answer_progress (self);
   tween (self, &self->text_alpha, NAN, 1, 0, 300, EASE_ACCELERATE_DECELERATE, GROUP_PROPERTY);
@@ -734,7 +716,8 @@ update_swipe (AnswerView *self)
   self->text_y = lerp (self->text_y, 0, 0.5);
   self->puck_progress = p;
   self->icon_rotation = lerp (self->icon_rotation, accepting ? 0 : a * 135, 0.5);
-  self->icon_tint = rgb (ANSWER_ICON, 1 - MIN (1, a * 4));
+  self->icon_tint = neo_tint_color ("green");
+  self->icon_tint.alpha = 1 - MIN (1, a * 4);
   self->puck_y = lerp (self->puck_y, -p * (accepting ? THRESHOLD : 24), 0.5);
   on_answer_progress (self, p);
   gtk_widget_queue_draw (GTK_WIDGET (self));
@@ -1289,7 +1272,7 @@ draw_puck (AnswerView *self, GtkSnapshot *snapshot, const Geometry *g, double wi
   double pivot = self->pivot_bottom_until > now_us (self) ? PUCK_BOX / 2.0 : 0;
   double r = PUCK / 2.0 * self->bg_scale, a = fabs (self->puck_progress);
   GdkRGBA white = { 1, 1, 1, 1 };
-  GdkRGBA tint = rgb (self->puck_progress >= 0 ? ACCEPT_COLOR : HANGUP_COLOR, 1);
+  GdkRGBA tint = neo_tint_color (self->puck_progress >= 0 ? "green" : "red");
   GdkRGBA disc = neo_rgba_mix (&white, &tint, a);
   graphene_rect_t box = GRAPHENE_RECT_INIT (-r, -r, 2 * r, 2 * r);
   GskRoundedRect shape;
@@ -1336,7 +1319,7 @@ argb_evaluate (const GdkRGBA *a, const GdkRGBA *b, double t)
 static void
 draw_side (AnswerView *self, GtkSnapshot *snapshot, const Geometry *g)
 {
-  GdkRGBA white = { 1, 1, 1, 1 }, black = { 0, 0, 0, 1 }, icon;
+  GdkRGBA ink = neo_color (NEO_ON_SURFACE), black = { 0, 0, 0, 1 }, icon;
   double size = SIDE_ICON * self->side_icon_scale;
 
   if (!self->other_call || (self->side_done && !self->side_finishing))
@@ -1354,8 +1337,8 @@ draw_side (AnswerView *self, GtkSnapshot *snapshot, const Geometry *g)
       gtk_snapshot_append_color (snapshot, &(GdkRGBA) { 1, 1, 1, fraction }, &box);
       gtk_snapshot_pop (snapshot);
     }
-  /* updateIconColor: white to black as the circle grows to its smallest size */
-  icon = argb_evaluate (&white, &black, MIN (1, self->side_radius / SIDE_MIN_RADIUS));
+  /* updateIconColor: the ink to black as the circle grows to its smallest size */
+  icon = argb_evaluate (&ink, &black, MIN (1, self->side_radius / SIDE_MIN_RADIUS));
   icon.alpha = self->side_icon_alpha;
   if (icon.alpha > 0)
     neo_snapshot_icon (snapshot, GTK_WIDGET (self), "dialer-end-answer-symbolic", g->side_x - size / 2,
@@ -1368,21 +1351,12 @@ answer_view_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
   AnswerView *self = ANSWER_VIEW (widget);
   double width = gtk_widget_get_width (widget), height = gtk_widget_get_height (widget);
   graphene_rect_t all = GRAPHENE_RECT_INIT (0, 0, width, height);
-  GdkRGBA background = rgb (BACKGROUND, 1);
   Geometry g;
 
   measure_geometry (self, &g);
-  /* updateWindowBackgroundColor: blendARGB toward #66000000, alpha too, over what is behind (here black) */
+  /* a decline fades the page to black */
   if (self->background > 0)
-    {
-      double t = self->background;
-
-      gtk_snapshot_append_color (snapshot, &(GdkRGBA) { 0, 0, 0, 1 }, &all);
-      background = (GdkRGBA) { background.red * (1 - t), background.green * (1 - t), background.blue * (1 - t),
-                               1 - t + 0.4 * t };
-    }
-  gtk_snapshot_append_color (snapshot, &background, &all);
-
+    gtk_snapshot_append_color (snapshot, &(GdkRGBA) { 0, 0, 0, self->background }, &all);
   draw_grid (self, snapshot, &g, width, height);
   if (self->state != STATE_COMPLETED)
     {
@@ -1436,7 +1410,7 @@ start_over (AnswerView *self)
   self->text_alpha = self->puck_alpha = self->icon_alpha = 1;
   self->reject_alpha = 0;
   self->puck_sx = self->puck_sy = self->bg_scale = 1;
-  self->icon_tint = rgb (CALL_GREEN, 1);
+  self->icon_tint = neo_tint_color ("green");
   self->puck_progress = 0;
   self->grid_alpha = self->grid_scale = 1;
   self->background = 0;
@@ -1562,13 +1536,11 @@ answer_view_init (AnswerView *self)
 {
   GtkGesture *drag = gtk_gesture_drag_new ();
 
-  /* the status and bottom rows in Roboto at 18 sp, the name in Google Sans Flex at 54 sp, the hints at 14 sp
-   * italic: all at 400, which Bold text makes 700 */
-  self->status = new_layout (self, "Neo Roboto", STATUS_SIZE, 700, FALSE);
-  self->name = new_layout (self, "Google Sans Flex, Neo Roboto", NAME_SIZE, 700, FALSE);
-  self->bottom = new_layout (self, "Neo Roboto", STATUS_SIZE, 700, FALSE);
-  self->answer_text = new_layout (self, "Neo Roboto", HINT_SIZE, 700, TRUE);
-  self->reject_text = new_layout (self, "Neo Roboto", HINT_SIZE, 700, TRUE);
+  self->status = new_layout (self, STATUS_SIZE, 500);
+  self->name = new_layout (self, NAME_SIZE, 600);
+  self->bottom = new_layout (self, STATUS_SIZE, 500);
+  self->answer_text = new_layout (self, HINT_SIZE, 500);
+  self->reject_text = new_layout (self, HINT_SIZE, 500);
   pango_layout_set_text (self->answer_text, _("Swipe up to answer"), -1);
   pango_layout_set_text (self->reject_text, _("Swipe down to reject"), -1);
   self->name_size = NAME_SIZE;
@@ -1576,7 +1548,7 @@ answer_view_init (AnswerView *self)
   self->grid_alpha = self->grid_scale = self->entry = self->entry_alpha = 1;
   self->text_alpha = self->puck_alpha = self->icon_alpha = 1;
   self->puck_sx = self->puck_sy = self->bg_scale = 1;
-  self->icon_tint = rgb (CALL_GREEN, 1);
+  self->icon_tint = neo_tint_color ("green");
   self->side_icon_alpha = SIDE_ALPHA;
   self->side_icon_scale = 1;
 

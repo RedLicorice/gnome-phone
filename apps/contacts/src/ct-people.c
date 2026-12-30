@@ -1,11 +1,11 @@
 /* The contact list screen (ct-people.h).
  *
- * Its parts, top to bottom: the toolbar frame, which holds three bars in one place (the normal toolbar, the search
- * box and the selection bar, faded in and out over 195 ms as ActionBarAdapter does); the content (the list, or an
+ * Its parts, top to bottom: the toolbar frame, which holds three bars in one place (the page's own, the search and the
+ * selection's, faded in and out over 195 ms as ActionBarAdapter does); the content (the list, or an
  * empty state), with the FAB over it; the drawer over everything. The label view (§5.1) is this screen too, as it
- * is PeopleActivity on Android: a label's members, its own toolbar colour and menu. */
+ * is PeopleActivity on Android: a label's members, its own menu. */
 #include "ct-people.h"
-#include "ct-avatar.h"
+#include "avatar.h"
 #include "ct-dialogs.h"
 #include "ct-list.h"
 #include "ct-minerva-pages.h"
@@ -39,15 +39,15 @@ typedef struct {
   char *account;                /* VIEW_ACCOUNT: the book's uid */
 
   /* the toolbar frame and its three bars */
-  GtkWidget *frame, *bar, *nav, *title, *actions, *search_action, *add_member, *overflow;
-  GtkWidget *search_bar, *search_entry, *search_clear;
-  GtkWidget *selection_bar, *selection_close, *selection_count, *share, *delete, *selection_overflow;
+  GtkWidget *bar, *title, *search_action, *add_member, *overflow;
+  GtkWidget *search_bar, *search_entry;
+  GtkWidget *selection_bar, *selection_count, *share, *delete, *selection_overflow;
   NeoAnim *search_anim, *selection_anim;
   gboolean searching, selecting, editing;
   GHashTable *selected;         /* uid set */
 
   /* the content */
-  GtkWidget *list, *header, *header_icon, *header_text, *empty, *account_empty, *label_empty, *no_results, *fab;
+  GtkWidget *list, *header, *empty, *account_empty, *label_empty, *no_results, *fab;
   GtkWidget *back_marker;
   NeoAnim *fab_anim;
   gboolean fab_shown;
@@ -176,9 +176,7 @@ refresh (People *people, gboolean to_top)
     }
 
   ct_list_set_search (CT_LIST (people->list), search);
-  /* the list's 7 dp at the top go under the account header, and under the empty-query search box (§2.1) */
-  ct_list_set_top_padding (CT_LIST (people->list), header || (people->searching && !search) ? 0
-                                                                                              : CT_LIST_PAD_TOP_DP);
+  ct_list_set_top_padding (CT_LIST (people->list), header ? 0 : CT_LIST_PAD_TOP_DP);
   ct_list_set_rows (CT_LIST (people->list), rows, to_top);
 
   /* the header: "N contacts" (· the account) over a label's or an account's list */
@@ -188,15 +186,7 @@ refresh (People *people, gboolean to_top)
       CtBook *book = people->view == VIEW_ACCOUNT ? ct_store_get_book (people->store, people->account) : NULL;
       g_autofree char *text = ct_contacts_count (n, book && !book->is_local ? ct_book_label (book) : NULL);
 
-      gtk_label_set_label (GTK_LABEL (people->header_text), text);
-      /* the account's icon 16 dp in; a label is in no one account, so it has none. The text starts 64 dp in
-       * either way (GroupMembersFragment :690-704). */
-      gtk_widget_set_visible (people->header_icon, book != NULL);
-      gtk_widget_set_margin_start (people->header_text, book ? CT_HEADER_TEXT_X_DP - CT_HEADER_ICON_X_DP - 24
-                                                             : CT_HEADER_TEXT_X_DP);
-      if (book)
-        gtk_image_set_from_icon_name (GTK_IMAGE (people->header_icon),
-                                      book->is_local ? "ct-smartphone-symbolic" : "ct-account-circle-symbolic");
+      gtk_label_set_label (GTK_LABEL (people->header), text);
     }
 
   /* the empty states: all contacts', an account's, a label's (§1.9, §5.1.4); a search with no results says so.
@@ -245,13 +235,22 @@ on_settings_changed (GSettings *settings, const char *key, People *people)
 
 /* ===== search (§2) ============================================================================================= */
 
+/* a mode's bar comes in over the page's own, which goes as far as it is in: neither has a ground of its own */
+static void
+show_mode_bar (People *people, GtkWidget *bar, double shown)
+{
+  gtk_widget_set_opacity (bar, shown);
+  gtk_widget_set_visible (bar, shown > 0);
+  gtk_widget_set_opacity (people->bar, 1 - MAX (gtk_widget_get_opacity (people->search_bar),
+                                                gtk_widget_get_opacity (people->selection_bar)));
+}
+
 static void
 on_search_anim (NeoAnim *anim, double value, gpointer data)
 {
   People *people = data;
 
-  gtk_widget_set_opacity (people->search_bar, value);
-  gtk_widget_set_visible (people->search_bar, value > 0);
+  show_mode_bar (people, people->search_bar, value);
 }
 
 static void
@@ -289,7 +288,6 @@ stop_search (People *people)
 static void
 on_search_changed (GtkEditable *entry, People *people)
 {
-  gtk_widget_set_visible (people->search_clear, *gtk_editable_get_text (entry) != '\0');
   if (people->searching)
     refresh (people, TRUE);
 }
@@ -304,13 +302,6 @@ static void
 on_search_back (NeoPressable *button, People *people)
 {
   stop_search (people);
-}
-
-static void
-on_search_clear (NeoPressable *button, People *people)
-{
-  gtk_editable_set_text (GTK_EDITABLE (people->search_entry), "");
-  gtk_widget_grab_focus (people->search_entry);
 }
 
 /* typing in the list starts a search with what was typed (PeopleActivity.onKeyDown) */
@@ -335,8 +326,7 @@ on_selection_anim (NeoAnim *anim, double value, gpointer data)
 {
   People *people = data;
 
-  gtk_widget_set_opacity (people->selection_bar, value);
-  gtk_widget_set_visible (people->selection_bar, value > 0);
+  show_mode_bar (people, people->selection_bar, value);
 }
 
 static void
@@ -780,7 +770,7 @@ on_overflow (NeoPressable *button, People *people)
       menu.items[menu.n++] = MENU_REMOVE_FROM_LABEL;
     }
   if (menu.n)
-    ct_popup_show (GTK_WIDGET (button), labels, menu.n, CT_POPUP_OVER_END, 0, 0, 0, on_menu_chosen, &menu);
+    ct_popup_show (GTK_WIDGET (button), labels, menu.n, CT_POPUP_OVER_END, on_menu_chosen, &menu);
 }
 
 /* ===== the toolbar ============================================================================================= */
@@ -791,11 +781,6 @@ update_toolbar (People *people)
   gboolean label = people->view == VIEW_LABEL;
   guint count = people->selected ? g_hash_table_size (people->selected) : 0;
 
-  /* a label's toolbar is neutral grey, not the app's teal (group_primary_color, §5.1.2) */
-  if (label)
-    gtk_widget_add_css_class (people->frame, "label-view");
-  else
-    gtk_widget_remove_css_class (people->frame, "label-view");
   if (label)
     gtk_label_set_label (GTK_LABEL (people->title), people->label);
   else if (people->view == VIEW_ACCOUNT)
@@ -832,108 +817,59 @@ on_nav (NeoPressable *button, People *people)
   open_drawer (people, TRUE);
 }
 
+/* one of the bars laid over the page's own, hidden until its mode begins: it fades in as that one fades out */
+static GtkWidget *
+add_mode_bar (GtkWidget *frame, GtkWidget *bar)
+{
+  gtk_widget_set_visible (bar, FALSE);
+  gtk_widget_set_opacity (bar, 0);
+  gtk_overlay_add_overlay (GTK_OVERLAY (frame), bar);
+  return bar;
+}
+
+static GtkWidget *
+bar_action (GtkWidget *bar, const char *icon, const char *name, GCallback clicked, People *people)
+{
+  GtkWidget *button = ct_icon_button (icon, name);
+
+  g_signal_connect (button, "clicked", clicked, people);
+  gtk_box_append (GTK_BOX (bar), button);
+  return button;
+}
+
 static GtkWidget *
 make_toolbar (People *people)
 {
   GtkWidget *frame = gtk_overlay_new ();
-  GtkWidget *bar = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *search = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *selection = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *back, *end;
+  GtkWidget *bar = neo_header_new (_("Contacts"), TRUE);
+  GtkWidget *search;
+  GtkWidget *selection = neo_header_new ("", FALSE);
+  GtkWidget *nav = ct_icon_button ("ct-menu-symbolic", _("Open navigation drawer"));
+  GtkWidget *close = ct_icon_button ("window-close-symbolic", _("close"));
 
-  people->frame = frame;
-  gtk_widget_add_css_class (frame, "ct-people-toolbar");
-
-  /* the toolbar: the drawer button (a 56 dp target), the title 72 dp in, the actions at the end (§1.2) */
-  gtk_widget_add_css_class (bar, "ct-toolbar");
-  people->nav = ct_icon_button ("ct-menu-symbolic", _("Open navigation drawer"), CT_TOOLBAR_NAV_W_DP,
-                                CT_TOOLBAR_H_DP, CT_RIPPLE_APPCOMPAT);
-  gtk_widget_add_css_class (people->nav, "ct-toolbar-nav");
-  g_signal_connect (people->nav, "clicked", G_CALLBACK (on_nav), people);
-  gtk_box_append (GTK_BOX (bar), people->nav);
-  people->title = ct_label (_("Contacts"), "ct-toolbar-title", CT_TOOLBAR_TITLE_SP);
-  gtk_widget_add_css_class (people->title, "neo-large-title");   /* a main page's title, as Settings' */
-  gtk_label_set_ellipsize (GTK_LABEL (people->title), PANGO_ELLIPSIZE_END);
-  gtk_widget_set_valign (people->title, GTK_ALIGN_CENTER);
-  gtk_widget_set_hexpand (people->title, TRUE);
-  gtk_box_append (GTK_BOX (bar), people->title);
-  /* the action buttons: 56 dp wide (16 dp padding around the icon), 48 dp tall, centred in the bar */
-  people->search_action = ct_icon_button ("ct-search-symbolic", _("Search contacts"), 56, 48, CT_RIPPLE_APPCOMPAT);
-  people->add_member = ct_icon_button ("ct-person-add-symbolic", _("Add contact"), 56, 48, CT_RIPPLE_APPCOMPAT);
-  people->overflow = ct_icon_button ("ct-more-vert-symbolic", _("More options"), 40, 48, CT_RIPPLE_APPCOMPAT);
-  g_signal_connect (people->search_action, "clicked", G_CALLBACK (on_search_action), people);
-  g_signal_connect (people->add_member, "clicked", G_CALLBACK (on_add_member), people);
-  g_signal_connect (people->overflow, "clicked", G_CALLBACK (on_overflow), people);
-  for (GtkWidget *w = people->search_action; w; w = w == people->search_action ? people->add_member
-                                                  : w == people->add_member ? people->overflow : NULL)
-    {
-      gtk_widget_set_valign (w, GTK_ALIGN_CENTER);
-      gtk_widget_add_css_class (w, "ct-toolbar-action");
-      gtk_box_append (GTK_BOX (bar), w);
-    }
+  /* the page's bar: the drawer's button, the title, the actions */
+  g_signal_connect (nav, "clicked", G_CALLBACK (on_nav), people);
+  gtk_box_prepend (GTK_BOX (bar), nav);
+  people->title = neo_header_get_title (bar);
+  people->search_action = bar_action (bar, "ct-search-symbolic", _("Search contacts"), G_CALLBACK (on_search_action), people);
+  people->add_member = bar_action (bar, "ct-person-add-symbolic", _("Add contact"), G_CALLBACK (on_add_member), people);
+  people->overflow = bar_action (bar, "ct-more-vert-symbolic", _("More options"), G_CALLBACK (on_overflow), people);
   gtk_overlay_set_child (GTK_OVERLAY (frame), bar);
   people->bar = bar;
 
-  /* the search box (search_bar_expanded.xml): #1b1b1b, the back arrow, the field, the clear ✕ */
-  gtk_widget_add_css_class (search, "ct-search-bar");
-  back = ct_icon_button ("ct-arrow-back-symbolic", _("stop searching"), CT_SEARCH_ICON_DP, CT_TOOLBAR_H_DP,
-                         CT_RIPPLE_APPCOMPAT);
-  gtk_widget_add_css_class (back, "ct-search-back");
-  g_signal_connect (back, "clicked", G_CALLBACK (on_search_back), people);
-  gtk_box_append (GTK_BOX (search), back);
-  people->search_entry = gtk_text_new ();
-  gtk_text_set_placeholder_text (GTK_TEXT (people->search_entry), _("Search contacts"));
-  gtk_widget_add_css_class (people->search_entry, "ct-search-entry");
-  gtk_widget_set_hexpand (people->search_entry, TRUE);
-  gtk_widget_set_valign (people->search_entry, GTK_ALIGN_CENTER);
+  search = neo_search_new (_("Search contacts"), G_CALLBACK (on_search_back), people, &people->search_entry);
+  people->search_bar = add_mode_bar (frame, search);
   g_signal_connect (people->search_entry, "changed", G_CALLBACK (on_search_changed), people);
-  gtk_box_append (GTK_BOX (search), people->search_entry);
-  people->search_clear = ct_icon_button ("ct-close-symbolic", _("Clear search"), CT_SEARCH_ICON_DP,
-                                         CT_TOOLBAR_H_DP, CT_RIPPLE_APPCOMPAT);
-  gtk_widget_add_css_class (people->search_clear, "ct-search-clear");
-  gtk_widget_set_visible (people->search_clear, FALSE);
-  g_signal_connect (people->search_clear, "clicked", G_CALLBACK (on_search_clear), people);
-  gtk_box_append (GTK_BOX (search), people->search_clear);
-  gtk_widget_set_visible (search, FALSE);
-  gtk_widget_set_opacity (search, 0);
-  gtk_overlay_add_overlay (GTK_OVERLAY (frame), search);
-  people->search_bar = search;
 
-  /* the selection bar (selection_bar.xml): #222222, ✕, the count 72 dp in, the actions */
-  gtk_widget_add_css_class (selection, "ct-selection-bar");
-  people->selection_close = ct_icon_button ("ct-close-symbolic", _("close"), CT_SELECTION_CLOSE_DP,
-                                            CT_TOOLBAR_H_DP, CT_RIPPLE_APPCOMPAT);
-  gtk_widget_add_css_class (people->selection_close, "ct-selection-close");
-  g_signal_connect (people->selection_close, "clicked", G_CALLBACK (on_selection_close), people);
-  gtk_box_append (GTK_BOX (selection), people->selection_close);
-  people->selection_count = ct_label ("", "ct-selection-count", CT_TOOLBAR_TITLE_SP);
-  gtk_label_set_ellipsize (GTK_LABEL (people->selection_count), PANGO_ELLIPSIZE_END);
-  gtk_widget_set_valign (people->selection_count, GTK_ALIGN_CENTER);
-  gtk_widget_set_hexpand (people->selection_count, TRUE);
-  gtk_box_append (GTK_BOX (selection), people->selection_count);
-  end = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  gtk_widget_set_halign (end, GTK_ALIGN_END);
-  people->share = ct_icon_button ("ct-share-symbolic", _("Share"), 56, 48, CT_RIPPLE_APPCOMPAT);
-  people->delete = ct_icon_button ("ct-delete-symbolic", _("Delete"), 56, 48, CT_RIPPLE_APPCOMPAT);
-  people->selection_overflow = ct_icon_button ("ct-more-vert-symbolic", _("More options"), 40, 48,
-                                               CT_RIPPLE_APPCOMPAT);
-  g_signal_connect (people->share, "clicked", G_CALLBACK (on_share), people);
-  g_signal_connect (people->delete, "clicked", G_CALLBACK (on_delete), people);
-  g_signal_connect (people->selection_overflow, "clicked", G_CALLBACK (on_overflow), people);
-  gtk_widget_add_css_class (people->selection_overflow, "ct-selection-overflow");
-  gtk_box_append (GTK_BOX (end), people->share);
-  gtk_box_append (GTK_BOX (end), people->delete);
-  gtk_box_append (GTK_BOX (end), people->selection_overflow);
-  for (GtkWidget *w = gtk_widget_get_first_child (end); w; w = gtk_widget_get_next_sibling (w))
-    {
-      gtk_widget_set_valign (w, GTK_ALIGN_CENTER);
-      gtk_widget_add_css_class (w, "ct-selection-action");
-    }
-  gtk_box_append (GTK_BOX (selection), end);
-  gtk_widget_set_visible (selection, FALSE);
-  gtk_widget_set_opacity (selection, 0);
-  gtk_overlay_add_overlay (GTK_OVERLAY (frame), selection);
-  people->selection_bar = selection;
+  /* selecting: ✕, how many, the actions */
+  g_signal_connect (close, "clicked", G_CALLBACK (on_selection_close), people);
+  gtk_box_prepend (GTK_BOX (selection), close);
+  people->selection_count = neo_header_get_title (selection);
+  people->share = bar_action (selection, "ct-share-symbolic", _("Share"), G_CALLBACK (on_share), people);
+  people->delete = bar_action (selection, "ct-delete-symbolic", _("Delete"), G_CALLBACK (on_delete), people);
+  people->selection_overflow = bar_action (selection, "ct-more-vert-symbolic", _("More options"), G_CALLBACK (on_overflow),
+                                           people);
+  people->selection_bar = add_mode_bar (frame, selection);
   return frame;
 }
 
@@ -945,57 +881,14 @@ on_add_contact (NeoPressable *button, People *people)
   ct_window_new_contact (people->window, NULL);
 }
 
-/* an illustration, a line under it and a borderless button, centred on #272727; the picture's top is placed in
- * proportion to the screen's height (place_empty_pictures) */
 static GtkWidget *
-empty_view (const char *image, double image_width, double image_height, const char *text, const char *button_label,
-            GCallback clicked, People *people)
+add_empty (GtkWidget *content, const char *icon, const char *text, const char *action, GCallback clicked, gpointer data)
 {
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *picture = gtk_picture_new_for_resource (image);
-  GtkWidget *label = ct_label (text, "ct-empty-text", CT_EMPTY_TEXT_SP);
-  GtkWidget *button = ct_text_button (button_label, "ct-empty-button");
+  GtkWidget *empty = neo_empty_new (icon, text, action, clicked, data);
 
-  gtk_widget_add_css_class (box, "ct-empty");
-  gtk_picture_set_content_fit (GTK_PICTURE (picture), GTK_CONTENT_FIT_CONTAIN);
-  gtk_picture_set_can_shrink (GTK_PICTURE (picture), TRUE);
-  gtk_widget_set_size_request (picture, (int) image_width, (int) image_height);
-  gtk_widget_set_halign (picture, GTK_ALIGN_CENTER);
-  gtk_widget_set_can_target (picture, FALSE);
-  gtk_box_append (GTK_BOX (box), picture);
-  gtk_label_set_xalign (GTK_LABEL (label), 0.5);
-  gtk_label_set_justify (GTK_LABEL (label), GTK_JUSTIFY_CENTER);
-  gtk_label_set_wrap (GTK_LABEL (label), TRUE);
-  gtk_widget_set_halign (label, GTK_ALIGN_CENTER);
-  gtk_box_append (GTK_BOX (box), label);
-  gtk_widget_set_halign (button, GTK_ALIGN_CENTER);
-  g_signal_connect (button, "clicked", clicked, people);
-  gtk_box_append (GTK_BOX (box), button);
-  g_object_set_data (G_OBJECT (box), "ct-picture", picture);
-  gtk_widget_set_visible (box, FALSE);
-  return box;
-}
-
-/* The illustrations' tops, from the top of the empty view, as fractions of heightPixels (the screen: this window
- * and the status bar above it): home_empty at h / 2 − 210 dp, accounts_empty at h / 4 + 30 dp, label_empty at
- * h / 6 (DefaultContactBrowseListFragment :452-492, GroupMembersFragment :756-782) */
-static void
-place_empty_pictures (People *people)
-{
-  double screen = gtk_widget_get_height (people->page) + CT_STATUSBAR_H_PX / (double) CT_PX_PER_DP;
-
-  gtk_widget_set_margin_top (g_object_get_data (G_OBJECT (people->empty), "ct-picture"),
-                             (int) MAX (screen / 2 - CT_EMPTY_IMAGE_OFFSET_DP, 0));
-  gtk_widget_set_margin_top (g_object_get_data (G_OBJECT (people->account_empty), "ct-picture"),
-                             (int) (screen / 4 + CT_EMPTY_ACCOUNT_OFFSET_DP));
-  gtk_widget_set_margin_top (g_object_get_data (G_OBJECT (people->label_empty), "ct-picture"),
-                             (int) (screen / 6));
-}
-
-static void
-on_page_resized (CtPage *page, int width, int height, People *people)
-{
-  place_empty_pictures (people);
+  gtk_widget_set_visible (empty, FALSE);
+  gtk_overlay_add_overlay (GTK_OVERLAY (content), empty);
+  return empty;
 }
 
 /* ===== the drawer (§1.7) ======================================================================================= */
@@ -1037,7 +930,7 @@ open_drawer (People *people, gboolean open)
     {
       stop_search (people);
       stop_selection (people);
-      ct_popup_dismiss (people->page);
+      neo_menu_dismiss (people->page);
     }
   neo_anim_start (people->drawer_anim, people->drawer_open, to,
                   (guint) MIN ((distance + 1) * CT_DRAWER_SETTLE_BASE_MS, CT_DRAWER_SETTLE_MAX_MS), 0,
@@ -1072,8 +965,9 @@ on_label_created (const char *text, gpointer data)
 }
 
 static void
-on_drawer_item (NeoPressable *row, People *people)
+on_drawer_item (GtkWidget *row, gpointer data)
 {
+  People *people = data;
   ItemKind kind = GPOINTER_TO_INT (g_object_get_data (G_OBJECT (row), "ct-kind"));
   const char *name = g_object_get_data (G_OBJECT (row), "ct-name");
   EContact *profile;
@@ -1108,113 +1002,47 @@ on_drawer_item (NeoPressable *row, People *people)
     }
 }
 
-/* drawer_item / drawer_primary_item: 48 dp, the 32 dp icon box 16 dp in, the title 32 dp after it (14 sp medium
- * bold); the row of the view that shows is activated (#2c2c2c, the title #81b5bc, the icon #edf9fb) */
+/* a row of the drawer; the view that shows has the check of a chosen row */
 static GtkWidget *
-drawer_item (People *people, ItemKind kind, const char *icon, const char *title, const char *name, gboolean active,
-             gboolean primary)
+drawer_item (People *people, GtkWidget *group, ItemKind kind, const char *icon, const char *tint, const char *title,
+             const char *sub, const char *name, gboolean active)
 {
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *image = gtk_image_new_from_icon_name (icon);
-  GtkWidget *label = ct_label (title, "ct-drawer-title", CT_DRAWER_TEXT_SP);
-  GtkWidget *row = neo_pressable_new (box);
-  GdkRGBA ripple = ct_rgba (CT_RIPPLE_DRAWER);
+  GtkWidget *row = neo_row_new (group, icon, tint, title, sub);
 
-  gtk_image_set_pixel_size (GTK_IMAGE (image), 24);
-  gtk_widget_add_css_class (image, "ct-drawer-icon");
-  gtk_box_append (GTK_BOX (box), image);
-  gtk_label_set_ellipsize (GTK_LABEL (label), PANGO_ELLIPSIZE_END);
-  gtk_widget_set_valign (label, GTK_ALIGN_CENTER);
-  gtk_widget_set_hexpand (label, TRUE);
-  gtk_box_append (GTK_BOX (box), label);
-  gtk_widget_add_css_class (row, "ct-drawer-item");
-  if (primary)
-    gtk_widget_add_css_class (row, "primary");
   if (active)
-    gtk_widget_add_css_class (row, "active");
-  neo_pressable_set_ripple (NEO_PRESSABLE (row), NEO_RIPPLE_BOUNDED, 0);
-  neo_pressable_set_ripple_color (NEO_PRESSABLE (row), &ripple);
+    {
+      GtkWidget *check = gtk_image_new_from_icon_name ("object-select-symbolic");
+
+      gtk_widget_add_css_class (check, "neo-accent");
+      neo_row_add_suffix (row, check);
+    }
   g_object_set_data (G_OBJECT (row), "ct-kind", GINT_TO_POINTER (kind));
   g_object_set_data_full (G_OBJECT (row), "ct-name", g_strdup (name), g_free);
-  gtk_accessible_update_property (GTK_ACCESSIBLE (row), GTK_ACCESSIBLE_PROPERTY_LABEL, title, -1);
-  g_signal_connect (row, "clicked", G_CALLBACK (on_drawer_item), people);
+  neo_row_on_activate (row, on_drawer_item, people);
   return row;
 }
 
-static GtkWidget *
-drawer_divider (void)
-{
-  GtkWidget *frame = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *line = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-
-  gtk_widget_add_css_class (frame, "ct-drawer-divider");
-  /* the 1 dp line in the middle of the 16 dp frame, by its margins (not vexpand, which would hand the drawer's
-   * spare height to every divider) */
-  gtk_widget_add_css_class (line, "ct-drawer-divider-line");
-  gtk_box_append (GTK_BOX (frame), line);
-  return frame;
-}
-
-/* drawer_header: a divider, then the heading (14 sp medium #979797, 12 dp above and below) */
 static void
-drawer_header (GtkWidget *items, const char *title)
-{
-  GtkWidget *label = ct_label (title, "ct-drawer-header", CT_DRAWER_HEADER_SP);
-
-  gtk_box_append (GTK_BOX (items), drawer_divider ());
-  gtk_box_append (GTK_BOX (items), label);
-}
-
-static GtkWidget *
-my_info_item (People *people)
+add_my_info (People *people, GtkWidget *group)
 {
   EContact *profile = ct_store_get_profile (people->store);
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *lines = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *row = neo_pressable_new (box);
-  GtkWidget *icon;
-  GtkWidget *title = ct_label (_("My info"), "ct-drawer-title", CT_DRAWER_TEXT_SP);
   g_autofree char *name = profile ? ct_contact_display_name (profile, ct_display_order (people->settings)) : NULL;
-  GtkWidget *summary = ct_label (!profile ? _("Set up your profile") : *name ? name : _("(No name)"),
-                                 "ct-drawer-summary", CT_DRAWER_TEXT_SP);
   EContactPhoto *photo = profile ? e_contact_get (profile, E_CONTACT_PHOTO) : NULL;
-  GdkRGBA ripple = ct_rgba (CT_RIPPLE_DRAWER);
+  g_autoptr(GBytes) bytes = NULL;
+  GtkWidget *row = drawer_item (people, group, ITEM_MY_INFO, "ct-person-symbolic", "yellow", _("My info"),
+                                !profile ? _("Set up your profile") : *name ? name : _("(No name)"), NULL, FALSE);
 
-  /* the profile's photo fit in the 32 dp box, else quantum_ic_drawer_my_info_32 */
   if (photo && photo->type == E_CONTACT_PHOTO_TYPE_INLINED && photo->data.inlined.length)
-    {
-      g_autoptr(GBytes) bytes = g_bytes_new (photo->data.inlined.data, photo->data.inlined.length);
-      g_autoptr(GdkTexture) texture = ct_avatar_photo_now (bytes);
-
-      icon = texture ? gtk_image_new_from_paintable (GDK_PAINTABLE (texture)) : NULL;
-      if (icon)
-        gtk_widget_add_css_class (icon, "ct-drawer-photo");
-    }
-  else
-    icon = NULL;
+    bytes = g_bytes_new (photo->data.inlined.data, photo->data.inlined.length);
   if (photo)
     e_contact_photo_free (photo);
-  if (!icon)
-    icon = gtk_image_new_from_icon_name ("ct-my-info");
-  gtk_image_set_pixel_size (GTK_IMAGE (icon), 32);
-  gtk_widget_add_css_class (icon, "ct-drawer-my-info-icon");
-  gtk_box_append (GTK_BOX (box), icon);
-  gtk_label_set_ellipsize (GTK_LABEL (title), PANGO_ELLIPSIZE_END);
-  gtk_label_set_ellipsize (GTK_LABEL (summary), PANGO_ELLIPSIZE_END);
-  gtk_box_append (GTK_BOX (lines), title);
-  gtk_box_append (GTK_BOX (lines), summary);
-  gtk_widget_set_valign (lines, GTK_ALIGN_CENTER);
-  gtk_widget_set_hexpand (lines, TRUE);
-  gtk_widget_add_css_class (lines, "ct-drawer-lines");
-  gtk_box_append (GTK_BOX (box), lines);
-  gtk_widget_add_css_class (row, "ct-drawer-item");
-  gtk_widget_add_css_class (row, "my-info");
-  neo_pressable_set_ripple (NEO_PRESSABLE (row), NEO_RIPPLE_BOUNDED, 0);
-  neo_pressable_set_ripple_color (NEO_PRESSABLE (row), &ripple);
-  g_object_set_data (G_OBJECT (row), "ct-kind", GINT_TO_POINTER (ITEM_MY_INFO));
-  gtk_accessible_update_property (GTK_ACCESSIBLE (row), GTK_ACCESSIBLE_PROPERTY_LABEL, _("My info"), -1);
-  g_signal_connect (row, "clicked", G_CALLBACK (on_drawer_item), people);
-  return row;
+  if (bytes)
+    {
+      GtkWidget *face = dialer_avatar_new (40);
+
+      dialer_avatar_set (DIALER_AVATAR (face), CT_PROFILE_UID, name, bytes);
+      neo_row_set_leading (row, face);
+    }
 }
 
 /* DrawerAdapter's order (§1.7): My info, Contacts, the labels and Create label, the accounts, Settings. Emergency
@@ -1224,54 +1052,38 @@ my_info_item (People *people)
 static void
 rebuild_drawer (People *people)
 {
-  GtkWidget *items = people->drawer_items;
-  GtkWidget *child;
+  GtkWidget *items = people->drawer_items, *group, *child;
   g_autoptr(GPtrArray) labels = ct_store_dup_labels (people->store);
   GPtrArray *books = ct_store_get_books (people->store);
-  GtkWidget *spacer;
 
   while ((child = gtk_widget_get_first_child (items)))
     gtk_box_remove (GTK_BOX (items), child);
-  spacer = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_add_css_class (spacer, "ct-drawer-spacer");
-  gtk_box_append (GTK_BOX (items), spacer);
+  group = neo_group_new (items, NULL);
   /* "My info" is EDS's self contact; without EDS's settings schema there is none to have */
   if (ct_store_can_have_profile (people->store))
-    {
-      gtk_box_append (GTK_BOX (items), my_info_item (people));
-      gtk_box_append (GTK_BOX (items), drawer_divider ());
-    }
-  gtk_box_append (GTK_BOX (items), drawer_item (people, ITEM_CONTACTS, "ct-account-circle-symbolic", _("Contacts"),
-                                                NULL, people->view == VIEW_ALL, TRUE));
-  drawer_header (items, _("Labels"));
+    add_my_info (people, group);
+  drawer_item (people, group, ITEM_CONTACTS, "ct-account-circle-symbolic", "blue", _("Contacts"), NULL, NULL,
+               people->view == VIEW_ALL);
+  group = neo_group_new (items, _("Labels"));
   for (guint i = 0; i < labels->len; i++)
-    gtk_box_append (GTK_BOX (items),
-                    drawer_item (people, ITEM_LABEL, "ct-label-symbolic", labels->pdata[i], labels->pdata[i],
-                                 people->view == VIEW_LABEL && g_strcmp0 (people->label, labels->pdata[i]) == 0,
-                                 FALSE));
-  gtk_box_append (GTK_BOX (items), drawer_item (people, ITEM_CREATE_LABEL, "ct-add-symbolic", _("Create label"),
-                                                NULL, FALSE, FALSE));
+    drawer_item (people, group, ITEM_LABEL, "ct-label-symbolic", "orange", labels->pdata[i], NULL, labels->pdata[i],
+                 people->view == VIEW_LABEL && g_strcmp0 (people->label, labels->pdata[i]) == 0);
+  drawer_item (people, group, ITEM_CREATE_LABEL, "ct-add-symbolic", "green", _("Create label"), NULL, NULL, FALSE);
   if (books->len > 1)
     {
-      drawer_header (items, _("Accounts"));
+      group = neo_group_new (items, _("Accounts"));
       for (guint i = 0; i < books->len; i++)
         {
           CtBook *book = books->pdata[i];
 
-          gtk_box_append (GTK_BOX (items),
-                          drawer_item (people, ITEM_ACCOUNT,
-                                       book->is_local ? "ct-smartphone-symbolic" : "ct-account-circle-symbolic",
-                                       ct_book_label (book), book->uid,
-                                       people->view == VIEW_ACCOUNT && g_strcmp0 (people->account, book->uid) == 0,
-                                       FALSE));
+          drawer_item (people, group, ITEM_ACCOUNT,
+                       book->is_local ? "ct-smartphone-symbolic" : "ct-account-circle-symbolic", "purple",
+                       ct_book_label (book), NULL, book->uid,
+                       people->view == VIEW_ACCOUNT && g_strcmp0 (people->account, book->uid) == 0);
         }
     }
-  gtk_box_append (GTK_BOX (items), drawer_divider ());
-  gtk_box_append (GTK_BOX (items), drawer_item (people, ITEM_SETTINGS, "ct-settings-symbolic", _("Settings"), NULL,
-                                                FALSE, TRUE));
-  spacer = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_add_css_class (spacer, "ct-drawer-spacer");
-  gtk_box_append (GTK_BOX (items), spacer);
+  group = neo_group_new (items, NULL);
+  drawer_item (people, group, ITEM_SETTINGS, "ct-settings-symbolic", "grey", _("Settings"), NULL, NULL, FALSE);
 }
 
 static void
@@ -1380,6 +1192,7 @@ make_drawer (People *people)
   g_signal_connect (press, "pressed", G_CALLBACK (on_scrim_pressed), people);
   gtk_widget_add_controller (scrim, GTK_EVENT_CONTROLLER (press));
   gtk_widget_set_parent (scrim, layer);
+  gtk_widget_add_css_class (sheet, "neo-ground");
   gtk_widget_add_css_class (sheet, "ct-drawer-sheet");
   gtk_widget_add_css_class (items, "ct-drawer-items");
   spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (sheet), items);
@@ -1495,7 +1308,7 @@ on_fab (NeoPressable *fab, People *people)
     g_ptr_array_add (texts, ct_mnv_textf ("import_from", (const char *const[]) {
                                             "provider", ns_json_str (json_array_get_object_element (imports, i), "label"),
                                             NULL }));
-  ct_popup_show (GTK_WIDGET (fab), (const char *const *) texts->pdata, (int) texts->len, CT_POPUP_OVER_END, 0, 0, 0,
+  ct_popup_show (GTK_WIDGET (fab), (const char *const *) texts->pdata, (int) texts->len, CT_POPUP_OVER_END,
                  on_fab_chosen, people);
 }
 
@@ -1528,12 +1341,8 @@ ct_people_new (GtkWidget *window)
   GtkWidget *main = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
   GtkWidget *content = gtk_overlay_new ();
   GtkWidget *column = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *shadow = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *plus = gtk_image_new_from_icon_name ("ct-add-symbolic");
   GtkEventController *keys = gtk_event_controller_key_new ();
   GtkGesture *edge = gtk_gesture_drag_new ();
-  GdkRGBA fab_fill = ct_rgba (CT_C_FAB), fab_ripple = ct_rgba (CT_RIPPLE_FAB);
-  GtkWidget *header_box;
 
   people->page = page;
   people->window = window;
@@ -1544,25 +1353,13 @@ ct_people_new (GtkWidget *window)
   people->selection_anim = neo_anim_new (page, on_selection_anim, people);
   people->drawer_anim = neo_anim_new (page, on_drawer_anim, people);
   g_object_set_data_full (G_OBJECT (page), "ct-people", people, people_free);
-  gtk_widget_add_css_class (page, "ct-people");
 
   gtk_box_append (GTK_BOX (main), make_toolbar (people));
 
-  /* the account / label header: "N contacts", 48 dp (account_filter_header.xml) */
-  header_box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  gtk_widget_add_css_class (header_box, "ct-list-header");
-  people->header_icon = gtk_image_new ();
-  gtk_image_set_pixel_size (GTK_IMAGE (people->header_icon), 24);
-  gtk_widget_add_css_class (people->header_icon, "ct-list-header-icon");
-  gtk_box_append (GTK_BOX (header_box), people->header_icon);
-  people->header_text = ct_label ("", "ct-list-header-text", 14);
-  gtk_label_set_ellipsize (GTK_LABEL (people->header_text), PANGO_ELLIPSIZE_END);
-  gtk_widget_set_valign (people->header_text, GTK_ALIGN_CENTER);
-  gtk_widget_set_hexpand (people->header_text, TRUE);
-  gtk_box_append (GTK_BOX (header_box), people->header_text);
-  gtk_widget_set_visible (header_box, FALSE);
-  people->header = header_box;
-  gtk_box_append (GTK_BOX (column), header_box);
+  /* "N contacts" over a label's or an account's list */
+  people->header = neo_group_title_new ("");
+  gtk_widget_set_visible (people->header, FALSE);
+  gtk_box_append (GTK_BOX (column), people->header);
 
   people->list = ct_list_new ();
   gtk_widget_set_vexpand (people->list, TRUE);
@@ -1571,45 +1368,15 @@ ct_people_new (GtkWidget *window)
   gtk_box_append (GTK_BOX (column), people->list);
   gtk_overlay_set_child (GTK_OVERLAY (content), column);
 
-  /* the pictures' sizes: home_empty 150 dp tall (a square), accounts_empty 96 dp, label_empty 150 dp tall and as
-   * wide as its 696 x 540 aspect makes it */
-  people->empty = empty_view ("/de/yesman/Contacts/images/home_empty.png", CT_EMPTY_IMAGE_H_DP, CT_EMPTY_IMAGE_H_DP,
-                              _("Your contacts list is empty"), _("Add contact"), G_CALLBACK (on_add_contact), people);
-  gtk_overlay_add_overlay (GTK_OVERLAY (content), people->empty);
-  people->account_empty = empty_view ("/de/yesman/Contacts/images/accounts_empty.png", CT_EMPTY_ACCOUNT_IMAGE_DP,
-                                      CT_EMPTY_ACCOUNT_IMAGE_DP, _("No contacts in this account"), _("Add contact"),
-                                      G_CALLBACK (on_add_contact), people);
-  gtk_widget_add_css_class (people->account_empty, "account");
-  gtk_overlay_add_overlay (GTK_OVERLAY (content), people->account_empty);
-  people->label_empty = empty_view ("/de/yesman/Contacts/images/label_empty.png", CT_EMPTY_IMAGE_H_DP * 696 / 540,
-                                    CT_EMPTY_IMAGE_H_DP, _("No contacts with this label"), _("Add contacts"),
-                                    G_CALLBACK (on_add_contacts_button), people);
-  gtk_widget_add_css_class (people->label_empty, "label");
-  gtk_overlay_add_overlay (GTK_OVERLAY (content), people->label_empty);
-  people->no_results = ct_label (_("No contacts"), "ct-no-results", CT_SEARCH_NO_RESULTS_SP);
-  gtk_widget_set_halign (people->no_results, GTK_ALIGN_CENTER);
-  gtk_widget_set_valign (people->no_results, GTK_ALIGN_START);
-  gtk_widget_set_can_target (people->no_results, FALSE);
-  gtk_widget_set_visible (people->no_results, FALSE);
-  gtk_overlay_add_overlay (GTK_OVERLAY (content), people->no_results);
+  people->empty = add_empty (content, "ct-person-symbolic", _("Your contacts list is empty"), _("Add contact"),
+                             G_CALLBACK (on_add_contact), people);
+  people->account_empty = add_empty (content, "ct-account-circle-symbolic", _("No contacts in this account"),
+                                     _("Add contact"), G_CALLBACK (on_add_contact), people);
+  people->label_empty = add_empty (content, "ct-label-symbolic", _("No contacts with this label"), _("Add contacts"),
+                                   G_CALLBACK (on_add_contacts_button), people);
+  people->no_results = add_empty (content, "ct-search-symbolic", _("No contacts"), NULL, NULL, NULL);
 
-  /* the toolbar's 2 dp shadow, over the top of the content */
-  gtk_widget_add_css_class (shadow, "ct-toolbar-shadow");
-  gtk_widget_set_valign (shadow, GTK_ALIGN_START);
-  gtk_widget_set_can_target (shadow, FALSE);
-  gtk_overlay_add_overlay (GTK_OVERLAY (content), shadow);
-
-  /* the FAB: 56 dp, #00383e, the white plus, 16 dp from the end and the bottom (§1.6) */
-  gtk_image_set_pixel_size (GTK_IMAGE (plus), 24);
-  people->fab = neo_pressable_new (plus);
-  gtk_widget_add_css_class (people->fab, "ct-fab");
-  neo_pressable_set_fill (NEO_PRESSABLE (people->fab), &fab_fill, TRUE);
-  neo_pressable_set_ripple (NEO_PRESSABLE (people->fab), NEO_RIPPLE_CIRCLE, CT_FAB_DP / 2);
-  neo_pressable_set_ripple_color (NEO_PRESSABLE (people->fab), &fab_ripple);
-  gtk_widget_set_halign (people->fab, GTK_ALIGN_END);
-  gtk_widget_set_valign (people->fab, GTK_ALIGN_END);
-  gtk_accessible_update_property (GTK_ACCESSIBLE (people->fab), GTK_ACCESSIBLE_PROPERTY_LABEL,
-                                  _("Create new contact"), -1);
+  people->fab = neo_main_button_new ("ct-add-symbolic", _("Create new contact"));
   g_signal_connect (people->fab, "clicked", G_CALLBACK (on_fab), people);
   people->fab_anim = neo_anim_new (people->fab, on_fab_anim, people);
   people->fab_shown = TRUE;
@@ -1638,7 +1405,6 @@ ct_people_new (GtkWidget *window)
   gtk_widget_add_controller (main, GTK_EVENT_CONTROLLER (edge));
   g_signal_connect (keys, "key-pressed", G_CALLBACK (on_key), people);
   gtk_widget_add_controller (page, keys);
-  g_signal_connect (page, "resized", G_CALLBACK (on_page_resized), people);
 
   g_signal_connect (people->store, "changed", G_CALLBACK (on_store_changed), people);
   g_signal_connect (people->store, "books-changed", G_CALLBACK (on_store_changed), people);

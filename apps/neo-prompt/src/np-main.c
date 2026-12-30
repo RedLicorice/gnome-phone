@@ -46,6 +46,17 @@ open_uri (GtkApplication *app, const char *uri)
   np_window_open_doc (window, id, person);
 }
 
+/* a text size of the configuration, in px at the default font size: in pt, which the owner's font size scales */
+static void
+append_size (GString *css, const char *when, int px)
+{
+  char pt[G_ASCII_DTOSTR_BUF_SIZE];
+
+  if (px > 0)
+    g_string_append_printf (css, ".np-editor.%s { font-size: %spt; }\n", when,
+                            g_ascii_formatd (pt, sizeof pt, "%.2f", px * 0.75));
+}
+
 /* the text sizes are data (editor.read.font_px, editor.font_px): a stylesheet made from them, over the app's */
 static void
 load_sizes (void)
@@ -53,10 +64,8 @@ load_sizes (void)
   g_autoptr (GString) css = g_string_new ("");
   GtkCssProvider *provider = NULL;
 
-  if (store->conf.read_font_px > 0)
-    g_string_append_printf (css, ".np-editor.np-reading { font-size: %dpx; }\n", store->conf.read_font_px);
-  if (store->conf.edit_font_px > 0)
-    g_string_append_printf (css, ".np-editor.np-editing { font-size: %dpx; }\n", store->conf.edit_font_px);
+  append_size (css, "np-reading", store->conf.read_font_px);
+  append_size (css, "np-editing", store->conf.edit_font_px);
   if (!css->len)
     return;
   provider = gtk_css_provider_new ();

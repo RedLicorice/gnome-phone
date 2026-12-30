@@ -1,15 +1,7 @@
-/* Etar's RecurrencePickerDialog, WeekButton, LinearLayoutWithMaxWidth and EventRecurrence (cal-recurrence-picker.h;
- * the recurrencepicker package, calendarcommon2/EventRecurrence.java, layout/recurrencepicker*.xml).
+/* The repeat page and the rules it works on (cal-recurrence-picker.h): RFC 5545's rules as the app writes them, the model
+ * between a rule and the page, and the page itself.
  *
- * Built without CAL_RECURRENCE_NO_UI it is the dialog; with it, only the rule and the model, for the tests.
- *
- * Left out, each at its place below too:
- *  - the switch's own thumb colours (app:thumbTint preference_material_switch_color: white on, darker grey off):
- *    CalMaterialSwitch draws Material 3's, and has no way to take others;
- *  - a pressed day showing filled before it toggles (recurrence_bubble_fill's state_pressed): NeoPressable keeps its
- *    pressed state to itself;
- *  - the toast of the rule (doToast): Etar never calls it;
- *  - keeping the dialog's state across a rotation (onSaveInstanceState): a GTK window keeps its widgets. */
+ * Built without CAL_RECURRENCE_NO_UI it is all of them; with it, only the rule and the model, for the tests. */
 #include "cal-recurrence-picker.h"
 
 #include <glib/gi18n.h>
@@ -713,49 +705,36 @@ cal_recurrence_picker_can_handle (const char *rrule)
 
 #ifndef CAL_RECURRENCE_NO_UI
 
-/* --- the dialog */
+/* --- the page */
 
-#include "cal-colors.h"
 #include "cal-date-picker.h"
 #include "cal-format.h"
-#include "cal-material-switch.h"
-#include "cal-popup.h"
+#include "cal-page.h"
+#include "cal-prefs.h"
+#include "cal-window.h"
 
 #include <neo.h>
 #include <spongy-gtk.h>
 
-#define MIN_SCREEN_WIDTH_FOR_SINGLE_ROW_WEEK 450
-#define INTERVAL_DEFAULT 1
-#define BUBBLE_TEXT_NORMAL   0xff737373    /* recurrence_bubble_text_normal (not themed: the same in every look) */
-#define BUBBLE_TEXT_DISABLED 0xffcccccc    /* done_text_color_disabled */
-#define BUBBLE_DISABLED      0xff979696    /* ic_recurrence_bubble_*_disabled */
-#define BUBBLE_RADIUS 11.6998              /* the bubbles' circle, in their 24 × 24 viewport */
-#define BUBBLE_STROKE 0.600365
-
 typedef struct {
-  NeoDialog *dialog;
+  GtkWidget *window;
   CalRecurrenceSet done;
   gpointer data;
 
   char *rrule;                          /* the rule it opened with */
-  CalRecurrence *er;                    /* mRecurrence */
-  CalRecurrenceModel model, initial;    /* mModel, and as it opened */
+  CalRecurrence *er;
+  CalRecurrenceModel model, initial;    /* as shown, and as it opened */
   char *tzid;
-  int updating;                         /* text set by the dialog, not typed */
-  gboolean hide_post_end_count;         /* mHidePostEndCount */
+  int updating;                         /* text set by the page, not typed */
 
-  GtkWidget *freq, *repeat_switch, *options;
-  GtkWidget *interval_pre, *interval, *interval_post;
-  GtkWidget *week_group, *week_group2, *days[7];
-  GtkWidget *month_group, *by_month_day, *by_nth;
-  GtkWidget *end_spinner, *end_label, *end_count_field, *end_count, *post_end_count, *end_date;
+  GtkWidget *options;                   /* what shows while the event repeats */
+  GtkWidget *interval_row, *interval, *days, *month, *by_date, *by_nth;
+  GtkWidget *ends[3], *end_date, *count_row, *count;
   GtkWidget *done_button;
 } Picker;
 
-static void update_dialog (Picker *picker);
-
 static void
-picker_free (gpointer data, GClosure *closure)
+picker_free (gpointer data)
 {
   Picker *picker = data;
 
@@ -765,41 +744,20 @@ picker_free (gpointer data, GClosure *closure)
   g_free (picker);
 }
 
-/* the text before and after a count's marker ("Every %d weeks": "Every", "weeks"), trimmed; FALSE without one */
-static gboolean
-split_marker (const char *text, const char *marker, char **before, char **after)
-{
-  const char *at = strstr (text, marker);
-
-  if (!at)
-    return FALSE;
-  if (before)
-    *before = g_strstrip (g_strndup (text, at - text));
-  if (after)
-    *after = g_strstrip (g_strdup (at + strlen (marker)));
-  return TRUE;
-}
-
-static const char *
-interval_string (CalRepeatFreq freq, int n)
+static char *
+interval_text (CalRepeatFreq freq, int n)
 {
   switch (freq)
     {
     case CAL_REPEAT_DAILY:
-      return g_dngettext (NULL, "Every %d day", "Every %d days", n);
+      return g_strdup_printf (g_dngettext (NULL, "Every %d day", "Every %d days", n), n);
     case CAL_REPEAT_WEEKLY:
-      return g_dngettext (NULL, "Every %d week", "Every %d weeks", n);
+      return g_strdup_printf (g_dngettext (NULL, "Every %d week", "Every %d weeks", n), n);
     case CAL_REPEAT_MONTHLY:
-      return g_dngettext (NULL, "Every %d month", "Every %d months", n);
+      return g_strdup_printf (g_dngettext (NULL, "Every %d month", "Every %d months", n), n);
     default:
-      return g_dngettext (NULL, "Every %d year", "Every %d years", n);
+      return g_strdup_printf (g_dngettext (NULL, "Every %d year", "Every %d years", n), n);
     }
-}
-
-static const char *
-end_count_string (int n)
-{
-  return g_dngettext (NULL, "For %d event", "For %d events", n);
 }
 
 static int
@@ -819,7 +777,7 @@ set_number (Picker *picker, GtkWidget *text, int value)
 {
   g_autofree char *string = g_strdup_printf ("%d", value);
 
-  /* checked first, as Etar does, so the cursor stays where it is */
+  /* checked first, so the cursor stays where it is */
   if (g_str_equal (string, gtk_editable_get_text (GTK_EDITABLE (text))))
     return;
   picker->updating++;
@@ -827,162 +785,51 @@ set_number (Picker *picker, GtkWidget *text, int value)
   picker->updating--;
 }
 
-/* updateIntervalText: "Every" [n] "weeks" */
+/* Done needs a number where one is asked for, and a day of the week in a weekly rule */
 static void
-update_interval_text (Picker *picker)
+update_done (Picker *picker)
 {
-  g_autofree char *before = NULL, *after = NULL;
-
-  if (split_marker (interval_string (picker->model.freq, picker->model.interval), "%d", &before, &after))
-    {
-      gtk_label_set_label (GTK_LABEL (picker->interval_pre), before);
-      gtk_label_set_label (GTK_LABEL (picker->interval_post), after);
-    }
-}
-
-/* updateEndCountText: [n] "events" */
-static void
-update_end_count_text (Picker *picker)
-{
-  g_autofree char *before = NULL, *after = NULL;
-
-  /* a translation with nothing before the count: Etar logs it and leaves the text */
-  if (split_marker (end_count_string (picker->model.end_count), "%d", &before, &after) && *before)
-    gtk_label_set_label (GTK_LABEL (picker->post_end_count), after);
-}
-
-/* the end spinner's own text (EndSpinnerAdapter.getView): "Forever", "Until", "For" */
-static void
-update_end_label (Picker *picker)
-{
-  g_autofree char *before = NULL, *after = NULL;
-  const char *date = _("Until %s");
-  gboolean form;
-
-  /* mUseFormStrings: a translation that puts nothing before the date or the count shows the whole labels */
-  form = !split_marker (date, "%s", &before, NULL) || !*before;
-  g_clear_pointer (&before, g_free);
-  form = form || !split_marker (end_count_string (1), "%d", &before, NULL) || !*before;
-  g_clear_pointer (&before, g_free);
-  picker->hide_post_end_count = FALSE;
-  switch (picker->model.end)
-    {
-    case CAL_REPEAT_END_BY_DATE:
-      if (form)
-        gtk_label_set_label (GTK_LABEL (picker->end_label), _("Until a date"));
-      else if (split_marker (date, "%s", &before, NULL))
-        gtk_label_set_label (GTK_LABEL (picker->end_label), before);
-      break;
-    case CAL_REPEAT_END_BY_COUNT:
-      if (form)
-        {
-          gtk_label_set_label (GTK_LABEL (picker->end_label), _("For a number of events"));
-          /* and no " events" after the count */
-          picker->hide_post_end_count = TRUE;
-        }
-      else if (split_marker (end_count_string (picker->model.end_count), "%d", &before, &after))
-        {
-          gtk_label_set_label (GTK_LABEL (picker->end_label), before);
-          gtk_label_set_label (GTK_LABEL (picker->post_end_count), after);
-        }
-      break;
-    default:
-      gtk_label_set_label (GTK_LABEL (picker->end_label), _("Forever"));
-      break;
-    }
-}
-
-/* updateDoneButtonState */
-static void
-update_done_state (Picker *picker)
-{
+  const CalRecurrenceModel *model = &picker->model;
   gboolean enabled = TRUE;
 
-  if (picker->model.repeats)
+  if (model->repeats)
     {
-      if (text_empty (picker->interval))
-        enabled = FALSE;
-      else if (gtk_widget_get_visible (picker->end_count_field) && text_empty (picker->end_count))
-        enabled = FALSE;
-      else if (picker->model.freq == CAL_REPEAT_WEEKLY)
+      enabled = !text_empty (picker->interval) && !(model->end == CAL_REPEAT_END_BY_COUNT && text_empty (picker->count));
+      if (model->freq == CAL_REPEAT_WEEKLY)
         {
-          enabled = FALSE;
+          gboolean any = FALSE;
+
           for (int i = 0; i < 7; i++)
-            enabled = enabled || picker->model.weekly_by_day_of_week[i];
+            any |= model->weekly_by_day_of_week[i];
+          enabled &= any;
         }
     }
   gtk_widget_set_sensitive (picker->done_button, enabled);
 }
 
-/* togglePickerOptions: with the switch off everything but it is greyed */
 static void
-toggle_picker_options (Picker *picker)
+update (Picker *picker)
 {
-  gtk_widget_set_sensitive (picker->freq, picker->model.repeats);
-  gtk_widget_set_sensitive (picker->options, picker->model.repeats);
-  for (int i = 0; i < 7; i++)
-    if (picker->days[i])
-      gtk_widget_queue_draw (picker->days[i]);
-  update_done_state (picker);
-}
+  const CalRecurrenceModel *model = &picker->model;
+  g_autofree char *every = interval_text (model->freq, model->interval);
+  g_autofree char *events = g_strdup_printf (g_dngettext (NULL, "For %d event", "For %d events", model->end_count),
+                                             model->end_count);
 
-static void
-set_radio (GtkWidget *row, gboolean checked)
-{
-  GtkWidget *box = neo_pressable_get_child (NEO_PRESSABLE (row));
-
-  gtk_image_set_from_icon_name (GTK_IMAGE (gtk_widget_get_first_child (box)),
-                                checked ? "cal-radio-on-symbolic" : "cal-radio-off-symbolic");
-  if (checked)
-    gtk_widget_add_css_class (row, "checked");
-  else
-    gtk_widget_remove_css_class (row, "checked");
-}
-
-static void
-update_dialog (Picker *picker)
-{
-  CalRecurrenceModel *model = &picker->model;
-
-  set_number (picker, picker->interval, model->interval);
-  cal_spinner_set_selected (CAL_SPINNER (picker->freq), model->freq);
-  gtk_widget_set_visible (picker->week_group, model->freq == CAL_REPEAT_WEEKLY);
-  gtk_widget_set_visible (picker->week_group2, model->freq == CAL_REPEAT_WEEKLY
-                                               && gtk_widget_get_first_child (picker->week_group2));
-  gtk_widget_set_visible (picker->month_group, model->freq == CAL_REPEAT_MONTHLY);
-  if (model->freq == CAL_REPEAT_WEEKLY)
-    for (int i = 0; i < 7; i++)
-      {
-        gtk_widget_queue_draw (picker->days[i]);
-        gtk_accessible_update_state (GTK_ACCESSIBLE (picker->days[i]), GTK_ACCESSIBLE_STATE_PRESSED,
-                                     model->weekly_by_day_of_week[i] ? GTK_ACCESSIBLE_TRISTATE_TRUE
-                                                                     : GTK_ACCESSIBLE_TRISTATE_FALSE, -1);
-      }
-  if (model->freq == CAL_REPEAT_MONTHLY)
-    {
-      set_radio (picker->by_month_day, model->monthly_repeat == CAL_REPEAT_MONTHLY_BY_DATE);
-      set_radio (picker->by_nth, model->monthly_repeat == CAL_REPEAT_MONTHLY_BY_NTH_DAY_OF_WEEK);
-    }
-  update_interval_text (picker);
-  update_done_state (picker);
-
-  /* the end */
-  update_end_label (picker);
-  gtk_widget_set_visible (picker->end_count_field, model->end == CAL_REPEAT_END_BY_COUNT);
-  gtk_widget_set_visible (picker->post_end_count, model->end == CAL_REPEAT_END_BY_COUNT
-                                                  && !picker->hide_post_end_count);
+  gtk_widget_set_visible (picker->options, model->repeats);
+  gtk_label_set_label (GTK_LABEL (neo_row_get_title (picker->interval_row)), every);
+  gtk_label_set_label (GTK_LABEL (neo_row_get_title (picker->count_row)), events);
+  gtk_widget_set_visible (picker->days, model->freq == CAL_REPEAT_WEEKLY);
+  gtk_widget_set_visible (picker->month, model->freq == CAL_REPEAT_MONTHLY);
   gtk_widget_set_visible (picker->end_date, model->end == CAL_REPEAT_END_BY_DATE);
+  gtk_widget_set_visible (picker->count_row, model->end == CAL_REPEAT_END_BY_COUNT);
   if (model->end == CAL_REPEAT_END_BY_DATE)
     {
       g_autoptr(GDateTime) date = time_at (model->end_day, 12 * 3600, NULL);
-      /* FORMAT_NUMERIC_DATE, as the editor's "; until 12/31/2026" */
-      g_autofree char *text = cal_format_skeleton (date, "yMd");
+      g_autofree char *text = cal_format_skeleton (date, "yMMMd");
 
-      gtk_label_set_label (GTK_LABEL (picker->end_date), text);
+      neo_row_set_sub (picker->end_date, text);
     }
-  else if (model->end == CAL_REPEAT_END_BY_COUNT)
-    set_number (picker, picker->end_count, model->end_count);
-  update_done_state (picker);
+  update_done (picker);
 }
 
 /* --- the controls */
@@ -990,95 +837,56 @@ update_dialog (Picker *picker)
 static void
 on_switch (GObject *object, GParamSpec *pspec, Picker *picker)
 {
-  picker->model.repeats = cal_material_switch_get_active (CAL_MATERIAL_SWITCH (object));
-  toggle_picker_options (picker);
+  picker->model.repeats = gtk_switch_get_active (GTK_SWITCH (object));
+  update (picker);
 }
 
 static void
-on_freq (CalSpinner *spinner, Picker *picker)
+on_freq (CalPick *pick, gpointer data)
 {
-  picker->model.freq = cal_spinner_get_selected (spinner);
-  update_dialog (picker);
+  Picker *picker = data;
+
+  picker->model.freq = cal_pick_get_selected (pick);
+  update (picker);
 }
 
-/* minMaxTextWatcher: the number typed, @def for none, held within [min, max] (the text set to the bound) */
-static int
-watch_number (Picker *picker, GtkWidget *text, int min, int def, int max)
+/* the number typed, held within 1 and @max; an empty field leaves *@value */
+static void
+watch_number (Picker *picker, GtkWidget *text, int max, int *value)
 {
-  int value = text_empty (text) ? def : text_value (text);
-
-  if (value < min || value > max)
+  if (picker->updating)
+    return;
+  if (!text_empty (text))
     {
-      value = CLAMP (value, min, max);
-      set_number (picker, text, value);
+      *value = CLAMP (text_value (text), 1, max);
+      set_number (picker, text, *value);
     }
-  update_done_state (picker);
-  return value;
+  update (picker);
 }
 
 static void
 on_interval_changed (GtkEditable *text, Picker *picker)
 {
-  int value;
-
-  if (picker->updating)
-    return;
-  value = watch_number (picker, picker->interval, 1, INTERVAL_DEFAULT, CAL_REPEAT_INTERVAL_MAX);
-  if (!text_empty (picker->interval))
-    {
-      picker->model.interval = value;
-      update_interval_text (picker);
-    }
+  watch_number (picker, GTK_WIDGET (text), CAL_REPEAT_INTERVAL_MAX, &picker->model.interval);
 }
 
 static void
 on_count_changed (GtkEditable *text, Picker *picker)
 {
-  int value;
-
-  if (picker->updating)
-    return;
-  value = watch_number (picker, picker->end_count, 1, CAL_REPEAT_COUNT_DEFAULT, CAL_REPEAT_COUNT_MAX);
-  if (picker->model.end_count != value)
-    {
-      picker->model.end_count = value;
-      update_end_count_text (picker);
-    }
+  watch_number (picker, GTK_WIDGET (text), CAL_REPEAT_COUNT_MAX, &picker->model.end_count);
 }
 
-/* onItemSelected for the end spinner */
 static void
-on_end_chosen (int index, gpointer data)
+on_end (GtkWidget *row, gpointer data)
 {
   Picker *picker = data;
 
-  picker->model.end = index;
-  if (index == CAL_REPEAT_END_BY_COUNT)
-    {
-      picker->model.end_count = CLAMP (picker->model.end_count, 1, CAL_REPEAT_COUNT_MAX);
-      update_end_count_text (picker);
-    }
-  update_dialog (picker);
-}
-
-static void
-on_end_spinner (NeoPressable *pressable, Picker *picker)
-{
-  /* the drop-down's rows are the long forms (getDropDownView), as wide as the widest */
-  const char *labels[] = { _("Forever"), _("Until a date"), _("For a number of events") };
-  double width = gtk_widget_get_width (GTK_WIDGET (pressable));
-
-  for (guint i = 0; i < G_N_ELEMENTS (labels); i++)
-    {
-      g_autoptr(PangoLayout) layout = gtk_widget_create_pango_layout (picker->end_label, labels[i]);
-      int text_width;
-
-      pango_layout_get_pixel_size (layout, &text_width, NULL);
-      /* the popup's 16 sp rows, 16 dp in at each side, from this 15 sp text */
-      width = MAX (width, text_width * 16.0 / 15.0 + 2 * 16 + 1);
-    }
-  cal_popup_show (GTK_WIDGET (pressable), labels, G_N_ELEMENTS (labels), picker->model.end, width, FALSE,
-                  on_end_chosen, picker);
+  neo_row_choose (row);
+  for (int i = 0; i < 3; i++)
+    if (row == picker->ends[i])
+      picker->model.end = i;
+  picker->model.end_count = CLAMP (picker->model.end_count, 1, CAL_REPEAT_COUNT_MAX);
+  update (picker);
 }
 
 static void
@@ -1086,66 +894,58 @@ on_end_date_chosen (int day, gpointer data)
 {
   Picker *picker = data;
 
-  /* onDateSet: the day changes, the time of day stays */
+  /* the day changes, the time of day stays */
   picker->model.end_day = day;
-  update_dialog (picker);
+  update (picker);
 }
 
 static void
-on_end_date_pressed (GtkGestureClick *click, int n_press, double x, double y, Picker *picker)
+on_end_date (GtkWidget *row, gpointer data)
 {
-  if (!gtk_widget_is_sensitive (picker->end_date))
-    return;
-  gtk_gesture_set_state (GTK_GESTURE (click), GTK_EVENT_SEQUENCE_CLAIMED);
-  /* Etar's DatePickerDialog is the platform one, without a title; this app's date dialog is MaterialDatePicker,
-   * whose own title is "Select date" */
-  cal_date_picker_show (picker->end_date, _("Select date"), picker->model.end_day, cal_week_start (-1),
-                        on_end_date_chosen, picker);
+  Picker *picker = data;
+
+  cal_date_picker_show (row, _("Select date"), picker->model.end_day, cal_week_start (-1), on_end_date_chosen, picker);
 }
 
 static void
-on_month_radio (NeoPressable *row, Picker *picker)
+on_month (GtkWidget *row, gpointer data)
 {
-  picker->model.monthly_repeat = GTK_WIDGET (row) == picker->by_nth ? CAL_REPEAT_MONTHLY_BY_NTH_DAY_OF_WEEK
-                                                                    : CAL_REPEAT_MONTHLY_BY_DATE;
-  update_dialog (picker);
+  Picker *picker = data;
+
+  neo_row_choose (row);
+  picker->model.monthly_repeat = row == picker->by_nth ? CAL_REPEAT_MONTHLY_BY_NTH_DAY_OF_WEEK
+                                                       : CAL_REPEAT_MONTHLY_BY_DATE;
 }
 
+/* the row's days are Monday 0 … Sunday 6, a rule's Sunday 0 … Saturday 6 */
 static void
-on_day (NeoPressable *pressable, Picker *picker)
+on_days (GtkWidget *row, guint days, gpointer data)
 {
-  int weekday = GPOINTER_TO_INT (g_object_get_data (G_OBJECT (pressable), "cal-weekday"));
+  Picker *picker = data;
 
-  picker->model.weekly_by_day_of_week[weekday] = !picker->model.weekly_by_day_of_week[weekday];
-  update_dialog (picker);
+  for (int i = 0; i < 7; i++)
+    picker->model.weekly_by_day_of_week[(i + 1) % 7] = (days >> i) & 1;
+  update_done (picker);
 }
 
 static void
 on_done (NeoPressable *button, Picker *picker)
 {
+  GtkWidget *window = picker->window;
   g_autofree char *rrule = NULL;
 
-  if (!gtk_widget_is_sensitive (picker->done_button))
-    return;
-  /* the rule as it opened, untouched: answered as it was written, rather than rewritten as Etar would (which
-   * drops X- parts, a daily rule's BYDAY, a negative BYMONTHDAY …) */
+  /* the rule as it opened, untouched: answered as it was written, rather than rewritten (which drops X- parts, a
+   * daily rule's BYDAY, a negative BYMONTHDAY …) */
   if (cal_recurrence_model_equal (&picker->model, &picker->initial))
     rrule = g_strdup (picker->model.repeats ? picker->rrule : NULL);
   else
     rrule = cal_recurrence_model_store (&picker->model, picker->er, picker->tzid);
   if (picker->model.repeats && !rrule)
-    return;                             /* Etar throws here; Done stays */
+    return;
   picker->done (rrule, picker->data);
-  neo_dialog_respond (picker->dialog, NEO_RESPONSE_OK);
+  cal_window_pop (window);
 }
 
-static void
-on_response (NeoDialog *dialog, int response, Picker *picker)
-{
-  /* Done answers itself (on_done); a tap outside, Back: nothing set (onRecurrenceSet is not called) */
-}
-
-/* digits only (inputType number) */
 static void
 on_insert_digits (GtkEditable *editable, const char *text, int length, int *position, gpointer data)
 {
@@ -1159,200 +959,31 @@ on_insert_digits (GtkEditable *editable, const char *text, int length, int *posi
       }
 }
 
-static gboolean
-select_all (gpointer data)
-{
-  GtkWidget *text = data;
-
-  if (gtk_widget_has_focus (text))
-    gtk_editable_select_region (GTK_EDITABLE (text), 0, -1);
-  g_object_unref (text);
-  return G_SOURCE_REMOVE;
-}
-
-static void
-on_number_focus (GtkEventControllerFocus *focus, gpointer data)
-{
-  /* selectAllOnFocus: after the tap that focused it has placed the cursor */
-  g_idle_add (select_all, g_object_ref (gtk_event_controller_get_widget (GTK_EVENT_CONTROLLER (focus))));
-}
-
-/* an EditText for a number (ems, maxLength): the text over an underline, @text_out the text itself */
+/* a number at a row's end */
 static GtkWidget *
-number_field (int max_length, const char *css_class, GtkWidget **text_out)
+number_row (Picker *picker, GtkWidget *group, const char *name, int digits, GCallback changed, GtkWidget **text_out)
 {
-  GtkWidget *field = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *text = gtk_text_new ();
-  GtkEventController *focus = gtk_event_controller_focus_new ();
+  GtkWidget *row = neo_row_new (group, NULL, NULL, name, NULL), *text = gtk_text_new ();
 
-  gtk_text_set_max_length (GTK_TEXT (text), max_length);
+  gtk_text_set_max_length (GTK_TEXT (text), digits);
   gtk_text_set_input_purpose (GTK_TEXT (text), GTK_INPUT_PURPOSE_DIGITS);
   gtk_editable_set_alignment (GTK_EDITABLE (text), 0.5);
-  gtk_editable_set_width_chars (GTK_EDITABLE (text), max_length);
-  gtk_editable_set_max_width_chars (GTK_EDITABLE (text), max_length);   /* else its natural width is 150 */
-  gtk_widget_set_valign (text, GTK_ALIGN_BASELINE_FILL);
+  gtk_editable_set_width_chars (GTK_EDITABLE (text), 3);
+  gtk_editable_set_max_width_chars (GTK_EDITABLE (text), 3);
+  gtk_widget_set_valign (text, GTK_ALIGN_CENTER);
+  gtk_widget_add_css_class (text, "neo-field");
+  gtk_accessible_update_property (GTK_ACCESSIBLE (text), GTK_ACCESSIBLE_PROPERTY_LABEL, name, -1);
   g_signal_connect (text, "insert-text", G_CALLBACK (on_insert_digits), NULL);
-  g_signal_connect (focus, "enter", G_CALLBACK (on_number_focus), NULL);
-  gtk_widget_add_controller (text, focus);
-  gtk_box_append (GTK_BOX (field), text);
-  gtk_widget_add_css_class (field, "cal-recur-number");
-  gtk_widget_add_css_class (field, css_class);
-  gtk_widget_set_hexpand (field, FALSE);
-  gtk_widget_set_valign (field, GTK_ALIGN_BASELINE_FILL);
+  g_signal_connect (text, "changed", changed, picker);
+  neo_row_add_suffix (row, text);
   *text_out = text;
-  return field;
-}
-
-static GtkWidget *
-text_label (const char *text)
-{
-  GtkWidget *label = gtk_label_new (text);
-
-  gtk_widget_add_css_class (label, "cal-recur-text");
-  return label;
-}
-
-/* WeekButton: a weekday's ToggleButton, its circle (recurrence_bubble_fill) stretched to the button as Android
- * stretches a background: filled in colorPrimary when checked, a thin ring otherwise, grey when disabled */
-static void
-draw_day (GtkDrawingArea *area, cairo_t *cr, int width, int height, gpointer data)
-{
-  Picker *picker = data;
-  GtkWidget *widget = GTK_WIDGET (area);
-  int weekday = GPOINTER_TO_INT (g_object_get_data (G_OBJECT (area), "cal-weekday"));
-  gboolean checked = picker->model.weekly_by_day_of_week[weekday];
-  gboolean enabled = gtk_widget_is_sensitive (widget);
-  GdkRGBA ring = cal_argb (enabled ? CAL_PRIMARY : BUBBLE_DISABLED);
-  GdkRGBA ink = cal_argb (checked ? 0xffffffff : enabled ? BUBBLE_TEXT_NORMAL : BUBBLE_TEXT_DISABLED);
-  g_autoptr(PangoLayout) layout = gtk_widget_create_pango_layout (widget,
-                                                                  g_object_get_data (G_OBJECT (area), "cal-name"));
-  int text_width, text_height;
-
-  cairo_save (cr);
-  cairo_translate (cr, width / 2.0, height / 2.0);
-  cairo_scale (cr, width / 24.0, height / 24.0);
-  cairo_arc (cr, 0, 0, BUBBLE_RADIUS, 0, 2 * G_PI);
-  cairo_restore (cr);
-  gdk_cairo_set_source_rgba (cr, &ring);
-  if (checked)
-    cairo_fill (cr);
-  else
-    {
-      /* the vector's stroke, scaled as VectorDrawable scales it (by the smaller of its two scales) */
-      cairo_set_line_width (cr, BUBBLE_STROKE * MIN (width, height) / 24.0);
-      cairo_stroke (cr);
-    }
-  pango_layout_set_width (layout, MAX (width - 8, 1) * PANGO_SCALE);  /* 4 dp padding at each side */
-  pango_layout_set_ellipsize (layout, PANGO_ELLIPSIZE_END);
-  pango_layout_set_alignment (layout, PANGO_ALIGN_CENTER);
-  pango_layout_get_pixel_size (layout, &text_width, &text_height);
-  gdk_cairo_set_source_rgba (cr, &ink);
-  cairo_move_to (cr, 4, (height - text_height) / 2.0);
-  pango_cairo_show_layout (cr, layout);
-}
-
-static GtkWidget *
-day_button (Picker *picker, int weekday)
-{
-  GtkWidget *area = g_object_new (GTK_TYPE_DRAWING_AREA, "accessible-role", GTK_ACCESSIBLE_ROLE_TOGGLE_BUTTON, NULL);
-  GtkWidget *button = neo_pressable_new (area);
-  /* DateFormatSymbols.getShortWeekdays, textAllCaps: "SUN" … (2023-01-01 was a Sunday) */
-  g_autoptr(GDateTime) date = g_date_time_new_local (2023, 1, 1 + weekday, 12, 0, 0);
-  g_autofree char *name = g_date_time_format (date, "%a");
-  g_autofree char *full = g_date_time_format (date, "%A");
-
-  g_object_set_data_full (G_OBJECT (area), "cal-name", g_utf8_strup (name, -1), g_free);
-  g_object_set_data (G_OBJECT (area), "cal-weekday", GINT_TO_POINTER (weekday));
-  g_object_set_data (G_OBJECT (button), "cal-weekday", GINT_TO_POINTER (weekday));
-  gtk_drawing_area_set_draw_func (GTK_DRAWING_AREA (area), draw_day, picker, NULL);
-  gtk_widget_set_hexpand (area, TRUE);
-  gtk_widget_set_vexpand (area, TRUE);
-  gtk_widget_add_css_class (area, "cal-recur-day-face");
-  gtk_accessible_update_property (GTK_ACCESSIBLE (area), GTK_ACCESSIBLE_PROPERTY_LABEL, full, -1);
-  /* a ToggleButton has no ripple: its background is the bubble */
-  neo_pressable_set_ripple (NEO_PRESSABLE (button), NEO_RIPPLE_NONE, 0);
-  gtk_widget_add_css_class (button, "cal-recur-day");
-  gtk_widget_set_hexpand (button, TRUE);
-  g_signal_connect (button, "clicked", G_CALLBACK (on_day), picker);
-  picker->days[weekday] = area;
-  return button;
-}
-
-/* a RadioButton of the monthly group: the radio, then its text (15 sp) */
-static GtkWidget *
-radio_row (Picker *picker, const char *text)
-{
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *mark = gtk_image_new_from_icon_name ("cal-radio-off-symbolic");
-  GtkWidget *label = text_label (text);
-  GtkWidget *row;
-
-  gtk_image_set_pixel_size (GTK_IMAGE (mark), 24);
-  gtk_widget_add_css_class (mark, "cal-recur-radio-mark");
-  gtk_label_set_xalign (GTK_LABEL (label), 0);
-  /* wrap_content: one line when it fits, wrapped when it does not */
-  gtk_label_set_wrap (GTK_LABEL (label), TRUE);
-  gtk_label_set_max_width_chars (GTK_LABEL (label), 200);
-  gtk_box_append (GTK_BOX (box), mark);
-  gtk_box_append (GTK_BOX (box), label);
-  row = neo_pressable_new (box);
-  neo_pressable_set_ripple (NEO_PRESSABLE (row), NEO_RIPPLE_BOUNDED, 0);
-  gtk_widget_add_css_class (row, "cal-recur-radio");
-  gtk_widget_set_halign (row, GTK_ALIGN_START);
-  gtk_accessible_update_property (GTK_ACCESSIBLE (row), GTK_ACCESSIBLE_PROPERTY_LABEL, text, -1);
-  g_signal_connect (row, "clicked", G_CALLBACK (on_month_radio), picker);
   return row;
-}
-
-/* the layout's fixed size (recurrence_picker_width, _height): its child gets that, its scroll view what is left */
-static void
-fixed_measure (GtkWidget *widget, GtkOrientation orientation, int for_size, int *minimum, int *natural,
-               int *minimum_baseline, int *natural_baseline)
-{
-  *minimum = *natural = GPOINTER_TO_INT (g_object_get_data (G_OBJECT (widget), orientation == GTK_ORIENTATION_HORIZONTAL
-                                                                                ? "cal-width" : "cal-height"));
-}
-
-static void
-fixed_allocate (GtkWidget *widget, int width, int height, int baseline)
-{
-  for (GtkWidget *child = gtk_widget_get_first_child (widget); child; child = gtk_widget_get_next_sibling (child))
-    gtk_widget_allocate (child, width, height, -1, NULL);
-}
-
-/* the screen's size class: the dialog's size (recurrence_picker_width/_height of values, -land, -sw600dp,
- * -sw600dp-land), the card's least width, and whether the week fits in one row */
-static void
-dialog_geometry (GtkWidget *parent, int *width, int *height, int *card_width, gboolean *one_row)
-{
-  GtkRoot *root = gtk_widget_get_root (parent);
-  int w = root ? gtk_widget_get_width (GTK_WIDGET (root)) : 0, h = root ? gtk_widget_get_height (GTK_WIDGET (root)) : 0;
-  gboolean landscape;
-
-  if (w <= 0 || h <= 0)
-    w = 360, h = 761;
-  landscape = w > h;
-  if (MIN (w, h) >= 600)
-    {
-      *width = landscape ? 600 : 480;
-      *height = 300;
-    }
-  else
-    {
-      *width = landscape ? 500 : 300;
-      *height = landscape ? 281 : 340;
-    }
-  /* the dialog window's least width (ThemeOverlay.AppCompat.Dialog's windowMinWidthMinor 95 % of the screen held
-   * upright, windowMinWidthMajor 65 % on its side) less its 16 dp insets: the layout sits at its start, the window
-   * background (the card's colour here) fills the rest */
-  *card_width = MAX (*width, (int) ((landscape ? 0.65 : 0.95) * w) - 2 * 16);
-  *one_row = w > MIN_SCREEN_WIDTH_FOR_SINGLE_ROW_WEEK;
 }
 
 static int
 first_day_of_week (void)
 {
-  /* Utils.getFirstDayOfWeek: the "Week starts on" setting */
+  /* the "Week starts on" setting */
   GSettingsSchemaSource *source = g_settings_schema_source_get_default ();
   g_autoptr(GSettingsSchema) schema = source ? g_settings_schema_source_lookup (source, "de.yesman.Calendar", TRUE)
                                              : NULL;
@@ -1366,209 +997,92 @@ cal_recurrence_picker_show (GtkWidget *parent, const char *rrule, gint64 start, 
                             CalRecurrenceSet done, gpointer data)
 {
   Picker *picker = g_new0 (Picker, 1);
-  const char *freqs[] = { _("REPEAT DAILY"), _("REPEAT WEEKLY"), _("REPEAT MONTHLY"), _("REPEAT YEARLY") };
+  const char *freqs[] = { _("Every day"), _("Every week"), _("Every month"), _("Every year") };
+  const char *ends[] = { _("Forever"), _("Until a date"), _("For a number of events") };
+  GtkWidget *page, *cards, *content, *group, *control;
+  g_autofree char *nth = NULL;
   int week_start = first_day_of_week ();
-  int width, height, card_width, row1, idx;
-  gboolean one_row;
-  GtkWidget *card, *layout, *scroll, *body, *top, *interval_group, *end_group, *box, *arrow, *bar, *divider;
-  GtkGesture *click;
-  g_autofree char *nth_text = NULL;
+  guint days = 0;
 
+  picker->window = GTK_WIDGET (gtk_widget_get_root (parent));
   picker->done = done;
   picker->data = data;
   picker->tzid = g_strdup (tzid);
   picker->rrule = rrule && *rrule ? g_strdup (rrule) : NULL;
-  /* onCreateView: the rule's parts, else a new one with the week's start as WKST */
+  /* the rule's parts, else a new one with the week's start as WKST */
   picker->er = picker->rrule ? cal_recurrence_parse (picker->rrule) : NULL;
   if (!picker->er || !cal_recurrence_model_init (&picker->model, picker->er, start, tzid))
     {
-      /* the editor's button is off for these (cal_recurrence_picker_can_handle) */
+      /* the editor's row is off for these (cal_recurrence_picker_can_handle) */
       g_clear_pointer (&picker->er, cal_recurrence_free);
       if (picker->rrule)
         {
-          g_warning ("the repeat dialog cannot show %s", picker->rrule);
-          picker_free (picker, NULL);
+          g_warning ("the repeat page cannot show %s", picker->rrule);
+          picker_free (picker);
           return;
         }
       picker->er = cal_recurrence_new (week_start);
       cal_recurrence_model_init (&picker->model, NULL, start, tzid);
     }
-  dialog_geometry (parent, &width, &height, &card_width, &one_row);
-
-  /* the top row: the frequency, the switch 4 dp after it */
-  top = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  gtk_widget_add_css_class (top, "cal-recur-top");
-  picker->freq = cal_spinner_new ();
-  cal_spinner_set_items (CAL_SPINNER (picker->freq), freqs, G_N_ELEMENTS (freqs));
-  gtk_widget_set_hexpand (picker->freq, TRUE);
-  gtk_widget_add_css_class (picker->freq, "cal-recur-freq");
-  gtk_box_append (GTK_BOX (top), picker->freq);
-  /* app:thumbTint (white on, darker grey off) left out: CalMaterialSwitch draws Material 3's thumb */
-  picker->repeat_switch = cal_material_switch_new ();
-  gtk_accessible_update_property (GTK_ACCESSIBLE (picker->repeat_switch), GTK_ACCESSIBLE_PROPERTY_LABEL,
-                                  _("Repeat event"), -1);
-  gtk_widget_set_valign (picker->repeat_switch, GTK_ALIGN_CENTER);
-  gtk_widget_add_css_class (picker->repeat_switch, "cal-recur-switch");
-  gtk_box_append (GTK_BOX (top), picker->repeat_switch);
-
-  picker->options = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_add_css_class (picker->options, "cal-recur-options");
-
-  /* "Every [1] week" */
-  interval_group = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  gtk_widget_add_css_class (interval_group, "cal-recur-interval");
-  picker->interval_pre = text_label (NULL);
-  picker->interval_post = text_label (NULL);
-  gtk_widget_set_valign (picker->interval_pre, GTK_ALIGN_BASELINE_FILL);
-  gtk_widget_set_valign (picker->interval_post, GTK_ALIGN_BASELINE_FILL);
-  gtk_box_append (GTK_BOX (interval_group), picker->interval_pre);
-  gtk_box_append (GTK_BOX (interval_group), number_field (2, "cal-recur-interval-field", &picker->interval));
-  gtk_box_append (GTK_BOX (interval_group), picker->interval_post);
-  gtk_box_append (GTK_BOX (picker->options), interval_group);
-
-  /* the weekdays from the week's start: all seven in a row on a wide screen, else four over three with an
-   * invisible fourth keeping the columns (LinearLayoutWithMaxWidth shares the row out) */
-  picker->week_group = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  picker->week_group2 = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  gtk_box_set_homogeneous (GTK_BOX (picker->week_group), TRUE);
-  gtk_box_set_homogeneous (GTK_BOX (picker->week_group2), TRUE);
-  gtk_widget_add_css_class (picker->week_group, "cal-recur-week");
-  gtk_widget_add_css_class (picker->week_group2, "cal-recur-week2");
-  row1 = one_row ? 7 : 4;
-  idx = week_start;
-  for (int i = 0; i < 7; i++, idx = (idx + 1) % 7)
-    gtk_box_append (GTK_BOX (i < row1 ? picker->week_group : picker->week_group2), day_button (picker, idx));
-  if (!one_row)
-    {
-      GtkWidget *spacer = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-
-      gtk_widget_add_css_class (spacer, "cal-recur-day");
-      gtk_box_append (GTK_BOX (picker->week_group2), spacer);
-    }
-  gtk_box_append (GTK_BOX (picker->options), picker->week_group);
-  gtk_box_append (GTK_BOX (picker->options), picker->week_group2);
-
-  /* monthly: by the date, or by the nth weekday (its text set once, from the model) */
-  picker->month_group = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  picker->by_month_day = radio_row (picker, _("on the same day each month"));
-  nth_text = g_strdup (cal_format_nth_weekday (picker->model.monthly_by_day_of_week,
-                                               (picker->model.monthly_by_nth_day_of_week < 0 ? FIFTH_WEEK_IN_A_MONTH
-                                                : picker->model.monthly_by_nth_day_of_week) - 1));
-  picker->by_nth = radio_row (picker, nth_text);
-  gtk_box_append (GTK_BOX (picker->month_group), picker->by_month_day);
-  gtk_box_append (GTK_BOX (picker->month_group), picker->by_nth);
-  gtk_box_append (GTK_BOX (picker->options), picker->month_group);
-
-  /* the end: "Forever ▾", "Until ▾ 12/10/2026", "For ▾ [5] events" */
-  end_group = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  gtk_widget_add_css_class (end_group, "cal-recur-end");
-  box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  picker->end_label = gtk_label_new (NULL);
-  gtk_label_set_xalign (GTK_LABEL (picker->end_label), 0);
-  gtk_label_set_ellipsize (GTK_LABEL (picker->end_label), PANGO_ELLIPSIZE_END);
-  gtk_widget_add_css_class (picker->end_label, "cal-spinner-text");
-  arrow = gtk_image_new_from_icon_name ("cal-drop-down-symbolic");
-  gtk_image_set_pixel_size (GTK_IMAGE (arrow), 24);
-  gtk_widget_add_css_class (arrow, "cal-spinner-arrow");
-  gtk_box_append (GTK_BOX (box), picker->end_label);
-  gtk_box_append (GTK_BOX (box), arrow);
-  /* not a CalSpinner: Etar's shows a short form ("Until") of the row chosen ("Until a date") */
-  picker->end_spinner = neo_pressable_new (box);
-  neo_pressable_set_ripple (NEO_PRESSABLE (picker->end_spinner), NEO_RIPPLE_BOUNDED, 4);
-  gtk_widget_add_css_class (picker->end_spinner, "cal-recur-end-spinner");
-  gtk_widget_set_valign (picker->end_spinner, GTK_ALIGN_CENTER);
-  gtk_accessible_update_property (GTK_ACCESSIBLE (picker->end_spinner), GTK_ACCESSIBLE_PROPERTY_LABEL,
-                                  _("End"), -1);
-  g_signal_connect (picker->end_spinner, "clicked", G_CALLBACK (on_end_spinner), picker);
-  gtk_box_append (GTK_BOX (end_group), picker->end_spinner);
-  picker->end_count_field = number_field (3, "cal-recur-count-field", &picker->end_count);
-  gtk_widget_set_valign (picker->end_count_field, GTK_ALIGN_CENTER);
-  gtk_box_append (GTK_BOX (end_group), picker->end_count_field);
-  picker->post_end_count = text_label (NULL);
-  gtk_label_set_single_line_mode (GTK_LABEL (picker->post_end_count), TRUE);
-  gtk_widget_set_valign (picker->post_end_count, GTK_ALIGN_CENTER);
-  gtk_box_append (GTK_BOX (end_group), picker->post_end_count);
-  picker->end_date = gtk_label_new (NULL);
-  gtk_widget_add_css_class (picker->end_date, "cal-recur-end-date");
-  gtk_label_set_yalign (GTK_LABEL (picker->end_date), 1);
-  gtk_widget_set_valign (picker->end_date, GTK_ALIGN_CENTER);
-  gtk_accessible_update_property (GTK_ACCESSIBLE (picker->end_date), GTK_ACCESSIBLE_PROPERTY_DESCRIPTION,
-                                  _("change end date"), -1);
-  click = gtk_gesture_click_new ();
-  g_signal_connect (click, "released", G_CALLBACK (on_end_date_pressed), picker);
-  gtk_widget_add_controller (picker->end_date, GTK_EVENT_CONTROLLER (click));
-  gtk_box_append (GTK_BOX (end_group), picker->end_date);
-  gtk_box_append (GTK_BOX (picker->options), end_group);
-
-  /* focusable before its children (descendantFocusability beforeDescendants): the dialog opens with no field
-   * focused, and no keyboard */
-  body = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_set_focusable (body, TRUE);
-  gtk_box_append (GTK_BOX (body), top);
-  gtk_box_append (GTK_BOX (body), picker->options);
-  scroll = spongy_scroll_view_new ();
-  spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (scroll), body);
-  gtk_widget_set_vexpand (scroll, TRUE);
-
-  /* a line, then Done across the bottom */
-  divider = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  gtk_widget_add_css_class (divider, "cal-recur-divider");
-  bar = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  gtk_widget_add_css_class (bar, "cal-recur-bar");
-  picker->done_button = neo_text_button_new (_("Done"));
-  gtk_widget_add_css_class (picker->done_button, "cal-recur-done");
-  gtk_widget_set_hexpand (picker->done_button, TRUE);
-  g_signal_connect (picker->done_button, "clicked", G_CALLBACK (on_done), picker);
-  gtk_box_append (GTK_BOX (bar), picker->done_button);
-
-  box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_box_append (GTK_BOX (box), scroll);
-  gtk_box_append (GTK_BOX (box), divider);
-  gtk_box_append (GTK_BOX (box), bar);
-  layout = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_set_layout_manager (layout, gtk_custom_layout_new (NULL, fixed_measure, fixed_allocate));
-  g_object_set_data (G_OBJECT (layout), "cal-width", GINT_TO_POINTER (width));
-  g_object_set_data (G_OBJECT (layout), "cal-height", GINT_TO_POINTER (height));
-  gtk_widget_add_css_class (layout, "cal-recur");
-  gtk_widget_set_halign (layout, GTK_ALIGN_START);
-  gtk_box_append (GTK_BOX (layout), box);
-  card = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_set_size_request (card, card_width, -1);
-  gtk_box_append (GTK_BOX (card), layout);
-
-  /* the state: the switch, the texts, what shows */
-  cal_material_switch_set_active (CAL_MATERIAL_SWITCH (picker->repeat_switch), picker->model.repeats);
-  update_end_count_text (picker);
-  update_dialog (picker);
-  toggle_picker_options (picker);
-  /* the fields hold at most 2 and 3 digits (maxLength): a longer number in the rule shows cut, as Etar's does; the
-   * count is then held to 730 (its watcher runs on the text set) */
-  if (picker->model.interval > CAL_REPEAT_INTERVAL_MAX)
-    picker->model.interval = text_value (picker->interval);
-  if (picker->model.end == CAL_REPEAT_END_BY_COUNT && picker->model.end_count != text_value (picker->end_count))
-    {
-      picker->model.end_count = CLAMP (text_value (picker->end_count), 1, CAL_REPEAT_COUNT_MAX);
-      set_number (picker, picker->end_count, picker->model.end_count);
-      update_end_count_text (picker);
-      update_end_label (picker);
-    }
+  /* a rule may hold more than the page's fields do */
+  picker->model.interval = CLAMP (picker->model.interval, 1, CAL_REPEAT_INTERVAL_MAX);
+  if (picker->model.end == CAL_REPEAT_END_BY_COUNT)
+    picker->model.end_count = CLAMP (picker->model.end_count, 1, CAL_REPEAT_COUNT_MAX);
   picker->initial = picker->model;
-  g_signal_connect (picker->repeat_switch, "notify::active", G_CALLBACK (on_switch), picker);
-  g_signal_connect (picker->freq, "changed", G_CALLBACK (on_freq), picker);
-  g_signal_connect (picker->interval, "changed", G_CALLBACK (on_interval_changed), picker);
-  g_signal_connect (picker->end_count, "changed", G_CALLBACK (on_count_changed), picker);
 
-  /* no title (FEATURE_NO_TITLE), no buttons of the dialog's own */
-  picker->dialog = neo_dialog_new (NULL);
-  neo_dialog_set_flush (picker->dialog, TRUE);
-  neo_dialog_set_content (picker->dialog, card);
-  gtk_widget_add_css_class (gtk_widget_get_parent (card), "cal-recur-card");
-  g_signal_connect_data (picker->dialog, "response", G_CALLBACK (on_response), picker, picker_free, 0);
-  neo_dialog_present (picker->dialog, parent);
-  gtk_widget_grab_focus (body);
-  /* and nothing selected in them, as the dialog's focus on the first field leaves it */
-  gtk_editable_select_region (GTK_EDITABLE (picker->interval), 0, 0);
-  gtk_editable_select_region (GTK_EDITABLE (picker->end_count), 0, 0);
+  page = cal_page_new (picker->window);
+  g_object_set_data_full (G_OBJECT (page), "cal-recurrence", picker, picker_free);
+  content = cal_page_column (CAL_PAGE (page), _("Repeat"), &cards);
+  picker->done_button = neo_text_button_new (_("Done"));
+  gtk_widget_set_valign (picker->done_button, GTK_ALIGN_CENTER);
+  g_signal_connect (picker->done_button, "clicked", G_CALLBACK (on_done), picker);
+  gtk_box_append (GTK_BOX (neo_page_get_header (cards)), picker->done_button);
+
+  control = neo_row_new_switch (neo_group_new (content, NULL), _("Repeat event"), NULL, picker->model.repeats, NULL);
+  g_signal_connect (control, "notify::active", G_CALLBACK (on_switch), picker);
+  picker->options = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  gtk_box_append (GTK_BOX (content), picker->options);
+
+  /* how often */
+  group = neo_group_new (picker->options, NULL);
+  cal_pick_set_changed (cal_pick_new (group, NULL, NULL, _("Frequency"), freqs, G_N_ELEMENTS (freqs),
+                                      picker->model.freq), on_freq, picker);
+  picker->interval_row = number_row (picker, group, _("Interval"), 2, G_CALLBACK (on_interval_changed),
+                                     &picker->interval);
+  picker->days = neo_days_new (group, on_days, picker);
+  for (int i = 0; i < 7; i++)
+    if (picker->model.weekly_by_day_of_week[(i + 1) % 7])
+      days |= 1u << i;
+  neo_days_set (picker->days, (week_start + 6) % 7, days);
+
+  /* a monthly rule: by the date, or by the nth weekday */
+  picker->month = neo_group_new (picker->options, NULL);
+  picker->by_date = neo_row_new_choice (picker->month, _("On the same day each month"),
+                                        picker->model.monthly_repeat == CAL_REPEAT_MONTHLY_BY_DATE);
+  nth = cal_format_capital (g_strdup (cal_format_nth_weekday (picker->model.monthly_by_day_of_week,
+                                                              (picker->model.monthly_by_nth_day_of_week < 0
+                                                               ? FIFTH_WEEK_IN_A_MONTH
+                                                               : picker->model.monthly_by_nth_day_of_week) - 1)));
+  picker->by_nth = neo_row_new_choice (picker->month, nth,
+                                       picker->model.monthly_repeat == CAL_REPEAT_MONTHLY_BY_NTH_DAY_OF_WEEK);
+  neo_row_on_activate (picker->by_date, on_month, picker);
+  neo_row_on_activate (picker->by_nth, on_month, picker);
+
+  /* the end; under the choices, the date or the count of the one chosen */
+  group = neo_group_new (picker->options, _("End"));
+  for (int i = 0; i < 3; i++)
+    {
+      picker->ends[i] = neo_row_new_choice (group, ends[i], (int) picker->model.end == i);
+      neo_row_on_activate (picker->ends[i], on_end, picker);
+    }
+  picker->end_date = neo_row_new (group, NULL, NULL, _("End date"), NULL);
+  neo_row_on_activate (picker->end_date, on_end_date, picker);
+  picker->count_row = number_row (picker, group, _("Number of events"), 3, G_CALLBACK (on_count_changed), &picker->count);
+
+  set_number (picker, picker->interval, picker->model.interval);
+  set_number (picker, picker->count, picker->model.end_count);
+  update (picker);
+  cal_window_push (picker->window, page);
 }
 
 #endif /* CAL_RECURRENCE_NO_UI */

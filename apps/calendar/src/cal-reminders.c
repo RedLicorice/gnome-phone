@@ -1,7 +1,7 @@
 /* The reminder rows (cal-reminders.h). */
 #include "cal-reminders.h"
 #include "cal-format.h"
-#include "cal-popup.h"
+#include "cal-prefs.h"
 
 #include <glib/gi18n.h>
 #include <neo.h>
@@ -12,13 +12,12 @@ static const int minute_values[] = { 0, 1, 5, 10, 15, 20, 25, 30, 45, 60, 120, 1
 
 struct _CalReminders {
   GtkWidget parent;
-  GtkWidget *box;
+  GSettings *settings;
+  GtkWidget *box, *group;
+  GtkWidget *add;               /* the "Add reminder" row, always the last */
 };
 
 G_DEFINE_FINAL_TYPE (CalReminders, cal_reminders, GTK_TYPE_WIDGET)
-
-enum { CHANGED, N_SIGNALS };
-static guint signals[N_SIGNALS];
 
 /* the values a row offers: the standard ones, and its own if it is not one of them (addMinutesToList) */
 static GArray *
@@ -43,93 +42,104 @@ values_for (int minutes)
   return values;
 }
 
-static void
-on_minutes_changed (CalSpinner *spinner, CalReminders *self)
+/* the reminders' rows, before the "Add reminder" one */
+static guint
+count (CalReminders *self)
 {
-  g_signal_emit (self, signals[CHANGED], 0);
+  return (guint) gtk_list_box_row_get_index (GTK_LIST_BOX_ROW (self->add));
 }
 
 static void
 on_remove (NeoPressable *button, CalReminders *self)
 {
-  GtkWidget *row = g_object_get_data (G_OBJECT (button), "cal-row");
-
-  gtk_box_remove (GTK_BOX (self->box), row);
-  g_signal_emit (self, signals[CHANGED], 0);
+  gtk_list_box_remove (GTK_LIST_BOX (self->group), g_object_get_data (G_OBJECT (button), "cal-row"));
+  gtk_widget_set_visible (self->add, TRUE);
 }
 
 static void
 add_row (CalReminders *self, int minutes, CalMethod method)
 {
-  GtkWidget *row = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *spinner = cal_spinner_new ();
-  GtkWidget *remove = neo_icon_button_new ("cal-close-symbolic");
+  GtkWidget *remove = neo_icon_button_new ("window-close-symbolic"), *row;
   g_autoptr(GArray) values = values_for (minutes);
   g_autoptr(GPtrArray) labels = g_ptr_array_new_with_free_func (g_free);
+  int selected = 0;
+  CalPick *pick;
 
   for (guint i = 0; i < values->len; i++)
     {
       g_ptr_array_add (labels, cal_format_reminder_minutes (g_array_index (values, int, i)));
       if (g_array_index (values, int, i) == minutes)
-        cal_spinner_set_selected (CAL_SPINNER (spinner), (int) i);
+        selected = (int) i;
     }
-  cal_spinner_set_items (CAL_SPINNER (spinner), (const char *const *) labels->pdata, (int) labels->len);
-  gtk_widget_set_hexpand (spinner, TRUE);
-  gtk_widget_add_css_class (spinner, "cal-reminder-minutes");
-  gtk_accessible_update_property (GTK_ACCESSIBLE (spinner), GTK_ACCESSIBLE_PROPERTY_DESCRIPTION,
-                                  _("Reminder time"), -1);
+  pick = cal_pick_new (self->group, "cal-notifications-symbolic", "orange", _("Reminder time"),
+                       (const char *const *) labels->pdata, (int) labels->len, selected);
+  row = cal_pick_get_row (pick);
+  /* above "Add reminder" */
+  g_object_ref (row);
+  gtk_list_box_remove (GTK_LIST_BOX (self->group), row);
+  gtk_list_box_insert (GTK_LIST_BOX (self->group), row, (int) count (self));
+  g_object_unref (row);
   g_object_set_data_full (G_OBJECT (row), "cal-values", g_array_ref (values), (GDestroyNotify) g_array_unref);
-  g_object_set_data (G_OBJECT (row), "cal-spinner", spinner);
+  g_object_set_data (G_OBJECT (row), "cal-pick-of", pick);
   g_object_set_data (G_OBJECT (row), "cal-method", GINT_TO_POINTER (method));
-  g_signal_connect (spinner, "changed", G_CALLBACK (on_minutes_changed), self);
   gtk_accessible_update_property (GTK_ACCESSIBLE (remove), GTK_ACCESSIBLE_PROPERTY_LABEL, _("Remove reminder"), -1);
-  gtk_widget_add_css_class (remove, "cal-reminder-remove");
   g_object_set_data (G_OBJECT (remove), "cal-row", row);
   g_signal_connect (remove, "clicked", G_CALLBACK (on_remove), self);
-  gtk_widget_add_css_class (row, "cal-reminder-row");
-  gtk_box_append (GTK_BOX (row), spinner);
-  gtk_box_append (GTK_BOX (row), remove);
-  gtk_box_append (GTK_BOX (self->box), row);
+  neo_row_add_suffix (row, remove);
+  gtk_widget_set_visible (self->add, count (self) < CAL_MAX_REMINDERS);
+}
+
+static void
+on_add (GtkWidget *row, gpointer data)
+{
+  CalReminders *self = data;
+  int minutes = g_settings_get_int (self->settings, "default-reminder");
+
+  add_row (self, minutes >= 0 ? minutes : 10, CAL_METHOD_NOTIFICATION);
 }
 
 static void
 cal_reminders_dispose (GObject *object)
 {
-  g_clear_pointer (&CAL_REMINDERS (object)->box, gtk_widget_unparent);
+  CalReminders *self = CAL_REMINDERS (object);
+
+  g_clear_pointer (&self->box, gtk_widget_unparent);
+  g_clear_object (&self->settings);
   G_OBJECT_CLASS (cal_reminders_parent_class)->dispose (object);
 }
 
 static void
 cal_reminders_class_init (CalRemindersClass *klass)
 {
-  GtkWidgetClass *widget_class = GTK_WIDGET_CLASS (klass);
-
   G_OBJECT_CLASS (klass)->dispose = cal_reminders_dispose;
-  gtk_widget_class_set_layout_manager_type (widget_class, GTK_TYPE_BIN_LAYOUT);
-  signals[CHANGED] = g_signal_new ("changed", G_TYPE_FROM_CLASS (klass), G_SIGNAL_RUN_LAST, 0, NULL, NULL, NULL,
-                                   G_TYPE_NONE, 0);
+  gtk_widget_class_set_layout_manager_type (GTK_WIDGET_CLASS (klass), GTK_TYPE_BIN_LAYOUT);
 }
 
 static void
 cal_reminders_init (CalReminders *self)
 {
   self->box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  self->group = neo_group_new (self->box, _("Reminders"));
+  self->add = neo_row_new (self->group, "cal-add-symbolic", "green", _("Add reminder"), NULL);
+  neo_row_on_activate (self->add, on_add, self);
   gtk_widget_set_parent (self->box, GTK_WIDGET (self));
 }
 
 GtkWidget *
-cal_reminders_new (void)
+cal_reminders_new (GSettings *settings)
 {
-  return g_object_new (CAL_TYPE_REMINDERS, NULL);
+  CalReminders *self = g_object_new (CAL_TYPE_REMINDERS, NULL);
+
+  self->settings = g_object_ref (settings);
+  return GTK_WIDGET (self);
 }
 
 void
 cal_reminders_set (CalReminders *self, GArray *reminders)
 {
-  GtkWidget *child;
-
-  while ((child = gtk_widget_get_first_child (self->box)))
-    gtk_box_remove (GTK_BOX (self->box), child);
+  while (count (self))
+    gtk_list_box_remove (GTK_LIST_BOX (self->group), gtk_widget_get_first_child (self->group));
+  gtk_widget_set_visible (self->add, TRUE);
   for (guint i = 0; reminders && i < reminders->len && i < CAL_MAX_REMINDERS; i++)
     {
       CalReminder *reminder = &g_array_index (reminders, CalReminder, i);
@@ -143,33 +153,14 @@ cal_reminders_get (CalReminders *self)
 {
   GArray *reminders = g_array_new (FALSE, FALSE, sizeof (CalReminder));
 
-  for (GtkWidget *row = gtk_widget_get_first_child (self->box); row; row = gtk_widget_get_next_sibling (row))
+  for (int i = 0; i < (int) count (self); i++)
     {
-      GArray *values = g_object_get_data (G_OBJECT (row), "cal-values");
-      int index = cal_spinner_get_selected (g_object_get_data (G_OBJECT (row), "cal-spinner"));
-      CalReminder reminder = { g_array_index (values, int, MAX (index, 0)),
-                               GPOINTER_TO_INT (g_object_get_data (G_OBJECT (row), "cal-method")) };
+      GObject *row = G_OBJECT (gtk_list_box_get_row_at_index (GTK_LIST_BOX (self->group), i));
+      GArray *values = g_object_get_data (row, "cal-values");
+      CalReminder reminder = { g_array_index (values, int, cal_pick_get_selected (g_object_get_data (row, "cal-pick-of"))),
+                               GPOINTER_TO_INT (g_object_get_data (row, "cal-method")) };
 
       g_array_append_val (reminders, reminder);
     }
   return reminders;
-}
-
-void
-cal_reminders_add (CalReminders *self, int minutes)
-{
-  if (cal_reminders_count (self) >= CAL_MAX_REMINDERS)
-    return;
-  add_row (self, minutes, CAL_METHOD_NOTIFICATION);
-  g_signal_emit (self, signals[CHANGED], 0);
-}
-
-guint
-cal_reminders_count (CalReminders *self)
-{
-  guint n = 0;
-
-  for (GtkWidget *row = gtk_widget_get_first_child (self->box); row; row = gtk_widget_get_next_sibling (row))
-    n++;
-  return n;
 }

@@ -28,8 +28,6 @@
   color: @neo_gold_hi;
 }
 
-.neo-app-bar-title { font-size: 26px; }
-.neo-dialog-title { font-size: 28px; }
 
 /* mono for data (numbers, codes, times in lists) wherever an app marks them tabular */
 .neo-tabular {
@@ -42,54 +40,13 @@
   border-bottom: 1px solid alpha(@neo_silver, 0.30);
 }
 
-.neo-nav-bar {
-  border-top: 1px solid alpha(@neo_silver, 0.30);
-}
-
 .neo-nav-item { color: alpha(@neo_ink, 0.6); }
 .neo-nav-item.selected { color: @neo_primary; }
-
-/* a dialog: hairline, a gap, a second hairline (an engraved double rule) */
-.neo-dialog {
-  border-radius: 12px;
-  box-shadow: inset 0 0 0 1px alpha(@neo_silver, 0.55), inset 0 0 0 4px @neo_surface_container_highest,
-              inset 0 0 0 5px alpha(@neo_silver, 0.20);
-}
-
-.neo-dialog.flush { box-shadow: inset 0 0 0 1px alpha(@neo_silver, 0.40); }
-
-/* by day a dialog and its double rule are the lightest surface, not the grey of a dark one */
-window.neo-look-day .neo-dialog {
-  background-color: @neo_surface_bright;
-  box-shadow: inset 0 0 0 1px alpha(@neo_silver, 0.55), inset 0 0 0 4px @neo_surface_bright,
-              inset 0 0 0 5px alpha(@neo_silver, 0.30);
-}
-window.neo-look-day .neo-dialog.flush { background-color: @neo_surface; box-shadow: inset 0 0 0 1px alpha(@neo_silver, 0.40); }
 
 .neo-snackbar {
   border-radius: 6px;
   box-shadow: inset 0 0 0 1px alpha(@neo_silver, 0.40);
 }
 
-.neo-nav-indicator {
-  border-radius: 8px;
-  box-shadow: inset 0 0 0 1px alpha(@neo_gold, 0.60);
-}
-
 .neo-scrim { background-color: alpha(@neo_scrim, 0.72); }
 window.neo-look-day .neo-scrim { background-color: alpha(@neo_scrim, 0.45); }
-
-/* --- text buttons and fields: gold, with an edge glow on focus (the only glow left) */
-
-.neo-text-button { color: @neo_gold; }
-
-.neo-entry { border-bottom-color: alpha(@neo_gold, 0.55); }
-.neo-entry:focus-within {
-  border-bottom-color: @neo_gold_hi;
-  box-shadow: 0 2px 8px -2px alpha(@neo_amber, 0.7);
-}
-
-*:focus-visible {
-  outline: 2px solid @neo_gold_hi;
-  outline-offset: 2px;
-}

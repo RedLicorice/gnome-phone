@@ -13,6 +13,7 @@
 #include "ns-pages.h"
 #include "ns-pattern.h"
 #include "ns-ui.h"
+#include <neo.h>
 
 /* ---- the lock type ---- */
 
@@ -41,7 +42,7 @@ lock_show (Lock *l)
   guint i = lock_index (l);
   ns_row_pick_select (l->type, i);
   gtk_widget_set_visible (l->change, i != 0);
-  gtk_label_set_text (GTK_LABEL (g_object_get_data (G_OBJECT (l->change), "ns-title-label")),
+  gtk_label_set_text (GTK_LABEL (neo_row_get_title (l->change)),
                       i == 1 ? _ ("Change pattern") : _ ("Change PIN"));
 }
 
