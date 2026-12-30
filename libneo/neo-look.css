@@ -120,6 +120,7 @@ switch slider {
 .neo-menu { border-radius: 18px; padding: 8px 0; }
 .neo-menu-item { min-height: 48px; padding: 0 20px; }
 .neo-menu-item, .neo-menu-item label { font-size: 12pt; font-weight: 500; }
+.neo-menu-icons { padding: 0 8px; }
 .neo-menu-title { font-size: 10.5pt; font-weight: 600; padding: 8px 20px; }
 .neo-sheet { border-radius: 26px 26px 0 0; }
 .neo-toast { border-radius: 999px; min-height: 48px; padding: 0 20px; }

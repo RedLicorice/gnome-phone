@@ -24,6 +24,7 @@ struct _NeoMenu
 {
   GtkWidget parent;
   GtkWidget *card, *list;       /* the card, and its rows in a scroll view */
+  GtkWidget *icons;             /* the line of icon buttons over the rows, once there is one */
   NeoMenuPlace place;
   gboolean match_anchor;
   graphene_rect_t anchor_bounds;
@@ -245,6 +246,27 @@ GtkWidget *
 neo_menu_append (NeoMenu *self, const char *label, NeoMenuAction action, gpointer data)
 {
   return append_row (self, label, (Row) { .action = action, .data = data });
+}
+
+GtkWidget *
+neo_menu_append_icon (NeoMenu *self, const char *icon, const char *name, NeoMenuAction action, gpointer data)
+{
+  GtkWidget *button = neo_icon_button_new (icon);
+  Row row = { .action = action, .data = data };
+
+  if (!self->icons)
+    {
+      self->icons = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
+      gtk_box_set_homogeneous (GTK_BOX (self->icons), TRUE);
+      gtk_widget_add_css_class (self->icons, "neo-menu-icons");
+      gtk_box_prepend (GTK_BOX (self->list), self->icons);
+    }
+  gtk_accessible_update_property (GTK_ACCESSIBLE (button), GTK_ACCESSIBLE_PROPERTY_LABEL, name, -1);
+  gtk_widget_set_sensitive (button, action != NULL);
+  g_object_set_data_full (G_OBJECT (button), "neo-menu-row", g_memdup2 (&row, sizeof row), g_free);
+  g_signal_connect (button, "clicked", G_CALLBACK (on_row_clicked), self);
+  gtk_box_append (GTK_BOX (self->icons), button);
+  return button;
 }
 
 void

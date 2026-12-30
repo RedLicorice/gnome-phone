@@ -27,6 +27,9 @@ NeoMenu   *neo_menu_new          (void);
 void       neo_menu_set_header   (NeoMenu *self, const char *header);
 /* `action` NULL: a disabled row, greyed */
 GtkWidget *neo_menu_append       (NeoMenu *self, const char *label, NeoMenuAction action, gpointer data);
+/* an icon button in the line of them over the rows (a page's Back, Reload, Share), in the order they are added; `name` is
+ * what it does, for assistive technology; `action` NULL: greyed */
+GtkWidget *neo_menu_append_icon  (NeoMenu *self, const char *icon, const char *name, NeoMenuAction action, gpointer data);
 /* a row with a check at its end, which a tap turns while the menu stays open */
 void       neo_menu_append_check (NeoMenu *self, const char *label, gboolean checked, NeoMenuToggled toggled, gpointer data);
 /* a drop-down is at least as wide as its field: the anchor's width as the least one */
