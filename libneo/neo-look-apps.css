@@ -488,14 +488,6 @@ fm-drawer > .fm-drawer-scrim { background-color: alpha(@neo_scrim, 0.6); }
 .fm-toast { background-color: @neo_t_float; }
 .fm-toast-text { font-weight: 400; color: @neo_ink; }
 /* remote/src/neo-remote.css */
-.nr-group { font-weight: 500; color: @neo_ink; }
-.nr-row-title { font-weight: 500; color: @neo_ink; }
-.nr-sub { font-weight: 400; color: @neo_ink; }
-.nr-key { background-color: @neo_t_pane; }
-.nr-key label { font-weight: 500; color: @neo_ink; }
-.nr-scan-count { font-weight: 500; color: @neo_ink; }
-.nr-scan-question { font-weight: 400; color: @neo_ink; }
-.nr-answer label { font-weight: 500; }
 /* neo-prompt/src/neo-prompt.css */
 .np-title { font-weight: 500; color: @neo_ink; }
 .np-group { font-weight: 500; color: @neo_ink; }
@@ -513,10 +505,3 @@ fm-drawer > .fm-drawer-scrim { background-color: alpha(@neo_scrim, 0.6); }
 .np-side { background-color: transparent; }
 levelbar.np-budget block.empty { background-color: @neo_t_pane; }
 /* neo-voice/src/neo-voice.css */
-.nv-chip { color: @neo_ink; font-weight: 400; }
-.nv-status { font-weight: 400; color: @neo_ink; }
-.nv-card { background-color: transparent; }
-.nv-row-title { font-weight: 500; color: @neo_ink; }
-.nv-sub { font-weight: 400; color: @neo_ink; }
-.nv-heard { color: @neo_ink; }
-.nv-title { font-weight: 500; color: @neo_ink; }
