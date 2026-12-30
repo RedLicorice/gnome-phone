@@ -1,28 +1,19 @@
-/* AlarmCard: see alarm-card.h. Sizes in dp, measured on still:clock-alarm and still:clock-alarm-expanded (a 328 dp
- * wide card on the 360 dp screen); the source line for each is in spec/clock.md §2. */
+/* AlarmCard: see alarm-card.h. A card of rows (neo-parts.h): the first has the time, the days and the switch, the ones
+ * after it show while the card is open. */
 #include "alarm-card.h"
 #include "alarm-model.h"
+#include "clock-dialogs.h"
+#include "clock-draw.h"
 #include "clock-format.h"
 
 #include <glib/gi18n.h>
 #include <neo.h>
 
-#define CARD_RADIUS     28        /* alarm_background */
-#define CARD_TOP        8         /* MaterialCardViewStyle: the margin above every card */
-#define ROW             48        /* a row of the card */
-#define TIME_SIZE       56        /* display_time */
-#define TIME_ROW        74.67     /* the time view, font padding included: 224 px */
-#define START           16        /* start_guide_thin */
-#define TEXT_PAD        4         /* the rows' paddingStart */
-#define ICON_GAP        16        /* drawablePadding */
-#define CARET_END       4         /* end_guide_extreme_thin */
-#define SWITCH_END      22        /* end_guide_thin 16 + marginEnd 6 */
-#define DAYS_INSET      12        /* start_guide_very_thin 8 + marginHorizontal 4 */
-#define DAY_CIRCLE      32        /* bg_day_selected inset 8 dp in the 48 dp button */
+#define DAY_CIRCLE      38
 #define DISABLED_ALPHA  0.69      /* AlarmItemViewHolder.CLOCK_DISABLED_ALPHA */
 #define CHANGE_MS       150       /* the list's change duration */
 
-/* --- a day button: a 32 dp circle with the day's letter (DayButtonStyle: no ripple, a tap swaps the circle) */
+/* --- a day button: a round toggle with the day's letter */
 
 #define ALARM_TYPE_DAY (alarm_day_get_type ())
 G_DECLARE_FINAL_TYPE (AlarmDay, alarm_day, ALARM, DAY, GtkWidget)
@@ -30,7 +21,7 @@ G_DECLARE_FINAL_TYPE (AlarmDay, alarm_day, ALARM, DAY, GtkWidget)
 struct _AlarmDay
 {
   GtkWidget parent;
-  PangoLayout *letter;
+  char letter[8];
   gboolean checked;
 };
 
@@ -40,51 +31,43 @@ static void
 alarm_day_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
 {
   AlarmDay *self = ALARM_DAY (widget);
-  double w = gtk_widget_get_width (widget), h = gtk_widget_get_height (widget);
-  graphene_rect_t box = GRAPHENE_RECT_INIT ((w - DAY_CIRCLE) / 2, (h - DAY_CIRCLE) / 2, DAY_CIRCLE, DAY_CIRCLE);
+  g_autoptr(PangoLayout) letter = gtk_widget_create_pango_layout (widget, self->letter);
+  double w = gtk_widget_get_width (widget), h = gtk_widget_get_height (widget), size = MIN (DAY_CIRCLE, w - 2);
   GskRoundedRect circle;
   PangoRectangle text;
   GdkRGBA ink;
 
-  gsk_rounded_rect_init_from_rect (&circle, &box, DAY_CIRCLE / 2.0);
+  gsk_rounded_rect_init_from_rect (&circle, &GRAPHENE_RECT_INIT ((w - size) / 2, (h - size) / 2, size, size), size / 2);
   if (self->checked)
-    {
-      /* bg_day_selected: a disc in colorPrimary, the letter in the window background colour */
-      GdkRGBA fill = neo_color (NEO_PRIMARY);
-
-      gtk_snapshot_push_rounded_clip (snapshot, &circle);
-      gtk_snapshot_append_color (snapshot, &fill, &box);
-      gtk_snapshot_pop (snapshot);
-      ink = neo_color (NEO_SURFACE);
-    }
+    ink = neo_toggle_append (snapshot, &circle, TRUE);
   else
     {
-      /* bg_day_unselected: a 1 dp ring in colorSecondary, the letter white */
-      GdkRGBA ring = neo_color (NEO_SECONDARY);
-      float widths[4] = { 1, 1, 1, 1 };
-      GdkRGBA colors[4] = { ring, ring, ring, ring };
+      /* the quiet disc of a toggle is a card's: on a card it needs a shade of its own */
+      GdkRGBA quiet = neo_color_alpha (NEO_ON_SURFACE, 0.08f);
 
-      gtk_snapshot_append_border (snapshot, &circle, widths, colors);
-      ink = neo_color (NEO_WHITE);
+      clock_snapshot_dot (snapshot, w / 2, h / 2, size / 2, &quiet);
+      ink = neo_color (NEO_ON_SURFACE);
     }
-  pango_layout_get_pixel_extents (self->letter, NULL, &text);
+  neo_layout_set_font (letter, 16, 600);
+  pango_layout_get_pixel_extents (letter, NULL, &text);
   gtk_snapshot_save (snapshot);
   gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT ((w - text.width) / 2, (h - text.height) / 2));
-  gtk_snapshot_append_layout (snapshot, self->letter, &ink);
+  gtk_snapshot_append_layout (snapshot, letter, &ink);
   gtk_snapshot_restore (snapshot);
 }
 
 static void
-alarm_day_dispose (GObject *object)
+alarm_day_set (AlarmDay *self, const char *letter, gboolean checked)
 {
-  g_clear_object (&ALARM_DAY (object)->letter);
-  G_OBJECT_CLASS (alarm_day_parent_class)->dispose (object);
+  if (letter != self->letter)
+    g_strlcpy (self->letter, letter, sizeof self->letter);
+  self->checked = checked;
+  gtk_widget_queue_draw (GTK_WIDGET (self));
 }
 
 static void
 alarm_day_class_init (AlarmDayClass *klass)
 {
-  G_OBJECT_CLASS (klass)->dispose = alarm_day_dispose;
   GTK_WIDGET_CLASS (klass)->snapshot = alarm_day_snapshot;
   g_signal_new ("toggled", G_TYPE_FROM_CLASS (klass), G_SIGNAL_RUN_LAST, 0, NULL, NULL, NULL, G_TYPE_NONE, 0);
 }
@@ -100,85 +83,10 @@ alarm_day_init (AlarmDay *self)
 {
   GtkGesture *click = gtk_gesture_click_new ();
 
+  gtk_widget_set_size_request (GTK_WIDGET (self), 36, 48);
+  gtk_widget_set_hexpand (GTK_WIDGET (self), TRUE);
   g_signal_connect (click, "released", G_CALLBACK (on_day_released), self);
   gtk_widget_add_controller (GTK_WIDGET (self), GTK_EVENT_CONTROLLER (click));
-  g_object_set_data (G_OBJECT (self), "neo-tappable", GINT_TO_POINTER (TRUE));
-}
-
-static GtkWidget *
-alarm_day_new (int index)
-{
-  AlarmDay *self = g_object_new (ALARM_TYPE_DAY, NULL);
-  g_autofree char *letter = clock_weekday_letter (index);
-  PangoFontDescription *font = pango_font_description_from_string ("Neo Roboto");
-
-  /* day_button_font_size: 18 sp on this screen (values-h420dp), weight 400 + 300 */
-  pango_font_description_set_weight (font, 700);
-  pango_font_description_set_absolute_size (font, 18 * PANGO_SCALE);
-  self->letter = gtk_widget_create_pango_layout (GTK_WIDGET (self), letter);
-  pango_layout_set_font_description (self->letter, font);
-  pango_font_description_free (font);
-  return GTK_WIDGET (self);
-}
-
-/* --- the expand arrow: ic_caret_down / ic_caret_up, a 20 dp disc in colorOutline with a white chevron */
-
-#define ALARM_TYPE_CARET (alarm_caret_get_type ())
-G_DECLARE_FINAL_TYPE (AlarmCaret, alarm_caret, ALARM, CARET, GtkWidget)
-
-struct _AlarmCaret
-{
-  GtkWidget parent;
-  gboolean up;
-};
-
-G_DEFINE_FINAL_TYPE (AlarmCaret, alarm_caret, GTK_TYPE_WIDGET)
-
-/* one bar of the chevron, through the drawable's groups in their order: a 2 x 8 rect, moved by caret_*_pivot and
- * caret_*_rect_position, rotated by caret_l / caret_r */
-static void
-caret_bar (GtkSnapshot *snapshot, float rotation, float pivot_y, float position_y, const GdkRGBA *white)
-{
-  gtk_snapshot_save (snapshot);
-  gtk_snapshot_rotate (snapshot, rotation);
-  gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT (0, pivot_y + position_y));
-  gtk_snapshot_append_color (snapshot, white, &GRAPHENE_RECT_INIT (-1, -4, 2, 8));
-  gtk_snapshot_restore (snapshot);
-}
-
-static void
-alarm_caret_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
-{
-  AlarmCaret *self = ALARM_CARET (widget);
-  double cx = gtk_widget_get_width (widget) / 2.0, cy = gtk_widget_get_height (widget) / 2.0;
-  GdkRGBA disc = neo_color (NEO_OUTLINE), white = neo_color (NEO_WHITE);
-  GskRoundedRect circle;
-
-  gsk_rounded_rect_init_from_rect (&circle, &GRAPHENE_RECT_INIT (cx - 10, cy - 10, 20, 20), 10);
-  gtk_snapshot_push_rounded_clip (snapshot, &circle);
-  gtk_snapshot_append_color (snapshot, &disc, &circle.bounds);
-  gtk_snapshot_pop (snapshot);
-
-  /* the vector is 32 viewport units over 32 dp (24 dp inset -6 dp on every side), centred on the disc */
-  gtk_snapshot_save (snapshot);
-  gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT (cx - 16, cy - 16));
-  gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT (16, self->up ? 13 : 19));
-  gtk_snapshot_rotate (snapshot, 90);
-  caret_bar (snapshot, self->up ? -45 : 45, 4, -1, &white);
-  caret_bar (snapshot, self->up ? 45 : -45, -4, 1, &white);
-  gtk_snapshot_restore (snapshot);
-}
-
-static void
-alarm_caret_class_init (AlarmCaretClass *klass)
-{
-  GTK_WIDGET_CLASS (klass)->snapshot = alarm_caret_snapshot;
-}
-
-static void
-alarm_caret_init (AlarmCaret *self)
-{
-  gtk_widget_set_size_request (GTK_WIDGET (self), ROW, ROW);
 }
 
 /* --- the card */
@@ -189,25 +97,18 @@ struct _AlarmCard
   ClockAlarm *alarm;
   GSettings *settings;
 
-  gboolean expanded;            /* the state it is in, or animating to */
-  double bounds;                /* 0 collapsed .. 1 expanded, eased */
-  double elapsed;               /* ms into an expand or collapse; < 0 at rest */
-  gboolean expanding;           /* which of the two `elapsed` is in */
-  NeoAnim *change;
+  gboolean expanded;            /* the state it is in, or going to */
+  NeoAnim *change;              /* its height going from one state's to the other's, in steps of 0 .. 1 */
+  double from, to, shown;       /* those heights; how much of the rows shows */
   double presence;              /* the list's add/remove: 0 no space .. 1 */
   NeoAnim *appear;
   gboolean leaving;
   GCallback gone;
   gpointer gone_data;
 
-  GtkWidget *label_row, *label_icon, *label_text;
-  GtkWidget *time, *time_text;
-  GtkWidget *caret, *caret_icon;
-  GtkWidget *repeat, *toggle, *dismiss;
-  GtkWidget *days[7];
-  GtkWidget *ringtone, *ringtone_icon, *ringtone_text;
-  GtkWidget *vibrate, *vibrate_check;
-  GtkWidget *delete;
+  GtkWidget *rows, *head;
+  GtkWidget *label, *time, *time_text, *caret, *toggle, *dismiss;
+  GtkWidget *days_row, *days[7], *label_row, *ringtone, *vibrate, *vibrate_switch, *delete;    /* while it is open */
   gboolean syncing;             /* the widgets are being set from the alarm: their handlers stay quiet */
 };
 
@@ -233,92 +134,46 @@ can_dismiss (AlarmCard *self)
 }
 
 static double
-collapsed_height (AlarmCard *self)
-{
-  return (has_label (self) ? ROW : 0) + TIME_ROW + ROW + (can_dismiss (self) ? ROW : 0);
-}
-
-static double
-expanded_height (AlarmCard *self)
-{
-  /* label, time, repeat, days, sound, vibrate, (dismiss), Delete and its 8 dp bottom margin */
-  return ROW + TIME_ROW + 4 * ROW + (can_dismiss (self) ? ROW : 0) + ROW + 8;
-}
-
-/* --- the expand and collapse timeline (spec/clock.md §2.7) */
-
-/* the rows that fade, in the expand's order; the collapse runs them backwards */
-enum { FADE_DAYS, FADE_SOUND, FADE_LABEL, FADE_DISMISS, FADE_DELETE, N_FADES };
-
-static double
 clamp01 (double v)
 {
   return v < 0 ? 0 : v > 1 ? 1 : v;
 }
 
-/* how far row `which` has faded in (1) or out (0) at `elapsed` ms (ExpandedAlarmViewHolder.getExpansionAnimator,
- * getCollapseAnimator): expanding, each fades in over 100 ms (2/3 of the change) from 25 ms (1/6) on, a twelfth of
- * the change spread over the rows; collapsing, each fades out over 37.5 ms (1/4), Delete first, 7/12 spread */
-static double
-fade (AlarmCard *self, int which)
-{
-  int n = can_dismiss (self) ? 5 : 4, k = which;
-  double inc;
-
-  if (!can_dismiss (self) && which == FADE_DELETE)
-    k = FADE_DISMISS;
-  if (self->elapsed < 0)
-    return self->expanded;
-  if (self->expanding)
-    {
-      inc = CHANGE_MS * (1.0 / 12) / (n - 1);
-      return clamp01 ((self->elapsed - (CHANGE_MS / 6.0 + k * inc)) / (CHANGE_MS * 2.0 / 3));
-    }
-  inc = CHANGE_MS * (7.0 / 12) / (n - 1);
-  return 1 - clamp01 ((self->elapsed - (n - 1 - k) * inc) / (CHANGE_MS / 4.0));
-}
+/* --- opening and closing */
 
 static void
-set_alphas (AlarmCard *self)
+show_rows (AlarmCard *self, gboolean shown, double opacity)
 {
-  double state = self->alarm->enabled ? 1 : DISABLED_ALPHA;
-  double label = fade (self, FADE_LABEL);
+  GtkWidget *rows[] = { self->days_row, self->label_row, self->ringtone, self->vibrate, self->delete };
 
-  /* a labelled card shows its label collapsed too: the expanded label fades out with the others, then the
-   * collapsed one fades in over the last 25 ms (CollapsedAlarmViewHolder.getCollapseAnimator) */
-  if (!self->expanded && has_label (self))
-    label = self->elapsed < 0 ? 1 : self->elapsed < 125 ? label : clamp01 ((self->elapsed - 125) / 25);
-  gtk_widget_set_opacity (self->label_row, state * label);
-  gtk_widget_set_opacity (self->time, state);
-  gtk_widget_set_opacity (self->repeat, state);
-  gtk_widget_set_opacity (self->dismiss, state);
-  for (int i = 0; i < 7; i++)
-    gtk_widget_set_opacity (self->days[i], state * fade (self, FADE_DAYS));
-  gtk_widget_set_opacity (self->ringtone, fade (self, FADE_SOUND));
-  gtk_widget_set_opacity (self->vibrate, fade (self, FADE_SOUND));
-  gtk_widget_set_opacity (self->delete, fade (self, FADE_DELETE));
+  for (guint i = 0; i < G_N_ELEMENTS (rows); i++)
+    {
+      /* Vibrate only on a phone that can (ExpandedAlarmViewHolder.bindVibrator) */
+      gtk_widget_set_visible (rows[i], shown && (rows[i] != self->vibrate || clock_has_vibrator ()));
+      gtk_widget_set_opacity (rows[i], opacity);
+    }
 }
 
-/* the label row looks expanded (icon, "Add label") from the start of an expand to the 125 ms point of a collapse */
-static gboolean
-label_looks_expanded (AlarmCard *self)
+static int
+rows_height (AlarmCard *self)
 {
-  return self->expanded || (self->elapsed >= 0 && self->elapsed < 125);
+  int height;
+
+  gtk_widget_measure (self->rows, GTK_ORIENTATION_VERTICAL, gtk_widget_get_width (GTK_WIDGET (self)), &height, NULL,
+                      NULL, NULL);
+  return height;
 }
 
 static void
 on_change (NeoAnim *anim, double value, gpointer data)
 {
   AlarmCard *self = data;
-  double eased = spongy_curve (SPONGY_FAST_OUT_SLOW_IN, value / CHANGE_MS);
+  gboolean moving = neo_anim_is_running (anim);
 
-  self->elapsed = neo_anim_is_running (anim) ? value : -1;
-  self->bounds = self->expanding ? eased : 1 - eased;
-  /* the arrow is the holder's: it turns when the new holder takes over, at the end */
-  ALARM_CARET (self->caret_icon)->up = self->elapsed < 0 ? self->expanded : !self->expanded;
-  gtk_widget_queue_draw (self->caret_icon);
-  gtk_widget_set_visible (self->label_icon, label_looks_expanded (self));
-  set_alphas (self);
+  self->shown = value;
+  show_rows (self, self->expanded || moving, self->expanded ? value : 1 - value);
+  /* only while it moves: a card's shadow falls outside it */
+  gtk_widget_set_overflow (GTK_WIDGET (self), moving ? GTK_OVERFLOW_HIDDEN : GTK_OVERFLOW_VISIBLE);
   gtk_widget_queue_resize (GTK_WIDGET (self));
 }
 
@@ -328,14 +183,18 @@ alarm_card_set_expanded (AlarmCard *self, gboolean expanded, gboolean animate)
   if (self->expanded == expanded)
     return;
   self->expanded = expanded;
-  self->expanding = expanded;
-  if (animate)
-    neo_anim_start (self->change, 0, CHANGE_MS, CHANGE_MS, 0, SPONGY_LINEAR);
-  else
+  gtk_image_set_from_icon_name (GTK_IMAGE (self->caret), expanded ? "pan-up-symbolic" : "pan-down-symbolic");
+  if (!animate)
     {
       neo_anim_stop (self->change);
-      on_change (self->change, CHANGE_MS, self);
+      on_change (self->change, 1, self);
+      return;
     }
+  show_rows (self, !expanded, 1);
+  self->from = rows_height (self);
+  show_rows (self, expanded, 1);
+  self->to = rows_height (self);
+  neo_anim_start (self->change, 0, 1, CHANGE_MS, 0, SPONGY_FAST_OUT_SLOW_IN);
 }
 
 gboolean
@@ -386,105 +245,36 @@ alarm_card_disappear (AlarmCard *self, GCallback gone, gpointer data)
   neo_anim_start (self->appear, 0, 270, 270, 0, SPONGY_LINEAR);
 }
 
-/* --- layout */
+/* --- layout: the card of rows at its own height, of which as much shows as the animations say */
 
 static void
 alarm_card_measure (GtkWidget *widget, GtkOrientation orientation, int for_size,
                     int *minimum, int *natural, int *minimum_baseline, int *natural_baseline)
 {
   AlarmCard *self = ALARM_CARD (widget);
+  double height;
 
+  gtk_widget_measure (self->rows, orientation, for_size, minimum, natural, NULL, NULL);
   if (orientation == GTK_ORIENTATION_HORIZONTAL)
-    {
-      *minimum = 0;
-      *natural = 328;
-      return;
-    }
-  double h = collapsed_height (self) + (expanded_height (self) - collapsed_height (self)) * self->bounds;
-  *minimum = *natural = (int) ((CARD_TOP + h) * self->presence + 0.5);
-}
-
-/* puts `child` at (x, y) in the card, `width` wide (-1: its natural width) and `height` tall; a row that is
- * neither shown nor fading is taken out of the picking too */
-static void
-place (GtkWidget *child, double x, double y, double width, double height, gboolean shown)
-{
-  int min, nat;
-
-  gtk_widget_set_child_visible (child, shown);
-  if (!shown)
     return;
-  if (width < 0)
-    {
-      gtk_widget_measure (child, GTK_ORIENTATION_HORIZONTAL, -1, &min, &nat, NULL, NULL);
-      width = nat;
-    }
-  gtk_widget_allocate (child, (int) width, (int) height, -1,
-                       gsk_transform_translate (NULL, &GRAPHENE_POINT_INIT (x, y)));
-}
-
-static double
-lerp (double a, double b, double t)
-{
-  return a + (b - a) * t;
+  height = neo_anim_is_running (self->change) ? self->from + (self->to - self->from) * self->shown : *natural;
+  *minimum = *natural = (int) (height * self->presence + 0.5);
 }
 
 static void
 alarm_card_size_allocate (GtkWidget *widget, int width, int height, int baseline)
 {
   AlarmCard *self = ALARM_CARD (widget);
-  double t = self->bounds, top = CARD_TOP;
-  gboolean animating = self->elapsed >= 0;
-  gboolean extra = self->expanded || animating;       /* the expanded-only rows are on screen */
-  gboolean dismiss = can_dismiss (self);
-  double label_c = has_label (self) ? ROW : 0;
-  /* where the shared rows sit collapsed (c) and expanded (e) */
-  double time_c = label_c, time_e = ROW;
-  double repeat_c = time_c + TIME_ROW, repeat_e = time_e + TIME_ROW;
-  double days_e = repeat_e + ROW, sound_e = days_e + ROW, vibrate_e = sound_e + ROW;
-  double dismiss_c = repeat_c + ROW, dismiss_e = vibrate_e + ROW;
-  double delete_e = dismiss_e + (dismiss ? ROW : 0);
-  int min, nat;
+  int minimum;
 
-  place (self->label_row, START, top, width - START - CARET_END - ROW, ROW,
-         extra || has_label (self));
-  gtk_widget_measure (self->time, GTK_ORIENTATION_HORIZONTAL, -1, &min, &nat, NULL, NULL);
-  place (self->time, START, top + lerp (time_c, time_e, t), nat, TIME_ROW, TRUE);
-  place (self->caret, width - CARET_END - ROW, top, ROW, ROW, TRUE);
-  place (self->repeat, START, top + lerp (repeat_c, repeat_e, t), width - START - SWITCH_END - 52, ROW, TRUE);
-  place (self->toggle, width - SWITCH_END - 52, top + lerp (repeat_c, repeat_e, t), 52, ROW, TRUE);
-  place (self->dismiss, START, top + lerp (dismiss_c, dismiss_e, t), -1, ROW, dismiss);
-
-  /* the seven buttons' left edges are at sevenths of the row (layout_constraintGuide_percent 0, 0.143, ...) */
-  for (int i = 0; i < 7; i++)
-    {
-      static const double guide[7] = { 0, 0.143, 0.286, 0.429, 0.571, 0.714, 0.857 };
-      double x = DAYS_INSET + guide[i] * (width - 2 * DAYS_INSET);
-
-      place (self->days[i], x, top + days_e, ROW, ROW, extra);
-    }
-  place (self->ringtone, START, top + sound_e, width - 2 * START, ROW, extra);
-  /* ExpandedAlarmViewHolder.bindVibrator: INVISIBLE, not GONE, without a vibrator, so the card keeps its height */
-  place (self->vibrate, START, top + vibrate_e, width - 2 * START, ROW, extra && clock_has_vibrator ());
-  place (self->delete, START, top + delete_e, -1, ROW, extra);
+  gtk_widget_measure (self->rows, GTK_ORIENTATION_VERTICAL, width, &minimum, NULL, NULL, NULL);
+  gtk_widget_allocate (self->rows, width, MAX (minimum, height), -1, NULL);
 }
 
-static void
-alarm_card_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
+static GtkSizeRequestMode
+alarm_card_get_request_mode (GtkWidget *widget)
 {
-  AlarmCard *self = ALARM_CARD (widget);
-  double h = collapsed_height (self) + (expanded_height (self) - collapsed_height (self)) * self->bounds;
-  GskRoundedRect card;
-  GdkRGBA background = neo_color (NEO_SURFACE_CONTAINER_HIGHEST);
-
-  gsk_rounded_rect_init_from_rect (&card, &GRAPHENE_RECT_INIT (0, CARD_TOP, gtk_widget_get_width (widget), h),
-                                   CARD_RADIUS);
-  /* everything is clipped to the card, so the expanded rows come out from under its edge as it grows */
-  gtk_snapshot_push_rounded_clip (snapshot, &card);
-  gtk_snapshot_append_color (snapshot, &background, &card.bounds);
-  for (GtkWidget *child = gtk_widget_get_first_child (widget); child; child = gtk_widget_get_next_sibling (child))
-    gtk_widget_snapshot_child (widget, child, snapshot);
-  gtk_snapshot_pop (snapshot);
+  return GTK_SIZE_REQUEST_HEIGHT_FOR_WIDTH;
 }
 
 /* --- showing the alarm */
@@ -493,24 +283,17 @@ static void
 show_alarm (AlarmCard *self)
 {
   ClockAlarm *alarm = self->alarm;
-  gboolean use_24h = neo_clock_uses_24h ();
-  g_autofree char *time = clock_time_markup (alarm->hour, alarm->minute, use_24h, 0.3);
+  gboolean use_24h = neo_clock_uses_24h (), moving = neo_anim_is_running (self->change);
+  g_autofree char *time = clock_time_markup (alarm->hour, alarm->minute, use_24h, 0.45);
   g_autofree char *repeat = NULL, *sound = NULL;
   GDateWeekday first = clock_week_start (self->settings);
+  double state = alarm->enabled ? 1 : DISABLED_ALPHA;
 
   self->syncing = TRUE;
-  gtk_label_set_text (GTK_LABEL (self->label_text), has_label (self) ? alarm->label : _("Add label"));
-  if (has_label (self))
-    gtk_widget_remove_css_class (self->label_text, "hint");
-  else
-    gtk_widget_add_css_class (self->label_text, "hint");
-
-  /* an enabled alarm's time is Typeface.BOLD (900 here), a disabled one's NORMAL (700): .enabled in the CSS */
+  gtk_label_set_text (GTK_LABEL (self->label), has_label (self) ? alarm->label : "");
+  gtk_widget_set_visible (self->label, has_label (self));
+  neo_row_set_sub (self->label_row, has_label (self) ? alarm->label : _("Add label"));
   gtk_label_set_markup (GTK_LABEL (self->time_text), time);
-  if (alarm->enabled)
-    gtk_widget_add_css_class (self->time_text, "enabled");
-  else
-    gtk_widget_remove_css_class (self->time_text, "enabled");
 
   if (alarm->days)
     repeat = alarm_days_text (alarm->days, first);
@@ -523,9 +306,11 @@ show_alarm (AlarmCard *self)
       repeat = g_strdup (alarm->hour * 60 + alarm->minute <= now_minutes &&
                          alarm->instance_state != ALARM_STATE_SNOOZE ? _("Tomorrow") : _("Today"));
     }
-  gtk_label_set_text (GTK_LABEL (self->repeat), repeat);
-  neo_switch_set_active (NEO_SWITCH (self->toggle), alarm->enabled);
+  neo_row_set_sub (self->head, repeat);
+  gtk_switch_set_active (GTK_SWITCH (self->toggle), alarm->enabled);
+  gtk_widget_set_opacity (gtk_widget_get_parent (self->time), state);
 
+  gtk_widget_set_visible (self->dismiss, can_dismiss (self));
   if (can_dismiss (self))
     {
       g_autofree char *text = NULL;
@@ -538,39 +323,27 @@ show_alarm (AlarmCard *self)
 
           text = g_strdup_printf (_("Snoozing until %s"), when);
         }
-      gtk_label_set_text (GTK_LABEL (neo_pressable_get_child (NEO_PRESSABLE (self->dismiss))),
-                          text ? text : _("Dismiss"));
+      neo_row_set_sub (self->dismiss, text);
     }
 
   /* the days in the week's order: button i is the week's i-th day (day: Monday 0 .. Sunday 6) */
   for (int i = 0; i < 7; i++)
     {
       int day = (first - G_DATE_MONDAY + i) % 7;
-      AlarmDay *button = ALARM_DAY (self->days[i]);
       g_autofree char *letter = clock_weekday_letter (day);
 
-      g_object_set_data (G_OBJECT (button), "day", GINT_TO_POINTER (day));
-      pango_layout_set_text (button->letter, letter, -1);
-      button->checked = (alarm->days >> day) & 1;
-      gtk_widget_queue_draw (GTK_WIDGET (button));
+      g_object_set_data (G_OBJECT (self->days[i]), "day", GINT_TO_POINTER (day));
+      alarm_day_set (ALARM_DAY (self->days[i]), letter, (alarm->days >> day) & 1);
     }
 
   sound = clock_ringtone_title (alarm->ringtone, self->settings);
-  gtk_label_set_text (GTK_LABEL (self->ringtone_text), sound);
-  gtk_image_set_from_icon_name (GTK_IMAGE (self->ringtone_icon),
+  neo_row_set_sub (self->ringtone, sound);
+  gtk_image_set_from_icon_name (GTK_IMAGE (neo_row_get_badge (self->ringtone)),
                                 alarm->ringtone && !*alarm->ringtone ? "clock-ringtone-silent-symbolic"
                                                                      : "clock-ringtone-symbolic");
-  gtk_image_set_from_icon_name (GTK_IMAGE (self->vibrate_check),
-                                alarm->vibrate ? "clock-selector-checkbox-checked-symbolic"
-                                               : "clock-selector-checkbox-unchecked-symbolic");
-  if (alarm->vibrate)
-    gtk_widget_add_css_class (self->vibrate_check, "checked");
-  else
-    gtk_widget_remove_css_class (self->vibrate_check, "checked");
-
-  gtk_widget_set_visible (self->label_icon, label_looks_expanded (self));
-  set_alphas (self);
-  gtk_widget_queue_resize (GTK_WIDGET (self));
+  gtk_switch_set_active (GTK_SWITCH (self->vibrate_switch), alarm->vibrate);
+  if (!moving)
+    show_rows (self, self->expanded, 1);
   self->syncing = FALSE;
 }
 
@@ -600,9 +373,9 @@ tell_alarm_set (AlarmCard *self, int hour, int minute, guint days)
 }
 
 static void
-on_switch (NeoSwitch *toggle, GParamSpec *pspec, AlarmCard *self)
+on_switch (GtkSwitch *toggle, GParamSpec *pspec, AlarmCard *self)
 {
-  gboolean on = neo_switch_get_active (toggle);
+  gboolean on = gtk_switch_get_active (toggle);
 
   if (self->syncing || on == self->alarm->enabled)
     return;
@@ -624,7 +397,7 @@ on_time_chosen (int hour, int minute, gpointer data)
 static void
 on_time (NeoPressable *time, AlarmCard *self)
 {
-  /* a tap on the time of a collapsed card opens it as well as the picker */
+  /* a tap on the time of a closed card opens it as well as the picker */
   if (!self->expanded)
     g_signal_emit (self, signals[TOGGLE_EXPANDED], 0);
   neo_time_picker_dialog (GTK_WIDGET (self), self->alarm->hour, self->alarm->minute, on_time_chosen,
@@ -640,8 +413,7 @@ on_day (AlarmDay *day, AlarmCard *self)
   g_autoptr(GDateTime) now = g_date_time_new_now_local ();
   g_autoptr(GDateTime) was = NULL, will = NULL;
 
-  day->checked = !day->checked;
-  gtk_widget_queue_draw (GTK_WIDGET (day));
+  alarm_day_set (day, day->letter, !day->checked);
   update (self, g_variant_new_parsed ("{'days': <%u>}", days));
   /* the snackbar only when the next ring moved (AlarmTimeClickHandler.setDayOfWeekEnabled) */
   before->hour = after->hour = self->alarm->hour;
@@ -655,42 +427,23 @@ on_day (AlarmDay *day, AlarmCard *self)
 }
 
 static void
-on_label_response (NeoDialog *dialog, int response, AlarmCard *self)
+on_labelled (const char *label, gpointer data)
 {
-  GtkWidget *entry = g_object_get_data (G_OBJECT (dialog), "entry");
-
-  if (response == NEO_RESPONSE_OK)
-    update (self, g_variant_new_parsed ("{'label': <%s>}", gtk_editable_get_text (GTK_EDITABLE (entry))));
+  update (data, g_variant_new_parsed ("{'label': <%s>}", label));
 }
 
 static void
-on_label_activate (GtkEntry *entry, NeoDialog *dialog)
+on_label (GtkWidget *row, gpointer data)
 {
-  /* the keyboard's Done is OK */
-  neo_dialog_respond (dialog, NEO_RESPONSE_OK);
+  AlarmCard *self = data;
+
+  clock_label_dialog (row, self->alarm->label, on_labelled, g_object_ref (self), g_object_unref);
 }
 
 static void
-on_label (NeoPressable *row, AlarmCard *self)
+on_ringtone (GtkWidget *row, gpointer self)
 {
-  /* LabelDialogFragment: "Label" over one line of text, Cancel and OK; the text starts selected */
-  NeoDialog *dialog = neo_dialog_new (NULL);
-  GtkWidget *entry = gtk_entry_new ();
-
-  neo_dialog_set_message (dialog, _("Label"));
-  gtk_editable_set_text (GTK_EDITABLE (entry), self->alarm->label);
-  gtk_entry_set_input_hints (GTK_ENTRY (entry), GTK_INPUT_HINT_UPPERCASE_SENTENCES);
-  gtk_widget_add_css_class (entry, "neo-entry");
-  gtk_widget_add_css_class (entry, "label-entry");
-  g_signal_connect (entry, "activate", G_CALLBACK (on_label_activate), dialog);
-  neo_dialog_set_content (dialog, entry);
-  neo_dialog_add_button (dialog, _("Cancel"), NEO_RESPONSE_CANCEL);
-  neo_dialog_add_button (dialog, _("OK"), NEO_RESPONSE_OK);
-  g_object_set_data (G_OBJECT (dialog), "entry", entry);
-  g_signal_connect_object (dialog, "response", G_CALLBACK (on_label_response), self, 0);
-  neo_dialog_present (dialog, GTK_WIDGET (self));
-  gtk_widget_grab_focus (entry);
-  gtk_editable_select_region (GTK_EDITABLE (entry), 0, -1);
+  g_signal_emit (self, signals[PICK_RINGTONE], 0);
 }
 
 /* a short buzz as a preview of the vibration (AlarmTimeClickHandler.setAlarmVibrationEnabled: 300 ms) */
@@ -710,18 +463,27 @@ buzz (void)
 }
 
 static void
-on_vibrate (NeoPressable *row, AlarmCard *self)
+on_vibrate (GtkSwitch *toggle, GParamSpec *pspec, AlarmCard *self)
 {
-  gboolean on = !self->alarm->vibrate;
+  gboolean on = gtk_switch_get_active (toggle);
 
+  if (self->syncing || on == self->alarm->vibrate)
+    return;
   update (self, g_variant_new_parsed ("{'vibrate': <%b>}", on));
   if (on)
     buzz ();
 }
 
 static void
-on_dismiss (NeoPressable *button, AlarmCard *self)
+on_vibrate_row (GtkWidget *row, gpointer data)
 {
+  gtk_switch_set_active (data, !gtk_switch_get_active (data));
+}
+
+static void
+on_dismiss (GtkWidget *row, gpointer data)
+{
+  AlarmCard *self = data;
   g_autofree char *time = clock_time_text (self->alarm->hour, self->alarm->minute, neo_clock_uses_24h ());
   g_autofree char *text = g_strdup_printf (_("%s alarm dismissed"), time);
 
@@ -730,81 +492,29 @@ on_dismiss (NeoPressable *button, AlarmCard *self)
 }
 
 static void
-on_delete (NeoPressable *button, AlarmCard *self)
+on_delete (GtkWidget *row, gpointer data)
 {
+  AlarmCard *self = data;
+
   g_signal_emit (self, signals[DELETED], 0, self->alarm);
 }
 
 static void
-on_caret (NeoPressable *caret, AlarmCard *self)
+on_head (GtkWidget *row, gpointer self)
 {
   g_signal_emit (self, signals[TOGGLE_EXPANDED], 0);
 }
 
-static void
-on_body_released (GtkGestureClick *click, int n_press, double x, double y, AlarmCard *self)
-{
-  /* the card itself has no ripple: a tap anywhere else on it opens or closes it */
-  if (!neo_pick_is_tappable (GTK_WIDGET (self), x, y))
-    g_signal_emit (self, signals[TOGGLE_EXPANDED], 0);
-}
-
 /* --- building it */
-
-static GtkWidget *
-body_label (const char *css)
-{
-  GtkWidget *label = gtk_label_new (NULL);
-
-  gtk_label_set_xalign (GTK_LABEL (label), 0);
-  gtk_label_set_ellipsize (GTK_LABEL (label), PANGO_ELLIPSIZE_END);
-  gtk_label_set_single_line_mode (GTK_LABEL (label), TRUE);
-  /* a 14 sp text view centred in its 48 dp row */
-  neo_label_set_font_padding (label, 14);
-  gtk_widget_set_valign (label, GTK_ALIGN_CENTER);
-  gtk_widget_add_css_class (label, "body");
-  if (css)
-    gtk_widget_add_css_class (label, css);
-  return label;
-}
-
-/* a 48 dp row: an icon at 4 dp, its text 16 dp after it, in a pressable with the plain ripple */
-/* the ringtone row opens the ringtone picker for this alarm (AlarmTimeClickHandler.onRingtoneClicked) */
-static void
-on_ringtone (NeoPressable *row, AlarmCard *self)
-{
-  g_signal_emit (self, signals[PICK_RINGTONE], 0);
-}
-
-static GtkWidget *
-icon_row (const char *icon_name, GtkWidget **icon, GtkWidget **text)
-{
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, ICON_GAP);
-  GtkWidget *row;
-
-  gtk_widget_set_margin_start (box, TEXT_PAD);
-  gtk_widget_set_margin_end (box, TEXT_PAD);
-  *icon = gtk_image_new_from_icon_name (icon_name);
-  gtk_image_set_pixel_size (GTK_IMAGE (*icon), 24);
-  *text = body_label (NULL);
-  gtk_widget_set_hexpand (*text, TRUE);
-  gtk_box_append (GTK_BOX (box), *icon);
-  gtk_box_append (GTK_BOX (box), *text);
-  row = neo_pressable_new (box);
-  neo_pressable_set_ripple (NEO_PRESSABLE (row), NEO_RIPPLE_BOUNDED, 0);
-  return row;
-}
 
 static void
 alarm_card_dispose (GObject *object)
 {
   AlarmCard *self = ALARM_CARD (object);
-  GtkWidget *child;
 
   g_clear_pointer (&self->change, neo_anim_free);
   g_clear_pointer (&self->appear, neo_anim_free);
-  while ((child = gtk_widget_get_first_child (GTK_WIDGET (self))))
-    gtk_widget_unparent (child);
+  g_clear_pointer (&self->rows, gtk_widget_unparent);
   g_clear_pointer (&self->alarm, clock_alarm_free);
   if (self->settings)
     g_signal_handlers_disconnect_by_data (self->settings, self);
@@ -821,7 +531,7 @@ alarm_card_class_init (AlarmCardClass *klass)
   object_class->dispose = alarm_card_dispose;
   widget_class->measure = alarm_card_measure;
   widget_class->size_allocate = alarm_card_size_allocate;
-  widget_class->snapshot = alarm_card_snapshot;
+  widget_class->get_request_mode = alarm_card_get_request_mode;
   gtk_widget_class_set_css_name (widget_class, "alarm-card");
 
   signals[TOGGLE_EXPANDED] = g_signal_new ("toggle-expanded", G_TYPE_FROM_CLASS (klass), G_SIGNAL_RUN_LAST, 0,
@@ -837,81 +547,60 @@ alarm_card_class_init (AlarmCardClass *klass)
 static void
 alarm_card_init (AlarmCard *self)
 {
-  GtkWidget *widget = GTK_WIDGET (self);
-  GtkWidget *icon, *text;
-  GtkGesture *click;
+  GtkWidget *days = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
 
-  self->elapsed = -1;
   self->presence = 1;
-  self->change = neo_anim_new (widget, on_change, self);
-  self->appear = neo_anim_new (widget, on_appear, self);
+  self->change = neo_anim_new (GTK_WIDGET (self), on_change, self);
+  self->appear = neo_anim_new (GTK_WIDGET (self), on_appear, self);
+  self->rows = neo_group_new (NULL, NULL);
+  gtk_widget_set_parent (self->rows, GTK_WIDGET (self));
 
-  /* the label row: ic_label and the label (or the "Add label" hint) */
-  self->label_row = icon_row ("clock-label-symbolic", &self->label_icon, &self->label_text);
-  gtk_widget_add_css_class (self->label_icon, "label-icon");
-  g_signal_connect (self->label_row, "clicked", G_CALLBACK (on_label), self);
-  gtk_widget_set_parent (self->label_row, widget);
-
-  /* the time: display_time, a plain ripple over it */
+  /* the label over the time over the days it rings, then whether the card opens and whether the alarm is on. The time
+   * has a tap of its own; a tap anywhere else opens or closes the card */
+  self->head = neo_row_new (self->rows, NULL, NULL, NULL, NULL);
+  neo_row_on_activate (self->head, on_head, self);
+  self->label = neo_row_get_title (self->head);
+  gtk_label_set_lines (GTK_LABEL (self->label), 1);
   self->time_text = gtk_label_new (NULL);
   gtk_widget_add_css_class (self->time_text, "alarm-time");
-  neo_label_set_font_padding (self->time_text, TIME_SIZE);
   self->time = neo_pressable_new (self->time_text);
-  neo_pressable_set_ripple (NEO_PRESSABLE (self->time), NEO_RIPPLE_BOUNDED, 0);
+  neo_pressable_set_ripple (NEO_PRESSABLE (self->time), NEO_RIPPLE_BOUNDED, 12);
+  gtk_widget_set_halign (self->time, GTK_ALIGN_START);
   g_signal_connect (self->time, "clicked", G_CALLBACK (on_time), self);
-  gtk_widget_set_parent (self->time, widget);
-
-  self->caret_icon = g_object_new (ALARM_TYPE_CARET, NULL);
-  self->caret = neo_pressable_new (self->caret_icon);
-  neo_pressable_set_ripple (NEO_PRESSABLE (self->caret), NEO_RIPPLE_CIRCLE, 20);
-  g_signal_connect (self->caret, "clicked", G_CALLBACK (on_caret), self);
-  gtk_widget_set_parent (self->caret, widget);
-
-  self->repeat = body_label (NULL);
-  gtk_widget_set_margin_start (self->repeat, TEXT_PAD);
-  gtk_widget_set_margin_end (self->repeat, TEXT_PAD);
-  gtk_widget_set_parent (self->repeat, widget);
-
-  self->toggle = neo_switch_new ();
+  gtk_box_insert_child_after (GTK_BOX (gtk_widget_get_parent (self->label)), self->time, self->label);
+  self->caret = gtk_image_new_from_icon_name ("pan-down-symbolic");
+  gtk_widget_add_css_class (self->caret, "neo-row-sub");
+  neo_row_add_suffix (self->head, self->caret);
+  self->toggle = gtk_switch_new ();
   g_signal_connect (self->toggle, "notify::active", G_CALLBACK (on_switch), self);
-  gtk_widget_set_parent (self->toggle, widget);
+  neo_row_add_suffix (self->head, self->toggle);
 
-  self->dismiss = neo_text_button_new (NULL);
-  gtk_widget_add_css_class (self->dismiss, "alarm-text-button");
-  g_signal_connect (self->dismiss, "clicked", G_CALLBACK (on_dismiss), self);
-  gtk_widget_set_parent (self->dismiss, widget);
+  self->dismiss = neo_row_new (self->rows, "clock-alarm-off-symbolic", "orange", _("Dismiss"), NULL);
+  neo_row_on_activate (self->dismiss, on_dismiss, self);
 
+  self->days_row = gtk_list_box_row_new ();
+  gtk_list_box_row_set_activatable (GTK_LIST_BOX_ROW (self->days_row), FALSE);
+  gtk_widget_add_css_class (self->days_row, "alarm-days");
   for (int i = 0; i < 7; i++)
     {
-      self->days[i] = alarm_day_new (i);
+      self->days[i] = g_object_new (ALARM_TYPE_DAY, NULL);
       g_signal_connect (self->days[i], "toggled", G_CALLBACK (on_day), self);
-      gtk_widget_set_parent (self->days[i], widget);
+      gtk_box_append (GTK_BOX (days), self->days[i]);
     }
+  gtk_list_box_row_set_child (GTK_LIST_BOX_ROW (self->days_row), days);
+  gtk_list_box_append (GTK_LIST_BOX (self->rows), self->days_row);
 
-  self->ringtone = icon_row ("clock-ringtone-symbolic", &self->ringtone_icon, &self->ringtone_text);
-  gtk_widget_add_css_class (self->ringtone, "ringtone");
-  g_signal_connect (self->ringtone, "clicked", G_CALLBACK (on_ringtone), self);
-  gtk_widget_set_parent (self->ringtone, widget);
-
-  /* Vibrate: ic_vibrate, the word, and the round check at the end (a CheckBox with drawableEnd) */
-  self->vibrate = icon_row ("clock-vibrate-symbolic", &icon, &text);
-  gtk_label_set_text (GTK_LABEL (text), _("Vibrate"));
-  gtk_widget_add_css_class (text, "vibrate-text");
-  self->vibrate_check = gtk_image_new ();
-  gtk_image_set_pixel_size (GTK_IMAGE (self->vibrate_check), 24);
-  gtk_widget_add_css_class (self->vibrate_check, "vibrate-check");
-  gtk_box_append (GTK_BOX (gtk_widget_get_parent (text)), self->vibrate_check);
-  g_signal_connect (self->vibrate, "clicked", G_CALLBACK (on_vibrate), self);
-  gtk_widget_set_parent (self->vibrate, widget);
-
-  self->delete = neo_text_button_new (_("Delete"));
-  gtk_widget_add_css_class (self->delete, "alarm-text-button");
-  g_signal_connect (self->delete, "clicked", G_CALLBACK (on_delete), self);
-  gtk_widget_set_parent (self->delete, widget);
-
-  click = gtk_gesture_click_new ();
-  g_signal_connect (click, "released", G_CALLBACK (on_body_released), self);
-  gtk_widget_add_controller (widget, GTK_EVENT_CONTROLLER (click));
+  self->label_row = neo_row_new (self->rows, "clock-label-symbolic", "blue", _("Label"), NULL);
+  neo_row_on_activate (self->label_row, on_label, self);
+  self->ringtone = neo_row_new (self->rows, "clock-ringtone-symbolic", "purple", _("Alarm sound"), NULL);
+  neo_row_on_activate (self->ringtone, on_ringtone, self);
+  self->vibrate = neo_row_new (self->rows, "clock-vibrate-symbolic", "green", _("Vibrate"), NULL);
+  self->vibrate_switch = gtk_switch_new ();
+  g_signal_connect (self->vibrate_switch, "notify::active", G_CALLBACK (on_vibrate), self);
+  neo_row_add_suffix (self->vibrate, self->vibrate_switch);
+  neo_row_on_activate (self->vibrate, on_vibrate_row, self->vibrate_switch);
+  self->delete = neo_row_new (self->rows, "clock-delete-symbolic", "red", _("Delete"), NULL);
+  neo_row_on_activate (self->delete, on_delete, self);
 }
 
 static ClockAlarm *

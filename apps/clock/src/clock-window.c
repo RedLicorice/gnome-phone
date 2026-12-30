@@ -1,5 +1,4 @@
-/* The Clock's window: see clock-window.h. Measured on still:clock-alarm: the app bar y 116…308 px, the title
- * 72…252 × 168…256, the FAB 408…672 × 1728…1992, the navigation bar y 2040…2280. */
+/* The Clock's window: see clock-window.h. */
 #include "clock-window.h"
 #include "alarm-page.h"
 #include "city-picker.h"
@@ -15,20 +14,11 @@
 #include <glib/gi18n.h>
 #include <neo.h>
 
-#define FAB_ROW       120       /* the FAB container: 88 dp and a 16 dp margin over and under it */
-#define SIDE_BUTTON   56        /* the left and right buttons: default-size FABs */
-#define LEFT_BIAS     0.6       /* where each sits in the space beside the FAB (L/desk_clock.xml) */
-#define RIGHT_BIAS    0.4
-#define SCALE_MS      200       /* SHORT: the buttons' scale animations */
+#define SIDE_MARGIN   14        /* the side buttons' row: as the cards, from the window's start ... */
+#define FOOT_MARGIN   20        /* ... and its 48 px centred on the 56 px main button, 16 px up */
+#define SCALE_MS      200       /* the main button coming and going */
 
 typedef enum { TAB_ALARM, TAB_CLOCK, TAB_TIMER, TAB_STOPWATCH, N_TABS } Tab;
-
-typedef struct
-{
-  GtkWidget *widget;
-  NeoAnim *scale;
-  gboolean grow_back;           /* this shrink is the first half of a shrink-and-expand */
-} Button;
 
 typedef struct
 {
@@ -39,7 +29,11 @@ typedef struct
   NeoSnackbar *snackbar;
   GtkWidget *pages[N_TABS];
   Tab tab;
-  Button buttons[CLOCK_N_BUTTONS];
+  GtkWidget *buttons[CLOCK_N_BUTTONS];          /* the main button, and the side ones in words */
+  GtkWidget *sides;                             /* the row the side ones are in */
+  NeoAnim *scale;                               /* the main button's */
+  int main_margin;                              /* the main button's own margin under it */
+  gboolean grow_back;                           /* this shrink is the first half of a shrink-and-expand */
 } Shell;
 
 /* bottom_navigation_menu.xml */
@@ -53,88 +47,74 @@ static const struct
   [TAB_STOPWATCH] = { N_("Stopwatch"), "clock-tab-stopwatch-symbolic" },
 };
 
-/* --- the row of buttons (DeskClock's FabContainer) */
+/* --- the buttons */
 
-/* the selected tab's buttons as they are now, on the row (onUpdateFab, onUpdateFabButtons) */
+/* the selected tab's buttons as they are now */
 static void
-apply (Shell *shell, gboolean fab, gboolean sides)
+apply (Shell *shell, gboolean main_button, gboolean sides)
 {
   ClockButton buttons[CLOCK_N_BUTTONS];
 
   clock_tab_get_buttons (CLOCK_TAB (shell->pages[shell->tab]), buttons);
   for (int i = 0; i < CLOCK_N_BUTTONS; i++)
     {
-      GtkWidget *widget = shell->buttons[i].widget;
+      GtkWidget *widget = shell->buttons[i];
 
-      if (i == CLOCK_FAB ? !fab : !sides)
+      if (i == CLOCK_FAB ? !main_button : !sides)
         continue;
-      gtk_widget_set_visible (widget, buttons[i].icon != NULL);
-      if (!buttons[i].icon)
+      gtk_widget_set_visible (widget, buttons[i].description != NULL);
+      if (!buttons[i].description)
         continue;
-      neo_fab_set_icon (NEO_PRESSABLE (widget), buttons[i].icon);
+      if (i == CLOCK_FAB)
+        neo_fab_set_icon (NEO_PRESSABLE (widget), buttons[i].icon);
+      else
+        gtk_label_set_text (GTK_LABEL (neo_pressable_get_child (NEO_PRESSABLE (widget))), buttons[i].description);
       gtk_accessible_update_property (GTK_ACCESSIBLE (widget), GTK_ACCESSIBLE_PROPERTY_LABEL,
                                       buttons[i].description, -1);
     }
 }
 
 static void
-on_scale (NeoAnim *anim, double value, gpointer data)
+scale (Shell *shell, double to, gboolean grow_back)
 {
-  Shell *shell = data;
-  Button *button = NULL;
-
-  for (int i = 0; i < CLOCK_N_BUTTONS; i++)
-    if (shell->buttons[i].scale == anim)
-      button = &shell->buttons[i];
-  neo_pressable_set_scale (NEO_PRESSABLE (button->widget), value);
-  if (neo_anim_is_running (anim) || value > 0)
-    return;
-
-  /* shrunk to nothing: its new state goes on now, at the end of the shrink (hideFabAnimation's and
-   * leftHideAnimation's listeners), and it grows back if this was the first half */
-  if (button == &shell->buttons[CLOCK_FAB])
-    apply (shell, TRUE, FALSE);
-  else if (button == &shell->buttons[CLOCK_LEFT])
-    apply (shell, FALSE, TRUE);
-  if (button->grow_back)
-    {
-      button->grow_back = FALSE;
-      neo_anim_start (anim, 0, 1, SCALE_MS, 0, SPONGY_ACCELERATE_DECELERATE);
-    }
-}
-
-static void
-scale (Button *button, double to, gboolean grow_back)
-{
-  button->grow_back = grow_back;
-  neo_anim_start (button->scale, neo_pressable_get_scale (NEO_PRESSABLE (button->widget)), to, SCALE_MS, 0,
+  shell->grow_back = grow_back;
+  neo_anim_start (shell->scale, neo_pressable_get_scale (NEO_PRESSABLE (shell->buttons[CLOCK_FAB])), to, SCALE_MS, 0,
                   SPONGY_ACCELERATE_DECELERATE);
 }
 
-/* FabContainer.updateFab */
+static void
+on_scale (NeoAnim *anim, double value, gpointer data)
+{
+  Shell *shell = data;
+
+  neo_pressable_set_scale (NEO_PRESSABLE (shell->buttons[CLOCK_FAB]), value);
+  if (neo_anim_is_running (anim) || value > 0)
+    return;
+  /* shrunk to nothing: its new state goes on now, and it grows back if this was the first half */
+  apply (shell, TRUE, FALSE);
+  if (shell->grow_back)
+    scale (shell, 1, FALSE);
+}
+
 static void
 update_buttons (Shell *shell, ClockUpdate how)
 {
-  Button *fab = &shell->buttons[CLOCK_FAB], *left = &shell->buttons[CLOCK_LEFT];
-  Button *right = &shell->buttons[CLOCK_RIGHT];
-
   if (how & CLOCK_FAB_IMMEDIATE)
     apply (shell, TRUE, FALSE);
   if (how & CLOCK_BUTTONS_IMMEDIATE)
     apply (shell, FALSE, TRUE);
   if (how & CLOCK_FAB_SHRINK_AND_EXPAND)
-    scale (fab, 0, TRUE);
-  if (how & CLOCK_BUTTONS_SHRINK_AND_EXPAND)
-    {
-      scale (left, 0, TRUE);
-      scale (right, 0, TRUE);
-    }
+    scale (shell, 0, TRUE);
   if (how & CLOCK_ALL_SHRINK)
-    for (int i = 0; i < CLOCK_N_BUTTONS; i++)
-      scale (&shell->buttons[i], 0, FALSE);
+    {
+      gtk_widget_set_visible (shell->sides, FALSE);
+      scale (shell, 0, FALSE);
+    }
   if (how & CLOCK_ALL_EXPAND)
-    for (int i = 0; i < CLOCK_N_BUTTONS; i++)
-      scale (&shell->buttons[i], 1, FALSE);
+    {
+      gtk_widget_set_visible (shell->sides, TRUE);
+      scale (shell, 1, FALSE);
+    }
 }
 
 static void
@@ -148,7 +128,7 @@ static void
 on_button (NeoPressable *widget, Shell *shell)
 {
   for (int i = 0; i < CLOCK_N_BUTTONS; i++)
-    if (shell->buttons[i].widget == GTK_WIDGET (widget))
+    if (shell->buttons[i] == GTK_WIDGET (widget))
       clock_tab_clicked (CLOCK_TAB (shell->pages[shell->tab]), i);
 }
 
@@ -165,10 +145,9 @@ select_tab (Shell *shell, Tab tab)
   gtk_stack_set_visible_child (GTK_STACK (shell->stack), shell->pages[tab]);
   gtk_label_set_text (GTK_LABEL (shell->title), _(tabs[tab].name));
 
-  /* (the navigation listener and TabChangeWatcher) A FAB coming or going takes all three buttons with it, scaling
-   * over 200 ms; going, the new tab's buttons go on once they have shrunk. Otherwise the icons change at once. */
+  /* the main button coming or going scales; otherwise its icon changes at once */
   if (had && !has)
-    update_buttons (shell, CLOCK_ALL_SHRINK);
+    update_buttons (shell, CLOCK_BUTTONS_IMMEDIATE | CLOCK_ALL_SHRINK);
   else
     {
       update_buttons (shell, CLOCK_ALL_IMMEDIATE);
@@ -297,38 +276,14 @@ show_tab (Shell *shell, Tab tab)
 
 /* --- layout */
 
-/* The FAB is centred in a 120 dp row at the bottom of the content, raised by the snackbar while it shows
- * (SnackbarSlidingBehavior); the side buttons are centred on the same line, each placed in the space beside the
- * FAB by its bias. They are placed on their own, not in a full-width box, so that touches between them still reach
- * the list under them. */
-static gboolean
-on_child_position (GtkOverlay *overlay, GtkWidget *child, GdkRectangle *rect, Shell *shell)
-{
-  int width = gtk_widget_get_width (GTK_WIDGET (overlay)), height = gtk_widget_get_height (GTK_WIDGET (overlay));
-  int fab, size, centre_y, fab_x;
-
-  if (child != shell->buttons[CLOCK_FAB].widget && child != shell->buttons[CLOCK_LEFT].widget
-      && child != shell->buttons[CLOCK_RIGHT].widget)
-    return FALSE;
-  gtk_widget_measure (shell->buttons[CLOCK_FAB].widget, GTK_ORIENTATION_HORIZONTAL, -1, NULL, &fab, NULL, NULL);
-  gtk_widget_measure (child, GTK_ORIENTATION_HORIZONTAL, -1, NULL, &size, NULL, NULL);
-  centre_y = height - FAB_ROW / 2 - (int) neo_snackbar_get_lift (shell->snackbar);
-  fab_x = (width - fab) / 2;
-  if (child == shell->buttons[CLOCK_FAB].widget)
-    rect->x = fab_x;
-  else if (child == shell->buttons[CLOCK_LEFT].widget)
-    rect->x = (int) round (LEFT_BIAS * (fab_x - size));
-  else
-    rect->x = (int) round (fab_x + fab + RIGHT_BIAS * (width - fab_x - fab - size));
-  rect->y = centre_y - size / 2;
-  rect->width = rect->height = size;
-  return TRUE;
-}
-
+/* a message at the foot raises the buttons by what it covers */
 static void
 on_lift (NeoSnackbar *snackbar, GParamSpec *pspec, Shell *shell)
 {
-  gtk_widget_queue_allocate (shell->content);
+  int lift = (int) neo_snackbar_get_lift (snackbar);
+
+  gtk_widget_set_margin_bottom (shell->buttons[CLOCK_FAB], shell->main_margin + lift);
+  gtk_widget_set_margin_bottom (shell->sides, FOOT_MARGIN + lift);
 }
 
 /* --- in front */
@@ -352,8 +307,7 @@ shell_free (gpointer data)
 {
   Shell *shell = data;
 
-  for (int i = 0; i < CLOCK_N_BUTTONS; i++)
-    neo_anim_free (shell->buttons[i].scale);
+  neo_anim_free (shell->scale);
   g_object_unref (shell->settings);
   g_free (shell);
 }
@@ -364,9 +318,8 @@ clock_window_new (GtkApplication *app, GSettings *settings)
   Shell *shell = g_new0 (Shell, 1);
   GtkWidget *window = neo_window_new (app);
   GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *bar = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *gear = gtk_image_new_from_icon_name ("clock-settings-symbolic");
-  GtkWidget *settings_button;
+  GtkWidget *bar = neo_header_new (NULL, TRUE);
+  GtkWidget *settings_button = neo_icon_button_new ("clock-settings-symbolic");
   GtkEventController *key, *shortcuts;
 
   shell->window = window;
@@ -374,22 +327,8 @@ clock_window_new (GtkApplication *app, GSettings *settings)
   g_object_set_data_full (G_OBJECT (window), "clock-shell", shell, shell_free);
   gtk_window_set_title (GTK_WINDOW (window), _("Clock"));
 
-  /* the app bar: the tab's name 24 dp in, no lift, no shadow */
-  gtk_widget_add_css_class (bar, "neo-app-bar");
-  shell->title = gtk_label_new (NULL);
-  gtk_widget_add_css_class (shell->title, "neo-app-bar-title");
-  gtk_widget_set_hexpand (shell->title, TRUE);
-  gtk_widget_set_valign (shell->title, GTK_ALIGN_CENTER);
-  gtk_label_set_xalign (GTK_LABEL (shell->title), 0);
-  neo_label_set_font_padding (shell->title, 22);
-  gtk_box_append (GTK_BOX (bar), shell->title);
-  /* the Settings action, a white gear in a 48 dp button flush with the end (still:clock-main: 936…1080 px) */
-  gtk_image_set_pixel_size (GTK_IMAGE (gear), 24);
-  settings_button = neo_pressable_new (gear);
-  gtk_widget_set_size_request (settings_button, 48, 48);
-  gtk_widget_set_valign (settings_button, GTK_ALIGN_CENTER);
-  neo_pressable_set_ripple (NEO_PRESSABLE (settings_button), NEO_RIPPLE_CIRCLE, 20);
-  gtk_widget_add_css_class (settings_button, "clock-settings-button");
+  /* the bar: the tab's name, and Settings */
+  shell->title = neo_header_get_title (bar);
   gtk_accessible_update_property (GTK_ACCESSIBLE (settings_button), GTK_ACCESSIBLE_PROPERTY_LABEL, _("Settings"),
                                   -1);
   g_signal_connect (settings_button, "clicked", G_CALLBACK (on_settings_button), shell);
@@ -417,19 +356,26 @@ clock_window_new (GtkApplication *app, GSettings *settings)
   gtk_widget_set_vexpand (shell->content, TRUE);
   gtk_overlay_set_child (GTK_OVERLAY (shell->content), shell->stack);
 
-  /* the FAB (88 dp, primary) and the side buttons (56 dp, secondary); hidden until a tab sets them */
+  /* the main button, and the side ones in words at the start of its row; hidden until a tab sets them */
+  shell->sides = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
+  gtk_widget_set_halign (shell->sides, GTK_ALIGN_START);
+  gtk_widget_set_valign (shell->sides, GTK_ALIGN_END);
+  gtk_widget_set_margin_start (shell->sides, SIDE_MARGIN);
+  gtk_widget_set_margin_end (shell->sides, NEO_MAIN_BUTTON_SPACE);
+  gtk_widget_set_margin_bottom (shell->sides, FOOT_MARGIN);
   for (int i = 0; i < CLOCK_N_BUTTONS; i++)
     {
-      Button *button = &shell->buttons[i];
-
-      button->widget = neo_fab_new ("clock-add-symbolic", i == CLOCK_FAB);
-      gtk_widget_set_visible (button->widget, FALSE);
-      g_signal_connect (button->widget, "clicked", G_CALLBACK (on_button), shell);
-      button->scale = neo_anim_new (button->widget, on_scale, shell);
-      gtk_overlay_add_overlay (GTK_OVERLAY (shell->content), button->widget);
+      shell->buttons[i] = i == CLOCK_FAB ? neo_main_button_new ("clock-add-symbolic", "") : neo_button_new ("", FALSE);
+      gtk_widget_set_visible (shell->buttons[i], FALSE);
+      g_signal_connect (shell->buttons[i], "clicked", G_CALLBACK (on_button), shell);
+      if (i != CLOCK_FAB)
+        gtk_box_append (GTK_BOX (shell->sides), shell->buttons[i]);
     }
+  shell->main_margin = gtk_widget_get_margin_bottom (shell->buttons[CLOCK_FAB]);
+  shell->scale = neo_anim_new (shell->buttons[CLOCK_FAB], on_scale, shell);
+  gtk_overlay_add_overlay (GTK_OVERLAY (shell->content), shell->sides);
+  gtk_overlay_add_overlay (GTK_OVERLAY (shell->content), shell->buttons[CLOCK_FAB]);
   gtk_overlay_add_overlay (GTK_OVERLAY (shell->content), GTK_WIDGET (shell->snackbar));
-  g_signal_connect (shell->content, "get-child-position", G_CALLBACK (on_child_position), shell);
   g_signal_connect (shell->snackbar, "notify::lift", G_CALLBACK (on_lift), shell);
   gtk_box_append (GTK_BOX (box), shell->content);
 

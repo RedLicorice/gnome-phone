@@ -23,6 +23,9 @@ typedef struct
 void clock_snapshot_arcs (GtkSnapshot *snapshot, int scale, double cx, double cy, double radius, double width,
                           const ClockArc *arcs, guint n_arcs);
 
+/* the part of a ring nothing has covered yet, quiet on the page and on a card */
+GdkRGBA clock_ring_color (void);
+
 /* Canvas.drawCircle with a filled Paint, as a rounded clip the GPU draws (a filled path is cairo's, every frame) */
 void clock_snapshot_dot (GtkSnapshot *snapshot, double cx, double cy, double radius, const GdkRGBA *color);
 

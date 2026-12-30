@@ -1,10 +1,9 @@
-/* ClockTab: what a tab of the Clock's window gives the row of buttons at the bottom (DeskClock's FabController and
- * FabContainer).
+/* ClockTab: what a tab of the Clock's window puts over the foot of its page.
  *
- * The row belongs to the window and is the same on every tab: the FAB in the middle and a smaller button either
- * side of it. Each tab says what they show and is told when one is pressed. When that changes, the tab asks the
- * window to show it, saying how: at once, or with the FAB or the side buttons shrinking to nothing and growing back
- * with their new icons (the animations are the window's, so every tab moves the same way). */
+ * The buttons belong to the window and are in the same place on every tab: the main button at the bottom end corner and
+ * up to two more, in words, at the start of its row. Each tab says what they are and is told when one is pressed. When
+ * that changes, the tab asks the window to show it: at once, or with the main button shrinking to nothing and growing
+ * back with its new icon. */
 #pragma once
 
 #include <gtk/gtk.h>
@@ -18,21 +17,21 @@ typedef enum {
   CLOCK_N_BUTTONS,
 } ClockButtonPosition;
 
-/* one button of the row: its icon and what it does (read out by a screen reader); a NULL icon hides it */
+/* one button: what it does (a side button's words, and what a screen reader says), and the main button's icon; a NULL
+ * description hides it */
 typedef struct {
   const char *icon;
   const char *description;
 } ClockButton;
 
-/* how the row changes (UpdateFabFlag): the FAB and the side buttons each at once or shrinking and growing back,
- * or all three shrinking away (a page change starts) and growing back (it ended) */
+/* how they change: the main button at once or shrinking and growing back, the side ones at once, or all of them going
+ * (a change of view starts) and coming back (it ended) */
 typedef enum {
   CLOCK_FAB_IMMEDIATE = 1 << 0,
   CLOCK_FAB_SHRINK_AND_EXPAND = 1 << 1,
   CLOCK_BUTTONS_IMMEDIATE = 1 << 2,
-  CLOCK_BUTTONS_SHRINK_AND_EXPAND = 1 << 3,
-  CLOCK_ALL_SHRINK = 1 << 4,
-  CLOCK_ALL_EXPAND = 1 << 5,
+  CLOCK_ALL_SHRINK = 1 << 3,
+  CLOCK_ALL_EXPAND = 1 << 4,
 } ClockUpdate;
 
 #define CLOCK_ALL_IMMEDIATE (CLOCK_FAB_IMMEDIATE | CLOCK_BUTTONS_IMMEDIATE)
@@ -44,7 +43,7 @@ struct _ClockTabInterface
 {
   GTypeInterface parent;
 
-  /* the row as the tab wants it now: buttons[CLOCK_FAB], [CLOCK_LEFT], [CLOCK_RIGHT] (all hidden unless set) */
+  /* the buttons as the tab wants them now: buttons[CLOCK_FAB], [CLOCK_LEFT], [CLOCK_RIGHT] (all hidden unless set) */
   void (*get_buttons) (ClockTab *self, ClockButton *buttons);
   void (*clicked)     (ClockTab *self, ClockButtonPosition button);
   /* whether the tab counts as having a FAB when the tabs change (getFabTargetVisibility); without this, whether

@@ -110,13 +110,17 @@ analog_clock_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
   AnalogClock *self = CLOCK_ANALOG_CLOCK (widget);
   int width = gtk_widget_get_width (widget), height = gtk_widget_get_height (widget);
   double side = MIN (width, height), scale = side / VIEWPORT;
-  GdkRGBA white = neo_color (NEO_WHITE), accent = neo_color (NEO_SECONDARY);
+  GdkRGBA ink, accent = neo_color (NEO_PRIMARY);
   GskRoundedRect ring;
   const float widths[4] = { DIAL_WIDTH, DIAL_WIDTH, DIAL_WIDTH, DIAL_WIDTH };
-  const GdkRGBA colors[4] = { white, white, white, white };
+  GdkRGBA colors[4];
 
   if (side <= 0)
     return;
+  /* the text's colour: the look's ink, and white on the screen saver */
+  gtk_widget_get_color (widget, &ink);
+  for (int i = 0; i < 4; i++)
+    colors[i] = ink;
   gtk_snapshot_save (snapshot);
   /* fitCenter: the largest square, in the middle */
   gtk_snapshot_translate (snapshot, &GRAPHENE_POINT_INIT ((width - side) / 2, (height - side) / 2));
@@ -127,8 +131,8 @@ analog_clock_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
   gtk_snapshot_append_border (snapshot, &ring, widths, colors);
 
   /* the views in FrameLayout order: hour, minute, then second on top */
-  draw_hand (snapshot, &hour_hand, self->hour * 30.0, &white);
-  draw_hand (snapshot, &minute_hand, self->minute * 6.0, &white);
+  draw_hand (snapshot, &hour_hand, self->hour * 30.0, &ink);
+  draw_hand (snapshot, &minute_hand, self->minute * 6.0, &ink);
   if (self->seconds)
     draw_hand (snapshot, &second_hand, self->second * 6.0, &accent);
   gtk_snapshot_restore (snapshot);

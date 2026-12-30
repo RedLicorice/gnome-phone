@@ -1,6 +1,4 @@
-/* StopwatchPage: see stopwatch-page.h. Measured on still:clock-stopwatch: the ring's box 108…972 × 562…1426 px
- * (288 dp between the guidelines, centred over the FAB row), "0" 307…530 × 868…1121, "00" 530…773 × 951…1099; on
- * the reference phone with laps, the ring at the top of the tab and a lap row every 81 px under it. */
+/* StopwatchPage: see stopwatch-page.h. */
 #include "stopwatch-page.h"
 #include "clock-draw.h"
 #include "clock-tab.h"
@@ -15,11 +13,10 @@
 #define GUIDELINE       0.1     /* the ring between vertical guidelines at 10 % and 90 % of the width */
 #define MAX_CIRCLE      320     /* max_stopwatch_circle_size */
 #define STROKE          12      /* stopwatch_circle_size: the ring's width, and twice the dot's radius */
-#define FAB_ROW         120     /* fab_container_height: the tab's bottom padding, the list's, and its fade */
 #define TIME_SIZE       72      /* stopwatch_time_text, at most: it shrinks to fit (AutoSizingTextView) */
 #define TIME_OUTER      30      /* the time's paddingStart and the hundredths' paddingEnd */
 #define TIME_INNER      3       /* the time's paddingEnd and the hundredths' paddingStart */
-#define ROW_HEIGHT      27      /* a lap: 4 dp over and under a 14 sp line of 57 px */
+#define LAPS_TOP        18      /* between the ring and the laps */
 #define RUNNING_PERIOD  25      /* REDRAW_PERIOD_RUNNING */
 #define PAUSED_PERIOD   500     /* REDRAW_PERIOD_PAUSED */
 #define TRANSITION_MS   300     /* AutoTransition: each of its steps, one after the other */
@@ -46,7 +43,7 @@ struct _StopwatchPage
   gint64 shown_time;            /* the time last written (mLastTime) */
   int lap_length, total_length; /* how long the laps' columns were written (mLastFormatted...Length) */
   guint rows;
-  gboolean pressed;             /* the ring held down: the time in colorAccent */
+  gboolean pressed;             /* the ring held down: the time in the accent */
   guint inhibit;                /* the screen kept on while it runs */
 
   /* the laps coming and going (TransitionManager.beginDelayedTransition): the ring moving between the middle and
@@ -170,44 +167,32 @@ format_total (StopwatchPage *self, gint64 total, gint64 now_total)
   return format_time (MAX (now_total, total), total, LRM_SPACE);
 }
 
-static GtkWidget *
-lap_label (const char *css_class, int margin_end)
-{
-  GtkWidget *label = gtk_label_new (NULL);
-
-  gtk_widget_add_css_class (label, css_class);
-  neo_label_set_font_padding (label, 14);
-  /* the row's 4 dp paddingTop over the font's own: the baseline 19 dp down the row, where Android draws it */
-  gtk_widget_set_margin_top (label, gtk_widget_get_margin_top (label) + 4);
-  gtk_widget_set_valign (label, GTK_ALIGN_START);
-  gtk_widget_set_margin_end (label, margin_end);
-  return label;
-}
-
-/* lap_view.xml: the number, the lap's own time, the total at its end, centred as a group */
-static GtkWidget *
-lap_row_new (void)
-{
-  GtkWidget *row = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-
-  gtk_widget_set_halign (row, GTK_ALIGN_CENTER);
-  gtk_widget_set_size_request (row, -1, ROW_HEIGHT);
-  gtk_box_append (GTK_BOX (row), lap_label ("lap-number", 16));
-  gtk_box_append (GTK_BOX (row), lap_label ("lap-time", 16));
-  gtk_box_append (GTK_BOX (row), lap_label ("lap-time", 0));
-  return row;
-}
-
+/* the lap's number, its own time, and the total at its end */
 static void
-set_row (GtkWidget *row, const char *number, const char *lap_time, const char *total)
+add_lap_row (StopwatchPage *self)
 {
-  GtkWidget *label = gtk_widget_get_first_child (row);
+  GtkWidget *row = neo_row_new (self->laps, NULL, NULL, NULL, NULL);
+  GtkWidget *lap_time = gtk_label_new (NULL), *total = gtk_label_new (NULL);
+
+  gtk_widget_add_css_class (lap_time, "neo-row-title");
+  gtk_widget_add_css_class (lap_time, "lap-time");
+  gtk_widget_add_css_class (total, "neo-row-sub");
+  gtk_widget_add_css_class (total, "lap-time");
+  neo_row_add_suffix (row, lap_time);
+  neo_row_add_suffix (row, total);
+}
+
+/* the row at `position`; `number` NULL: as it is */
+static void
+set_row (StopwatchPage *self, int position, const char *number, const char *lap_time, const char *total)
+{
+  GtkWidget *row = GTK_WIDGET (gtk_list_box_get_row_at_index (GTK_LIST_BOX (self->laps), position));
+  GtkWidget *total_label = gtk_widget_get_last_child (neo_row_get_box (row));
 
   if (number)
-    gtk_label_set_text (GTK_LABEL (label), number);
-  label = gtk_widget_get_next_sibling (label);
-  gtk_label_set_text (GTK_LABEL (label), lap_time);
-  gtk_label_set_text (GTK_LABEL (gtk_widget_get_next_sibling (label)), total);
+    gtk_label_set_text (GTK_LABEL (neo_row_get_title (row)), number);
+  gtk_label_set_text (GTK_LABEL (gtk_widget_get_prev_sibling (total_label)), lap_time);
+  gtk_label_set_text (GTK_LABEL (total_label), total);
 }
 
 static void refresh_rows (StopwatchPage *self);
@@ -234,7 +219,7 @@ update_current_lap (StopwatchPage *self, gint64 total)
       refresh_rows (self);
       return;
     }
-  set_row (gtk_widget_get_first_child (self->laps), NULL, lap_time, total_text);
+  set_row (self, 0, NULL, lap_time, total_text);
 }
 
 /* onBindViewHolder for every row: "# 7" while there are fewer than ten, "# 07" from ten */
@@ -243,9 +228,8 @@ refresh_rows (StopwatchPage *self)
 {
   const Stopwatch *sw = stopwatch (self);
   gint64 now_total = stopwatch_total (sw, elapsed_now ());
-  GtkWidget *row = gtk_widget_get_first_child (self->laps);
 
-  for (guint position = 0; row; position++, row = gtk_widget_get_next_sibling (row))
+  for (guint position = 0; position < self->rows; position++)
     {
       guint number = position ? sw->laps->len - position + 1 : sw->laps->len + 1;
       gint64 lap_time = position ? stopwatch_lap_time (sw, number) : stopwatch_current_lap_time (sw, now_total);
@@ -254,7 +238,7 @@ refresh_rows (StopwatchPage *self)
       g_autofree char *lap_text = format_lap_time (self, lap_time, now_total);
       g_autofree char *total_text = format_total (self, total, now_total);
 
-      set_row (row, number_text, lap_text, total_text);
+      set_row (self, position, number_text, lap_text, total_text);
     }
 }
 
@@ -264,14 +248,12 @@ build_rows (StopwatchPage *self)
 {
   guint laps = stopwatch (self)->laps->len;
   guint rows = laps ? laps + 1 : 0;
-  GtkWidget *child;
 
   if (rows == self->rows)
     return;
-  while ((child = gtk_widget_get_first_child (self->laps)))
-    gtk_box_remove (GTK_BOX (self->laps), child);
+  gtk_list_box_remove_all (GTK_LIST_BOX (self->laps));
   for (guint i = 0; i < rows; i++)
-    gtk_box_append (GTK_BOX (self->laps), lap_row_new ());
+    add_lap_row (self);
   self->rows = rows;
   self->lap_length = self->total_length = 0;
   refresh_rows (self);
@@ -331,8 +313,8 @@ show_or_hide_laps (StopwatchPage *self, gboolean shown)
 
 /* --- the ring (StopwatchCircleView) */
 
-/* The plain ring in surfaceVariant; with laps, the first lap is the measure: the part of it the running lap has
- * covered in primary, the rest in surfaceVariant, a 2 dp white mark where the last lap ended, and a dot where this
+/* The plain ring; with laps, the first lap is the measure: the part of it the running lap has
+ * covered in the accent, the rest quiet, a 2 dp mark in the text's colour where the last lap ended, and a dot where this
  * one is. */
 static void
 snapshot_ring (StopwatchPage *self, GtkSnapshot *snapshot)
@@ -343,8 +325,8 @@ snapshot_ring (StopwatchPage *self, GtkSnapshot *snapshot)
   double half = floor (self->ring.size.width * scale / 2) / scale;
   double cx = self->ring.origin.x + half, cy = self->ring.origin.y + half;
   double radius = half - STROKE;
-  GdkRGBA circle = neo_color (NEO_SURFACE_CONTAINER_HIGHEST), completed = neo_color (NEO_PRIMARY);
-  GdkRGBA marker = neo_color (NEO_WHITE);
+  GdkRGBA circle = clock_ring_color (), completed = neo_color (NEO_PRIMARY);
+  GdkRGBA marker = neo_color (NEO_ON_SURFACE);
   guint laps = sw->laps->len;
   gint64 total, first, last;
   double done, left;
@@ -562,11 +544,11 @@ stopwatch_page_get_buttons (ClockTab *tab, ClockButton *buttons)
     buttons[CLOCK_FAB] = (ClockButton) { "clock-pause-play-symbolic", _("Start") };
   if (sw->state == STOPWATCH_RESET)
     return;
-  buttons[CLOCK_LEFT] = (ClockButton) { "clock-delete-symbolic", _("Reset") };
+  buttons[CLOCK_LEFT] = (ClockButton) { NULL, _("Reset") };
   if (sw->state == STOPWATCH_PAUSED)
-    buttons[CLOCK_RIGHT] = (ClockButton) { "clock-share-symbolic", _("Share") };
+    buttons[CLOCK_RIGHT] = (ClockButton) { NULL, _("Share") };
   else if (sw->laps->len < STOPWATCH_MAX_LAPS)
-    buttons[CLOCK_RIGHT] = (ClockButton) { "clock-stopwatch-black-symbolic", _("Lap") };
+    buttons[CLOCK_RIGHT] = (ClockButton) { NULL, _("Lap") };
 }
 
 static void
@@ -595,7 +577,7 @@ stopwatch_page_tab_init (ClockTabInterface *iface)
 /* --- GtkWidget */
 
 /* stopwatch_fragment.xml: the ring's box is square, between the guidelines and at most 320 dp. With no laps it is
- * centred over the FAB row (the tab's 120 dp bottom padding); with laps it is at the top and the list fills the
+ * centred over the buttons; with laps it is at the top and the list fills the
  * rest. */
 /* The time and the hundredths in the ring as stopwatch_time.xml's LinearLayout lays them out, in whole device
  * pixels: each text view as wide as its text rounded up, plus its padding; the two side by side, centred, left to
@@ -647,7 +629,7 @@ stopwatch_page_size_allocate (GtkWidget *widget, int width, int height, int base
 
   /* in whole device pixels, as ConstraintLayout places them, where GTK's own allocation would round to whole dp
    * (up to 4 px off): the ring centred over the button row, or at the top with laps */
-  middle = MAX (floor (scale * (height - FAB_ROW - size) / 2 + 0.5) / scale, 0);
+  middle = MAX (floor (scale * (height - NEO_MAIN_BUTTON_SPACE - size) / 2 + 0.5) / scale, 0);
   self->ring = GRAPHENE_RECT_INIT (left + (right - left - size) / 2,
                                    floor (scale * middle * (1 - self->move) + 0.5) / scale, size, size);
   /* a new size changes what fits; the label cannot change in the middle of the layout */
@@ -666,29 +648,11 @@ stopwatch_page_measure (GtkWidget *widget, GtkOrientation orientation, int for_s
   *minimum = *natural = 0;
 }
 
-/* the ring, the time, the laps, and over the laps' last 120 dp a fade into the background (GradientItemDecoration:
- * 0 % to 50 % over the first quarter, to 100 % by nine tenths) */
 static void
 stopwatch_page_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
 {
-  static const guint8 alphas[] = { 0x00, 0x1A, 0x33, 0x4D, 0x66, 0x80, 0x89, 0x93, 0x9D, 0xA7, 0xB1,
-                                   0xBA, 0xC4, 0xCE, 0xD8, 0xE2, 0xEB, 0xF5, 0xFF, 0xFF, 0xFF };
-  StopwatchPage *self = STOPWATCH_PAGE (widget);
-  GskColorStop stops[G_N_ELEMENTS (alphas)];
-  int width = gtk_widget_get_width (widget), height = gtk_widget_get_height (widget);
-
-  snapshot_ring (self, snapshot);
-  gtk_widget_snapshot_child (widget, self->main_text, snapshot);
-  gtk_widget_snapshot_child (widget, self->hundredths, snapshot);
-  if (!gtk_widget_get_child_visible (self->scroller))
-    return;
-  gtk_widget_snapshot_child (widget, self->scroller, snapshot);
-  for (guint i = 0; i < G_N_ELEMENTS (alphas); i++)
-    stops[i] = (GskColorStop) { (float) i / (G_N_ELEMENTS (alphas) - 1),
-                                neo_color_alpha (NEO_SURFACE, alphas[i] / 255.f * self->fade) };
-  gtk_snapshot_append_linear_gradient (snapshot, &GRAPHENE_RECT_INIT (0, height - FAB_ROW, width, FAB_ROW),
-                                       &GRAPHENE_POINT_INIT (0, height - FAB_ROW), &GRAPHENE_POINT_INIT (0, height),
-                                       stops, G_N_ELEMENTS (stops));
+  snapshot_ring (STOPWATCH_PAGE (widget), snapshot);
+  GTK_WIDGET_CLASS (stopwatch_page_parent_class)->snapshot (widget, snapshot);
 }
 
 static void
@@ -768,9 +732,10 @@ stopwatch_page_init (StopwatchPage *self)
   gtk_widget_set_parent (self->main_text, GTK_WIDGET (self));
   gtk_widget_set_parent (self->hundredths, GTK_WIDGET (self));
 
-  /* the laps, with room under the last for the FAB row (paddingBottom, clipToPadding off) */
-  self->laps = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_set_margin_bottom (self->laps, FAB_ROW);
+  /* the laps in a card, with room for the buttons under it */
+  self->laps = neo_group_new (NULL, NULL);
+  gtk_widget_set_margin_top (self->laps, LAPS_TOP);
+  gtk_widget_set_margin_bottom (self->laps, NEO_MAIN_BUTTON_SPACE);
   gtk_widget_set_valign (self->laps, GTK_ALIGN_START);
   self->scroller = spongy_scroll_view_new ();
   spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (self->scroller), self->laps);

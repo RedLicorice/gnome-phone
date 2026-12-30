@@ -103,7 +103,7 @@ msgid "Add alarm"
 msgstr "Aggiungi sveglia"
 
 #: src/alarm-page.c:350
-msgid "No Alarms"
+msgid "No alarms"
 msgstr "Nessuna sveglia"
 
 #: src/city-picker.c:391
@@ -127,25 +127,13 @@ msgstr "Cerca"
 msgid "More options"
 msgstr "Altre opzioni"
 
-#: src/city-picker.c:559
-msgid "Search…"
-msgstr "Cerca…"
-
-#: src/city-picker.c:573
-msgid "Clear query"
-msgstr "Cancella ricerca"
-
 #: src/city-picker.c:584
-msgid "Selected Cities"
+msgid "Selected cities"
 msgstr "Città selezionate"
 
 #: src/clock-bar.c:33
 msgid "Back"
 msgstr "Indietro"
-
-#: src/clock-bar.c:41
-msgid "Navigate up"
-msgstr "Torna su"
 
 #: src/clock-format.c:73
 msgid "Alarm set for less than 1 minute from now."
@@ -199,7 +187,7 @@ msgid "Default (%s)"
 msgstr "Predefinito (%s)"
 
 #: src/clock-format.c:228 src/ringtone-picker.c:401
-msgid "Timer Expired"
+msgid "Timer expired"
 msgstr "Timer scaduto"
 
 #: src/clock-page.c:131
@@ -2195,3 +2183,13 @@ msgstr ""
 #~ msgstr ""
 #~ "Quando viaggi in una zona con un orario diverso, aggiungi un orologio per "
 #~ "casa"
+
+#. Translators: a short weekday, month and day, as strftime writes them: "Sat, Nov 7"
+#: src/clock-format.c
+#, c-format
+msgid "%a, %b %-d"
+msgstr "%a %-d %b"
+
+#: src/city-picker.c
+msgid "Search cities"
+msgstr "Cerca città"

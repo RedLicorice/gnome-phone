@@ -135,64 +135,8 @@ window.neo.cal-window { color: @neo_ink; }
 .cal-pref-category-title { font-weight: 500; }
 .cal-dialog-entry { color: @neo_ink; }
 /* clock/src/clock.css */
-.body { font-weight: 500; color: @neo_ink; }
-.alarm-time { font-weight: 400; color: @neo_ink; }
-.alarm-time.enabled { font-weight: 700; }
-.label-icon { color: @neo_ink; }
-.body.hint { color: alpha(@neo_ink, 0.7); }
-.ringtone image { color: @neo_ink; }
-.body.vibrate-text { color: @neo_ink; }
-.vibrate-check { color: @neo_ink; }
-.neo-text-button.alarm-text-button { font-weight: 500; }
-.no-alarms { color: alpha(@neo_ink, 0.7); }
-.no-alarms label { font-weight: 400; }
-.main-clock { font-weight: 400; color: @neo_ink; }
-.next-alarm { color: @neo_ink; }
-timer-setup { font-weight: 400; color: @neo_ink; }
-.timer-digit { font-weight: 500; color: @neo_ink; }
-.timer-label { font-weight: 500; }
-.timer-label.hint { color: alpha(@neo_ink, 0.7); }
-.timer-close { color: @neo_ink; }
-.timer-time { font-weight: 400; color: @neo_ink; }
-.timer-add { font-weight: 500; }
-.stopwatch-main { font-weight: 400; color: @neo_ink; }
-.stopwatch-hundredths { font-weight: 400; color: @neo_ink; }
-.lap-number { font-weight: 500; }
-.lap-time { font-weight: 500; color: @neo_ink; }
-.clock-popup-menu { background-color: @neo_t_float; }
-.clock-popup-menu-text { font-weight: 400; color: @neo_ink; }
-.primary-label { font-weight: 500; color: @neo_ink; }
-.secondary-label { font-weight: 500; }
-.world-card { background-color: @neo_t_pane; }
-.world-clock-time { color: @neo_ink; }
-.clock-settings-button { color: @neo_ink; }
-.clock-bar { background-color: transparent; }
-.clock-bar-title { font-weight: 500; color: @neo_ink; }
-.clock-bar.cities .clock-bar-icon { color: @neo_ink; }
-.clock-bar.settings .clock-bar-icon { color: @neo_ink; }
-.clock-bar.settings.lifted { background-color: @neo_t_pane; }
-.city-index { font-weight: 700; color: @neo_ink; }
-.city-check { border: 2px solid @neo_silver; }
-.city-header { font-weight: 400; color: @neo_ink; }
-.city-fast-track { background-color: transparent; }
-.city-fast-thumb { background-color: @neo_silver; }
-.city-search { font-weight: 400; color: @neo_ink; }
-.city-search > placeholder { color: @neo_ink; }
-.settings-divider { background-color: @neo_t_stroke; }
-.settings-category { font-weight: 500; }
-.settings-title { font-weight: 400; color: @neo_ink; }
-.settings-summary { font-weight: 400; color: @neo_ink; }
-.settings-volume-icon { color: @neo_ink; }
-.clock-dialog-item { font-weight: 400; color: @neo_ink; }
-.clock-radio { color: @neo_ink; }
-.ringtone-header { font-weight: 400; }
-.ringtone-row.selected { background-color: alpha(@neo_t_pane, 0.08); }
-.ringtone-icon { color: @neo_ink; }
-.ringtone-name { font-weight: 400; color: @neo_ink; }
-.ringtone-more { color: @neo_ink; }
-.ringtone-add { color: @neo_ink; }
-window.neo.clock-screensaver { background-color: #000000; }
-.saver-time { color: @neo_ink; }
+window.neo.clock-screensaver { background: #000000; }
+.saver-time, .saver-line { color: @neo_ink; }
 /* contacts/src/contacts.css */
 .ct-qc-scrim, .ct-drawer-scrim { background-color: alpha(@neo_scrim, 0.6); }
 /* dialer/src/dialer.css */

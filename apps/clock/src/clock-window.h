@@ -1,8 +1,8 @@
 /* The Clock's window (DeskClock's DeskClock activity, L/desk_clock.xml; spec/clock.md §1).
  *
- * Top to bottom: a 64 dp app bar with the tab's name; the tab's page, with the row of buttons over its bottom (the
- * floating action button and one either side, each tab's own: clock-tab.h) and the snackbar under that; the bottom
- * navigation bar with the four tabs. Tabs change at once, with no animation. */
+ * Top to bottom: the bar with the tab's name and Settings; the tab's page, with its buttons over the foot of it (the
+ * main button and up to two in words, each tab's own: clock-tab.h) and the messages under them; the bottom bar with the
+ * four tabs. Tabs change at once, with no animation. */
 #pragma once
 
 #include <gtk/gtk.h>

@@ -64,6 +64,13 @@ clock_alarm_time_text (GDateTime *time, gboolean use_24h)
 }
 
 char *
+clock_date_text (GDateTime *date)
+{
+  /* Translators: a short weekday, month and day, as strftime writes them: "Sat, Nov 7" */
+  return g_date_time_format (date, _("%a, %b %-d"));
+}
+
+char *
 clock_alarm_set_text (gint64 seconds_until)
 {
   g_autofree char *d = NULL, *h = NULL, *m = NULL;
@@ -225,7 +232,7 @@ clock_timer_sound_title (GSettings *settings)
   g_autofree char *sound = g_settings_get_string (settings, "timer-ringtone");
 
   if (!*sound)
-    return g_strdup (_("Timer Expired"));
+    return g_strdup (_("Timer expired"));
   if (g_str_equal (sound, CLOCK_SILENT))
     return g_strdup (_("Silent"));
   return sound_name (sound);

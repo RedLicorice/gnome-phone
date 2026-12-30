@@ -15,6 +15,9 @@ char *clock_time_markup (int hour, int minute, gboolean use_24h, double ampm_rat
 /* "Sat 8:30" / "Sat 8:30 AM" (AlarmUtils.getFormattedTime) */
 char *clock_alarm_time_text (GDateTime *time, gboolean use_24h);
 
+/* "Sat, Nov 7": the date under a clock */
+char *clock_date_text (GDateTime *date);
+
 /* the "Alarm set for 23 hours and 59 minutes from now." snackbar (AlarmUtils.formatElapsedTimeUntilAlarm) */
 char *clock_alarm_set_text (gint64 seconds_until);
 

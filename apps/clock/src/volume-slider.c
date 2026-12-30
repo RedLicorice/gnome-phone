@@ -1,19 +1,12 @@
-/* VolumeSlider: see volume-slider.h. Measured on still:clock-settings-3 (value 5 of 0…6): the slider view
- * 216…996 px, its track 258…953 × 1136…1183, the handle 816…827 × 1094…1225, the dots at x 281.5 + 108·n. Drawn with
- * colour nodes under rounded clips. */
+/* VolumeSlider: see volume-slider.h. */
 #include "volume-slider.h"
+#include "clock-draw.h"
 
 #include <math.h>
 #include <neo.h>
 
-#define INSET       14          /* the track's ends, in from the view's (42 and 43 px) */
-#define TRACK       16          /* its height; the outer ends fully round */
-#define INNER       2           /* the corners beside the handle */
-#define HANDLE_W    4
-#define HANDLE_H    44
-#define GAP         4           /* between the handle and the track, either side */
-#define DOT         4           /* a stop indicator's diameter */
-#define MAX_DOTS    20          /* more steps than this: no dots between the ends */
+#define TRACK       6           /* the track's height */
+#define KNOB        24          /* the knob's diameter */
 
 struct _VolumeSlider
 {
@@ -27,26 +20,23 @@ G_DEFINE_FINAL_TYPE (VolumeSlider, volume_slider, GTK_TYPE_WIDGET)
 enum { CHANGED, RELEASED, N_SIGNALS };
 static guint signals[N_SIGNALS];
 
-/* where step @value sits: the first and last are half the track's height in from its ends */
+/* where the knob stands at step @value: inside the track's ends */
 static double
 step_x (VolumeSlider *self, double value)
 {
-  double start = INSET + TRACK / 2.0, end = gtk_widget_get_width (GTK_WIDGET (self)) - INSET - TRACK / 2.0;
+  double start = KNOB / 2.0, end = gtk_widget_get_width (GTK_WIDGET (self)) - KNOB / 2.0;
 
   return start + (self->max ? value / self->max : 0) * (end - start);
 }
 
 static void
-append_rounded (GtkSnapshot *snapshot, const graphene_rect_t *rect, double left, double right, const GdkRGBA *color)
+append_bar (GtkSnapshot *snapshot, const graphene_rect_t *bar, const GdkRGBA *color)
 {
   GskRoundedRect shape;
-  graphene_size_t l = GRAPHENE_SIZE_INIT (left, left), r = GRAPHENE_SIZE_INIT (right, right);
 
-  if (rect->size.width <= 0)
-    return;
-  gsk_rounded_rect_init (&shape, rect, &l, &r, &r, &l);
+  gsk_rounded_rect_init_from_rect (&shape, bar, bar->size.height / 2);
   gtk_snapshot_push_rounded_clip (snapshot, &shape);
-  gtk_snapshot_append_color (snapshot, color, rect);
+  gtk_snapshot_append_color (snapshot, color, bar);
   gtk_snapshot_pop (snapshot);
 }
 
@@ -54,37 +44,21 @@ static void
 volume_slider_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
 {
   VolumeSlider *self = CLOCK_VOLUME_SLIDER (widget);
-  int width = gtk_widget_get_width (widget), height = gtk_widget_get_height (widget);
-  double cy = height / 2.0, x = step_x (self, self->value), start = INSET, end = width - INSET;
-  double active_end = x - HANDLE_W / 2.0 - GAP, inactive_start = x + HANDLE_W / 2.0 + GAP;
-  GdkRGBA active = neo_color (NEO_PRIMARY), inactive = neo_color (NEO_SECONDARY_CONTAINER);
-  GdkRGBA on_active = neo_color (NEO_ON_PRIMARY), on_inactive = neo_color (NEO_ON_SECONDARY_CONTAINER);
+  double width = gtk_widget_get_width (widget), cy = gtk_widget_get_height (widget) / 2.0;
+  double x = step_x (self, self->value);
+  GdkRGBA rest = clock_ring_color (), on = neo_color (NEO_PRIMARY);
 
-  append_rounded (snapshot, &GRAPHENE_RECT_INIT (start, cy - TRACK / 2.0, active_end - start, TRACK), TRACK / 2.0,
-                  INNER, &active);
-  append_rounded (snapshot, &GRAPHENE_RECT_INIT (inactive_start, cy - TRACK / 2.0, end - inactive_start, TRACK),
-                  INNER, TRACK / 2.0, &inactive);
-  /* a dot at every step but the one under the handle, in the colour that reads on its part of the track; a slider
-   * of many steps (the screen saver's brightness, 0 … 100) is a continuous one, with a dot at its end only */
-  for (int i = 0; i <= self->max; i++)
-    {
-      double dx = step_x (self, i);
-
-      if (i == self->value || (self->max > MAX_DOTS && i < self->max))
-        continue;
-      append_rounded (snapshot, &GRAPHENE_RECT_INIT (dx - DOT / 2.0, cy - DOT / 2.0, DOT, DOT), DOT / 2.0, DOT / 2.0,
-                      i < self->value ? &on_active : &on_inactive);
-    }
-  append_rounded (snapshot, &GRAPHENE_RECT_INIT (x - HANDLE_W / 2.0, cy - HANDLE_H / 2.0, HANDLE_W, HANDLE_H),
-                  HANDLE_W / 2.0, HANDLE_W / 2.0, &active);
+  append_bar (snapshot, &GRAPHENE_RECT_INIT (0, cy - TRACK / 2.0, width, TRACK), &rest);
+  append_bar (snapshot, &GRAPHENE_RECT_INIT (0, cy - TRACK / 2.0, x, TRACK), &on);
+  clock_snapshot_dot (snapshot, x, cy, KNOB / 2.0, &on);
 }
 
 static void
 volume_slider_measure (GtkWidget *widget, GtkOrientation orientation, int for_size, int *min, int *nat,
                        int *min_baseline, int *nat_baseline)
 {
-  /* 48 dp tall (the Slider's minHeight); as wide as it is given */
-  *min = orientation == GTK_ORIENTATION_VERTICAL ? 48 : 2 * INSET + TRACK;
+  /* a finger's height; as wide as it is given */
+  *min = orientation == GTK_ORIENTATION_VERTICAL ? 48 : 2 * KNOB;
   *nat = *min;
 }
 

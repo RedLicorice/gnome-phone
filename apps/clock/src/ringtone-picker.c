@@ -1,27 +1,21 @@
-/* RingtonePicker: see ringtone-picker.h. No still shows it: the sizes are DeskClock's layouts (L/ringtone_item_*.xml),
- * the bar is Settings' (still:clock-settings). */
+/* RingtonePicker: see ringtone-picker.h. */
 #include "ringtone-picker.h"
 #include "alarms-client.h"
-#include "clock-bar.h"
 #include "clock-format.h"
-#include "clock-popup-menu.h"
 
 #include <glib/gi18n.h>
 #include <neo.h>
-#include <spongy-gtk.h>
 
 /* the choices, as this page names them; saving turns them into the setting's or the alarm's own way of saying so */
 #define DEFAULT "@default"
 #define SILENT  "@silent"
-
-#define DIMMED  0.63            /* a sound not selected: its icon and name (RingtoneViewHolder) */
 
 struct _RingtonePicker
 {
   GtkWidget parent;
   GSettings *settings;
   guint alarm_id;               /* 0: the timer sound */
-  GtkWidget *box, *bar, *list;
+  GtkWidget *page, *own, *device;       /* the cards of "Your sounds" and "Device sounds" */
   char *selected;               /* DEFAULT, SILENT or a URI */
   gboolean playing;
   GtkFileDialog *chooser;
@@ -112,21 +106,10 @@ system_sounds (void)
   return uris;
 }
 
-/* ringtone_item_header: 15 sp in colorAccent, 16 dp over and under, 15 dp in */
 static void
-add_header (RingtonePicker *self, const char *text)
+on_sound (GtkWidget *row, gpointer data)
 {
-  GtkWidget *label = gtk_label_new (text);
-
-  gtk_label_set_xalign (GTK_LABEL (label), 0);
-  gtk_widget_add_css_class (label, "ringtone-header");
-  neo_label_set_font_padding (label, 15);
-  gtk_box_append (GTK_BOX (self->list), label);
-}
-
-static void
-on_sound (NeoPressable *row, RingtonePicker *self)
-{
+  RingtonePicker *self = data;
   const char *sound = g_object_get_data (G_OBJECT (row), "sound");
 
   /* the selected one: its preview stops, or starts again */
@@ -212,87 +195,36 @@ on_remove (gpointer data)
 static void
 on_overflow (NeoPressable *button, RingtonePicker *self)
 {
-  ClockPopupMenu *menu = clock_popup_menu_new ();
+  NeoMenu *menu = neo_menu_new ();
   Removal *removal = g_new0 (Removal, 1);
 
   removal->picker = self;
   removal->uri = g_strdup (g_object_get_data (G_OBJECT (button), "sound"));
   /* the removal lives as long as the menu */
   g_object_set_data_full (G_OBJECT (menu), "removal", removal, g_free);
-  clock_popup_menu_append (menu, _("Remove"), on_remove, removal);
-  clock_popup_menu_present (menu, GTK_WIDGET (button));
+  neo_menu_append (menu, _("Remove"), on_remove, removal);
+  neo_menu_present (menu, GTK_WIDGET (button), NEO_MENU_END);
 }
 
-/* ringtone_item_sound: 12 dp over and under; the icon 48 dp at 24 dp in, the name (16 sp) 16 dp either side, then
- * the check (selected) and a ⋮ (the user's own sounds) */
+/* a sound: its name, a check on the selected one, and ⋮ on the user's own */
 static void
-add_sound (RingtonePicker *self, const char *sound, const char *name, const char *icon_name, gboolean custom)
+add_sound (RingtonePicker *self, GtkWidget *group, const char *sound, const char *name, const char *icon,
+           const char *color)
 {
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *icon = gtk_image_new_from_icon_name (icon_name);
-  GtkWidget *label = gtk_label_new (name);
-  GtkWidget *check = gtk_image_new_from_icon_name ("clock-selector-checkbox-checked-symbolic");
-  gboolean selected = g_str_equal (sound, self->selected);
-  GtkWidget *row;
+  GtkWidget *row = neo_row_new_choice (group, name, g_str_equal (sound, self->selected));
 
-  /* end_guide_very_thin: the row ends at 98 % of the width */
-  gtk_widget_set_margin_start (box, 24);
-  gtk_widget_set_margin_end (box, 7);
-  gtk_widget_set_margin_top (box, 12);
-  gtk_widget_set_margin_bottom (box, 12);
-  gtk_image_set_pixel_size (GTK_IMAGE (icon), 24);
-  gtk_widget_set_size_request (icon, 48, 48);
-  gtk_widget_add_css_class (icon, "ringtone-icon");
-  gtk_box_append (GTK_BOX (box), icon);
-  gtk_label_set_xalign (GTK_LABEL (label), 0);
-  gtk_label_set_ellipsize (GTK_LABEL (label), PANGO_ELLIPSIZE_END);
-  gtk_label_set_single_line_mode (GTK_LABEL (label), TRUE);
-  gtk_widget_set_hexpand (label, TRUE);
-  gtk_widget_set_margin_start (label, 16);
-  gtk_widget_set_margin_end (label, 16);
-  gtk_widget_add_css_class (label, "ringtone-name");
-  neo_label_set_font_padding (label, 16);
-  gtk_widget_set_valign (label, GTK_ALIGN_CENTER);
-  gtk_box_append (GTK_BOX (box), label);
-  if (!selected)
-    {
-      gtk_widget_set_opacity (icon, DIMMED);
-      gtk_widget_set_opacity (label, DIMMED);
-    }
-  /* the check: shown on the selected row only, in colorAccent */
-  gtk_image_set_pixel_size (GTK_IMAGE (check), 24);
-  gtk_widget_set_size_request (check, 48, 48);
-  gtk_widget_add_css_class (check, "ringtone-check");
-  gtk_widget_set_visible (check, selected);
-  gtk_box_append (GTK_BOX (box), check);
-  if (custom)
-    {
-      GtkWidget *more = gtk_image_new_from_icon_name ("clock-more-symbolic");
-      GtkWidget *button;
-
-      gtk_image_set_pixel_size (GTK_IMAGE (more), 24);
-      button = neo_pressable_new (more);
-      gtk_widget_set_size_request (button, 48, 48);
-      gtk_widget_set_valign (button, GTK_ALIGN_CENTER);
-      neo_pressable_set_ripple (NEO_PRESSABLE (button), NEO_RIPPLE_CIRCLE, 20);
-      gtk_widget_add_css_class (button, "ringtone-more");
-      gtk_accessible_update_property (GTK_ACCESSIBLE (button), GTK_ACCESSIBLE_PROPERTY_LABEL, _("More options"), -1);
-      g_object_set_data_full (G_OBJECT (button), "sound", g_strdup (sound), g_free);
-      g_signal_connect (button, "clicked", G_CALLBACK (on_overflow), self);
-      gtk_box_append (GTK_BOX (box), button);
-    }
-
-  row = neo_pressable_new (box);
-  neo_pressable_set_ripple (NEO_PRESSABLE (row), NEO_RIPPLE_BOUNDED, 0);
-  gtk_widget_add_css_class (row, "ringtone-row");
-  /* the selected row: white at 8 % over it */
-  if (selected)
-    gtk_widget_add_css_class (row, "selected");
-  gtk_accessible_update_property (GTK_ACCESSIBLE (row), GTK_ACCESSIBLE_PROPERTY_LABEL, name, -1);
-  gtk_accessible_update_state (GTK_ACCESSIBLE (row), GTK_ACCESSIBLE_STATE_SELECTED, selected, -1);
+  neo_row_set_leading (row, neo_badge_new (icon, color));
   g_object_set_data_full (G_OBJECT (row), "sound", g_strdup (sound), g_free);
-  g_signal_connect (row, "clicked", G_CALLBACK (on_sound), self);
-  gtk_box_append (GTK_BOX (self->list), row);
+  neo_row_on_activate (row, on_sound, self);
+  if (group == self->own)
+    {
+      GtkWidget *more = neo_icon_button_new ("view-more-symbolic");
+
+      gtk_accessible_update_property (GTK_ACCESSIBLE (more), GTK_ACCESSIBLE_PROPERTY_LABEL, _("More options"), -1);
+      g_object_set_data_full (G_OBJECT (more), "sound", g_strdup (sound), g_free);
+      g_signal_connect (more, "clicked", G_CALLBACK (on_overflow), self);
+      neo_row_add_suffix (row, more);
+    }
 }
 
 /* --- adding a sound (the document picker, for audio files) */
@@ -328,8 +260,9 @@ on_chosen (GObject *source, GAsyncResult *result, gpointer data)
 }
 
 static void
-on_add (NeoPressable *row, RingtonePicker *self)
+on_add (GtkWidget *row, gpointer data)
 {
+  RingtonePicker *self = data;
   GtkWidget *root = GTK_WIDGET (gtk_widget_get_root (GTK_WIDGET (self)));
   g_autoptr(GtkFileFilter) filter = gtk_file_filter_new ();
   g_autoptr(GListStore) filters = g_list_store_new (GTK_TYPE_FILE_FILTER);
@@ -345,66 +278,30 @@ on_add (NeoPressable *row, RingtonePicker *self)
   gtk_file_dialog_open (self->chooser, GTK_WINDOW (root), NULL, on_chosen, g_object_ref (self));
 }
 
-/* "Add new": ic_add_24dp on a circle in colorPrimary, its name dimmed, no check */
-static void
-add_add_new (RingtonePicker *self)
-{
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *icon = gtk_image_new_from_icon_name ("clock-add-symbolic");
-  GtkWidget *label = gtk_label_new (_("Add new"));
-  GtkWidget *row;
-
-  gtk_widget_set_margin_start (box, 24);
-  gtk_widget_set_margin_top (box, 12);
-  gtk_widget_set_margin_bottom (box, 12);
-  gtk_image_set_pixel_size (GTK_IMAGE (icon), 24);
-  gtk_widget_set_size_request (icon, 48, 48);
-  gtk_widget_add_css_class (icon, "ringtone-add");
-  gtk_box_append (GTK_BOX (box), icon);
-  gtk_label_set_xalign (GTK_LABEL (label), 0);
-  gtk_widget_set_hexpand (label, TRUE);
-  gtk_widget_set_margin_start (label, 16);
-  gtk_widget_set_margin_end (label, 16);
-  gtk_widget_set_opacity (label, DIMMED);
-  gtk_widget_add_css_class (label, "ringtone-name");
-  neo_label_set_font_padding (label, 16);
-  gtk_widget_set_valign (label, GTK_ALIGN_CENTER);
-  gtk_box_append (GTK_BOX (box), label);
-  row = neo_pressable_new (box);
-  neo_pressable_set_ripple (NEO_PRESSABLE (row), NEO_RIPPLE_BOUNDED, 0);
-  gtk_widget_add_css_class (row, "ringtone-row");
-  g_signal_connect (row, "clicked", G_CALLBACK (on_add), self);
-  gtk_box_append (GTK_BOX (self->list), row);
-}
-
 /* RingtoneLoader: the rows, in order */
 static void
 show_list (RingtonePicker *self)
 {
   g_auto(GStrv) custom = g_settings_get_strv (self->settings, "custom-ringtones");
   g_autoptr(GPtrArray) sounds = system_sounds ();
-  GtkWidget *child;
 
-  while ((child = gtk_widget_get_first_child (self->list)))
-    gtk_box_remove (GTK_BOX (self->list), child);
-
-  add_header (self, _("Your sounds"));
+  gtk_list_box_remove_all (GTK_LIST_BOX (self->own));
+  gtk_list_box_remove_all (GTK_LIST_BOX (self->device));
   for (guint i = 0; custom[i]; i++)
     {
       g_autofree char *name = clock_sound_name (custom[i]);
 
-      add_sound (self, custom[i], name, "clock-ringtone-symbolic", TRUE);
+      add_sound (self, self->own, custom[i], name, "clock-ringtone-symbolic", "purple");
     }
-  add_add_new (self);
-  add_header (self, _("Device sounds"));
-  add_sound (self, SILENT, _("Silent"), "clock-ringtone-silent-symbolic", FALSE);
-  add_sound (self, DEFAULT, self->alarm_id ? _("Default alarm sound") : _("Timer Expired"), "clock-ringtone-symbolic",
-             FALSE);
+  neo_row_on_activate (neo_row_new (self->own, "clock-add-symbolic", "blue", _("Add new"), NULL), on_add, self);
+  add_sound (self, self->device, SILENT, _("Silent"), "clock-ringtone-silent-symbolic", "grey");
+  add_sound (self, self->device, DEFAULT, self->alarm_id ? _("Default alarm sound") : _("Timer expired"),
+             "clock-ringtone-symbolic", "purple");
   for (guint i = 0; i < sounds->len; i++)
     {
       g_autofree char *name = clock_sound_name (sounds->pdata[i]);
 
-      add_sound (self, sounds->pdata[i], name, "clock-ringtone-symbolic", FALSE);
+      add_sound (self, self->device, sounds->pdata[i], name, "clock-ringtone-symbolic", "purple");
     }
 }
 
@@ -463,15 +360,6 @@ save (RingtonePicker *self)
 /* --- the widget */
 
 static void
-on_scrolled (GtkAdjustment *adjustment, RingtonePicker *self)
-{
-  if (gtk_adjustment_get_value (adjustment) > 0)
-    gtk_widget_add_css_class (self->bar, "lifted");
-  else
-    gtk_widget_remove_css_class (self->bar, "lifted");
-}
-
-static void
 on_up (NeoPressable *button, RingtonePicker *self)
 {
   g_signal_emit (self, signals[CLOSED], 0);
@@ -493,7 +381,7 @@ ringtone_picker_dispose (GObject *object)
 {
   RingtonePicker *self = CLOCK_RINGTONE_PICKER (object);
 
-  g_clear_pointer (&self->box, gtk_widget_unparent);
+  g_clear_pointer (&self->page, gtk_widget_unparent);
   g_clear_object (&self->chooser);
   g_clear_object (&self->settings);
   G_OBJECT_CLASS (ringtone_picker_parent_class)->dispose (object);
@@ -529,23 +417,14 @@ static GtkWidget *
 make (GSettings *settings, guint alarm_id)
 {
   RingtonePicker *self = g_object_new (CLOCK_TYPE_RINGTONE_PICKER, NULL);
-  GtkWidget *scroller = spongy_scroll_view_new ();
+  GtkWidget *content;
 
   self->settings = g_object_ref (settings);
   self->alarm_id = alarm_id;
-  self->box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_set_parent (self->box, GTK_WIDGET (self));
-  /* "Alarm sound" or "Timer sound", in Settings' bar */
-  self->bar = clock_bar_new (alarm_id ? _("Alarm sound") : _("Timer sound"));
-  gtk_widget_add_css_class (self->bar, "settings");
-  g_signal_connect (clock_bar_get_up (self->bar), "clicked", G_CALLBACK (on_up), self);
-  gtk_box_append (GTK_BOX (self->box), self->bar);
-  self->list = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_set_vexpand (scroller, TRUE);
-  spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (scroller), self->list);
-  g_signal_connect (spongy_scroll_view_get_vadjustment (SPONGY_SCROLL_VIEW (scroller)), "value-changed",
-                    G_CALLBACK (on_scrolled), self);
-  gtk_box_append (GTK_BOX (self->box), scroller);
+  self->page = neo_page_new (alarm_id ? _("Alarm sound") : _("Timer sound"), G_CALLBACK (on_up), self, &content);
+  gtk_widget_set_parent (self->page, GTK_WIDGET (self));
+  self->own = neo_group_new (content, _("Your sounds"));
+  self->device = neo_group_new (content, _("Device sounds"));
   load (self);
   show_list (self);
   return GTK_WIDGET (self);
