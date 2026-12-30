@@ -20,6 +20,7 @@
  *   neo-group                    a card of rows (neo_group_new): the card with the page's side margins
  *   neo-row                      a row of one: 16 px over and under, 20 px at the sides
  *   neo-row-title, neo-row-sub   its title and the line under it
+ *   neo-days                     a row of the week's days as round toggles (neo_days_new)
  *   neo-list > neo-li            a long list drawn as one card, its items divided by inset lines
  *   neo-li (neo-li-first, -last) a list whose rows come and go (a GtkListView): each item a slice of one card
  *   neo-badge (+ neo-tint-*)     a row's round icon: a disc with the row's colour
@@ -69,6 +70,7 @@ window.neo { font-weight: 400; }
 .neo-row { padding: 16px 20px; min-height: 24px; }
 .neo-row-title { font-size: 13.5pt; font-weight: 600; }
 .neo-row-sub { font-size: 10.5pt; font-weight: 500; }
+.neo-days { padding: 4px 14px; }
 window.neo .neo-row:disabled { opacity: 0.45; }
 /* no :hover: on a touch screen it stays on the row a swipe started on; pressed only */
 .neo-card > row:active { background-color: alpha(currentColor, 0.10); }
@@ -334,4 +336,5 @@ window.neo-stock .neo-row-sub.neo-strong, window.neo-glass .neo-row-sub.neo-stro
 window.neo .neo-elevated.neo-danger, window.neo .neo-elevated.neo-danger label { color: white; }
 /* a dialog around a picker or a list of its own: no padding of the card's */
 .neo-dialog.flush { padding: 0; }
+.neo-dialog.flush .neo-dialog-title { margin: 24px 24px 0 24px; }
 .neo-dialog.flush .neo-dialog-buttons { margin: 4px 14px 8px 14px; }
