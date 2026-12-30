@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- the thermometer is Material Symbols' (Apache-2.0), where GtkApplication looks for icons -->
 <gresources>
   <gresource prefix="/de/yesman/NeoWeather">
     <file>style.css</file>
+    <file alias="icons/scalable/actions/wx-thermostat-symbolic.svg">icons/wx-thermostat-symbolic.svg</file>
   </gresource>
 </gresources>
