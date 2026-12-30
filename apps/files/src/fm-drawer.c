@@ -10,7 +10,7 @@
 #include <neo.h>
 #include <spongy-gtk.h>
 
-#define DRAWER_W        280
+#define DRAWER_W        320     /* as Contacts' */
 #define EDGE_W          20      /* DrawerLayout's edge size */
 #define TOUCH_SLOP      8
 #define SETTLE_BASE_MS  256     /* ViewDragHelper: (fraction + 1) x 256 ms */
@@ -20,9 +20,8 @@ typedef enum { TAB_LOCATIONS, TAB_BOOKMARKS, TAB_HISTORY, N_TABS } Tab;
 
 struct _FmDrawer {
   FmShell *shell;
-  GtkWidget *layer, *scrim, *sheet, *tabs[N_TABS], *tab_line, *pages;
+  GtkWidget *layer, *scrim, *sheet, *tabs[N_TABS], *pages;
   GtkWidget *locations, *bookmarks, *history;
-  Tab tab;
   NeoAnim *anim;
   double open, drag_from;
   gboolean editing_bookmarks;
@@ -115,7 +114,7 @@ fm_drawer_open (FmDrawer *drawer, gboolean open)
     return;
   if (open)
     {
-      fm_popup_dismiss (drawer->layer);
+      neo_menu_dismiss (drawer->layer);
       fm_drawer_refresh (drawer);
       gtk_widget_set_visible (drawer->layer, TRUE);
       gtk_widget_grab_focus (drawer->sheet);
@@ -168,8 +167,8 @@ on_edge_drag_begin (GtkGestureDrag *gesture, double x, double y, FmDrawer *drawe
 {
   FmShell *shell = drawer->shell;
 
-  /* not over a dialog or a menu, nor while selecting or searching (the toolbar is not ☰ then) */
-  if (x > EDGE_W || drawer->open > 0 || g_strcmp0 (gtk_stack_get_visible_child_name (GTK_STACK (shell->toolbar)),
+  /* not over a dialog or a menu, nor in Settings, nor while selecting or searching (the bar has no ☰ then) */
+  if (x > EDGE_W || drawer->open > 0 || shell->page == FM_PAGE_SETTINGS || g_strcmp0 (gtk_stack_get_visible_child_name (GTK_STACK (shell->toolbar)),
                                                    "normal"))
     {
       gtk_gesture_set_state (GTK_GESTURE (gesture), GTK_EVENT_SEQUENCE_DENIED);
@@ -218,8 +217,9 @@ go (FmDrawer *drawer, GFile *location)
 }
 
 static void
-on_location_row (NeoPressable *row, FmDrawer *drawer)
+on_location_row (GtkWidget *row, gpointer data)
 {
+  FmDrawer *drawer = data;
   GFile *location = g_object_get_data (G_OBJECT (row), "fm-file");
 
   if (location)
@@ -233,53 +233,31 @@ on_location_row (NeoPressable *row, FmDrawer *drawer)
 
 /* ---- the rows ---------------------------------------------------------------------------------------------------- */
 
+/* a row that goes to @location (NULL: Home) */
 static GtkWidget *
-row_new (FmDrawer *drawer, GtkWidget *content, GFile *location, const char *name, const char *css_class)
+place_row (FmDrawer *drawer, GtkWidget *group, FmGlyph glyph, const char *name, const char *sub, GFile *location)
 {
-  GtkWidget *row = neo_pressable_new (content);
-  GdkRGBA ripple = fm_rgba (FM_C_RIPPLE);
+  GtkWidget *row = neo_row_new (group, fm_glyph_icon (glyph), fm_glyph_tint (glyph), name, sub);
 
-  gtk_widget_add_css_class (row, "fm-nav-row");
-  if (css_class)
-    gtk_widget_add_css_class (row, css_class);
-  neo_pressable_set_ripple (NEO_PRESSABLE (row), NEO_RIPPLE_BOUNDED, 0);
-  neo_pressable_set_ripple_color (NEO_PRESSABLE (row), &ripple);
   if (location)
     g_object_set_data_full (G_OBJECT (row), "fm-file", g_object_ref (location), g_object_unref);
-  gtk_accessible_update_property (GTK_ACCESSIBLE (row), GTK_ACCESSIBLE_PROPERTY_LABEL, name, -1);
+  neo_row_on_activate (row, on_location_row, drawer);
   return row;
 }
 
+/* a value at a row's end (returned) */
 static GtkWidget *
-line (const char *css_class)
+add_value (GtkWidget *row)
 {
-  GtkWidget *line = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  GtkWidget *value = fm_label (NULL, "neo-row-sub", FALSE);
 
-  gtk_widget_add_css_class (line, css_class);
-  return line;
+  neo_row_add_suffix (row, value);
+  return value;
 }
 
 typedef struct {
-  GtkWidget *description;
-  GtkWidget *bar;
-  double used;
+  GtkWidget *value, *bar;
 } Storage;
-
-static void
-draw_storage_bar (GtkDrawingArea *area, cairo_t *cr, int width, int height, gpointer data)
-{
-  double used = *(double *) data;
-
-  /* the used part #3c87ee on #474f58: 1.33 dp (4 px) at the foot of its 2 dp, 38.67 dp under the row's top */
-  double bar = MIN (height, 4 / 3.0);
-
-  cairo_set_source_rgb (cr, 0x47 / 255.0, 0x4f / 255.0, 0x58 / 255.0);
-  cairo_rectangle (cr, 0, height - bar, width, bar);
-  cairo_fill (cr);
-  cairo_set_source_rgb (cr, 0x3c / 255.0, 0x87 / 255.0, 0xee / 255.0);
-  cairo_rectangle (cr, 0, height - bar, width * used, bar);
-  cairo_fill (cr);
-}
 
 static void
 on_storage_info (GObject *source, GAsyncResult *result, gpointer data)
@@ -293,67 +271,32 @@ on_storage_info (GObject *source, GAsyncResult *result, gpointer data)
     {
       guint64 size = g_file_info_get_attribute_uint64 (info, G_FILE_ATTRIBUTE_FILESYSTEM_SIZE);
       guint64 free_space = g_file_info_get_attribute_uint64 (info, G_FILE_ATTRIBUTE_FILESYSTEM_FREE);
-      g_autofree char *percent = NULL;
+      double used = size ? (double) (size - MIN (free_space, size)) / size : 0;
+      g_autofree char *percent = g_strdup_printf ("%d%%", (int) round (used * 100));
 
-      storage->used = size ? (double) (size - MIN (free_space, size)) / size : 0;
-      percent = g_strdup_printf ("%d%%", (int) round (storage->used * 100));
-      gtk_label_set_text (GTK_LABEL (storage->description), percent);
-      gtk_widget_set_visible (storage->bar, TRUE);
-      gtk_widget_queue_draw (storage->bar);
+      gtk_label_set_text (GTK_LABEL (storage->value), percent);
+      fm_progress_set_fraction (storage->bar, used);
+      gtk_widget_set_opacity (storage->bar, 1);
     }
   g_object_unref (row);
 }
 
-/* a fixed row (nav_fixed_list_item): the 32 dp icon, the name and the description at its end, and for a storage the
- * bar under them */
+/* a storage: how full it is at the row's end, and as a line under its name */
 static GtkWidget *
-fixed_row (FmDrawer *drawer, FmGlyph glyph, const char *name, GFile *location, gboolean storage)
+storage_row (FmDrawer *drawer, GtkWidget *group, FmGlyph glyph, const char *name, GFile *location)
 {
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *text = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *top = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *icon = fm_icon_new (glyph, 32);
-  GtkWidget *label = fm_label (name, "fm-nav-name", 16, FALSE);
-  GtkWidget *description = fm_label (NULL, "fm-nav-description", 14, FALSE);
-  GtkWidget *row;
+  GtkWidget *row = place_row (drawer, group, glyph, name, NULL, location);
+  Storage *storage = g_new0 (Storage, 1);
 
-  gtk_widget_add_css_class (icon, "fm-nav-icon");
-  gtk_widget_set_valign (icon, GTK_ALIGN_CENTER);
-  gtk_widget_set_hexpand (label, TRUE);
-  gtk_label_set_xalign (GTK_LABEL (description), 1);
-  /* the description's digits 1 dp under the name's capitals, on its baseline (fmplus-5) */
-  gtk_widget_set_valign (description, GTK_ALIGN_START);
-  gtk_box_append (GTK_BOX (top), label);
-  gtk_box_append (GTK_BOX (top), description);
-  gtk_box_append (GTK_BOX (text), top);
-  gtk_widget_add_css_class (text, "fm-nav-text");
-  gtk_widget_set_hexpand (text, TRUE);
-  /* the name centred; a storage's name stands 9 dp down with its bar 38.7 dp down (fmplus-5) */
-  gtk_widget_set_valign (text, storage ? GTK_ALIGN_START : GTK_ALIGN_CENTER);
-  gtk_box_append (GTK_BOX (box), icon);
-  gtk_box_append (GTK_BOX (box), text);
-  row = row_new (drawer, box, location, name, storage ? "fm-nav-storage" : "fm-nav-fixed");
-  if (storage)
-    gtk_widget_add_css_class (row, "fm-nav-fixed");
-  g_object_set_data (G_OBJECT (row), "fm-description", description);
-  if (storage)
-    {
-      Storage *info = g_new0 (Storage, 1);
-      GtkWidget *bar = gtk_drawing_area_new ();
-
-      info->description = description;
-      info->bar = bar;
-      gtk_drawing_area_set_content_height (GTK_DRAWING_AREA (bar), 2);
-      gtk_drawing_area_set_draw_func (GTK_DRAWING_AREA (bar), draw_storage_bar, &info->used, NULL);
-      gtk_widget_add_css_class (bar, "fm-nav-bar");
-      gtk_widget_set_visible (bar, FALSE);
-      gtk_box_append (GTK_BOX (text), bar);
-      g_object_set_data_full (G_OBJECT (row), "fm-storage", info, g_free);
-      g_file_query_filesystem_info_async (location, G_FILE_ATTRIBUTE_FILESYSTEM_SIZE ","
-                                          G_FILE_ATTRIBUTE_FILESYSTEM_FREE, G_PRIORITY_LOW, drawer->cancellable,
-                                          on_storage_info, g_object_ref (row));
-    }
-  g_signal_connect (row, "clicked", G_CALLBACK (on_location_row), drawer);
+  storage->value = add_value (row);
+  storage->bar = fm_progress_new (4);
+  gtk_widget_add_css_class (storage->bar, "fm-storage-bar");
+  gtk_widget_set_opacity (storage->bar, 0);
+  gtk_box_append (GTK_BOX (gtk_widget_get_parent (neo_row_get_title (row))), storage->bar);
+  g_object_set_data_full (G_OBJECT (row), "fm-storage", storage, g_free);
+  g_file_query_filesystem_info_async (location, G_FILE_ATTRIBUTE_FILESYSTEM_SIZE ","
+                                      G_FILE_ATTRIBUTE_FILESYSTEM_FREE, G_PRIORITY_LOW, drawer->cancellable,
+                                      on_storage_info, g_object_ref (row));
   return row;
 }
 
@@ -371,7 +314,7 @@ trash_size_thread (GTask *task, gpointer source, gpointer data, GCancellable *ca
 static void
 on_trash_size (GObject *source, GAsyncResult *result, gpointer data)
 {
-  GtkWidget *description = data;
+  GtkWidget *value = data;
   g_autoptr(GError) error = NULL;
   gssize bytes = g_task_propagate_int (G_TASK (result), &error);
 
@@ -379,9 +322,9 @@ on_trash_size (GObject *source, GAsyncResult *result, gpointer data)
     {
       g_autofree char *size = fm_format_size ((guint64) bytes);
 
-      gtk_label_set_text (GTK_LABEL (description), size);
+      gtk_label_set_text (GTK_LABEL (value), size);
     }
-  g_object_unref (description);
+  g_object_unref (value);
 }
 
 /* ---- ⋮ on a last-visited row (context_lastvisited) and a medium's Eject ----------------------------------------------- */
@@ -402,24 +345,31 @@ visited_menu_free (gpointer data)
 }
 
 static void
-on_visited_chosen (int index, gpointer data)
+on_visited_pin (gpointer data)
 {
   VisitedMenu *menu = data;
 
-  if (index == 0)
-    fm_state_pin_visited (menu->drawer->shell->state, menu->root_uri, !menu->pinned);
-  else
-    fm_state_remove_visited (menu->drawer->shell->state, menu->root_uri);
+  fm_state_pin_visited (menu->drawer->shell->state, menu->root_uri, !menu->pinned);
   fm_drawer_refresh (menu->drawer);
 }
 
 static void
-on_visited_more (NeoPressable *more, FmDrawer *drawer)
+on_visited_remove (gpointer data)
 {
-  VisitedMenu *menu = g_object_get_data (G_OBJECT (more), "fm-menu");
-  const char *labels[] = { menu->pinned ? _("Unpin") : _("Pin"), _("Remove") };
+  VisitedMenu *menu = data;
 
-  fm_popup_show (GTK_WIDGET (more), labels, 2, FM_POPUP_AT, 0, 0, on_visited_chosen, menu);
+  fm_state_remove_visited (menu->drawer->shell->state, menu->root_uri);
+  fm_drawer_refresh (menu->drawer);
+}
+
+static void
+on_visited_more (NeoPressable *more, VisitedMenu *visited)
+{
+  NeoMenu *menu = neo_menu_new ();
+
+  neo_menu_append (menu, visited->pinned ? _("Unpin") : _("Pin"), on_visited_pin, visited);
+  neo_menu_append (menu, _("Remove"), on_visited_remove, visited);
+  neo_menu_present (menu, GTK_WIDGET (more), NEO_MENU_END);
 }
 
 static void
@@ -445,7 +395,7 @@ on_unmounted (GObject *source, GAsyncResult *result, gpointer data)
 }
 
 static void
-on_eject_chosen (int index, gpointer data)
+on_eject (gpointer data)
 {
   GMount *mount = data;
   FmShell *shell = g_object_get_data (G_OBJECT (mount), "fm-shell");
@@ -458,37 +408,70 @@ on_eject_chosen (int index, gpointer data)
 }
 
 static void
-on_media_long_pressed (NeoPressable *row, FmDrawer *drawer)
+on_media_long_pressed (GtkGestureLongPress *press, double x, double y, FmDrawer *drawer)
 {
+  GtkWidget *row = gtk_event_controller_get_widget (GTK_EVENT_CONTROLLER (press));
   GMount *mount = g_object_get_data (G_OBJECT (row), "fm-mount");
-  const char *labels[] = { _("Eject") };
+  NeoMenu *menu;
 
-  if (mount && (g_mount_can_eject (mount) || g_mount_can_unmount (mount)))
-    {
-      g_object_set_data (G_OBJECT (mount), "fm-shell", drawer->shell);
-      fm_popup_show (GTK_WIDGET (row), labels, 1, FM_POPUP_AT, 46, 40, on_eject_chosen, mount);
-    }
+  if (!g_mount_can_eject (mount) && !g_mount_can_unmount (mount))
+    return;
+  menu = neo_menu_new ();
+  g_object_set_data (G_OBJECT (mount), "fm-shell", drawer->shell);
+  neo_menu_append (menu, _("Eject"), on_eject, mount);
+  neo_menu_present_at (menu, row, x, y);
 }
 
 /* ---- the Locations tab ------------------------------------------------------------------------------------------------- */
 
 static void
+clear (GtkWidget *box)
+{
+  GtkWidget *child;
+
+  while ((child = gtk_widget_get_first_child (box)))
+    gtk_box_remove (GTK_BOX (box), child);
+}
+
+/* a last-visited location: its folder under its name, a pin if it stays whatever else is visited, and its ⋮ */
+static void
+visited_row (FmDrawer *drawer, GtkWidget *group, FmVisited *entry)
+{
+  g_autoptr(GFile) location = g_file_new_for_uri (entry->uri);
+  g_autoptr(FmPlace) where = fm_shell_place_for (drawer->shell, location);
+  GtkWidget *row = place_row (drawer, group, where->glyph,
+                              where->kind == FM_PLACE_REMOTE ? where->name : entry->name, entry->path, location);
+  GtkWidget *more = fm_icon_button ("fm-more-vert-symbolic", _("More options"));
+  VisitedMenu *menu = g_new0 (VisitedMenu, 1);
+
+  gtk_label_set_ellipsize (GTK_LABEL (neo_row_get_sub (row)), PANGO_ELLIPSIZE_MIDDLE);
+  gtk_label_set_lines (GTK_LABEL (neo_row_get_sub (row)), 1);
+  if (entry->pinned)
+    neo_row_add_suffix (row, gtk_image_new_from_icon_name ("fm-push-pin-symbolic"));
+  menu->drawer = drawer;
+  menu->root_uri = g_strdup (entry->root_uri);
+  menu->pinned = entry->pinned;
+  g_object_set_data_full (G_OBJECT (more), "fm-menu", menu, visited_menu_free);
+  g_signal_connect (more, "clicked", G_CALLBACK (on_visited_more), menu);
+  gtk_widget_add_css_class (more, "fm-row-button");
+  neo_row_add_suffix (row, more);
+}
+
+static void
 build_locations (FmDrawer *drawer)
 {
   FmShell *shell = drawer->shell;
-  GtkWidget *box = drawer->locations, *child, *row;
+  GtkWidget *box = drawer->locations, *group, *row;
   g_autoptr(GFile) home = g_file_new_for_path (g_get_home_dir ());
   g_autoptr(GFile) trash = g_file_new_for_uri ("trash:///");
   GList *mounts = fm_shell_mounts (shell);
   GPtrArray *visited = fm_state_visited (shell->state);
   g_autoptr(GTask) task = NULL;
 
-  while ((child = gtk_widget_get_first_child (box)))
-    gtk_box_remove (GTK_BOX (box), child);
-  gtk_box_append (GTK_BOX (box), fixed_row (drawer, FM_GLYPH_HOME, _("Home"), NULL, FALSE));
-  gtk_box_append (GTK_BOX (box), line ("fm-nav-divider"));
-  gtk_box_append (GTK_BOX (box), fixed_row (drawer, FM_GLYPH_STORAGE, _("Main storage"), home, TRUE));
-  gtk_box_append (GTK_BOX (box), line ("fm-nav-divider"));
+  clear (box);
+  group = neo_group_new (box, NULL);
+  place_row (drawer, group, FM_GLYPH_HOME, _("Home"), NULL, NULL);
+  storage_row (drawer, group, FM_GLYPH_STORAGE, _("Main storage"), home);
   for (GList *l = mounts; l; l = l->next)
     {
       g_autoptr(GFile) root = NULL;
@@ -499,80 +482,28 @@ build_locations (FmDrawer *drawer)
         continue;
       root = g_mount_get_root (l->data);
       label = fm_mount_label (l->data, &glyph);
-      row = fixed_row (drawer, glyph, label, root, g_file_is_native (root));
+      row = g_file_is_native (root) ? storage_row (drawer, group, glyph, label, root)
+                                    : place_row (drawer, group, glyph, label, NULL, root);
       g_object_set_data_full (G_OBJECT (row), "fm-mount", g_object_ref (l->data), g_object_unref);
-      g_signal_connect (row, "long-pressed", G_CALLBACK (on_media_long_pressed), drawer);
-      gtk_box_append (GTK_BOX (box), row);
-      gtk_box_append (GTK_BOX (box), line ("fm-nav-divider"));
+      fm_on_long_press (row, G_CALLBACK (on_media_long_pressed), drawer);
     }
   g_list_free_full (mounts, g_object_unref);
   if (g_settings_get_boolean (shell->settings, "show-system"))
     {
       g_autoptr(GFile) slash = g_file_new_for_path ("/");
 
-      gtk_box_append (GTK_BOX (box), fixed_row (drawer, FM_GLYPH_SYSTEM, _("System"), slash, TRUE));
-      gtk_box_append (GTK_BOX (box), line ("fm-nav-divider"));
+      storage_row (drawer, group, FM_GLYPH_SYSTEM, _("System"), slash);
     }
-  row = fixed_row (drawer, FM_GLYPH_TRASH, _("Recycle Bin"), trash, FALSE);
-  gtk_box_append (GTK_BOX (box), row);
-  task = g_task_new (NULL, drawer->cancellable, on_trash_size,
-                     g_object_ref (g_object_get_data (G_OBJECT (row), "fm-description")));
+  row = place_row (drawer, group, FM_GLYPH_TRASH, _("Recycle Bin"), NULL, trash);
+  task = g_task_new (NULL, drawer->cancellable, on_trash_size, g_object_ref (add_value (row)));
   g_task_set_priority (task, G_PRIORITY_LOW);
   g_task_run_in_thread (task, trash_size_thread);
 
   if (!visited->len)
     return;
-  /* the last fixed row keeps its divider's 1 dp, unpainted */
-  gtk_box_append (GTK_BOX (box), line ("fm-nav-gap"));
-  gtk_box_append (GTK_BOX (box), line ("fm-nav-separator"));
-  /* the last-visited locations (nav_opened_list_item) */
+  group = neo_group_new (box, _("Last visited"));
   for (guint i = 0; i < visited->len; i++)
-    {
-      FmVisited *entry = visited->pdata[i];
-      g_autoptr(GFile) location = g_file_new_for_uri (entry->uri);
-      g_autoptr(FmPlace) where = fm_shell_place_for (shell, location);
-      GtkWidget *line_box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-      GtkWidget *text = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-      GtkWidget *icon = fm_icon_new (where->glyph, 32);
-      /* a smaller ⋮ than the toolbar's: 12 dp of dots, centred 254 dp in (fmplus-5) */
-      GtkWidget *more = fm_icon_button_sized ("view-more-symbolic", _("More options"), 48, 48, 12);
-      GtkWidget *name_line = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-      GtkWidget *name = fm_label (where->kind == FM_PLACE_REMOTE ? where->name : entry->name, "fm-nav-name", 16,
-                                  FALSE);
-      VisitedMenu *menu = g_new0 (VisitedMenu, 1);
-      const char *title = gtk_label_get_text (GTK_LABEL (name));
-
-      gtk_widget_add_css_class (icon, "fm-nav-icon");
-      gtk_widget_set_valign (icon, GTK_ALIGN_CENTER);
-      gtk_box_append (GTK_BOX (name_line), name);
-      /* a pinned one stays whatever else is visited: a pin after its name */
-      if (entry->pinned)
-        {
-          GtkWidget *pin = gtk_image_new_from_icon_name ("view-pin-symbolic");
-
-          gtk_image_set_pixel_size (GTK_IMAGE (pin), 12);
-          gtk_widget_add_css_class (pin, "fm-nav-pin");
-          gtk_box_append (GTK_BOX (name_line), pin);
-        }
-      gtk_box_append (GTK_BOX (text), name_line);
-      gtk_box_append (GTK_BOX (text), fm_label (entry->path, "fm-nav-path", 14, FALSE));
-      gtk_widget_set_valign (text, GTK_ALIGN_CENTER);
-      gtk_widget_set_hexpand (text, TRUE);
-      gtk_widget_add_css_class (text, "fm-nav-opened-text");
-      menu->drawer = drawer;
-      menu->root_uri = g_strdup (entry->root_uri);
-      menu->pinned = entry->pinned;
-      g_object_set_data_full (G_OBJECT (more), "fm-menu", menu, visited_menu_free);
-      g_signal_connect (more, "clicked", G_CALLBACK (on_visited_more), drawer);
-      gtk_widget_add_css_class (more, "fm-nav-more");
-      gtk_box_append (GTK_BOX (line_box), icon);
-      gtk_box_append (GTK_BOX (line_box), text);
-      gtk_box_append (GTK_BOX (line_box), more);
-      row = row_new (drawer, line_box, location, title, "fm-nav-opened");
-      g_signal_connect (row, "clicked", G_CALLBACK (on_location_row), drawer);
-      gtk_box_append (GTK_BOX (box), row);
-      gtk_box_append (GTK_BOX (box), line ("fm-nav-divider"));
-    }
+    visited_row (drawer, group, visited->pdata[i]);
 }
 
 /* ---- the Bookmarks tab ------------------------------------------------------------------------------------------- */
@@ -617,34 +548,40 @@ remove_bookmark (FmDrawer *drawer, guint index)
 }
 
 static void
-on_bookmark_chosen (int choice, gpointer data)
+on_bookmark_rename (gpointer data)
 {
   GtkWidget *row = data;
   FmDrawer *drawer = g_object_get_data (G_OBJECT (row), "fm-drawer");
   guint index = GPOINTER_TO_UINT (g_object_get_data (G_OBJECT (row), "fm-index"));
   GPtrArray *bookmarks = fm_state_bookmarks (drawer->shell->state);
 
-  if (index >= bookmarks->len)
-    return;
-  if (choice == 0)
+  if (index < bookmarks->len)
     fm_text_dialog (drawer->shell->window, _("Rename"), ((FmBookmark *) bookmarks->pdata[index])->name, -1,
                     check_bookmark_name, on_bookmark_renamed, g_object_ref (row));
-  else
-    remove_bookmark (drawer, index);
 }
 
 static void
-on_bookmark_long_pressed (NeoPressable *row, FmDrawer *drawer)
+on_bookmark_remove (gpointer data)
 {
-  const char *labels[] = { _("Rename"), _("Remove") };
-
-  fm_popup_show (GTK_WIDGET (row), labels, 2, FM_POPUP_AT, 46, 40, on_bookmark_chosen, row);
+  remove_bookmark (g_object_get_data (G_OBJECT (data), "fm-drawer"),
+                   GPOINTER_TO_UINT (g_object_get_data (G_OBJECT (data), "fm-index")));
 }
 
 static void
-on_bookmark_remove (NeoPressable *button, FmDrawer *drawer)
+on_bookmark_long_pressed (GtkGestureLongPress *press, double x, double y, FmDrawer *drawer)
 {
-  remove_bookmark (drawer, GPOINTER_TO_UINT (g_object_get_data (G_OBJECT (button), "fm-index")));
+  GtkWidget *row = gtk_event_controller_get_widget (GTK_EVENT_CONTROLLER (press));
+  NeoMenu *menu = neo_menu_new ();
+
+  neo_menu_append (menu, _("Rename"), on_bookmark_rename, row);
+  neo_menu_append (menu, _("Remove"), on_bookmark_remove, row);
+  neo_menu_present_at (menu, row, x, y);
+}
+
+static void
+on_bookmark_remove_button (NeoPressable *button, GtkWidget *row)
+{
+  on_bookmark_remove (row);
 }
 
 static void
@@ -654,66 +591,55 @@ on_bookmarks_edit (NeoPressable *button, FmDrawer *drawer)
   build_bookmarks (drawer);
 }
 
+/* a tab's one button, under its rows */
+static void
+add_button (FmDrawer *drawer, GtkWidget *box, const char *label, GCallback clicked)
+{
+  GtkWidget *button = neo_button_new (label, FALSE);
+
+  gtk_widget_add_css_class (button, "fm-drawer-button");
+  g_signal_connect (button, "clicked", clicked, drawer);
+  gtk_box_append (GTK_BOX (box), button);
+}
+
 static void
 build_bookmarks (FmDrawer *drawer)
 {
-  GtkWidget *box = drawer->bookmarks, *child, *edit;
+  GtkWidget *box = drawer->bookmarks, *group;
   GPtrArray *bookmarks = fm_state_bookmarks (drawer->shell->state);
 
-  while ((child = gtk_widget_get_first_child (box)))
-    gtk_box_remove (GTK_BOX (box), child);
+  clear (box);
+  if (!bookmarks->len)
+    {
+      drawer->editing_bookmarks = FALSE;
+      gtk_box_append (GTK_BOX (box), neo_empty_new ("fm-star-fill-symbolic", _("No bookmarks"), NULL, NULL, NULL));
+      return;
+    }
+  group = neo_group_new (box, NULL);
   for (guint i = 0; i < bookmarks->len; i++)
     {
       FmBookmark *bookmark = bookmarks->pdata[i];
       g_autoptr(GFile) location = g_file_new_for_uri (bookmark->uri);
       g_autoptr(FmPlace) where = fm_shell_place_for (drawer->shell, location);
       g_autofree char *shown = fm_display_path (location);
-      GtkWidget *line_box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-      GtkWidget *text = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-      GtkWidget *icons = gtk_overlay_new ();
-      GtkWidget *icon = fm_icon_new (fm_glyph_for_folder (location), 32);
-      GtkWidget *row;
+      /* a remote's bookmark wears its location's badge */
+      GtkWidget *row = place_row (drawer, group, where->kind == FM_PLACE_STORAGE ? fm_glyph_for_folder (location)
+                                                                                 : where->glyph,
+                                  bookmark->name, shown, location);
 
-      gtk_overlay_set_child (GTK_OVERLAY (icons), icon);
-      /* a remote's bookmark wears its location's 16 dp icon */
-      if (where->kind != FM_PLACE_STORAGE)
-        {
-          GtkWidget *sub = fm_icon_new (where->glyph, 16);
-
-          gtk_widget_set_halign (sub, GTK_ALIGN_END);
-          gtk_widget_set_valign (sub, GTK_ALIGN_END);
-          gtk_overlay_add_overlay (GTK_OVERLAY (icons), sub);
-        }
-      gtk_widget_add_css_class (icons, "fm-nav-icon");
-      gtk_widget_set_valign (icons, GTK_ALIGN_CENTER);
-      gtk_box_append (GTK_BOX (text), fm_label (bookmark->name, "fm-nav-name", 16, FALSE));
-      gtk_box_append (GTK_BOX (text), fm_label (shown, "fm-nav-location", 12, FALSE));
-      gtk_widget_set_valign (text, GTK_ALIGN_CENTER);
-      gtk_widget_set_hexpand (text, TRUE);
-      gtk_box_append (GTK_BOX (line_box), icons);
-      gtk_box_append (GTK_BOX (line_box), text);
-      if (drawer->editing_bookmarks)
-        {
-          GtkWidget *remove = fm_icon_button ("window-close-symbolic", _("Remove"), 48, 48);
-
-          g_object_set_data (G_OBJECT (remove), "fm-index", GUINT_TO_POINTER (i));
-          g_signal_connect (remove, "clicked", G_CALLBACK (on_bookmark_remove), drawer);
-          gtk_box_append (GTK_BOX (line_box), remove);
-        }
-      row = row_new (drawer, line_box, location, bookmark->name, "fm-nav-bookmark");
       g_object_set_data (G_OBJECT (row), "fm-drawer", drawer);
       g_object_set_data (G_OBJECT (row), "fm-index", GUINT_TO_POINTER (i));
-      g_signal_connect (row, "clicked", G_CALLBACK (on_location_row), drawer);
-      g_signal_connect (row, "long-pressed", G_CALLBACK (on_bookmark_long_pressed), drawer);
-      gtk_box_append (GTK_BOX (box), row);
+      fm_on_long_press (row, G_CALLBACK (on_bookmark_long_pressed), drawer);
+      if (drawer->editing_bookmarks)
+        {
+          GtkWidget *remove = fm_icon_button ("fm-close-symbolic", _("Remove"));
+
+          gtk_widget_add_css_class (remove, "fm-row-button");
+          g_signal_connect (remove, "clicked", G_CALLBACK (on_bookmark_remove_button), row);
+          neo_row_add_suffix (row, remove);
+        }
     }
-  gtk_box_append (GTK_BOX (box), line ("fm-nav-separator-2"));
-  edit = fm_text_button (drawer->editing_bookmarks ? _("Done") : _("Edit"));
-  gtk_widget_add_css_class (edit, "fm-nav-button");
-  gtk_widget_set_halign (edit, GTK_ALIGN_START);
-  g_signal_connect (edit, "clicked", G_CALLBACK (on_bookmarks_edit), drawer);
-  gtk_widget_set_sensitive (edit, bookmarks->len > 0);
-  gtk_box_append (GTK_BOX (box), edit);
+  add_button (drawer, box, drawer->editing_bookmarks ? _("Done") : _("Edit"), G_CALLBACK (on_bookmarks_edit));
 }
 
 /* ---- the History tab --------------------------------------------------------------------------------------------- */
@@ -728,100 +654,47 @@ on_history_clear (NeoPressable *button, FmDrawer *drawer)
 static void
 build_history (FmDrawer *drawer)
 {
-  GtkWidget *box = drawer->history, *child, *clear;
+  GtkWidget *box = drawer->history, *group;
   GPtrArray *history = fm_state_history (drawer->shell->state);
 
-  while ((child = gtk_widget_get_first_child (box)))
-    gtk_box_remove (GTK_BOX (box), child);
+  clear (box);
   if (!history->len)
     {
-      GtkWidget *empty = fm_label (_("No history"), "fm-nav-empty", 16, FALSE);
-
-      gtk_label_set_xalign (GTK_LABEL (empty), 0.5f);
-      gtk_box_append (GTK_BOX (box), empty);
+      gtk_box_append (GTK_BOX (box), neo_empty_new ("fm-history-symbolic", _("No history"), NULL, NULL, NULL));
+      return;
     }
+  group = neo_group_new (box, NULL);
   for (guint i = 0; i < history->len; i++)
     {
       FmHistoryEntry *entry = history->pdata[i];
       g_autoptr(GFile) location = g_file_new_for_uri (entry->uri);
       g_autoptr(FmPlace) where = fm_shell_place_for (drawer->shell, location);
       g_autofree char *path = fm_relative_path (where->root, location);
-      GtkWidget *rows = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-      GtkWidget *band = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-      GtkWidget *line_box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-      GtkWidget *icon = fm_icon_new (fm_glyph_for_folder (location), 32);
-      GtkWidget *row;
 
-      /* the location's band: its 16 dp icon and name on #303030 */
-      gtk_box_append (GTK_BOX (band), fm_icon_new (where->glyph, 16));
-      gtk_box_append (GTK_BOX (band), fm_label (*entry->root_name ? entry->root_name : where->name,
-                                                "fm-nav-band-text", 12, FALSE));
-      gtk_widget_add_css_class (band, "fm-nav-band");
-      gtk_widget_add_css_class (icon, "fm-nav-icon");
-      gtk_widget_set_valign (icon, GTK_ALIGN_CENTER);
-      gtk_box_append (GTK_BOX (line_box), icon);
-      gtk_box_append (GTK_BOX (line_box), fm_label (path, "fm-nav-path-main", 14, FALSE));
-      gtk_widget_add_css_class (line_box, "fm-nav-history-line");
-      gtk_box_append (GTK_BOX (rows), band);
-      gtk_box_append (GTK_BOX (rows), line_box);
-      row = row_new (drawer, rows, location, path, "fm-nav-history");
-      g_signal_connect (row, "clicked", G_CALLBACK (on_location_row), drawer);
-      gtk_box_append (GTK_BOX (box), row);
+      place_row (drawer, group, where->kind == FM_PLACE_STORAGE ? fm_glyph_for_folder (location) : where->glyph, path,
+                 *entry->root_name ? entry->root_name : where->name, location);
     }
-  gtk_box_append (GTK_BOX (box), line ("fm-nav-separator-2"));
-  clear = fm_text_button (_("Clear"));
-  gtk_widget_add_css_class (clear, "fm-nav-button");
-  gtk_widget_set_halign (clear, GTK_ALIGN_START);
-  gtk_widget_set_sensitive (clear, history->len > 0);
-  g_signal_connect (clear, "clicked", G_CALLBACK (on_history_clear), drawer);
-  gtk_box_append (GTK_BOX (box), clear);
+  add_button (drawer, box, _("Clear"), G_CALLBACK (on_history_clear));
 }
 
 /* ---- the tabs ------------------------------------------------------------------------------------------------------ */
 
-static void
-draw_tab_line (GtkDrawingArea *area, cairo_t *cr, int width, int height, gpointer data)
-{
-  FmDrawer *drawer = data;
-  double w = width / (double) N_TABS;
-
-  /* nav_tab_separator: 1 dp #666666 at the bottom; the 4 dp accent indicator over it, under the selected tab */
-  cairo_set_source_rgb (cr, 0x66 / 255.0, 0x66 / 255.0, 0x66 / 255.0);
-  cairo_rectangle (cr, 0, height - 1, width, 1);
-  cairo_fill (cr);
-  cairo_set_source_rgb (cr, 0x80 / 255.0, 0xcb / 255.0, 0xc4 / 255.0);
-  cairo_rectangle (cr, round (w * drawer->tab), height - 4, round (w), 4);
-  cairo_fill (cr);
-}
+static const char *const tab_pages[N_TABS] = { "locations", "bookmarks", "history" };
 
 static void
-select_tab (FmDrawer *drawer, Tab tab)
+on_tab (GtkToggleButton *tab, GParamSpec *pspec, FmDrawer *drawer)
 {
-  static const char *const names[] = { "locations", "bookmarks", "history" };
-
-  drawer->tab = tab;
-  for (int i = 0; i < N_TABS; i++)
-    if (i == (int) tab)
-      gtk_widget_add_css_class (drawer->tabs[i], "selected");
-    else
-      gtk_widget_remove_css_class (drawer->tabs[i], "selected");
-  gtk_stack_set_visible_child_name (GTK_STACK (drawer->pages), names[tab]);
-  gtk_widget_queue_draw (drawer->tab_line);
-}
-
-static void
-on_tab (NeoPressable *tab, FmDrawer *drawer)
-{
-  select_tab (drawer, GPOINTER_TO_INT (g_object_get_data (G_OBJECT (tab), "fm-tab")));
+  if (gtk_toggle_button_get_active (tab))
+    gtk_stack_set_visible_child_name (GTK_STACK (drawer->pages), g_object_get_data (G_OBJECT (tab), "fm-tab"));
 }
 
 static GtkWidget *
-page (GtkWidget **box, const char *css_class)
+page (GtkWidget **box)
 {
   GtkWidget *scroll = spongy_scroll_view_new ();
 
   *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_add_css_class (*box, css_class);
+  gtk_widget_add_css_class (*box, "fm-drawer-page");
   spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (scroll), *box);
   gtk_widget_set_vexpand (scroll, TRUE);
   return scroll;
@@ -852,13 +725,12 @@ fm_drawer_refresh (FmDrawer *drawer)
 FmDrawer *
 fm_drawer_new (FmShell *shell)
 {
-  static const char *const icons[] = { "folder-symbolic", "starred-symbolic", "document-open-recent-symbolic" };
+  static const char *const icons[] = { "fm-folder-fill-symbolic", "fm-star-fill-symbolic", "fm-history-symbolic" };
   const char *names[] = { _("Locations"), _("Bookmarks"), _("History") };
   FmDrawer *drawer = g_new0 (FmDrawer, 1);
   FmDrawerLayer *layer = g_object_new (FM_TYPE_DRAWER_LAYER, NULL);
   GtkWidget *sheet = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  GtkWidget *bar = gtk_overlay_new ();
-  GtkWidget *tabs = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
+  GtkWidget *tabs = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
   GtkGesture *press = gtk_gesture_click_new ();
   GtkGesture *drag = gtk_gesture_drag_new ();
   GtkEventController *keys = gtk_event_controller_key_new ();
@@ -874,38 +746,34 @@ fm_drawer_new (FmShell *shell)
   gtk_widget_add_controller (drawer->scrim, GTK_EVENT_CONTROLLER (press));
   gtk_widget_set_parent (drawer->scrim, drawer->layer);
 
-  /* the tab bar: three equal tabs of a 20 dp glyph (the theme's draw to their edges), the line and indicator drawn
-   * under them */
+  drawer->pages = gtk_stack_new ();
+  gtk_stack_add_named (GTK_STACK (drawer->pages), page (&drawer->locations), tab_pages[TAB_LOCATIONS]);
+  gtk_stack_add_named (GTK_STACK (drawer->pages), page (&drawer->bookmarks), tab_pages[TAB_BOOKMARKS]);
+  gtk_stack_add_named (GTK_STACK (drawer->pages), page (&drawer->history), tab_pages[TAB_HISTORY]);
+  /* the tabs: three equal chips with a glyph each */
   gtk_box_set_homogeneous (GTK_BOX (tabs), TRUE);
+  gtk_widget_add_css_class (tabs, "fm-tabs");
   for (int i = 0; i < N_TABS; i++)
     {
       GtkWidget *image = gtk_image_new_from_icon_name (icons[i]);
-      GdkRGBA ripple = fm_rgba (FM_C_RIPPLE);
+      GtkWidget *tab = drawer->tabs[i] = gtk_toggle_button_new ();
 
-      gtk_image_set_pixel_size (GTK_IMAGE (image), 20);
-      drawer->tabs[i] = neo_pressable_new (image);
-      gtk_widget_add_css_class (drawer->tabs[i], "fm-nav-tab");
-      neo_pressable_set_ripple (NEO_PRESSABLE (drawer->tabs[i]), NEO_RIPPLE_BOUNDED, 0);
-      neo_pressable_set_ripple_color (NEO_PRESSABLE (drawer->tabs[i]), &ripple);
-      g_object_set_data (G_OBJECT (drawer->tabs[i]), "fm-tab", GINT_TO_POINTER (i));
-      g_signal_connect (drawer->tabs[i], "clicked", G_CALLBACK (on_tab), drawer);
-      gtk_accessible_update_property (GTK_ACCESSIBLE (drawer->tabs[i]), GTK_ACCESSIBLE_PROPERTY_LABEL, names[i], -1);
-      gtk_box_append (GTK_BOX (tabs), drawer->tabs[i]);
+      gtk_image_set_pixel_size (GTK_IMAGE (image), 24);
+      gtk_button_set_child (GTK_BUTTON (tab), image);
+      gtk_widget_add_css_class (tab, "neo-chip");
+      gtk_widget_add_css_class (tab, "fm-choice");
+      if (i)
+        gtk_toggle_button_set_group (GTK_TOGGLE_BUTTON (tab), GTK_TOGGLE_BUTTON (drawer->tabs[0]));
+      g_object_set_data (G_OBJECT (tab), "fm-tab", (gpointer) tab_pages[i]);
+      g_signal_connect (tab, "notify::active", G_CALLBACK (on_tab), drawer);
+      gtk_accessible_update_property (GTK_ACCESSIBLE (tab), GTK_ACCESSIBLE_PROPERTY_LABEL, names[i], -1);
+      gtk_box_append (GTK_BOX (tabs), tab);
     }
-  drawer->tab_line = gtk_drawing_area_new ();
-  gtk_drawing_area_set_draw_func (GTK_DRAWING_AREA (drawer->tab_line), draw_tab_line, drawer, NULL);
-  gtk_widget_set_can_target (drawer->tab_line, FALSE);
-  gtk_overlay_set_child (GTK_OVERLAY (bar), tabs);
-  gtk_overlay_add_overlay (GTK_OVERLAY (bar), drawer->tab_line);
-  gtk_widget_add_css_class (bar, "fm-nav-tabs");
-  gtk_box_append (GTK_BOX (sheet), bar);
-
-  drawer->pages = gtk_stack_new ();
-  gtk_stack_add_named (GTK_STACK (drawer->pages), page (&drawer->locations, "fm-nav-locations"), "locations");
-  gtk_stack_add_named (GTK_STACK (drawer->pages), page (&drawer->bookmarks, "fm-nav-bookmarks"), "bookmarks");
-  gtk_stack_add_named (GTK_STACK (drawer->pages), page (&drawer->history, "fm-nav-history-list"), "history");
+  gtk_toggle_button_set_active (GTK_TOGGLE_BUTTON (drawer->tabs[TAB_LOCATIONS]), TRUE);
+  gtk_box_append (GTK_BOX (sheet), tabs);
   gtk_widget_set_vexpand (drawer->pages, TRUE);
   gtk_box_append (GTK_BOX (sheet), drawer->pages);
+  gtk_widget_add_css_class (sheet, "neo-ground");
   gtk_widget_add_css_class (sheet, "fm-drawer-sheet");
   gtk_widget_set_focusable (sheet, TRUE);
   g_signal_connect (keys, "key-pressed", G_CALLBACK (on_sheet_key), drawer);
@@ -921,7 +789,6 @@ fm_drawer_new (FmShell *shell)
   gtk_widget_add_controller (drawer->layer, GTK_EVENT_CONTROLLER (drag));
   gtk_accessible_update_property (GTK_ACCESSIBLE (drawer->layer), GTK_ACCESSIBLE_PROPERTY_LABEL, _("Files"), -1);
   gtk_widget_set_visible (drawer->layer, FALSE);
-  select_tab (drawer, TAB_LOCATIONS);
   return drawer;
 }
 

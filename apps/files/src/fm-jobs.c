@@ -113,23 +113,23 @@ fail (Job *job, const char *message)
     job->error = g_strdup (message);
 }
 
-/* ---- the conflict question (dialog_overwrite_file) ----------------------------------------------------------------- */
+/* ---- the conflict question --------------------------------------------------------------------------------------- */
 
 static void
-on_conflict_answer (NeoPressable *button, NeoDialog *dialog)
+on_conflict_answer (GtkWidget *row, gpointer dialog)
 {
-  neo_dialog_respond (dialog, GPOINTER_TO_INT (g_object_get_data (G_OBJECT (button), "fm-answer")));
+  neo_dialog_respond (dialog, GPOINTER_TO_INT (g_object_get_data (G_OBJECT (row), "fm-answer")));
 }
 
 static void
 on_conflict_response (NeoDialog *dialog, int response, Job *job)
 {
-  GtkWidget *all = g_object_get_data (G_OBJECT (dialog), "fm-all");
+  GtkSwitch *all = g_object_get_data (G_OBJECT (dialog), "fm-all");
   Answer answer = response >= ANSWER_OVERWRITE && response <= ANSWER_SKIP ? (Answer) response : ANSWER_CANCEL;
 
   g_mutex_lock (&job->lock);
   job->answer = answer;
-  if (answer != ANSWER_CANCEL && fm_check_get_active (fm_check_row_get_check (all)))
+  if (answer != ANSWER_CANCEL && gtk_switch_get_active (all))
     job->apply_all = answer;
   g_cond_signal (&job->cond);
   g_mutex_unlock (&job->lock);
@@ -140,25 +140,19 @@ show_conflict (gpointer data)
 {
   Job *job = data;
   const char *labels[] = { _("Overwrite"), _("Rename"), _("Skip") };
-  GtkWidget *content;
-  NeoDialog *dialog = fm_dialog_new (NULL, &content);
-  g_autofree char *message = g_strdup_printf (_("%s already exists. Do you want to overwrite?"), job->conflict);
-  GtkWidget *all = fm_check_row (_("Apply to all"), FALSE, FALSE);
+  NeoDialog *dialog = neo_dialog_new (_("File or folder already exists"));
+  GtkWidget *list = neo_dialog_add_list (dialog);
 
-  gtk_widget_add_css_class (content, "fm-conflict");
-  gtk_box_append (GTK_BOX (content), fm_label (message, "fm-dialog-message", 16, TRUE));
-  gtk_box_append (GTK_BOX (content), all);
+  neo_dialog_set_message (dialog, job->conflict);
   for (int i = 0; i < 3; i++)
     {
-      GtkWidget *button = fm_text_button (labels[i]);
+      GtkWidget *row = neo_row_new (list, NULL, NULL, labels[i], NULL);
 
-      gtk_widget_add_css_class (button, "fm-conflict-button");
-      g_object_set_data (G_OBJECT (button), "fm-answer", GINT_TO_POINTER (i));
-      g_signal_connect (button, "clicked", G_CALLBACK (on_conflict_answer), dialog);
-      gtk_box_append (GTK_BOX (content), button);
+      g_object_set_data (G_OBJECT (row), "fm-answer", GINT_TO_POINTER (i));
+      neo_row_on_activate (row, on_conflict_answer, dialog);
     }
-  fm_dialog_add_button (dialog, _("Cancel"), ANSWER_CANCEL);
-  g_object_set_data (G_OBJECT (dialog), "fm-all", all);
+  g_object_set_data (G_OBJECT (dialog), "fm-all", neo_row_new_switch (list, _("Apply to all"), NULL, FALSE, NULL));
+  neo_dialog_add_button (dialog, _("Cancel"), ANSWER_CANCEL);
   g_signal_connect (dialog, "response", G_CALLBACK (on_conflict_response), job);
   neo_dialog_present (dialog, job->shell->window);
   return G_SOURCE_REMOVE;
@@ -726,7 +720,7 @@ job_thread (GTask *task, gpointer source, gpointer data, GCancellable *cancellab
   g_task_return_boolean (task, TRUE);
 }
 
-/* ---- the progress dialog (dialog_file_progress) ------------------------------------------------------------------ */
+/* ---- the progress dialog --------------------------------------------------------------------------------------- */
 
 static const char *
 job_title (JobKind kind)
@@ -809,7 +803,7 @@ static void
 on_progress_response (NeoDialog *dialog, int response, Job *job)
 {
   job->dialog = NULL;
-  /* CANCEL stops after the current file; HIDE (or a tap outside) leaves the job running with its line */
+  /* Cancel stops after the current file; Hide (or a tap outside) leaves the job running with its line */
   if (response == NEO_RESPONSE_OK + 1)
     g_cancellable_cancel (job->cancellable);
   else
@@ -819,42 +813,42 @@ on_progress_response (NeoDialog *dialog, int response, Job *job)
     }
 }
 
+/* two texts of a line, one at each end */
+static void
+progress_line (GtkWidget *content, GtkWidget **start, GtkWidget **end)
+{
+  GtkWidget *line = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 14);
+
+  *start = fm_label (NULL, "neo-row-sub", FALSE);
+  *end = fm_label (NULL, "neo-row-sub", FALSE);
+  gtk_widget_set_hexpand (*start, TRUE);
+  gtk_box_append (GTK_BOX (line), *start);
+  gtk_box_append (GTK_BOX (line), *end);
+  gtk_box_append (GTK_BOX (content), line);
+}
+
 static void
 show_dialog (Job *job)
 {
-  GtkWidget *content, *head = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0), *title, *sizes;
-  NeoDialog *dialog = fm_dialog_new (NULL, &content);
+  GtkWidget *content;
+  NeoDialog *dialog = fm_dialog_new (job_title (job->kind), &content);
 
-  title = fm_label (job_title (job->kind), "fm-dialog-title", 20, FALSE);
-  gtk_widget_set_hexpand (title, TRUE);
-  job->percent = fm_label (NULL, "fm-progress-percent", 16, FALSE);
-  gtk_box_append (GTK_BOX (head), title);
-  gtk_box_append (GTK_BOX (head), job->percent);
-  gtk_widget_add_css_class (head, "fm-progress-head");
-  gtk_box_append (GTK_BOX (content), head);
-  job->from_label = fm_label (NULL, "fm-progress-text", 14, FALSE);
-  job->to_label = fm_label (NULL, "fm-progress-text", 14, FALSE);
+  gtk_box_set_spacing (GTK_BOX (content), 6);
+  job->from_label = fm_label (NULL, "neo-dialog-message", FALSE);
+  job->to_label = fm_label (NULL, "neo-row-sub", FALSE);
   gtk_label_set_ellipsize (GTK_LABEL (job->from_label), PANGO_ELLIPSIZE_MIDDLE);
   gtk_label_set_ellipsize (GTK_LABEL (job->to_label), PANGO_ELLIPSIZE_MIDDLE);
   gtk_box_append (GTK_BOX (content), job->from_label);
   gtk_box_append (GTK_BOX (content), job->to_label);
-  sizes = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  job->size_label = fm_label (NULL, "fm-progress-text", 14, FALSE);
-  job->rate_label = fm_label (NULL, "fm-progress-text", 14, FALSE);
-  gtk_widget_set_hexpand (job->size_label, TRUE);
-  gtk_label_set_xalign (GTK_LABEL (job->rate_label), 1);
-  gtk_box_append (GTK_BOX (sizes), job->size_label);
-  gtk_box_append (GTK_BOX (sizes), job->rate_label);
-  gtk_box_append (GTK_BOX (content), sizes);
-  job->bar = fm_progress_new (4);
-  gtk_widget_add_css_class (job->bar, "fm-progress-bar");
+  job->bar = fm_progress_new (6);
+  gtk_widget_add_css_class (job->bar, "fm-job-bar");
   gtk_box_append (GTK_BOX (content), job->bar);
-  job->count_label = fm_label (NULL, "fm-progress-text", 14, FALSE);
-  job->remaining_label = fm_label (NULL, "fm-progress-text", 14, FALSE);
-  gtk_box_append (GTK_BOX (content), job->count_label);
+  progress_line (content, &job->count_label, &job->percent);
+  progress_line (content, &job->size_label, &job->rate_label);
+  job->remaining_label = fm_label (NULL, "neo-row-sub", FALSE);
   gtk_box_append (GTK_BOX (content), job->remaining_label);
-  fm_dialog_add_button (dialog, _("Hide"), NEO_RESPONSE_OK);
-  fm_dialog_add_button (dialog, _("Cancel"), NEO_RESPONSE_OK + 1);
+  neo_dialog_add_button (dialog, _("Hide"), NEO_RESPONSE_OK);
+  neo_dialog_add_button (dialog, _("Cancel"), NEO_RESPONSE_OK + 1);
   g_signal_connect (dialog, "response", G_CALLBACK (on_progress_response), job);
   job->dialog = dialog;
   update_dialog (job);

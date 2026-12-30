@@ -44,11 +44,9 @@ struct _FmShell {
 
   /* the toolbar */
   GtkWidget *toolbar;           /* GtkStack: "normal", "search", "select" */
-  GtkWidget *nav, *title, *actions;
-  GtkWidget *search_entry, *search_spinner;
-  GtkWidget *select_title, *select_actions;
+  GtkWidget *title, *search_entry, *select_title;
   /* the bottom bar: "select" or "paste" */
-  GtkWidget *bottom, *bottom_items;
+  GtkWidget *bottom;
   GtkWidget *snackbar;
   GtkWidget *job_line;          /* a hidden job's 2 dp progress line */
 
@@ -73,7 +71,7 @@ gboolean    fm_shell_back         (FmShell *shell);
 /* the bars again after the page, its selection or its search changed */
 void        fm_shell_update_bars  (FmShell *shell);
 void        fm_shell_toast        (FmShell *shell, const char *text);
-/* the snackbar at the bottom (a job's result); @action (UNDO) runs @action_cb once when tapped. The shell keeps
+/* the snackbar at the bottom (a job's result); @action (Undo) runs @action_cb once when tapped. The shell keeps
  * @data until the next snackbar or the window goes, then gives it to @destroy. */
 typedef void (*FmSnackAction) (FmShell *shell, gpointer data);
 void        fm_shell_snackbar     (FmShell *shell, const char *text, const char *action, FmSnackAction action_cb,

@@ -29,7 +29,8 @@ typedef struct {
   FmProto proto;
   char *id;                     /* the remote being edited, or NULL for a new one */
   GtkWidget *host, *port, *user, *password, *domain, *name;
-  GtkWidget *anonymous, *secure, *plain;       /* the check, and the https / FTPS and http / FTP radios */
+  GtkWidget *anonymous;         /* the switch, or NULL */
+  GtkWidget *security;          /* the choice of http or https, FTP or FTPS, or NULL */
   GtkWidget *ok;
 } Server;
 
@@ -57,24 +58,14 @@ on_server_changed (GtkEditable *editable, Server *server)
 }
 
 static void
-on_anonymous (GtkWidget *check, GParamSpec *pspec, Server *server)
+on_anonymous (GtkSwitch *control, GParamSpec *pspec, Server *server)
 {
-  gboolean anonymous = fm_check_get_active (check);
+  gboolean anonymous = gtk_switch_get_active (control);
 
   gtk_widget_set_sensitive (gtk_widget_get_parent (server->user), !anonymous);
   gtk_widget_set_sensitive (gtk_widget_get_parent (server->password), !anonymous);
   if (server->domain)
     gtk_widget_set_sensitive (gtk_widget_get_parent (server->domain), !anonymous);
-}
-
-/* the radios of a pair: one on clears the other */
-static void
-on_radio (GtkWidget *check, GParamSpec *pspec, GtkWidget *other)
-{
-  if (fm_check_get_active (check))
-    fm_check_set_active (other, FALSE);
-  else if (!fm_check_get_active (other))
-    fm_check_set_active (check, TRUE);
 }
 
 typedef struct {
@@ -131,10 +122,8 @@ on_server_response (NeoDialog *dialog, int response, Server *server)
   if (response != NEO_RESPONSE_OK)
     return;
   remote = fm_remote_new (server->proto);
-  if (server->secure && fm_check_get_active (server->secure))
+  if (server->security && fm_choice_get (server->security) == 1)
     remote->proto = server->proto == FM_PROTO_FTP ? FM_PROTO_FTPS : FM_PROTO_DAVS;
-  else if (server->plain && fm_check_get_active (server->plain))
-    remote->proto = server->proto == FM_PROTO_FTP ? FM_PROTO_FTP : FM_PROTO_DAV;
   fm_remote_set_address (remote, gtk_editable_get_text (GTK_EDITABLE (server->host)));
   if (*port)
     remote->port = atoi (port);
@@ -144,7 +133,7 @@ on_server_response (NeoDialog *dialog, int response, Server *server)
   take_field (&remote->user, server->user);
   if (server->domain)
     take_field (&remote->domain, server->domain);
-  remote->anonymous = server->anonymous && fm_check_get_active (fm_check_row_get_check (server->anonymous));
+  remote->anonymous = server->anonymous && gtk_switch_get_active (GTK_SWITCH (server->anonymous));
   g_free (remote->name);
   remote->name = g_strstrip (g_strdup (gtk_editable_get_text (GTK_EDITABLE (server->name))));
   g_free (remote->id);
@@ -190,24 +179,6 @@ on_server_response (NeoDialog *dialog, int response, Server *server)
 }
 
 static GtkWidget *
-radio_pair (Server *server, const char *label, const char *first, const char *second, gboolean second_on)
-{
-  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *a = fm_check_row (first, TRUE, !second_on);
-  GtkWidget *b = fm_check_row (second, TRUE, second_on);
-
-  gtk_widget_set_hexpand (a, TRUE);
-  gtk_widget_set_hexpand (b, TRUE);
-  gtk_box_append (GTK_BOX (box), a);
-  gtk_box_append (GTK_BOX (box), b);
-  server->plain = fm_check_row_get_check (a);
-  server->secure = fm_check_row_get_check (b);
-  g_signal_connect (server->plain, "notify::active", G_CALLBACK (on_radio), server->secure);
-  g_signal_connect (server->secure, "notify::active", G_CALLBACK (on_radio), server->plain);
-  return fm_form_row (label, box);
-}
-
-static GtkWidget *
 field (const char *text, const char *hint)
 {
   GtkWidget *entry = fm_entry_new (text);
@@ -220,7 +191,7 @@ field (const char *text, const char *hint)
 static void
 server_dialog (FmRemotePage *page, FmProto proto, const FmRemote *editing, const char *host)
 {
-  GtkWidget *content, *form = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0), *scroll = spongy_scroll_view_new ();
+  GtkWidget *content, *form = gtk_box_new (GTK_ORIENTATION_VERTICAL, 14), *scroll = spongy_scroll_view_new ();
   Server *server = g_new0 (Server, 1);
   NeoDialog *dialog;
   g_autofree char *address = editing ? fm_remote_get_address (editing) : g_strdup (host);
@@ -233,7 +204,6 @@ server_dialog (FmRemotePage *page, FmProto proto, const FmRemote *editing, const
   server->proto = base;
   server->id = editing ? g_strdup (editing->id) : NULL;
   dialog = fm_dialog_new (fm_proto_label (base), &content);
-  gtk_widget_add_css_class (content, "fm-server-dialog");
   switch (base)
     {
     case FM_PROTO_SMB:
@@ -252,14 +222,20 @@ server_dialog (FmRemotePage *page, FmProto proto, const FmRemote *editing, const
   gtk_box_append (GTK_BOX (form), fm_form_row (_("Host"), server->host));
   /* WebDAV's http / https, https first (spec §6.4) */
   if (base == FM_PROTO_DAV)
-    gtk_box_append (GTK_BOX (form), radio_pair (server, "", "http", "https", proto != FM_PROTO_DAV || !editing));
+    {
+      server->security = fm_choice_new ((const char *[]) { "http", "https" }, 2, 2, proto != FM_PROTO_DAV || !editing);
+      gtk_box_append (GTK_BOX (form), server->security);
+    }
   default_port = g_strdup_printf ("%d", fm_proto_default_port (proto == FM_PROTO_DAV && !editing ? FM_PROTO_DAVS
                                                                                                   : proto));
   server->port = field (port, default_port);
   gtk_entry_set_input_purpose (GTK_ENTRY (server->port), GTK_INPUT_PURPOSE_DIGITS);
   gtk_box_append (GTK_BOX (form), fm_form_row (_("Port"), server->port));
   if (base == FM_PROTO_FTP)
-    gtk_box_append (GTK_BOX (form), radio_pair (server, _("Security mode"), "FTP", "FTPS", proto == FM_PROTO_FTPS));
+    {
+      server->security = fm_choice_new ((const char *[]) { "FTP", "FTPS" }, 2, 2, proto == FM_PROTO_FTPS);
+      gtk_box_append (GTK_BOX (form), fm_form_row (_("Security mode"), server->security));
+    }
   server->user = field (editing ? editing->user : NULL, NULL);
   gtk_box_append (GTK_BOX (form), fm_form_row (_("Username"), server->user));
   server->password = field (NULL, editing ? _("(saved)") : NULL);
@@ -268,9 +244,8 @@ server_dialog (FmRemotePage *page, FmProto proto, const FmRemote *editing, const
   gtk_box_append (GTK_BOX (form), fm_form_row (_("Password"), server->password));
   if (base == FM_PROTO_SMB || base == FM_PROTO_FTP)
     {
-      server->anonymous = fm_check_row (_("Anonymous"), FALSE, editing && editing->anonymous);
-      gtk_widget_add_css_class (server->anonymous, "fm-form-check");
-      gtk_box_append (GTK_BOX (form), server->anonymous);
+      gtk_box_append (GTK_BOX (form), fm_switch_row (_("Anonymous"), editing && editing->anonymous,
+                                                     &server->anonymous));
     }
   if (base == FM_PROTO_SMB)
     {
@@ -284,12 +259,11 @@ server_dialog (FmRemotePage *page, FmProto proto, const FmRemote *editing, const
   gtk_box_append (GTK_BOX (content), scroll);
   if (server->anonymous)
     {
-      g_signal_connect (fm_check_row_get_check (server->anonymous), "notify::active", G_CALLBACK (on_anonymous),
-                        server);
-      on_anonymous (fm_check_row_get_check (server->anonymous), NULL, server);
+      g_signal_connect (server->anonymous, "notify::active", G_CALLBACK (on_anonymous), server);
+      on_anonymous (GTK_SWITCH (server->anonymous), NULL, server);
     }
-  fm_dialog_add_button (dialog, _("Cancel"), NEO_RESPONSE_CANCEL);
-  server->ok = fm_dialog_add_button (dialog, _("OK"), NEO_RESPONSE_OK);
+  neo_dialog_add_button (dialog, _("Cancel"), NEO_RESPONSE_CANCEL);
+  server->ok = neo_dialog_add_button (dialog, _("OK"), NEO_RESPONSE_OK);
   g_signal_connect (server->host, "changed", G_CALLBACK (on_server_changed), server);
   server_check (server);
   g_object_set_data_full (G_OBJECT (dialog), "fm-server", server, server_free);
@@ -336,16 +310,17 @@ static void
 scan_update (Scan *scan)
 {
   gboolean scanning = scan->network_busy || scan->subnet_busy;
-  gboolean any = gtk_widget_get_first_child (scan->list) != NULL;
+  gboolean any = g_hash_table_size (scan->rows) > 0;
 
   fm_progress_set_fraction (scan->progress, scanning ? -1 : 0);
-  gtk_widget_set_visible (scan->progress, scanning);
+  gtk_widget_set_opacity (scan->progress, scanning);
   gtk_widget_set_visible (scan->empty, !scanning && !any);
 }
 
 static void
-on_scan_row (NeoPressable *row, Scan *scan)
+on_scan_row (GtkWidget *row, gpointer data)
 {
+  Scan *scan = data;
   const char *host = g_object_get_data (G_OBJECT (row), "fm-host");
   /* the host's shares: GVfs lists them (smb-browse), and a tap on one mounts it */
   g_autofree char *uri = g_uri_join (G_URI_FLAGS_NONE, "smb", NULL, host, -1, "/", NULL, NULL);
@@ -356,29 +331,15 @@ on_scan_row (NeoPressable *row, Scan *scan)
   fm_shell_open_location (page->shell, server);
 }
 
-/* a host's row: the server icon and its name; @host is what smb:// is given (an address, or a name) */
+/* a host's row; @host is what smb:// is given (an address, or a name) */
 static GtkWidget *
 scan_row_add (Scan *scan, const char *name, const char *host)
 {
-  GtkWidget *line = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-  GtkWidget *row, *label;
-  GdkRGBA ripple = fm_rgba (FM_C_RIPPLE_CARD);
+  GtkWidget *row = neo_row_new (scan->list, fm_glyph_icon (FM_GLYPH_SERVER), fm_glyph_tint (FM_GLYPH_SERVER), name,
+                                NULL);
 
-  gtk_box_append (GTK_BOX (line), fm_icon_new (FM_GLYPH_SERVER, 40));
-  label = fm_label (name, "fm-scan-name", 18, FALSE);
-  gtk_widget_set_valign (label, GTK_ALIGN_CENTER);
-  gtk_widget_set_hexpand (label, TRUE);
-  gtk_box_append (GTK_BOX (line), label);
-  gtk_widget_add_css_class (line, "fm-scan-line");
-  row = neo_pressable_new (line);
-  gtk_widget_add_css_class (row, "fm-scan-row");
-  neo_pressable_set_ripple (NEO_PRESSABLE (row), NEO_RIPPLE_BOUNDED, 0);
-  neo_pressable_set_ripple_color (NEO_PRESSABLE (row), &ripple);
   g_object_set_data_full (G_OBJECT (row), "fm-host", g_strdup (host), g_free);
-  g_signal_connect (row, "clicked", G_CALLBACK (on_scan_row), scan);
-  gtk_accessible_update_property (GTK_ACCESSIBLE (row), GTK_ACCESSIBLE_PROPERTY_LABEL, name, -1);
-  gtk_box_append (GTK_BOX (scan->list), row);
-  scan_update (scan);
+  neo_row_on_activate (row, on_scan_row, scan);
   return row;
 }
 
@@ -396,7 +357,10 @@ on_subnet_found (const char *address, const char *name, gpointer data)
   Scan *scan = data;
 
   if (!g_hash_table_contains (scan->rows, address))
-    g_hash_table_insert (scan->rows, g_strdup (address), scan_row_add (scan, name, address));
+    {
+      g_hash_table_insert (scan->rows, g_strdup (address), scan_row_add (scan, name, address));
+      scan_update (scan);
+    }
 }
 
 static void
@@ -445,6 +409,7 @@ on_announced_resolved (GObject *source, GAsyncResult *result, gpointer data)
 
       for (guint i = 0; i < keys->len; i++)
         g_hash_table_insert (scan->rows, g_strdup (keys->pdata[i]), row);
+      scan_update (scan);
     }
   announced_free (announced);
 }
@@ -562,7 +527,7 @@ static void
 on_scan_response (NeoDialog *dialog, int response, Scan *scan)
 {
   g_cancellable_cancel (scan->cancellable);
-  /* MANUAL INPUT: the SMB server dialog, empty */
+  /* Manual input: the SMB server dialog, empty */
   if (response == NEO_RESPONSE_OK + 1)
     server_dialog (scan->page, FM_PROTO_SMB, NULL, NULL);
 }
@@ -570,7 +535,7 @@ on_scan_response (NeoDialog *dialog, int response, Scan *scan)
 static void
 local_network_dialog (FmRemotePage *page)
 {
-  GtkWidget *content, *area = gtk_overlay_new (), *scroll = spongy_scroll_view_new ();
+  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0), *area = gtk_overlay_new (), *scroller;
   g_autoptr(GFile) network = g_file_new_for_uri ("network:///");
   Scan *scan = g_new0 (Scan, 1);
 
@@ -579,25 +544,25 @@ local_network_dialog (FmRemotePage *page)
   g_object_set_data (G_OBJECT (scan->cancellable), "fm-scan", scan);
   scan->rows = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, NULL);
   scan->network_busy = scan->subnet_busy = TRUE;
-  scan->dialog = fm_dialog_new (_("Local Network"), &content);
-  gtk_widget_add_css_class (content, "fm-scan-dialog");
-  scan->list = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_add_css_class (scan->list, "fm-scan-list");
-  spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (scroll), scan->list);
-  gtk_overlay_set_child (GTK_OVERLAY (area), scroll);
-  scan->progress = fm_progress_new (2.67);
-  gtk_widget_add_css_class (scan->progress, "fm-scan-progress");
-  gtk_widget_set_valign (scan->progress, GTK_ALIGN_START);
-  gtk_overlay_add_overlay (GTK_OVERLAY (area), scan->progress);
-  scan->empty = fm_label (_("Empty"), "fm-scan-empty", 16, FALSE);
+  scan->dialog = neo_dialog_new (_("Local network"));
+  scan->list = neo_dialog_add_list (scan->dialog);
+  scroller = gtk_widget_get_ancestor (scan->list, GTK_TYPE_SCROLLED_WINDOW);
+  /* the list under its progress line, with "Empty" in its place: neo_dialog_set_content takes the scroller's place */
+  g_object_ref (scroller);
+  neo_dialog_set_content (scan->dialog, box);
+  scan->progress = fm_progress_new (4);
+  gtk_box_append (GTK_BOX (box), scan->progress);
+  gtk_overlay_set_child (GTK_OVERLAY (area), scroller);
+  g_object_unref (scroller);
+  scan->empty = fm_label (_("Empty"), "neo-hint", FALSE);
   gtk_widget_set_halign (scan->empty, GTK_ALIGN_CENTER);
   gtk_widget_set_valign (scan->empty, GTK_ALIGN_CENTER);
   gtk_overlay_add_overlay (GTK_OVERLAY (area), scan->empty);
-  gtk_widget_add_css_class (area, "fm-scan-area");
+  gtk_widget_add_css_class (area, "fm-scan");
   gtk_widget_set_vexpand (area, TRUE);
-  gtk_box_append (GTK_BOX (content), area);
-  fm_dialog_add_button (scan->dialog, _("Cancel"), NEO_RESPONSE_CANCEL);
-  fm_dialog_add_button (scan->dialog, _("Manual input"), NEO_RESPONSE_OK + 1);
+  gtk_box_append (GTK_BOX (box), area);
+  neo_dialog_add_button (scan->dialog, _("Cancel"), NEO_RESPONSE_CANCEL);
+  neo_dialog_add_button (scan->dialog, _("Manual input"), NEO_RESPONSE_OK + 1);
   g_object_set_data_full (G_OBJECT (scan->dialog), "fm-scan", scan, scan_free);
   g_signal_connect (scan->dialog, "response", G_CALLBACK (on_scan_response), scan);
   scan_update (scan);
@@ -631,14 +596,14 @@ void
 fm_remote_page_add (FmRemotePage *page)
 {
   const FmListRow rows[] = {
-    { FM_GLYPH_NETWORK, NULL, _("Local Network") },
+    { FM_GLYPH_NETWORK, NULL, _("Local network") },
     { FM_GLYPH_REMOTE_SMB, NULL, "SMB" },
     { FM_GLYPH_REMOTE_FTP, NULL, "FTP" },
     { FM_GLYPH_REMOTE_SFTP, NULL, "SFTP" },
     { FM_GLYPH_REMOTE_DAV, NULL, "WebDAV" },
   };
 
-  fm_list_dialog (page->shell->window, _("Add Remote"), rows, G_N_ELEMENTS (rows), on_add_chosen, page);
+  fm_list_dialog (page->shell->window, _("Add a remote location"), rows, G_N_ELEMENTS (rows), on_add_chosen, page);
 }
 
 /* ---- the list --------------------------------------------------------------------------------------------------- */
@@ -674,7 +639,31 @@ on_renamed (const char *text, gpointer data)
 }
 
 static void
-on_remote_menu (int index, gpointer data)
+on_remote_edit (gpointer data)
+{
+  RemoteRef *ref = data;
+  FmRemote *remote = fm_shell_find_remote (ref->page->shell, ref->id);
+
+  if (remote)
+    server_dialog (ref->page, remote->proto, remote, NULL);
+}
+
+static void
+on_remote_rename (gpointer data)
+{
+  RemoteRef *ref = data, *rename;
+  FmRemote *remote = fm_shell_find_remote (ref->page->shell, ref->id);
+
+  if (!remote)
+    return;
+  rename = g_new0 (RemoteRef, 1);
+  rename->page = ref->page;
+  rename->id = g_strdup (ref->id);
+  fm_text_dialog (ref->page->shell->window, _("Rename"), fm_remote_label (remote), -1, NULL, on_renamed, rename);
+}
+
+static void
+on_remote_remove (gpointer data)
 {
   RemoteRef *ref = data;
   FmShell *shell = ref->page->shell;
@@ -682,42 +671,29 @@ on_remote_menu (int index, gpointer data)
 
   if (!remote)
     return;
-  switch (index)
-    {
-    case 0:
-      server_dialog (ref->page, remote->proto, remote, NULL);
-      break;
-    case 1:
-      {
-        RemoteRef *rename = g_new0 (RemoteRef, 1);
+  /* its saved password goes too: the only keyring call the app makes */
+  fm_mount_forget_password (remote);
+  g_ptr_array_remove (shell->remotes, remote);
+  fm_shell_remotes_changed (shell);
+}
 
-        rename->page = ref->page;
-        rename->id = g_strdup (ref->id);
-        fm_text_dialog (shell->window, _("Rename"), fm_remote_label (remote), -1, NULL, on_renamed, rename);
-        break;
-      }
-    case 2:
-      /* its saved password goes too: the only keyring call the app makes */
-      fm_mount_forget_password (remote);
-      g_ptr_array_remove (shell->remotes, remote);
-      fm_shell_remotes_changed (shell);
-      break;
-    default:
-      break;
-    }
+/* the row's ref outlives the menu: the menu closes before its action runs, and only an action changes the rows */
+static NeoMenu *
+remote_menu (GtkWidget *row)
+{
+  RemoteRef *ref = g_object_get_data (G_OBJECT (row), "fm-ref");
+  NeoMenu *menu = neo_menu_new ();
+
+  neo_menu_append (menu, _("Edit"), on_remote_edit, ref);
+  neo_menu_append (menu, _("Rename"), on_remote_rename, ref);
+  neo_menu_append (menu, _("Remove"), on_remote_remove, ref);
+  return menu;
 }
 
 static void
-remote_menu (FmRemotePage *page, GtkWidget *row)
+on_remote_clicked (GtkWidget *row, gpointer data)
 {
-  const char *labels[] = { _("Edit"), _("Rename"), _("Remove") };
-
-  fm_popup_show (row, labels, 3, FM_POPUP_AT, 60, 40, on_remote_menu, g_object_get_data (G_OBJECT (row), "fm-ref"));
-}
-
-static void
-on_remote_clicked (NeoPressable *row, FmRemotePage *page)
-{
+  FmRemotePage *page = data;
   RemoteRef *ref = g_object_get_data (G_OBJECT (row), "fm-ref");
   FmRemote *remote = fm_shell_find_remote (page->shell, ref->id);
   g_autofree char *uri = NULL;
@@ -727,7 +703,7 @@ on_remote_clicked (NeoPressable *row, FmRemotePage *page)
     return;
   if (page->editing)
     {
-      remote_menu (page, GTK_WIDGET (row));
+      neo_menu_present (remote_menu (row), row, NEO_MENU_END);
       return;
     }
   /* the browser mounts it if it has to (the password from the keyring, else the password dialog) */
@@ -737,13 +713,21 @@ on_remote_clicked (NeoPressable *row, FmRemotePage *page)
 }
 
 static void
-on_remote_long_pressed (NeoPressable *row, FmRemotePage *page)
+on_remote_long_pressed (GtkGestureLongPress *press, double x, double y, FmRemotePage *page)
 {
-  remote_menu (page, GTK_WIDGET (row));
+  GtkWidget *row = gtk_event_controller_get_widget (GTK_EVENT_CONTROLLER (press));
+
+  neo_menu_present_at (remote_menu (row), row, x, y);
 }
 
 static void
-on_footer (NeoPressable *footer, FmRemotePage *page)
+on_add_row (GtkWidget *row, gpointer page)
+{
+  fm_remote_page_add (page);
+}
+
+static void
+on_add_button (NeoPressable *button, FmRemotePage *page)
 {
   fm_remote_page_add (page);
 }
@@ -752,77 +736,46 @@ void
 fm_remote_page_refresh (FmRemotePage *page)
 {
   GPtrArray *remotes = page->shell->remotes;
-  GtkWidget *child, *footer, *line;
-  GdkRGBA ripple = fm_rgba (FM_C_RIPPLE);
+  GtkWidget *child, *group;
 
   while ((child = gtk_widget_get_first_child (page->box)))
     gtk_box_remove (GTK_BOX (page->box), child);
   if (!remotes->len)
-    page->editing = FALSE;
+    {
+      GtkWidget *empty = neo_empty_new (fm_glyph_icon (FM_GLYPH_REMOTE), _("No remote locations"),
+                                        _("Add"), G_CALLBACK (on_add_button), page);
+
+      page->editing = FALSE;
+      gtk_widget_set_vexpand (empty, TRUE);
+      gtk_box_append (GTK_BOX (page->box), empty);
+      return;
+    }
+  group = neo_group_new (page->box, NULL);
   for (guint i = 0; i < remotes->len; i++)
     {
       FmRemote *remote = remotes->pdata[i];
-      GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-      GtkWidget *text = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-      GtkWidget *icon = fm_icon_new (fm_glyph_for_proto (remote->proto), 44);
+      FmGlyph glyph = fm_glyph_for_proto (remote->proto);
       g_autofree char *uri = fm_remote_uri (remote);
       g_autoptr(GFile) file = g_file_new_for_uri (uri);
       g_autofree char *shown = fm_display_path (file);
-      GtkWidget *row;
+      GtkWidget *row = neo_row_new (group, fm_glyph_icon (glyph), fm_glyph_tint (glyph), fm_remote_label (remote), shown);
       RemoteRef *ref = g_new0 (RemoteRef, 1);
 
-      gtk_widget_add_css_class (icon, "fm-row-icon");
-      gtk_widget_set_valign (icon, GTK_ALIGN_CENTER);
-      gtk_box_append (GTK_BOX (text), fm_label (fm_remote_label (remote), "fm-row-name", 18, TRUE));
-      gtk_box_append (GTK_BOX (text), fm_label (shown, "fm-row-sub", 14, FALSE));
-      gtk_widget_add_css_class (text, "fm-row-text");
-      gtk_widget_set_valign (text, GTK_ALIGN_CENTER);
-      gtk_widget_set_hexpand (text, TRUE);
-      gtk_box_append (GTK_BOX (box), icon);
-      gtk_box_append (GTK_BOX (box), text);
       if (page->editing)
         {
-          GtkWidget *more = gtk_image_new_from_icon_name ("view-more-symbolic");
+          GtkWidget *more = gtk_image_new_from_icon_name ("fm-more-vert-symbolic");
 
-          gtk_image_set_pixel_size (GTK_IMAGE (more), 16);
-          gtk_widget_add_css_class (more, "fm-remote-more");
-          gtk_box_append (GTK_BOX (box), more);
+          gtk_image_set_pixel_size (GTK_IMAGE (more), 24);
+          neo_row_add_suffix (row, more);
         }
-      row = neo_pressable_new (box);
-      gtk_widget_add_css_class (row, "fm-row");
-      gtk_widget_add_css_class (row, "fm-remote-row");
-      neo_pressable_set_ripple (NEO_PRESSABLE (row), NEO_RIPPLE_BOUNDED, 0);
-      neo_pressable_set_ripple_color (NEO_PRESSABLE (row), &ripple);
       ref->page = page;
       ref->id = g_strdup (remote->id);
       g_object_set_data_full (G_OBJECT (row), "fm-ref", ref, remote_ref_free);
-      g_signal_connect (row, "clicked", G_CALLBACK (on_remote_clicked), page);
-      g_signal_connect (row, "long-pressed", G_CALLBACK (on_remote_long_pressed), page);
-      gtk_accessible_update_property (GTK_ACCESSIBLE (row), GTK_ACCESSIBLE_PROPERTY_LABEL, fm_remote_label (remote),
-                                      -1);
-      gtk_box_append (GTK_BOX (page->box), row);
+      neo_row_on_activate (row, on_remote_clicked, page);
+      fm_on_long_press (row, G_CALLBACK (on_remote_long_pressed), page);
     }
-  /* network_list_footer: 64 dp over a 1 dp line, "+ Add a remote location" centred: the theme's + at 16 dp (14 dp
-   * of ink) */
-  line = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 4);
-  {
-    GtkWidget *plus = gtk_image_new_from_icon_name ("list-add-symbolic");
-    GtkWidget *label = fm_label (_("Add a remote location"), "fm-footer-text", 18, FALSE);
-
-    gtk_image_set_pixel_size (GTK_IMAGE (plus), 16);
-    gtk_widget_add_css_class (plus, "fm-footer-plus");
-    gtk_widget_set_valign (plus, GTK_ALIGN_CENTER);
-    gtk_widget_set_valign (label, GTK_ALIGN_CENTER);
-    gtk_box_append (GTK_BOX (line), plus);
-    gtk_box_append (GTK_BOX (line), label);
-  }
-  gtk_widget_set_halign (line, GTK_ALIGN_CENTER);
-  footer = neo_pressable_new (line);
-  gtk_widget_add_css_class (footer, "fm-remote-footer");
-  neo_pressable_set_ripple (NEO_PRESSABLE (footer), NEO_RIPPLE_BOUNDED, 0);
-  neo_pressable_set_ripple_color (NEO_PRESSABLE (footer), &ripple);
-  g_signal_connect (footer, "clicked", G_CALLBACK (on_footer), page);
-  gtk_box_append (GTK_BOX (page->box), footer);
+  group = neo_group_new (page->box, NULL);
+  neo_row_on_activate (neo_row_new (group, "fm-add-symbolic", "green", _("Add a remote location"), NULL), on_add_row, page);
 }
 
 void
@@ -846,10 +799,9 @@ fm_remote_page_new (FmShell *shell)
 
   page->shell = shell;
   page->box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_widget_add_css_class (page->box, "fm-remote-list");
+  gtk_widget_add_css_class (page->box, "neo-column");
   page->scroll = spongy_scroll_view_new ();
   spongy_scroll_view_set_child (SPONGY_SCROLL_VIEW (page->scroll), page->box);
-  gtk_widget_add_css_class (page->scroll, "fm-remote-page");
   return page;
 }
 

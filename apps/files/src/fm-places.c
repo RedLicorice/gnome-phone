@@ -199,7 +199,7 @@ fm_place_find (GFile *file, GPtrArray *remotes, GList *mounts)
     {
       g_autoptr(GFile) root = g_file_new_for_uri ("network:///");
 
-      return place_new (FM_PLACE_NETWORK, root, _("Local Network"), FM_GLYPH_NETWORK);
+      return place_new (FM_PLACE_NETWORK, root, _("Local network"), FM_GLYPH_NETWORK);
     }
 
   if (fm_scheme_is_server (scheme))

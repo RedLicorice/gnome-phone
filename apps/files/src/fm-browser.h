@@ -34,7 +34,6 @@ void        fm_browser_search_filter (FmBrowser *browser, const char *text);
 void        fm_browser_search_run    (FmBrowser *browser, const char *text);
 void        fm_browser_search_end    (FmBrowser *browser);
 gboolean    fm_browser_is_searching  (FmBrowser *browser);
-gboolean    fm_browser_search_busy   (FmBrowser *browser);
 
 /* a setting that changes the listing (hidden files, the order, thumbnails) */
 void        fm_browser_settings_changed (FmBrowser *browser);
