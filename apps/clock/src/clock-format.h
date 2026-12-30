@@ -21,9 +21,6 @@ char *clock_date_text (GDateTime *date);
 /* the "Alarm set for 23 hours and 59 minutes from now." snackbar (AlarmUtils.formatElapsedTimeUntilAlarm) */
 char *clock_alarm_set_text (gint64 seconds_until);
 
-/* the one-letter name of a weekday, Monday 0 .. Sunday 6 ("ccccc": M T W T F S S) */
-char *clock_weekday_letter (int index);
-
 /* "default-alarm-ringtone" and "timer-ringtone" hold a sound's URI, "" for the default sound, or this for none
  * (an alarm's own ringtone is "" for none and NULL for the default) */
 #define CLOCK_SILENT "silent"

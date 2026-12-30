@@ -101,16 +101,6 @@ clock_alarm_set_text (gint64 seconds_until)
     }
 }
 
-char *
-clock_weekday_letter (int index)
-{
-  /* 2024-01-01 was a Monday; the first character of the short name stands for Android's narrow one */
-  g_autoptr(GDateTime) day = g_date_time_new_utc (2024, 1, 1 + index, 12, 0, 0);
-  g_autofree char *name = g_date_time_format (day, "%a");
-
-  return g_utf8_substring (name, 0, 1);
-}
-
 /* a sound file's name without its folder and extension, as the media scanner titles it */
 /* An Ogg file's TITLE, from its comment header (Vorbis "\x03vorbis", Opus "OpusTags"): a 32-bit little-endian
  * length and the vendor string, a count, then that many length-prefixed "KEY=value" comments. The header is the
