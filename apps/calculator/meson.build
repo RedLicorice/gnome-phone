@@ -26,7 +26,7 @@ resources = gnome.compile_resources('calculator-resources', 'src/calculator.gres
                                     source_dir: ['src', 'data'])
 executable('neo-calculator', 'src/calc-main.c', 'src/calc-window.c', 'src/calc-display.c', 'src/calc-formula.c',
            'src/calc-result.c', 'src/calc-history.c', 'src/calc-pad.c', 'src/calc-button.c', 'src/calc-text.c',
-           'src/calc-popup-menu.c', 'src/calc-text-toolbar.c', 'src/calc-toast.c', 'src/calc-licenses.c', resources,
+           'src/calc-licenses.c', resources,
            link_with: engine, install: true,
            dependencies: engine_deps + [gtk, dependency('neo-1'), dependency('spongy-gtk-1')])
 

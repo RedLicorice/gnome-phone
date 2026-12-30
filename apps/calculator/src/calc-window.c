@@ -22,16 +22,13 @@
  * activity is recreated (onSaveInstanceState, restoreInstanceState, restoreDisplay).
  *
  * Left out: haptics (no vibrator API here), accessibility announcements ("cleared", the result read out), and the
- * system clipboard overlay Android 13 shows after a copy (the app's own "Text copied" toast is here). */
+ * system clipboard overlay Android 13 shows after a copy (libneo's toast says "Text copied"). */
 #include "calc-window.h"
 #include "calc-button.h"
 #include "calc-display.h"
 #include "calc-history.h"
 #include "calc-licenses.h"
 #include "calc-pad.h"
-#include "calc-popup-menu.h"
-#include "calc-text-toolbar.h"
-#include "calc-toast.h"
 #include "evaluator.h"
 
 #include <glib/gi18n.h>
@@ -43,7 +40,6 @@
 #define MAX_ACCELERATION  1.2       /* OnSwipe's defaults: progress / s² */
 #define MAX_VELOCITY      4.0       /* progress / s */
 #define TOUCH_SLOP        8         /* dp: ViewConfiguration's */
-#define ERROR_COLOR       0xB00020  /* MDC design_default_color_error */
 #define N_INVERTIBLE      6
 
 typedef enum {
@@ -122,7 +118,6 @@ struct _CalcMain {
   double             progress;
   double             travel;            /* dp the display moves from start to end */
   graphene_rect_t    display_box;       /* where the display is now, dp */
-  double             history_height;    /* dp */
   MotionKind         motion;
   guint              tick;
   gint64             motion_start;
@@ -137,13 +132,12 @@ struct _CalcMain {
   SpongyVelocity     velocity;
 
   /* over it */
-  CalcTextToolbar   *toolbar;           /* weak */
-  CalcResult        *toolbar_result;    /* weak: the result the toolbar is about; NULL: the formula's */
   guint              paste_serial;
   char              *paste_text;
   char              *paste_tag;
   GtkWidget         *licenses;
   guint              rebuild_idle;
+  gboolean           rebuild_look;      /* it is due for a new look, not for a rotation */
   guint              key_down;          /* the key whose release is the app's (onKeyUp) */
 };
 
@@ -153,6 +147,7 @@ static void on_button_click (CalcMain *self, int id);
 static void add_chars (CalcMain *self, const char *more, gboolean explicit);
 static void set_state (CalcMain *self, CalcState state);
 static gboolean on_back_pressed (CalcMain *self);
+static void close_licenses (GtkWidget *button, CalcMain *self);
 
 /* ------------------------------------------------------------------------------------------------------------ */
 /* little things */
@@ -167,12 +162,6 @@ static gboolean
 have_unprocessed (CalcMain *self)
 {
   return self->unprocessed && *self->unprocessed;
-}
-
-static GdkRGBA
-rgb (guint32 rgb)
-{
-  return (GdkRGBA) { ((rgb >> 16) & 0xff) / 255.0f, ((rgb >> 8) & 0xff) / 255.0f, (rgb & 0xff) / 255.0f, 1 };
 }
 
 /* ------------------------------------------------------------------------------------------------------------ */
@@ -192,19 +181,9 @@ on_dialog_response (NeoDialog *dialog, int response, CalcMain *self)
 static void
 message_dialog (CalcMain *self, const char *title, const char *message, const char *positive, DialogAction action)
 {
-  NeoDialog *dialog = neo_dialog_new (title && *title ? title : NULL);
-  GtkWidget *label = gtk_label_new (message);
+  NeoDialog *dialog = neo_dialog_new (title);
 
-  /* the message is the dialog's custom view, dialog_message.xml: textAppearanceMedium (18 sp, textColorPrimary)
-   * with 20 dp of padding all round, the custom panel itself having none (calculator.css). Its textIsSelectable
-   * is left out: a selectable GtkLabel selects all of itself when the dialog gives it the focus. */
-  gtk_label_set_wrap (GTK_LABEL (label), TRUE);
-  gtk_label_set_wrap_mode (GTK_LABEL (label), PANGO_WRAP_WORD_CHAR);
-  gtk_label_set_xalign (GTK_LABEL (label), 0);
-  gtk_widget_add_css_class (label, "calc-dialog-message");
-  if (!(title && *title))
-    gtk_widget_add_css_class (label, "untitled");
-  neo_dialog_set_content (dialog, label);
+  neo_dialog_set_message (dialog, message);
   neo_dialog_add_button (dialog, _("Dismiss"), NEO_RESPONSE_CANCEL);
   if (positive)
     neo_dialog_add_button (dialog, positive, NEO_RESPONSE_OK);
@@ -214,121 +193,52 @@ message_dialog (CalcMain *self, const char *title, const char *message, const ch
 }
 
 /* ------------------------------------------------------------------------------------------------------------ */
-/* the floating toolbar (the action modes of CalculatorFormula and CalculatorResult) */
+/* the menus of a long press (the action modes of CalculatorFormula and CalculatorResult) */
 
-static gboolean
-stop_action_mode (CalcMain *self)
+static void
+unhighlight (CalcResult *result)
 {
-  if (!self->toolbar)
-    return FALSE;
-  calc_text_toolbar_dismiss (self->toolbar);   /* "closed" clears what it was about */
-  return TRUE;
+  calc_result_set_highlight (result, FALSE);
 }
 
 static void
-on_toolbar_closed (CalcTextToolbar *toolbar, CalcMain *self)
+copy_result (gpointer data)
 {
-  if (toolbar != self->toolbar)
-    return;
-  /* onDestroyActionMode: unhighlightResult */
-  if (self->toolbar_result) {
-    calc_result_set_highlight (self->toolbar_result, FALSE);
-    g_object_remove_weak_pointer (G_OBJECT (self->toolbar_result), (gpointer *) &self->toolbar_result);
-    self->toolbar_result = NULL;
-  }
-  g_object_remove_weak_pointer (G_OBJECT (self->toolbar), (gpointer *) &self->toolbar);
-  self->toolbar = NULL;
-}
-
-static CalcTextToolbar *
-new_toolbar (CalcMain *self, CalcResult *about)
-{
-  CalcTextToolbar *toolbar = calc_text_toolbar_new ();
-
-  stop_action_mode (self);
-  self->toolbar = toolbar;
-  g_object_add_weak_pointer (G_OBJECT (toolbar), (gpointer *) &self->toolbar);
-  if (about) {
-    self->toolbar_result = about;
-    g_object_add_weak_pointer (G_OBJECT (about), (gpointer *) &self->toolbar_result);
-  }
-  g_signal_connect_object (toolbar, "closed", G_CALLBACK (on_toolbar_closed), self, 0);
-  return toolbar;
-}
-
-/* CalculatorResult.onMenuItemClick */
-static gboolean
-action_memory_store (gpointer data)
-{
-  CalcMain *self = data;
-
-  if (self->toolbar_result)
-    calc_result_memory_store (self->toolbar_result);
-  return TRUE;
-}
-
-static gboolean
-action_memory_add (gpointer data)
-{
-  CalcMain *self = data;
-
-  if (self->toolbar_result)
-    calc_result_memory_add (self->toolbar_result);
-  return TRUE;
-}
-
-static gboolean
-action_memory_subtract (gpointer data)
-{
-  CalcMain *self = data;
-
-  if (self->toolbar_result)
-    calc_result_memory_subtract (self->toolbar_result);
-  return TRUE;
-}
-
-static gboolean
-action_copy (gpointer data)
-{
-  CalcMain *self = data;
-
-  /* refused while the digits are still being computed: the toolbar stays */
-  if (!self->toolbar_result || !calc_result_copy (self->toolbar_result))
-    return FALSE;
-  calc_result_set_highlight (self->toolbar_result, FALSE);
-  calc_toast_show (GTK_WIDGET (self), _("Text copied"));
-  return TRUE;
+  /* refused while the digits are still being computed */
+  if (calc_result_copy (data))
+    neo_toast_show (data, _("Text copied"));
 }
 
 /* a long press on a valid result, the display's or a history row's: MS, M+ and M− (with something in memory),
- * Copy, the result highlighted while the toolbar is up */
+ * Copy, the result highlighted while the menu is up */
 static void
-show_result_toolbar (CalcMain *self, CalcResult *result)
+show_result_menu (CalcMain *self, CalcResult *result)
 {
-  CalcTextToolbar *toolbar = new_toolbar (self, result);
+  NeoMenu *menu = neo_menu_new ();
   graphene_rect_t bounds;
 
-  calc_text_toolbar_append (toolbar, "MS", action_memory_store, self);
+  neo_menu_append (menu, "MS", (NeoMenuAction) calc_result_memory_store, result);
   if (evaluator_get_memory_index (self->evaluator) != 0) {
-    calc_text_toolbar_append (toolbar, "M+", action_memory_add, self);
-    calc_text_toolbar_append (toolbar, "M−", action_memory_subtract, self);
+    neo_menu_append (menu, "M+", (NeoMenuAction) calc_result_memory_add, result);
+    neo_menu_append (menu, "M−", (NeoMenuAction) calc_result_memory_subtract, result);
   }
-  calc_text_toolbar_append (toolbar, _("Copy"), action_copy, self);
+  neo_menu_append (menu, _("Copy"), copy_result, result);
   calc_result_set_highlight (result, TRUE);
+  g_signal_connect_object (menu, "destroy", G_CALLBACK (unhighlight), result, G_CONNECT_SWAPPED);
   calc_result_get_text_bounds (result, &bounds);
-  calc_text_toolbar_present (toolbar, GTK_WIDGET (result), &bounds);
+  neo_menu_present_at (menu, GTK_WIDGET (result), bounds.origin.x, bounds.origin.y + bounds.size.height);
 }
 
 static void
 on_result_long_pressed (CalcResult *result, CalcMain *self)
 {
-  show_result_toolbar (self, result);
+  show_result_menu (self, result);
 }
 
 static void
 on_history_result_long_pressed (CalcHistory *history, CalcResult *result, CalcMain *self)
 {
-  show_result_toolbar (self, result);
+  show_result_menu (self, result);
 }
 
 static void
@@ -344,7 +254,7 @@ clear_if_not_input_state (CalcMain *self)
 }
 
 /* OnFormulaContextMenuClickListener.onMemoryRecall */
-static gboolean
+static void
 action_memory_recall (gpointer data)
 {
   CalcMain *self = data;
@@ -355,12 +265,11 @@ action_memory_recall (gpointer data)
     evaluator_append_expr (self->evaluator, memory);
     redisplay_after_formula_change (self);
   }
-  return TRUE;
 }
 
 /* onPaste: a result copied from here (its tag is the last one saved) comes back as itself, with all its digits;
  * anything else as typed characters */
-static gboolean
+static void
 action_paste (gpointer data)
 {
   CalcMain *self = data;
@@ -372,40 +281,30 @@ action_paste (gpointer data)
   } else if (self->paste_text) {
     add_chars (self, self->paste_text, FALSE);
   }
-  return TRUE;
 }
 
-/* the formula's toolbar: MR with something in memory, Paste with text on the clipboard; none with neither */
+/* the formula's menu: MR with something in memory, Paste with text on the clipboard; none with neither */
 static void
-show_formula_toolbar (CalcMain *self)
+show_formula_menu (CalcMain *self)
 {
   gboolean memory = evaluator_get_memory_index (self->evaluator) != 0;
   gboolean paste = self->paste_text && *self->paste_text;
-  CalcTextToolbar *toolbar;
-  double w, h, top, bottom, end, right;
-  graphene_rect_t rect;
+  GtkWidget *formula = GTK_WIDGET (self->formula);
+  NeoMenu *menu;
 
   if (!memory && !paste)
     return;
-  toolbar = new_toolbar (self, NULL);
+  menu = neo_menu_new ();
   if (memory)
-    calc_text_toolbar_append (toolbar, "MR", action_memory_recall, self);
+    neo_menu_append (menu, "MR", action_memory_recall, self);
   if (paste)
-    calc_text_toolbar_append (toolbar, _("Paste"), action_paste, self);
+    neo_menu_append (menu, _("Paste"), action_paste, self);
   /* onActionModeStarted: the formula scrolls to its end */
   calc_formula_scroll_to_end (self->formula);
-  /* onGetContentRect: inside the padding (16/8/16/16 dp; 8/28 landscape), over its rightmost 10 % */
-  w = gtk_widget_get_width (GTK_WIDGET (self->formula));
-  h = gtk_widget_get_height (GTK_WIDGET (self->formula));
-  top = self->one_line ? 8 : 16;
-  bottom = self->one_line ? 28 : 8;
-  end = 16;
-  right = w - end;
-  graphene_rect_init (&rect, right * 0.9, top, right * 0.1, MAX (0, h - top - bottom));
-  calc_text_toolbar_present (toolbar, GTK_WIDGET (self->formula), &rect);
+  neo_menu_present_at (menu, formula, gtk_widget_get_width (formula), gtk_widget_get_height (formula));
 }
 
-/* the clipboard is read before the toolbar shows: whether there is text to paste decides whether Paste is on it
+/* the clipboard is read before the menu shows: whether there is text to paste decides whether Paste is on it
  * (isPasteEnabled), and the tag of a result copied from here comes with it */
 typedef struct {
   CalcMain *self;
@@ -434,7 +333,7 @@ on_tag_bytes (GObject *source, GAsyncResult *result, gpointer data)
   if (paste_read_current (read)) {
     if (bytes && g_bytes_get_size (bytes) > 0)
       read->self->paste_tag = g_strndup (g_bytes_get_data (bytes, NULL), g_bytes_get_size (bytes));
-    show_formula_toolbar (read->self);
+    show_formula_menu (read->self);
   }
   paste_read_free (read);
 }
@@ -447,7 +346,7 @@ on_tag_stream (GObject *source, GAsyncResult *result, gpointer data)
 
   if (!stream || !paste_read_current (read)) {
     if (paste_read_current (read))
-      show_formula_toolbar (read->self);
+      show_formula_menu (read->self);
     paste_read_free (read);
     return;
   }
@@ -473,7 +372,7 @@ on_paste_text (GObject *source, GAsyncResult *result, gpointer data)
     gdk_clipboard_read_async (clipboard, mime_types, G_PRIORITY_DEFAULT, NULL, on_tag_stream, read);
     return;
   }
-  show_formula_toolbar (read->self);
+  show_formula_menu (read->self);
   paste_read_free (read);
 }
 
@@ -488,7 +387,7 @@ on_formula_long_pressed (CalcFormula *formula, CalcMain *self)
   g_clear_pointer (&self->paste_text, g_free);
   g_clear_pointer (&self->paste_tag, g_free);
   if (!gdk_content_formats_contain_gtype (formats, G_TYPE_STRING)) {
-    show_formula_toolbar (self);
+    show_formula_menu (self);
     return;
   }
   read = g_new0 (PasteRead, 1);
@@ -521,8 +420,8 @@ restore_display_positions (CalcMain *self)
 static void
 set_state (CalcMain *self, CalcState state)
 {
-  GdkRGBA formula_color = neo_color (NEO_ON_SURFACE), result_color = neo_color (NEO_TERTIARY);
-  GdkRGBA error = rgb (ERROR_COLOR);
+  GdkRGBA formula_color = neo_color (NEO_ON_SURFACE), result_color = neo_color (NEO_ON_SURFACE_VARIANT);
+  GdkRGBA error = neo_color (NEO_ERROR);
 
   if (self->state == state)
     return;
@@ -544,7 +443,6 @@ set_state (CalcMain *self, CalcState state)
     calc_formula_set_color (self->formula, &error);
     calc_result_set_color (self->result, &error);
   } else if (state != STATE_RESULT) {
-    /* display_formula_text_color, display_result_text_color (values-night-v34) */
     calc_formula_set_color (self->formula, &formula_color);
     calc_result_set_color (self->result, &result_color);
   }
@@ -575,7 +473,7 @@ on_inverse_toggled (CalcMain *self, gboolean show_inverse)
   }
 }
 
-/* the toolbar shows the mode, the toggle the other one */
+/* the bar shows the mode, the toggle the other one */
 static void
 on_mode_changed (CalcMain *self, gboolean degree_mode)
 {
@@ -815,7 +713,6 @@ on_button_click (CalcMain *self, int id)
 {
   CalcExpr *expr;
 
-  stop_action_mode (self);
   cancel_unrequested (self);
   switch (id) {
   case BTN_EQ:
@@ -931,7 +828,7 @@ static const EvaluationListenerFuncs listener_funcs = {
 static void
 callback_memory_state_changed (gpointer data)
 {
-  /* the formula's toolbar asks for the memory when it opens: nothing to update */
+  /* the formula's menu asks for the memory when it opens: nothing to update */
 }
 
 static void
@@ -1120,10 +1017,10 @@ menu_clear (gpointer data)
 static void
 on_history_menu (CalcHistory *history, CalcMain *self)
 {
-  CalcPopupMenu *menu = calc_popup_menu_new ();
+  NeoMenu *menu = neo_menu_new ();
 
-  calc_popup_menu_append (menu, _("Clear"), menu_clear, self);
-  calc_popup_menu_present (menu, calc_history_get_overflow (history));
+  neo_menu_append (menu, _("Clear"), menu_clear, self);
+  neo_menu_present (menu, calc_history_get_overflow (history), NEO_MENU_END);
 }
 
 /* showHistoryFragment, when the transition starts */
@@ -1132,7 +1029,7 @@ show_history (CalcMain *self)
 {
   if (self->history || !prepare_for_history (self))
     return;
-  stop_action_mode (self);
+  neo_menu_dismiss (GTK_WIDGET (self));
   self->history = calc_history_new (self->evaluator);
   g_signal_connect (self->history, "back", G_CALLBACK (on_history_back), self);
   g_signal_connect (self->history, "menu", G_CALLBACK (on_history_menu), self);
@@ -1147,8 +1044,6 @@ remove_history (CalcMain *self)
 {
   if (!self->history)
     return;
-  if (self->toolbar_result && gtk_widget_is_ancestor (GTK_WIDGET (self->toolbar_result), self->history))
-    stop_action_mode (self);
   g_clear_pointer (&self->history, gtk_widget_unparent);
 }
 
@@ -1162,6 +1057,7 @@ set_progress (CalcMain *self, double progress)
   if (progress > 0 && !self->history)
     show_history (self);
   self->progress = progress;
+  calc_display_set_title_opacity (CALC_DISPLAY (self->display), 1 - progress);
   gtk_widget_queue_allocate (GTK_WIDGET (self));
   gtk_widget_queue_draw (GTK_WIDGET (self));
 }
@@ -1264,12 +1160,16 @@ at_end_state (CalcMain *self)
   return self->progress >= 1 && self->motion == MOTION_NONE && !self->dragging;
 }
 
-/* onBackPressed, inside the app: the toolbar closes, or the history goes up. FALSE: nothing to go back to here */
+/* onBackPressed, inside the app: the menu or the licenses close, or the history goes up. FALSE: nothing to go back to here */
 static gboolean
 on_back_pressed (CalcMain *self)
 {
-  if (stop_action_mode (self))
+  if (neo_menu_dismiss (GTK_WIDGET (self)))
     return TRUE;
+  if (self->licenses) {
+    close_licenses (NULL, self);
+    return TRUE;
+  }
   if (at_end_state (self) && self->history) {
     transition_to (self, 0);
     return TRUE;
@@ -1278,15 +1178,13 @@ on_back_pressed (CalcMain *self)
 }
 
 /* ------------------------------------------------------------------------------------------------------------ */
-/* touch: DisplayMotionLayout intercepts a move down or up of more than the touch slop that started on the display;
- * any touch first closes the toolbar (Calculator.dispatchTouchEvent) */
+/* touch: DisplayMotionLayout intercepts a move down or up of more than the touch slop that started on the display */
 
 static void
 on_drag_begin (GtkGestureDrag *drag, double x, double y, CalcMain *self)
 {
   guint32 time = gtk_event_controller_get_current_event_time (GTK_EVENT_CONTROLLER (drag));
 
-  stop_action_mode (self);
   self->dragging = FALSE;
   self->drag_x = x;
   self->drag_y = y;
@@ -1365,15 +1263,9 @@ menu_fraction (gpointer data)
 }
 
 static void
-on_licenses_closed (CalcLicenses *licenses, CalcMain *self)
+close_licenses (GtkWidget *button, CalcMain *self)
 {
-  GtkOverlay *overlay = neo_window_get_overlay (GTK_WIDGET (self));
-
-  if (self->licenses != GTK_WIDGET (licenses))
-    return;
-  self->licenses = NULL;
-  if (overlay)
-    gtk_overlay_remove_overlay (overlay, GTK_WIDGET (licenses));
+  gtk_overlay_remove_overlay (neo_window_get_overlay (GTK_WIDGET (self)), g_steal_pointer (&self->licenses));
 }
 
 static void
@@ -1384,27 +1276,25 @@ menu_licenses (gpointer data)
 
   if (!overlay || self->licenses)
     return;
-  self->licenses = calc_licenses_new ();
-  g_signal_connect (self->licenses, "closed", G_CALLBACK (on_licenses_closed), self);
+  self->licenses = calc_licenses_new (G_CALLBACK (close_licenses), self);
   gtk_overlay_add_overlay (overlay, self->licenses);
   gtk_overlay_set_measure_overlay (overlay, self->licenses, FALSE);
-  gtk_widget_grab_focus (self->licenses);
 }
 
 /* the ⋮: History; with a result, its leading digits, and its fraction when it is rational (onPrepareOptionsMenu) */
 static void
 on_overflow_clicked (GtkWidget *button, CalcMain *self)
 {
-  CalcPopupMenu *menu = calc_popup_menu_new ();
+  NeoMenu *menu = neo_menu_new ();
   UnifiedReal *result = evaluator_get_result (self->evaluator, EVALUATOR_MAIN_INDEX);
 
-  calc_popup_menu_append (menu, _("History"), menu_history, self);
+  neo_menu_append (menu, _("History"), menu_history, self);
   if (self->state == STATE_RESULT)
-    calc_popup_menu_append (menu, _("Answer with leading digits"), menu_leading, self);
+    neo_menu_append (menu, _("Answer with leading digits"), menu_leading, self);
   if (self->state == STATE_RESULT && result && real_exactly_displayable (result))
-    calc_popup_menu_append (menu, _("Answer as fraction"), menu_fraction, self);
-  calc_popup_menu_append (menu, _("Open source licenses"), menu_licenses, self);
-  calc_popup_menu_present (menu, button);
+    neo_menu_append (menu, _("Answer as fraction"), menu_fraction, self);
+  neo_menu_append (menu, _("Open source licenses"), menu_licenses, self);
+  neo_menu_present (menu, button, NEO_MENU_END);
 }
 
 /* ------------------------------------------------------------------------------------------------------------ */
@@ -1443,7 +1333,7 @@ static const Key advanced_keys[] = {
 
 /* input_pad.xml */
 static const Key input_keys[] = {
-  { BTN_CLR,             "AC",       CALC_BUTTON_ACTION,   0, 0, 4, 3, -1, -1 },
+  { BTN_CLR,             "AC",       CALC_BUTTON_OPERATOR, 0, 0, 4, 3, -1, -1 },
   { BTN_PAREN,           "( )",      CALC_BUTTON_OPERATOR, 1, 0, 4, 2, -1, -1 },
   { CALC_KEY_OP_PCT,     "%",        CALC_BUTTON_OPERATOR, 2, 0, 4, 1, -1, -1 },
   { CALC_KEY_OP_DIV,     "÷",        CALC_BUTTON_OPERATOR, 3, 0, 4, 0, -1, -1 },
@@ -1461,7 +1351,7 @@ static const Key input_keys[] = {
   { CALC_KEY_OP_ADD,     "+",        CALC_BUTTON_OPERATOR, 3, 3, 3, 2, -1, -1 },
   { CALC_KEY_DIGIT_0,    "0",        CALC_BUTTON_NUMERIC,  0, 4, 0, 3, -1, -1 },
   { CALC_KEY_DEC_POINT,  NULL,       CALC_BUTTON_NUMERIC,  1, 4, 1, 3, -1, -1 },   /* the locale's */
-  { BTN_DEL,             NULL,       CALC_BUTTON_CLEAR,    2, 4, 2, 3, -1, -1 },   /* the icon */
+  { BTN_DEL,             NULL,       CALC_BUTTON_OPERATOR, 2, 4, 2, 3, -1, -1 },   /* the icon */
   { BTN_EQ,              "=",        CALC_BUTTON_EQUALS,   3, 4, 3, 3, -1, -1 },
 };
 
@@ -1475,7 +1365,6 @@ on_key_button_clicked (GtkWidget *button, CalcMain *self)
 static gboolean
 on_delete_long_pressed (GtkWidget *button, CalcMain *self)
 {
-  stop_action_mode (self);
   on_clear (self);
   return TRUE;
 }
@@ -1571,7 +1460,7 @@ static void
 teardown (CalcMain *self)
 {
   stop_motion (self);
-  stop_action_mode (self);
+  neo_menu_dismiss (GTK_WIDGET (self));
   remove_history (self);
   self->paste_serial++;
   self->formula = NULL;
@@ -1621,7 +1510,8 @@ restore_display (CalcMain *self)
   }
 }
 
-/* a rotation: the activity is made again (display_one_line.xml and the -land pads) from its saved state */
+/* a rotation or a new look (its colours and fonts are in the widgets that draw themselves): the activity is made again
+ * (display_one_line.xml and the -land pads) from its saved state */
 static gboolean
 rebuild_idle (gpointer data)
 {
@@ -1630,8 +1520,9 @@ rebuild_idle (gpointer data)
   SavedState saved = { 0 };
 
   self->rebuild_idle = 0;
-  if ((width > height) == self->one_line)
+  if ((width > height) == self->one_line && !self->rebuild_look)
     return G_SOURCE_REMOVE;
+  self->rebuild_look = FALSE;
   save_instance_state (self, &saved);
   teardown (self);
   build (self, width > height);
@@ -1639,6 +1530,16 @@ rebuild_idle (gpointer data)
   restore_display (self);
   gtk_widget_queue_allocate (GTK_WIDGET (self));
   return G_SOURCE_REMOVE;
+}
+
+static void
+on_look_changed (gpointer data)
+{
+  CalcMain *self = data;
+
+  self->rebuild_look = TRUE;
+  if (self->display && !self->rebuild_idle)
+    self->rebuild_idle = g_idle_add (rebuild_idle, self);
 }
 
 /* ------------------------------------------------------------------------------------------------------------ */
@@ -1730,7 +1631,6 @@ calc_main_size_allocate (GtkWidget *widget, int width, int height, int baseline)
   self->travel = travel / scale;
   graphene_rect_init (&self->display_box, display.x / scale, display.y / scale, display.w / scale,
                       display.h / scale);
-  self->history_height = history.h / scale;
 
   calc_display_set_exact_size (CALC_DISPLAY (self->display), display.w / scale, display.h / scale);
   place (self->display, &display, scale);
@@ -1748,14 +1648,7 @@ static void
 calc_main_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
 {
   CalcMain *self = CALC_MAIN (widget);
-  double w = gtk_widget_get_width (widget), h = gtk_widget_get_height (widget);
-  /* activity_background: a sweep from display_background_color to colorSurface, both system_surface_dark */
-  GdkRGBA background = neo_color (NEO_SURFACE);
-  GdkRGBA history = neo_color (NEO_SURFACE_CONTAINER);   /* history_frame's history_background_color */
 
-  gtk_snapshot_append_color (snapshot, &background, &GRAPHENE_RECT_INIT (0, 0, w, h));
-  if (self->history_height > 0)
-    gtk_snapshot_append_color (snapshot, &history, &GRAPHENE_RECT_INIT (0, 0, w, self->history_height));
   if (self->history)
     gtk_widget_snapshot_child (widget, self->history, snapshot);
   if (self->display) {
@@ -1798,7 +1691,9 @@ on_key_released (GtkEventControllerKey *keys, guint keyval, guint keycode, GdkMo
   default:
     break;
   }
-  stop_action_mode (self);
+  if (self->licenses)
+    return;
+  neo_menu_dismiss (GTK_WIDGET (self));
   cancel_unrequested (self);
   switch (keyval) {
   case GDK_KEY_Return:
@@ -1841,10 +1736,7 @@ calc_main_dispose (GObject *object)
   self->rebuild_idle = 0;
   if (self->display)
     teardown (self);
-  if (self->licenses) {
-    g_signal_handlers_disconnect_by_data (self->licenses, self);
-    self->licenses = NULL;
-  }
+  self->licenses = NULL;                /* the window's overlay has it */
   if (self->evaluator) {
     evaluator_cancel_all (self->evaluator, TRUE);
     evaluator_free (self->evaluator);
@@ -1916,8 +1808,8 @@ calc_window_new (GtkApplication *app, GSettings *settings)
   GtkEventController *keys = gtk_event_controller_key_new ();
 
   gtk_window_set_title (GTK_WINDOW (window), _("Calculator"));
-  gtk_widget_add_css_class (window, "calculator");
   neo_window_set_content (GTK_WINDOW (window), GTK_WIDGET (content));
+  neo_on_look_changed (on_look_changed, content);
   g_signal_connect (keys, "key-pressed", G_CALLBACK (on_key_pressed), content);
   g_signal_connect (keys, "key-released", G_CALLBACK (on_key_released), content);
   gtk_widget_add_controller (window, keys);

@@ -1,15 +1,14 @@
 /* CalcHistory: the history, ExactCalculator's HistoryFragment (fragment_history.xml, history_item.xml).
  *
- * A toolbar (the back arrow, "History", a ⋮ menu with "Clear") over a list that starts at its end: the newest
- * calculation at the bottom, just above the display, older ones above it (reverseLayout). Each row shows its date
- * when it is the first of its day (Today, Yesterday, 3 days ago, Nov 2), with a divider over it unless it is the
- * oldest; then the expression and its result, which is computed again as the row comes into view (and cancelled
- * when it leaves), and scrolls like the display's. With no history: the history icon over "No History".
+ * A bar (Back, "History", a ⋮ menu with "Clear") over a list that starts at its end: the newest calculation at the
+ * bottom, just above the display, older ones above it (reverseLayout). Each day is a card under its date (Today,
+ * Yesterday, 3 days ago, Nov 2); a row of it is an expression and its result, which is computed again as the row comes
+ * into view (and cancelled when it leaves), and scrolls like the display's. With no history: an empty page that says so.
  *
  * Only the rows on screen exist, as RecyclerView's.
  *
  * Signals: "back" (), "menu" () (the ⋮: the window opens its menu, Clear, there), "result-long-pressed"
- * (CalcResult *): a row's result wants its copy toolbar. */
+ * (CalcResult *): a row's result wants its copy menu. */
 #pragma once
 
 #include "calc-result.h"
