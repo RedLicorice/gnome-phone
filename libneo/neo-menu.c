@@ -31,6 +31,7 @@ struct _NeoMenu
   NeoAnim *anim;
   double shown;                 /* 0 … 1 */
   gboolean closing;
+  GtkWidget *focus;             /* what had the focus before it, weak: gets it back */
 };
 
 G_DEFINE_FINAL_TYPE (NeoMenu, neo_menu, GTK_TYPE_WIDGET)
@@ -110,6 +111,7 @@ dismiss (NeoMenu *self)
   if (self->closing)
     return;
   self->closing = TRUE;
+  neo_focus_restore (GTK_WIDGET (self), &self->focus);
   neo_anim_start (self->anim, self->shown, 0, EXIT_MS, 0, SPONGY_LINEAR);
 }
 
@@ -162,6 +164,7 @@ neo_menu_dispose (GObject *object)
   NeoMenu *self = NEO_MENU (object);
 
   g_clear_pointer (&self->anim, neo_anim_free);
+  g_clear_weak_pointer (&self->focus);
   g_clear_pointer (&self->card, gtk_widget_unparent);
   G_OBJECT_CLASS (neo_menu_parent_class)->dispose (object);
 }
@@ -322,6 +325,7 @@ present (NeoMenu *self, GtkOverlay *overlay)
 
   if (open)
     dismiss (open);
+  neo_focus_save (GTK_WIDGET (overlay), &self->focus);
   gtk_overlay_add_overlay (overlay, GTK_WIDGET (self));
   gtk_overlay_set_measure_overlay (overlay, GTK_WIDGET (self), FALSE);
   gtk_overlay_set_clip_overlay (overlay, GTK_WIDGET (self), TRUE);

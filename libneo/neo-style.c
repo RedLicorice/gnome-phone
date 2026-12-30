@@ -841,6 +841,24 @@ neo_window_get_overlay (GtkWidget *widget)
   return root ? g_object_get_data (G_OBJECT (root), "neo-overlay") : NULL;
 }
 
+void
+neo_focus_save (GtkWidget *widget, GtkWidget **focus)
+{
+  g_set_weak_pointer (focus, gtk_root_get_focus (gtk_widget_get_root (widget)));
+}
+
+void
+neo_focus_restore (GtkWidget *over, GtkWidget **focus)
+{
+  GtkRoot *root = gtk_widget_get_root (over);
+  GtkWidget *now = root ? gtk_root_get_focus (root) : NULL;
+
+  /* set, not grabbed: a field's text would be selected */
+  if (now && (now == over || gtk_widget_is_ancestor (now, over)))
+    gtk_root_set_focus (root, *focus && gtk_widget_get_root (*focus) == root ? *focus : NULL);
+  g_clear_weak_pointer (focus);
+}
+
 int
 neo_device_scale (GtkWidget *widget)
 {

@@ -24,6 +24,7 @@ struct _NeoDialog {
   GtkEventController *keys;   /* the window's, while the dialog is up */
   gboolean   closing;
   gboolean   flush;
+  GtkWidget *focus;             /* what had the focus before it, weak: gets it back */
   NeoDialogAccept accept;       /* may refuse a button's response, or NULL */
   gpointer accept_data;
 };
@@ -123,6 +124,7 @@ neo_dialog_respond (NeoDialog *self, int response)
     return;
   self->closing = TRUE;
   g_object_ref (self);
+  neo_focus_restore (GTK_WIDGET (self), &self->focus);
   g_signal_emit (self, signals[RESPONSE], 0, response);
   /* popup_exit_material: alpha 1 -> 0 and translateY 0 -> -10 dp over 150 ms, standard_accelerate */
   neo_anim_start_cubic (self->anim, 1, 0, EXIT_MS, 0, 0.3f, 0, 1, 1);
@@ -135,6 +137,7 @@ neo_dialog_present (NeoDialog *self, GtkWidget *parent)
   GtkOverlay *overlay = neo_window_get_overlay (parent);
   GtkRoot *root = NULL;
   g_return_if_fail (overlay != NULL);
+  neo_focus_save (GTK_WIDGET (overlay), &self->focus);
   gtk_overlay_add_overlay (overlay, GTK_WIDGET (self));
   /* the scrim covers the whole window and takes every touch outside the card */
   gtk_overlay_set_measure_overlay (overlay, GTK_WIDGET (self), FALSE);
@@ -191,6 +194,7 @@ neo_dialog_dispose (GObject *object)
   NeoDialog *self = NEO_DIALOG (object);
   detach_keys (self);
   g_clear_pointer (&self->anim, neo_anim_free);
+  g_clear_weak_pointer (&self->focus);
   g_clear_pointer (&self->card, gtk_widget_unparent);
   G_OBJECT_CLASS (neo_dialog_parent_class)->dispose (object);
 }

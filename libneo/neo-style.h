@@ -122,6 +122,12 @@ GtkWidget  *neo_overlay_new        (GtkWindow *window, GtkWidget *content);
 /* the root overlay of the window `widget` is in, or NULL */
 GtkOverlay *neo_window_get_overlay (GtkWidget *widget);
 
+/* What floats over a window (a menu, a dialog) takes the focus and gives it back: `focus`, a weak pointer of its own, keeps
+ * what has it now; restore hands it back if it is still in `over`. Else GTK gives it to the window's first field, and the
+ * keyboard comes up. */
+void    neo_focus_save    (GtkWidget *widget, GtkWidget **focus);
+void    neo_focus_restore (GtkWidget *over, GtkWidget **focus);
+
 /* Device pixels per dp for `widget`: its scale factor on the phone, or NEO_SHOT_SCALE on a test display at scale 1,
  * so that what Android does in whole pixels (sizes, guidelines, centring) comes out the same in the test's picture */
 int     neo_device_scale (GtkWidget *widget);
